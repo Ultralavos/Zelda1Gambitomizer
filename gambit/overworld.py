@@ -151,7 +151,8 @@ def gambit_base(rom: bytearray) -> None:
 # where Link comes back out (the game's row: one less than the picture's).
 DESIGNED = {
     "A9": ("recorder", 7, 4, 0x11),     # (2026-12-01) "have a recorder open a stair like A7" (A7's cave for now)
-    "B8": ("bomb", 5, 4, 0x21),         # (2026-12-01) "bomb wall cave on the E row": 6-E, the rock over the path
+    "B8": ("bomb", 11, 3, 0x21),        # (2026-12-01) "bomb wall cave on the E row ... one on the east ... needing
+                                        #  ladder": 12-D, the rock over the river (Link bombs it from the ladder)
 }
 RECORDER_MAX = 18
 
