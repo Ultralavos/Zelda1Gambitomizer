@@ -154,6 +154,9 @@ DESIGNED = {
     "B8": ("bomb", 11, 3, 0x21),        # (2026-12-01) "bomb wall cave on the E row ... one on the east ... needing
                                         #  ladder": 12-D, the rock over the river (Link bombs it from the ladder)
 }
+# Decided, not built yet (owner):
+#   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
+#        (2026-12-01)
 RECORDER_MAX = 18
 
 
