@@ -167,10 +167,7 @@ DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
 PAINT = {
-    # (2026-12-02) "bridge tiles ... going east and then north to a tree like the one at D8": planks east from the
-    # beach along row H (10-13), then north up column 13 (D-G) to a big tree in the sea (12-14, B-C), door 13-C
-    "D16": [(c, 7, DOCK) for c in range(9, 13)] + [(12, r, DOCK) for r in range(3, 7)]
-           + [(11 + i, 1, TREE_DOOR[0][i]) for i in range(3)] + [(11, 2, TREE_DOOR[1][0]), (13, 2, TREE_DOOR[1][2])],
+    # (2026-12-02) D16 stays as it is, no secret (owner): a bridge-and-tree design was tried and dropped
 }
 
 # The secrets designed for the screens that had none (owner): screen: (kind, column, row, destination).
@@ -192,7 +189,6 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
-    "D16": ("open", 12, 2, 0x11),       # (2026-12-02) a big tree's door in the sea, by bridge (PAINT)
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
