@@ -121,7 +121,7 @@ GAMBIT, Q1, Q2 = "gambit", "1q", "2q"
 def flags(van: bytes) -> dict:
     """(Owner 2026-12-02) Each screen's entrance, flagged by where it comes from: "1q" (the screen has an entrance
     and secret in the first quest), "2q" (in the second), "gambit" (the Gambit overworld's: the ones we designed,
-    which are neither 1q nor 2q, and the OPEN screens, which are 1q/2q too). Screen -> frozenset; none: empty."""
+    which are neither 1q nor 2q, and the OPEN and BRACELET screens, which are 1q/2q too). Screen -> frozenset; none: empty."""
     q2 = second_quest(van)
     out = {}
     for s in range(128):
@@ -133,7 +133,7 @@ def flags(van: bytes) -> dict:
         if name(s) in DESIGNED:
             assert not f, (name(s), "designed on a screen with a quest's entrance")
             f.add(GAMBIT)
-        if name(s) in OPEN:                         # (owner 2026-12-02) the open screens are Gambit's too
+        if name(s) in OPEN or name(s) in BRACELET:  # (owner 2026-12-02) the open and bracelet screens: Gambit's too
             f.add(GAMBIT)
         out[s] = frozenset(f)
     return out
@@ -190,6 +190,8 @@ def gambit_base(rom: bytearray) -> None:
         "a first-quest entrance was lost"
     for n in OPEN:                                  # (owner 2026-12-02) the open screens: in with no item
         assert set(ways_in(rom, screen(n), 1, recorder_all=True)) & {"open", "waterfall", "armos"}, (n, "not open")
+    for n in BRACELET:
+        assert "bracelet" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no rock to push")
 
 
 def paint(rom: bytearray, s: int, squares) -> None:
@@ -223,6 +225,9 @@ STAIRS = {"G6": (9, 5)}                 # (2026-12-02) "move rock back but keep 
 # Armos to touch). Every other entrance is behind a secret.
 OPEN = ("A5 A11 A12 A13 A15 A16 B11 B13 B16 C3 C6 C16 D5 D8 D13 D14 E5 E6 E11 E15 F15 G5 G7 G16 H1 H5 H6 "
         "H8").split()
+
+# The Gambit overworld's power bracelet screens from the quests (owner 2026-12-02): a rock to push
+BRACELET = "A10 B2 B12 B14 C4 E10 H10".split()
 
 # Recorder screens whose stair comes up in water without draining it (owner)
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
