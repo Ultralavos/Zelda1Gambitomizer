@@ -79,10 +79,10 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
 octorok, 9 a blue lynel, 15 a blue wizzrobe...) less Link's heart containers; a boss's value counts whole (15
 Aquamentus, 20 Manhandla, 30 Patra...). Every 50 XP is a heart container and a heart, up to 16 (then no more XP).
 The XP is saved with the file and shown under the rupees ("XP 37"), added to the end of the game's own tile
-buffer (0.067: it used to write at its start, over what the game had queued). No lag: the status bar's digits are written
-only when the XP changes (and every 32nd frame, and at once after a transition; the XP icon is in the status bar's
-template, so it comes back with the other icons), 15-30 CPU cycles a frame more than vanilla (a frame has ~29,780);
-a level-up's frame measured 17,414. The heart containers in the levels and caves are kept.
+buffer (0.067: it used to write at its start, over what the game had queued). No lag (0.069): nothing runs on an ordinary frame. The digits are written when a kill changes the XP and once
+when a room or screen loads; the XP icon is in the status bar's template. In vanilla's laggiest rooms (Level 3's
+raft room, 8 Darknuts; Level 8's blue Darknut rooms) a build with every option on lags on exactly the same frames
+as vanilla, its enemies in the same places. The heart containers in the levels and caves are kept.
 
 Every option: fast text (a person's words 2 frames a letter, ZORA's speed-up text).
 

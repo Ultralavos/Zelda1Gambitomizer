@@ -12,13 +12,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert R.apply_ips(van, R.make_ips(van, on)) == on
         k = R.off(7, L.KILL_HOOK)
         assert on[k] == 0x20 and 0x8000 <= on[k + 1] | on[k + 2] << 8 < 0xC000
-        s = R.off(1, L.SHOW_HOOK)
+        s = R.off(5, L.ROOM_HOOK)
         assert on[s] == 0x20 and 0xBE80 <= on[s + 1] | on[s + 2] << 8 < 0xBF50
         t = L.COMMON_BG + 16 * L.ICON_TILE
         assert any(on[t:t + 16]) and not any(off[t:t + 16])     # the icon; the markers never use its tile
         hud = on.find(L.HUD_COLUMN[:4]) + 4                         # (the XP icon in the status bar's template)
         diff = [i for i in range(len(van)) if on[i] != off[i] and i != hud]   # leveling touches only its own bytes
-        assert all(k <= i < k + 10 or s <= i < s + 3 or t <= i < t + 16 or
+        assert all(k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xBE80) <= i < R.off(5, 0xBF50)
                    for i in diff), [hex(i) for i in diff][:4]
     print(var, "ok")
