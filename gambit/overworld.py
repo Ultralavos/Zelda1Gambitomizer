@@ -133,7 +133,7 @@ def flags(van: bytes) -> dict:
         if name(s) in DESIGNED:
             assert not f, (name(s), "designed on a screen with a quest's entrance")
             f.add(GAMBIT)
-        if name(s) in OPEN or name(s) in BRACELET:  # (owner 2026-12-02) the open and bracelet screens: Gambit's too
+        if name(s) in OPEN or name(s) in BRACELET or name(s) in REWORKED:  # (owner 2026-12-02) the open and bracelet screens: Gambit's too
             f.add(GAMBIT)
         out[s] = frozenset(f)
     return out
@@ -156,10 +156,11 @@ def gambit_base(rom: bytearray) -> None:
             continue
         rom[F + s] &= 0x3F
     from . import columns
-    for n, (kind, col, row, dst) in DESIGNED.items():
+    for n, (kind, col, row, dst) in list(DESIGNED.items()) + [(n, d + (None,)) for n, d in REWORKED.items()]:
         s = screen(n)
-        assert not rom[B + s] >> 2, n
-        rom[B + s] = dst << 2 | rom[B + s] & 3          # where it leads (until the seed deals the entrances)
+        if dst is not None:                             # a new entrance (a reworked one keeps its own)
+            assert not rom[B + s] >> 2, n
+            rom[B + s] = dst << 2 | rom[B + s] & 3      # where it leads (until the seed deals the entrances)
         if kind == "recorder":                          # (col, row): where Link comes back out
             ex, ey = col, row
         else:                                           # (col, row): the secret's square; Link comes out on it
@@ -184,7 +185,8 @@ def gambit_base(rom: bytearray) -> None:
             rom[F + s] = rom[F + s] & 0xCF | spots.index(col << 4 | 4 + row) << 4
     for n in NO_ZORA:
         rom[A + screen(n)] &= 0xF7
-    quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in DESIGNED.items() if d[0] == "grave"])
+    quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
+                       if d[0] == "grave"])
     recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13)) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
     assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only if s not in NO_SECRET), \
         "a first-quest entrance was lost"
@@ -215,11 +217,18 @@ DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
 PAINT = {
+    "G8": [(7, 1, 0x1B)],               # (2026-12-02) the bomb wall at 8-B: plain rock again
     # (2026-12-02) D16 and F16 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
 }
 
+# A quest's entrance given a new way in for the Gambit overworld (owner): screen: (kind, column, row); it keeps
+# its destination. Flagged gambit (and its quests').
+REWORKED = {
+    "G8": ("bracelet", 5, 5),           # (2026-12-02) "6F moveable, stairs at 5F" in place of the bomb wall at 8-B
+}
+
 # A push whose stairs come up beside the rock, not under it (one of the level's 4 stair spots): (column, row)
-STAIRS = {"G6": (9, 5)}                 # (2026-12-02) "move rock back but keep staircase there": 10-F
+STAIRS = {"G6": (9, 5), "G8": (4, 5)}                 # (2026-12-02) "move rock back but keep staircase there": 10-F
 
 # The Gambit overworld's open screens (owner 2026-12-02): a way in that needs no item (a door, the waterfall, an
 # Armos to touch). Every other entrance is behind a secret.

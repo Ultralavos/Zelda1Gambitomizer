@@ -24,11 +24,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert all(g[t + s] == van[t + s] for t in (O.A, O.B, O.C, O.D, O.F)), O.name(s)
     q2full = O.second_quest(van)        # every other screen's layout is one a quest has
     for s in range(128):
+        if O.name(s) in O.REWORKED:
+            continue
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
     fl = O.flags(van)                   # flagged exactly where there's a way in; gambit: the designed ones
     for s in range(128):
         assert bool(fl[s]) == bool(O.ways_in(g, s, 1, True)) or s in O.NO_SECRET, O.name(s)
-    assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED) | set(O.OPEN) | set(O.BRACELET)
+    assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED) | set(O.OPEN) | set(O.BRACELET) | set(O.REWORKED)
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 
