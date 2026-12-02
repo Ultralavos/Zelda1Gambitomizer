@@ -139,7 +139,10 @@ def gambit_base(rom: bytearray) -> None:
             ex, ey = col, row - 1                       # (a bomb wall, a door: Link comes out of it)
             if kind not in ("bomb", "open"):            # stairs: beside them, as the game's own (ground, $0E)
                 L = layout(rom, s)
-                ex = next((c for c in (col - 1, col + 1) if 0 <= c < 16 and L[c][row] == 0x0E), col)
+                ex = next((c for c in (col - 1, col + 1) if 0 <= c < 16 and L[c][row] == 0x0E), None)
+                if ex is None:                          # no ground beside: below them
+                    assert row < 10 and L[col][row + 1] == 0x0E, (n, "no ground beside or below the stairs")
+                    ex, ey = col, row
         rom[A + s] = ex << 4 | rom[A + s] & 0x0F
         rom[F + s] = rom[F + s] & 0xF8 | ey
         if kind in ("grave", "bracelet"):               # a push's stairs: one of the level's 4 spots (F bits 4-5)
@@ -194,6 +197,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "F3": ("candle", 11, 7, 0x11),      # (2026-12-02) "burn H12": 12-H (out below it, on the row I path)
     "F1": ("bomb", 11, 4, 0x21),        # (2026-12-02) "bomb wall E12": 12-E
     "E16": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder here no drain": the stair is on sand, the sea stays
     "E13": ("bomb", 9, 4, 0x21),        # (2026-12-02) "E10 bomb": 10-E, the forest's edge
