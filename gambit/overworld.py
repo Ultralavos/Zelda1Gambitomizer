@@ -175,7 +175,7 @@ DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
 PAINT = {
-    # (2026-12-02) D16 stays as it is, no secret (owner): a bridge-and-tree design was tried and dropped
+    # (2026-12-02) D16 and F6 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
 }
 
 # The secrets designed for the screens that had none (owner): screen: (kind, column, row, destination).
