@@ -312,10 +312,14 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict) -> dict:
     org = BLOCK_HIGH[data] << 8
     # bank 6: the load wrappers and the shrines' records (over the slot no level reads)
     a = Asm(org)
-    a.label("blk").abs(0xAD, SHRINE).br(0xF0, "bv")
+    # (the overworld's load, level 0: no shrine any more)
+    a.label("blk").b(0xA5, 0x10).br(0xD0, "b_lv").abs(0x8D, SHRINE).abs(0x4C, "ow")
+    a.label("b_lv").abs(0xAD, SHRINE).br(0xF0, "bv")
     a.b(0xA9, 0x00, 0x85, 0x00, 0xA9, grid_cpu >> 8, 0x85, 0x01).abs(0x20, 0x80A4).abs(0x4C, 0x80D7)
     a.label("bv").abs(0x4C, BLOCK_LOAD)
-    a.label("inf").abs(0x20, INFO_LOAD).abs(0xAD, SHRINE).br(0xD0, "is").b(0x60)
+    a.label("ow").abs(0x4C, BLOCK_LOAD)      # (gambit.secret's switch goes here)
+    a.label("inf").abs(0x20, INFO_LOAD).b(0xA5, 0x10).br(0xF0, "i_x").abs(0xAD, SHRINE).br(0xD0, "is")
+    a.label("i_x").b(0x60)
     a.label("is").abs(0xAD, FLAG).b(0x29, NEWFILE_BIT).br(0xD0, "mem")             # a new file: clear its memory
     a.b(0xA6, 0x16).abs(0xBC, "soff").b(0xA2, CELLS, 0xA9, 0x00)
     a.label("clr").abs(0x99, FLAGS_BASE).b(0xC8, 0xCA).br(0xD0, "clr")
