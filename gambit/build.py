@@ -1,5 +1,6 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
-    [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--seed N]
+    [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
+    [--start normal|easy|full|wood] [--seed N]
     [--noflash] [--ctrl1] [--selectswap]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
@@ -12,7 +13,8 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
-          leveling: str = "off", player=(), deal: bool = True) -> bytes:
+          leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
+          start: str = "normal") -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -39,9 +41,14 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         M.apply(out, overworld.marks(out, 1), mode)
     if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
         overworld.deal_entrances(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} entrances"))
+    quest = 2 if ow == "2q" else 1
+    if woodsword:                       # (the wood sword cave to a random entrance open from the start)
+        overworld.shuffle_wood_sword(out, quest, random.Random(f"gambitomizer {seed} wood sword"))
     assert leveling in ("off", "on"), leveling
     if leveling == "on":                # (leveling's heart containers: the take-any caves become rupees and a game)
-        overworld.swap_take_anys(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} take any"))
+        overworld.swap_take_anys(out, quest, random.Random(f"gambitomizer {seed} take any"))
+    assert start in overworld.STARTS, start
+    overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
     from . import dungeons as DG, oldman, offers
     moved = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"))
     eng = offers.apply(out, seed)       # (every option: the shops, prices, secret amounts; the old men's items)
@@ -76,6 +83,11 @@ def main(argv):
     if "--leveling" in argv:
         lvl = argv[argv.index("--leveling") + 1]
         args.remove(lvl)
+    st = "normal"
+    if "--start" in argv:
+        st = argv[argv.index("--start") + 1]
+        args.remove(st)
+    ws = "--woodsword" in argv
     seed = None
     if "--seed" in argv:
         seed = argv[argv.index("--seed") + 1]
@@ -83,12 +95,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dg}, leveling {lvl}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dg}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

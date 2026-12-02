@@ -596,3 +596,184 @@ def deal_entrances(rom: bytearray, quest: int, rng) -> None:
     rng.shuffle(dests)
     for s, d in zip(rest, dests):
         rom[B + s] = (rom[B + s] & 0x03) | (d << 2)
+
+
+WOOD_SWORD = 0x10
+
+
+def open_from_start(rom: bytes, s: int, quest: int) -> bool:
+    """The screen's entrance needs nothing: an open door, an Armos's stairs or the waterfall."""
+    return bool(set(ways_in(rom, s, quest)) & {"open", "armos", "waterfall"})
+
+
+def shuffle_wood_sword(rom: bytearray, quest: int, rng) -> int:
+    """(owner 2026-12-02, as Legend of Link's) Wood sword shuffle: the wood sword cave changes places with a random
+    entrance that is open from the start (Armos stairs included) and that Link walks to from H8 (no ladder or raft);
+    what was there goes to the wood sword's old screen.
+    Returns the wood sword's screen."""
+    wood = [s for s in range(128) if rom[B + s] >> 2 == WOOD_SWORD and ways_in(rom, s, quest, True)]
+    assert len(wood) == 1, [name(s) for s in wood]
+    w = wood[0]
+    wk = walk(rom)
+    home = reach(wk, start_node(wk, H8, 8))
+    spots = [s for s in range(128) if s != w and ways_in(rom, s, quest, True) and open_from_start(rom, s, quest)
+             and entrance_nodes(rom, wk, s) & home]
+    t = rng.choice(spots)
+    dw, dt = rom[B + w] >> 2, rom[B + t] >> 2
+    rom[B + w] = (rom[B + w] & 0x03) | (dt << 2)
+    rom[B + t] = (rom[B + t] & 0x03) | (dw << 2)
+    return t
+
+
+def wood_sword_screen(rom: bytes, quest: int) -> int:
+    return next(s for s in range(128) if rom[B + s] >> 2 == WOOD_SWORD and ways_in(rom, s, quest, True))
+
+
+# Start screen (owner 2026-12-02, as Legend of Link's and ZORA's): normal (H8), easy (one of ZORA's 51 start screens),
+# full (one of its 90) or wood (the wood sword cave's screen; on a screen with no room to start, the screen below).
+STARTS = ("normal", "easy", "full", "wood")
+LEVELINFO = 0x19310                     # (file) the overworld's LevelInfo
+START_Y, START_SCREEN = LEVELINFO + 0x28, LEVELINFO + 0x2F
+H8 = 0x77
+START_SCREENS = (
+    24, 28, 29, 39, 40, 41, 43, 44, 45, 58, 59, 61, 66, 70, 71, 72, 73, 74, 75,
+    77, 78, 81, 83, 86, 88, 91, 94, 96, 99, 100, 102, 103, 104, 106, 107, 108,
+    109, 110, 111, 112, 113, 114, 116, 117, 118, 119, 120, 121, 123, 124, 125)
+FULL_START_SCREENS = (
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 21, 22,
+    24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 36, 37, 38, 39, 40, 41, 43, 44,
+    45, 48, 49, 51, 52, 55, 58, 59, 60, 61, 66, 68, 70, 71, 72, 73, 74, 75, 77,
+    78, 81, 83, 86, 88, 91, 94, 96, 99, 100, 102, 103, 104, 106, 107, 108, 109,
+    110, 111, 112, 113, 114, 116, 117, 118, 119, 120, 121, 123, 124, 125)
+REDIRECTED = (14, 35, 47, 69, 98)       # (ZORA) a wood sword cave here: start on the screen below
+START_ROWS = {9: 7, 10: 10, 11: 10, 16: 7, 17: 7, 44: 10, 57: 10, 60: 10, 66: 10, 67: 10, 82: 5, 92: 5,
+              109: 5, 110: 7, 114: 5, 117: 7, 118: 7, 121: 7}
+START_COLUMN = 15                       # Link's X $78: his left foot's tile
+
+
+def _zora():
+    import os
+    import sys
+    z = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "zora")
+    if z not in sys.path:
+        sys.path.insert(0, z)
+    from zora.rom.vanilla_overworld import walkability
+    return walkability
+
+
+def regions(rom: bytes, s: int):
+    """ZORA's walkable regions of the screen as this ROM draws it (its own layouts: the second quest's too)."""
+    W = _zora()
+    from zora.rom.vanilla_overworld.layouts import square_tiles
+    tiles = [[0] * W.COLUMNS for _ in range(W.ROWS)]
+    for col, squares in enumerate(layout(rom, s)):
+        for row, sq in enumerate(squares):
+            tl, bl, tr, br = square_tiles(bytes(rom), sq)
+            tiles[2 * row][2 * col], tiles[2 * row + 1][2 * col] = tl, bl
+            tiles[2 * row][2 * col + 1], tiles[2 * row + 1][2 * col + 1] = tr, br
+    if s == W.FALSE_WALL_SCREEN:
+        for row in W.FALSE_WALL_ROWS:
+            for col in W.FALSE_WALL_COLUMNS:
+                tiles[row][col] = W.OPEN_TILE
+    return W.screen_regions(tiles, False)
+
+
+def walk(rom: bytes) -> dict:
+    """Every screen's regions and where Link walks between them (on foot: no ladder, raft or recorder)."""
+    W = _zora()
+    regs = {s: regions(rom, s) for s in range(128)}
+    exits = {}
+    for s, rg in regs.items():
+        for side, (_, _, opposite) in W.SIDES.items():
+            o = W.neighbor(s, side)
+            if o is None:
+                continue
+            for pos, r in rg.edges[side].items():
+                arr = regs[o].arrival(opposite, pos)
+                if r is not None and arr is not None:
+                    exits.setdefault((s, r), set()).add((o, arr))
+    return {"regions": regs, "exits": exits}
+
+
+def reach(w: dict, start: tuple) -> set:
+    """The (screen, region)s Link walks to from one."""
+    seen, todo = {start}, [start]
+    while todo:
+        for n in w["exits"].get(todo.pop(), ()):
+            if n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return seen
+
+
+def entrance_nodes(rom: bytes, w: dict, s: int) -> set:
+    """The (screen, region)s Link walks into the screen's entrance from: by an open door's square, beside an Armos
+    of the Armos column, or anywhere on the waterfall's screen."""
+    rg = w["regions"][s]
+    if s == WATERFALL:
+        return {(s, r) for r in range(rg.count)}
+    lay = layout(rom, s)
+    arm = list(rom[ARMOS_SCREENS:ARMOS_SCREENS + 14])
+    armos_col = arm[7 + arm.index(s)] >> 4 if s in arm[1:7] else None
+    out = set()
+    for c, squares in enumerate(lay):
+        for r, sq in enumerate(squares):
+            if sq == SQ_OPEN or (sq == SQ_ARMOS and c == armos_col):
+                for dr in range(2 * r - 1, 2 * r + 4):
+                    for dc in range(2 * c - 2, 2 * c + 3):
+                        if (dr, dc) in rg.positions:
+                            out.add((s, rg.positions[(dr, dc)]))
+    return out
+
+
+def start_node(w: dict, s: int, row: int) -> tuple:
+    return s, w["regions"][s].positions.get((2 * (row - 3) + 1, START_COLUMN))
+
+
+def start_row(rom: bytes, s: int, w: dict = None, target: set = None):
+    """The row (Y = 16 * row + 13) Link can start at on the screen as this ROM draws it: ZORA's row if he can stand
+    there and walk off the screen from it (and, given a target, walk to one of its (screen, region)s), else the
+    nearest such row; None: nowhere in his column."""
+    rg = w["regions"][s] if w else regions(rom, s)
+    leaves = {r for side in rg.edges.values() for r in side.values() if r is not None}
+    want = START_ROWS.get(s, 8)
+    for row in sorted(range(3, 14), key=lambda r: (abs(r - want), r)):
+        r = rg.positions.get((2 * (row - 3) + 1, START_COLUMN))
+        if r is not None and r in leaves and (target is None or reach(w, (s, r)) & target):
+            return row
+    return None
+
+
+def pick_start(rom: bytes, start: str, quest: int, rng) -> tuple:
+    """(screen, row) for the start option: a screen Link can start on and walk to the wood sword cave from."""
+    if start == "normal":
+        return H8, 8
+    w = walk(rom)
+    wood = wood_sword_screen(rom, quest)
+    target = entrance_nodes(rom, w, wood)
+    if start == "wood":
+        for t in ((wood + 16,) if wood in REDIRECTED else (wood, wood + 16)):
+            if t < 128 and start_row(rom, t, w, target) is not None:
+                return t, start_row(rom, t, w, target)
+        return H8, 8
+    pool = [s for s in (START_SCREENS if start == "easy" else FULL_START_SCREENS)
+            if start_row(rom, s, w, target) is not None]
+    s = rng.choice(pool)
+    return s, start_row(rom, s, w, target)
+
+
+def set_start(rom: bytearray, s: int, row: int) -> None:
+    """The start screen and Link's start Y; the start screen's monsters change places with H8's, then the start
+    screen has no enemies (no monsters, no Zora)."""
+    assert rom[START_SCREEN] == H8, hex(rom[START_SCREEN])
+    rom[START_SCREEN] = s
+    rom[START_Y] = (16 * row + 13) & 0xFF
+    if s == H8:
+        return
+    rom[C + s], rom[C + H8] = rom[C + H8], rom[C + s]
+    bs, bh = rom[D + s] & 0x80, rom[D + H8] & 0x80
+    rom[D + s] = (rom[D + s] & 0x7F) | bh
+    rom[D + H8] = (rom[D + H8] & 0x7F) | bs
+    rom[C + s] = 0
+    rom[D + s] &= 0x7F
+    rom[A + s] &= 0xF7
