@@ -139,7 +139,10 @@ def gambit_base(rom: bytearray) -> None:
             squares = column(rom, rom[LAYOUTS + 16 * lay + col])
             squares[row] = square
             rom[LAYOUTS + 16 * lay + col] = columns.add(rom, squares)
-            ex, ey = col, row - 1
+            ex, ey = col, row - 1                       # (a bomb wall: Link comes out of the cave mouth)
+            if kind != "bomb":                          # stairs: beside them, as the game's own (ground, $0E)
+                L = layout(rom, s)
+                ex = next((c for c in (col - 1, col + 1) if 0 <= c < 16 and L[c][row] == 0x0E), col)
         rom[A + s] = ex << 4 | rom[A + s] & 0x0F
         rom[F + s] = rom[F + s] & 0xF8 | ey
     recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
@@ -156,6 +159,8 @@ DESIGNED = {
                                         #  ladder": 12-D, the rock over the river (Link bombs it from the ladder)
     "C11": ("bomb", 4, 1, 0x21),        # (2026-12-01) "a bomb wall somewhere on the B row": 5-B
     "C15": ("recorder", 7, 4, 0x11),    # (2026-12-01) a recorder stair on the beach; the sea must not drain
+    "D2": ("candle", 14, 2, 0x11),      # (2026-12-01) "one of the middle two bushes north or south" by column 14:
+                                        #  15-C, the lower middle one of the north four
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
