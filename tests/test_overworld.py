@@ -50,5 +50,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         gm = build(van, "gambit", mode)
         assert len(O.marks(gm)) == 46 and O.marks(gm) == O.marks(g)
     assert M.pick("random", 1) in M.MODES
+    for ow, q, n in (("1q", 1, 43), ("2q", 2, 52)):     # the quests' overworlds: their own item secrets marked
+        assert build(van, ow, "none") == (van if ow == "1q" else q2)
+        assert len(O.marks(build(van, ow, "on"), q)) == n
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 

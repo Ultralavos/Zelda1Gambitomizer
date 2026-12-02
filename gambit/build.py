@@ -10,13 +10,17 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None) -> b
     from . import markers as M
     R.version(src)
     out = bytearray(src)
+    mode = M.pick(markers, seed)
     if ow == "gambit":
-        overworld.gambit_base(out, M.pick(markers, seed))
+        overworld.gambit_base(out, mode)
     elif ow == "2q":
         overworld.check(out)
-        out = overworld.second_quest(out)
+        out = bytearray(overworld.second_quest(out))
+        M.apply(out, overworld.marks(out, 2), mode)
     else:
         assert ow == "1q", ow
+        overworld.check(out)
+        M.apply(out, overworld.marks(out, 1), mode)
     return bytes(out)
 
 

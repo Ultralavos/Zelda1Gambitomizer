@@ -149,11 +149,12 @@ def palette_at(rom, s: int, col: int, row: int) -> int:
     return rom[(A if ring else B) + s] & 3
 
 
-def marks(rom) -> list:
-    """The gambit secrets that need an item: (screen, column, row, icon, the square's plain look)."""
+def marks(rom, quest: int = 0) -> list:
+    """The secrets that need an item: (screen, column, row, icon, the square's plain look). quest 0: the Gambit
+    overworld (its candle rule: the red candle for a green bush); 1 / 2: a quest's overworld (any candle)."""
     out = []
     for s in range(128):
-        w = ways_in(rom, s, 1, recorder_all=True)
+        w = ways_in(rom, s, quest or 1, recorder_all=not quest)
         if not w:
             continue
         L = layout(rom, s)
@@ -162,7 +163,8 @@ def marks(rom) -> list:
                 for c in range(16):
                     for r in range(11):
                         if L[c][r] == sq:
-                            ic = icon or ("red candle" if palette_at(rom, s, c, r) == 2 else "blue candle")
+                            ic = icon or ("red candle" if not quest and palette_at(rom, s, c, r) == 2
+                                          else "blue candle")
                             out.append((s, c, r, ic, PLAIN[sq]))
         if "recorder" in w:
             out.append((s, 6, 5, "recorder", L[6][5]))

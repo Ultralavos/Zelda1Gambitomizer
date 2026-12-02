@@ -126,6 +126,7 @@ def apply(rom: bytearray, marks, mode: str) -> dict:
     col = lambda k: tab + 128 + k * n
     code = bytes([
         0xB0, 0x03, 0x4C, 0x2E, 0xAA,                                   # BCS end / JMP next column (as the game)
+        0xA5, 0x10, 0xD0, 0x40,                                         # end: the overworld only (level 0)
         0xA4, 0xEB, 0xB9, *_w(tab), 0xC9, 0xFF, 0xF0, 0x37, 0xAA,       # end: X = the screen's marker, or RTS
         0xBC, *_w(col(0)), 0xB9, 0x00, 0x06, 0xDD, *_w(col(1)), 0x90, 0x2B,   # Link's item below the minimum: RTS
         0xBD, *_w(col(2)), 0x85, 0x0C, 0xBD, *_w(col(3)), 0x85, 0x0D,
@@ -133,7 +134,7 @@ def apply(rom: bytearray, marks, mode: str) -> dict:
         0xBD, *_w(col(5)), 0x91, 0x0C, 0xC8, 0xBD, *_w(col(6)), 0x91, 0x0C,
         0xA0, 22, 0xBD, *_w(col(7)), 0x91, 0x0C, 0xC8, 0xBD, *_w(col(8)), 0x91, 0x0C,
         0x60])
-    assert len(code) == 70
+    assert len(code) == 74
     at = space.alloc(rom, "columns", code)
     R.expect(rom, R.off(5, LAYOUT_END), b"\xB0\x34\x4C\x2E\xAA", "the layout loop's end")
     rom[R.off(5, LAYOUT_END):R.off(5, LAYOUT_END) + 5] = bytes([0x4C, at & 0xFF, at >> 8, 0xEA, 0xEA])

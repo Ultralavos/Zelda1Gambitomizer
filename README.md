@@ -12,8 +12,9 @@ Rules of the build:
 
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit] [--markers none|have|on|random]`
 
-`--markers` (the Gambit overworld): the icon of the item a secret needs drawn on its square (bomb, red candle on a
-green bush, blue candle on a brown or white one, power bracelet, recorder): none (the default), have (once Link has
+`--markers` (any overworld; on the overworld only, never in caves or dungeons): the icon of the item a secret needs drawn on its square (bomb, red candle on a
+green bush, blue candle on a brown or white one; in the quests' overworlds the blue candle on every bush, as any
+candle burns them; power bracelet, recorder): none (the default), have (once Link has
 the item), on, or random (one of the three). Drawn as the screen loads: no cost a frame.
 
 - `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
