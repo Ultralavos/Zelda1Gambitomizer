@@ -186,6 +186,8 @@ def gambit_base(rom: bytearray) -> None:
             rom[F + s] = rom[F + s] & 0xCF | spots.index(col << 4 | 4 + row) << 4
     for n, p in INNER_PALETTE.items():
         rom[B + screen(n)] = rom[B + screen(n)] & 0xFC | p
+    for n, p in BORDER_PALETTE.items():
+        rom[A + screen(n)] = rom[A + screen(n)] & 0xFC | p
     for n in NO_ZORA:
         rom[A + screen(n)] &= 0xF7
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
@@ -253,7 +255,8 @@ BOMB = "A2 B1 B5 C14".split()
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
 
 # A screen's inner palette (table B bits 0-1; the border's is table A's): 0 white, 2 green, 3 brown (owner)
-INNER_PALETTE = {"C9": 3}               # (2026-12-02) "turn all bushes brown on C9"
+INNER_PALETTE = {"C9": 3, "E12": 3}     # (2026-12-02) "turn all bushes brown on C9"; E12 "turn them all brown"
+BORDER_PALETTE = {"E12": 3}             # (table A bits 0-1)
 
 # Screens with no Zora (owner): table A bit 3 off
 NO_ZORA = ("G6",)                       # (2026-12-02)
