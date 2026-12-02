@@ -1,0 +1,57 @@
+// The Gambitomizer build, run in the browser (Pyodide in a web worker).
+// In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), overworld, markers, dungeons, leveling, seed}
+// Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log} or {type: "error", text}
+"use strict";
+
+const PYODIDE = "0.28.3";
+let pyodide = null;
+
+const GLUE = `
+import os, sys, io, contextlib
+os.environ["ZORA_PATH"] = "/g/zora"
+sys.path.insert(0, "/g")
+from gambit import VERSION
+
+def _b(x):
+    return x.to_bytes() if hasattr(x, "to_bytes") else bytes(x)
+
+def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed):
+    for m in [m for m in sys.modules if m == "gambit" or m.startswith("gambit.")]:
+        if m != "gambit":
+            del sys.modules[m]          # every build starts from fresh module state
+    from gambit import build as B, rom as R
+    src = _b(rom_bytes)
+    out = B.build(src, overworld, markers, seed, dungeons, leveling)
+    log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeons}, leveling {leveling}, seed {seed}"
+    return out, R.make_ips(src, out), log
+`;
+
+async function init() {
+  postMessage({ type: "status", text: "Loading Python (the first time takes a little while)..." });
+  importScripts(`https://cdn.jsdelivr.net/pyodide/v${PYODIDE}/full/pyodide.js`);
+  pyodide = await loadPyodide();
+  postMessage({ type: "status", text: "Loading the Gambitomizer build..." });
+  const zip = await (await fetch("gambit-build.zip", { cache: "no-cache" })).arrayBuffer();
+  pyodide.unpackArchive(zip, "zip", { extractDir: "/g" });
+  pyodide.runPython(GLUE);
+  postMessage({ type: "ready", version: pyodide.globals.get("VERSION") });
+}
+
+const ready = init().catch((e) => postMessage({ type: "error", text: String(e) }));
+
+onmessage = async (ev) => {
+  await ready;
+  const msg = ev.data;
+  if (msg.type !== "build") return;
+  try {
+    postMessage({ type: "status", text: "Building your game..." });
+    const run = pyodide.globals.get("run_build");
+    const res = run(new Uint8Array(msg.rom), msg.overworld, msg.markers, msg.dungeons, msg.leveling, msg.seed);
+    const [rom, ips, log] = res.toJs();
+    res.destroy();
+    const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);
+    postMessage({ type: "result", rom: romBytes, ips: ipsBytes, log }, [romBytes.buffer, ipsBytes.buffer]);
+  } catch (e) {
+    postMessage({ type: "error", text: String(e) });
+  }
+};

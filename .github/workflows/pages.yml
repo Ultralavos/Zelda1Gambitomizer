@@ -1,0 +1,50 @@
+name: Publish the Gambitomizer page
+
+on:
+  push:
+    branches: [alpha]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  ZORA_REPO: Ultralavos/zora
+  ZORA_REF: 420039978c1e8b8049a47709ec8a6f3931583018   # the ZORA the build is made against (2.0.0)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.ZORA_REPO }}
+          ref: ${{ env.ZORA_REF }}
+          path: zora
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Pack the build for the page
+        run: python3 scripts/package_build.py zora
+      - name: Mark the page as the alpha
+        run: |
+          sed -i 's|<body>|<body><div style="background:#1d3f7a;color:#fff;padding:8px 16px;font:bold 14px system-ui,sans-serif;text-align:center">ALPHA BUILD (branch alpha): new features in testing</div>|' web/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

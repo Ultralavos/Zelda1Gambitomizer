@@ -1,0 +1,78 @@
+"use strict";
+// The page: checks the player's ROM (PRG0 or PRG1), runs the build in a worker, offers the game and the patch.
+
+const KNOWN = {   // SHA-1 of the ROM without its 16-byte header
+  "a12d74c73a0481599a5d832361d168f4737bbcf6": "PRG0",
+  "be2f5dc8c5ba8ec1a344a71f9fb204750af24fe7": "PRG1",
+};
+const $ = (id) => document.getElementById(id);
+let rom = null, ready = false, version = "";
+const worker = new Worker("worker.js");
+
+function status(text, bad = false) { $("status").textContent = text; $("status").className = bad ? "bad" : ""; }
+function refresh() { $("build").disabled = !(ready && rom); }
+
+async function sha1(bytes) {
+  const d = await crypto.subtle.digest("SHA-1", bytes);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+$("rom").addEventListener("change", async (ev) => {
+  rom = null; refresh();
+  const f = ev.target.files[0];
+  if (!f) return;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const which = bytes.length === 131088 ? KNOWN[await sha1(bytes.subarray(16))] : null;
+  if (!which) {
+    $("rominfo").textContent = "Not a clean Legend of Zelda (USA) ROM, PRG0 or PRG1.";
+    $("rominfo").className = "bad";
+    return;
+  }
+  rom = bytes;
+  $("rominfo").textContent = `${which}: OK`;
+  $("rominfo").className = "good";
+  refresh();
+});
+
+function download(bytes, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+let last = null;
+$("build").addEventListener("click", () => {
+  if (!rom) return;
+  let seed = $("seed").value.trim();
+  if (!seed) { seed = String(Math.floor(Math.random() * 1e9)); $("seed").value = seed; }
+  $("build").disabled = true;
+  $("result").hidden = true;
+  status("Building...");
+  worker.postMessage({ type: "build", rom: rom.slice().buffer, seed,
+                       overworld: $("overworld").value, markers: $("markers").value,
+                       dungeons: $("dungeons").value, leveling: $("leveling").value });
+});
+
+worker.onmessage = (ev) => {
+  const m = ev.data;
+  if (m.type === "status") status(m.text);
+  else if (m.type === "ready") {
+    ready = true; version = m.version;
+    $("version").textContent = `Version ${version}`;
+    status(rom ? "" : "Choose your ROM to start.");
+    refresh();
+  } else if (m.type === "error") { status(m.text, true); refresh(); }
+  else if (m.type === "result") {
+    const seed = $("seed").value.trim();
+    const base = `Gambitomizer-${version}-${seed}`;
+    last = { rom: m.rom, ips: m.ips, base };
+    $("log").textContent = m.log;
+    $("result").hidden = false;
+    status("Done.");
+    refresh();
+  }
+};
+$("get-rom").addEventListener("click", () => last && download(last.rom, last.base + ".nes"));
+$("get-ips").addEventListener("click", () => last && download(last.ips, last.base + ".ips"));
