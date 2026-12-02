@@ -20,7 +20,7 @@ Screens without an entrance in the Gambit base (4): C5, D16, E3, F16
 
 ## Flags
 
-Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (in the second), `gambit` (the Gambit overworld's: the designed ones, the open screens and the power bracelet screens).
+Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (in the second), `gambit` (the Gambit overworld's: the designed ones, the open screens, and power bracelet and recorder screens from the quests).
 
 | Flags | Screens | Which |
 |---|---|---|
@@ -28,8 +28,8 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | 1q 2q | 28 | A2, A4, A8, A14, B1, B3, B4, B5, B7, B15, C7, C9, C14, D4, E7, E9, E12, E14, F2, F7, F12, G4, G9, G11, H7, H9, H13, H14 |
 | 1q gambit | 2 | A12, G8 |
 | 1q | 11 | A6, C2, C8, C13, E3, E8, G3, G12, G14, H2, H12 |
-| 2q gambit | 3 | A10, B2, B12 |
-| 2q | 17 | A1, A3, A7, B6, B9, B10, C1, C10, C12, D1, D11, F4, F9, G1, G13, G15, H3 |
+| 2q gambit | 5 | A10, B2, B12, D11, F9 |
+| 2q | 15 | A1, A3, A7, B6, B9, B10, C1, C10, C12, D1, F4, G1, G13, G15, H3 |
 | gambit | 33 | A9, B8, C11, C15, D2, D3, D6, D7, D9, D10, D12, D15, E1, E2, E4, E13, E16, F1, F3, F5, F6, F8, F10, F11, F13, F14, G2, G6, G10, H4, H11, H15, H16 |
 | none | 3 | C5, D16, F16 |
 
@@ -95,7 +95,7 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | D8 | 1q 2q gambit | Level 1 (open) | Level 1 (open) | Level 1 (open) |
 | D9 | gambit | - | - | cave $11 (candle) |
 | D10 | gambit | - | - | cave $21 (bomb) |
-| D11 | 2q | - | cave $11 (recorder) | cave $11 (recorder) |
+| D11 | 2q gambit | - | cave $11 (recorder) | cave $11 (recorder) |
 | D12 | gambit | - | - | cave $11 (recorder) |
 | D13 | 1q 2q gambit | Level 2 (open) | Level 2 (recorder) | Level 2 (open) |
 | D14 | 1q 2q gambit | cave $21 (armos) | cave $21 (armos) | cave $21 (armos) |
@@ -125,7 +125,7 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | F6 | gambit | - | - | cave $11 (recorder) |
 | F7 | 1q 2q | cave $23 (candle) | cave $23 (candle) | cave $23 (candle) |
 | F8 | gambit | - | - | cave $11 (candle) |
-| F9 | 2q | - | cave $21 (recorder) | cave $21 (recorder) |
+| F9 | 2q gambit | - | cave $21 (recorder) | cave $21 (recorder) |
 | F10 | gambit | - | - | cave $11 (candle) |
 | F11 | gambit | - | - | cave $11 (candle) |
 | F12 | 1q 2q | cave $23 (candle) | cave $23 (candle) | cave $23 (candle) |
