@@ -135,7 +135,8 @@ def apply(rom: bytearray) -> None:
         assert space.alloc(rom, region, a.bytes()) == a.org
         return a.org
     kill = put("bank4", kill_code)
-    room = put("bank5", room_code)
+    from .shrines import _alloc5
+    room = _alloc5(rom, room_code).org      # (bank 5's first region with room)
     R.expect(rom, R.off(7, KILL_HOOK), KILL_BYTES, "the death routine's kill count")
     rom[R.off(7, KILL_HOOK):R.off(7, KILL_HOOK) + 10] = bytes([0x20, kill & 0xFF, kill >> 8]) + b"\xEA" * 7
     R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "a room's item setup")

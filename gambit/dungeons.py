@@ -563,6 +563,9 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q") -> tup
     if mode != "vanilla":
         shutters = mix(world, rng) if mode == "all" else {}
         moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q") for lv in range(1, 10)}
+    if mode != "vanilla":
+        from . import roar
+        roar.set_levels(world)
     write(out, world, dset)
     global LAST
     LAST = world                        # (tests)
@@ -583,6 +586,8 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng) -> tuple:
         except RuntimeError:
             continue
         both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}
+        from . import roar
+        roar.set_levels(world)
         write(out, world, "shapes")
         global LAST
         LAST = world

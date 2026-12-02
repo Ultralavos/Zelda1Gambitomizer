@@ -1,5 +1,5 @@
 // The Gambitomizer build, run in the browser (Pyodide in a web worker).
-// In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), overworld, markers, dungeons, leveling, woodsword, start, dungeonset, seed, player: [names]}
+// In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), overworld, markers, dungeons, leveling, woodsword, start, dungeonset, shrines, seed, player: [names]}
 // Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log} or {type: "error", text}
 "use strict";
 
@@ -15,15 +15,15 @@ from gambit import VERSION
 def _b(x):
     return x.to_bytes() if hasattr(x, "to_bytes") else bytes(x)
 
-def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed, player, woodsword=False, start="normal", dungeonset="1q"):
+def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed, player, woodsword=False, start="normal", dungeonset="1q", shrines=False):
     player = list(player.to_py()) if hasattr(player, "to_py") else list(player or [])
     for m in [m for m in sys.modules if m == "gambit" or m.startswith("gambit.")]:
         if m != "gambit":
             del sys.modules[m]          # every build starts from fresh module state
     from gambit import build as B, rom as R
     src = _b(rom_bytes)
-    out = B.build(src, overworld, markers, seed, dungeons, leveling, player, woodsword=bool(woodsword), start=start, dungeonset=dungeonset)
-    log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeonset} {dungeons}, leveling {leveling}, wood sword {\"shuffled\" if woodsword else \"H8\"}, start {start}, seed {seed}, player {\",\".join(player) or \"-\"}"
+    out = B.build(src, overworld, markers, seed, dungeons, leveling, player, woodsword=bool(woodsword), start=start, dungeonset=dungeonset, shrines=bool(shrines))
+    log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeonset} {dungeons}{\" shrines\" if shrines else \"\"}, leveling {leveling}, wood sword {\"shuffled\" if woodsword else \"H8\"}, start {start}, seed {seed}, player {\",\".join(player) or \"-\"}"
     return out, R.make_ips(src, out), log
 `;
 
@@ -47,7 +47,7 @@ onmessage = async (ev) => {
   try {
     postMessage({ type: "status", text: "Building your game..." });
     const run = pyodide.globals.get("run_build");
-    const res = run(new Uint8Array(msg.rom), msg.overworld, msg.markers, msg.dungeons, msg.leveling, msg.seed, msg.player || [], !!msg.woodsword, msg.start || "normal", msg.dungeonset || "1q");
+    const res = run(new Uint8Array(msg.rom), msg.overworld, msg.markers, msg.dungeons, msg.leveling, msg.seed, msg.player || [], !!msg.woodsword, msg.start || "normal", msg.dungeonset || "1q", !!msg.shrines);
     const [rom, ips, log] = res.toJs();
     res.destroy();
     const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);

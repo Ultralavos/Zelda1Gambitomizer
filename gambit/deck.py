@@ -134,7 +134,7 @@ def flag_addr(level, room):
 CI = 0x0194                         # (RAM) the card the deal is at
 
 
-def code(org, d, level_spots, l9, armos_screen):
+def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     """The bank 5 routines and tables (labels: room, coast, armos5)."""
     allspots = level_spots + [(0, COAST_SCREEN, COAST), (0, armos_screen, 0)]
     a = Asm(org)
@@ -193,6 +193,16 @@ def code(org, d, level_spots, l9, armos_screen):
     a.label("tr").b(0x60)
     # ROOM (bank 5 $B849; Y = the room): a spot's item, else the table's (with its "nothing" step); X, Y kept
     a.label("room").abs(0x8C, ROOMY).b(0x8A, 0x48)
+    if roar:                            # (gambit.roar: -ROAR- on the status bar)
+        a.abs(0x20, roar)
+    if shrine:                          # (gambit.shrines) in a shrine: its prize room's prize, else the table's
+        from .shrines import SHRINE, PRIZE
+        a.abs(0xAD, SHRINE).br(0xF0, "nsh").abs(0xCC, 0x6BAE).br(0xF0, "prz").abs(0x4C, "plain")
+        a.label("prz").b(0xA2, 0x0C).label("zs").b(0xB5, 0x00, 0x48, 0xCA).br(0x10, "zs")   # (PICK's zero page)
+        a.abs(0x20, shrine["tramp"])
+        a.b(0xA2, 0x00).label("zr").b(0x68, 0x95, 0x00, 0xE8, 0xE0, 0x0D).br(0xD0, "zr")
+        a.abs(0xAD, PRIZE).abs(0x4C, "rx")
+        a.label("nsh")
     a.b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "rs")
     a.b(0xC0, l9[d["l9_red"]]).br(0xD0, "r9").b(0xA9, RED_POTION).br(0xD0, "rx")
     a.label("r9").b(0xC0, l9[1 - d["l9_red"]]).br(0xD0, "plain")
@@ -245,12 +255,12 @@ def code(org, d, level_spots, l9, armos_screen):
     return a
 
 
-def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q") -> dict:
-    """The deck's routines and hooks (after the dungeon shuffle)."""
+def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q", shrine=None, roar=None) -> dict:
+    """The deck's routines and hooks (after the dungeon shuffle); shrine: gambit.shrines.apply's (its prize)."""
     d = make(seed, hearts)
     level_spots, l9 = spots(src, bytes(rom), dset)
     armos = rom[R.off(4, ARMOS_TABLE)]
-    a = code(space.next_free(rom, "bank5b"), d, level_spots, l9, armos)
+    a = code(space.next_free(rom, "bank5b"), d, level_spots, l9, armos, shrine, roar)
     assert space.alloc(rom, "bank5b", a.bytes()) == a.org
     L = a.labels
     R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "the room's item load")

@@ -73,7 +73,8 @@ $("build").addEventListener("click", () => {
                        overworld: $("overworld").value, markers: $("markers").value,
                        dungeons: $("dungeons").value, leveling: $("leveling").value,
                        woodsword: $("woodsword").value === "on", start: $("start").value,
-                       dungeonset: $("dungeonset").value, player: player() });
+                       dungeonset: $("dungeonset").value, shrines: $("shrines").value === "on",
+                       player: player() });
 });
 
 worker.onmessage = (ev) => {

@@ -1,6 +1,6 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
-    [--start normal|easy|full|wood] [--dungeonset 1q|2q] [--seed N]
+    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--seed N]
     [--noflash] [--ctrl1] [--selectswap]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
@@ -14,7 +14,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
-          start: str = "normal", dungeonset: str = "1q") -> bytes:
+          start: str = "normal", dungeonset: str = "1q", shrines: bool = False) -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -47,15 +47,25 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     assert leveling in ("off", "on"), leveling
     if leveling == "on":                # (leveling's heart containers: the take-any caves become rupees and a game)
         overworld.swap_take_anys(out, quest, random.Random(f"gambitomizer {seed} take any"))
+    if shrines:                         # (four potion shops become shrines A-D)
+        from . import shrines as SR
+        SR.place(out, quest, random.Random(f"gambitomizer {seed} shrines"))
     assert start in overworld.STARTS, start
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
     from . import dungeons as DG, oldman, offers
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset)
-    eng = offers.apply(out, seed)       # (every option: the shops, prices, secret amounts; the old men's items)
+    eng = offers.apply(out, seed, shrines)   # (every option: the shops, prices, secret amounts; old men's items)
     oldman.apply(out, moved, eng["labels"], men)
+    shrine = None
+    if shrines:
+        plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
+        SR.roars(plan)
+        shrine = SR.apply(out, plan, grid, dungeonset, eng["labels"])
+    from . import roar
+    roar_chk = roar.apply(out)          # (always: -ROAR- on the status bar)
     from . import deck
     deck.apply(out, bytes(src), seed,   # (every option: the item deck; after the dungeon shuffle; leveling off: 9
-               0 if leveling == "on" else deck.HEART_CARDS, dungeonset)   #  heart containers in it)
+               0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out)
@@ -88,6 +98,7 @@ def main(argv):
         st = argv[argv.index("--start") + 1]
         args.remove(st)
     ws = "--woodsword" in argv
+    shr = "--shrines" in argv
     dset = "1q"
     if "--dungeonset" in argv:
         dset = argv[argv.index("--dungeonset") + 1]
@@ -99,12 +110,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dset} {dg}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

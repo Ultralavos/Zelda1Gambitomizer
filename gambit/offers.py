@@ -133,6 +133,28 @@ def lines(seed):
     return out
 
 
+# (owner 2026-12-02) the shrines' prizes, Legend of Link's shrine odds (lol_v10.shrine_lines) without the books:
+# Link at level L (1-13) gets the old men's row for L + 3, only these items, each raised to its top tier (PICK gives
+# the lower tier he can have); at 14-16 its own table. Line L is level L's, line 0 levels 14-16's.
+SHRINE_AS = {"blue candle": "red candle", "red candle": "red candle", "white sword": "magical sword",
+             "magical sword": "magical sword", "blue ring": "red ring", "red ring": "red ring",
+             "arrows": "silver arrows", "silver arrows": "silver arrows", "wand": "wand", "bow": "bow",
+             "magic key": "magic key"}
+SHRINE_TOP = {"red ring": 25, "magical sword": 25, "silver arrows": 25, "magic key": 25}
+
+
+def shrine_lines(seed):
+    t, r = table(), random.Random(f"gambitomizer {seed} shrines")
+    out = [roll(SHRINE_TOP, r)]
+    for h in range(1, 14):
+        line = []
+        for n in roll({k: v[0] for k, v in t[str(h + 3)].items()}, r):
+            if n in SHRINE_AS and SHRINE_AS[n] not in line:
+                line.append(SHRINE_AS[n])
+        out.append(line)
+    return out
+
+
 def prices(seed):
     """[shop kind 0-3] {item: price}: +-20% of PRICES."""
     out = []
@@ -218,7 +240,7 @@ def offer(ls, kind, level, inv, want):
 def pack(ls):
     """The lines: 5 bits an item (index into ITEMS), MSB first; the lengths."""
     bits, lens = [], []
-    for kind in range(KINDS):
+    for kind in range(len(ls)):
         for b in range(BANDS):
             lens.append(len(ls[kind][b]))
             for name in ls[kind][b]:
@@ -350,9 +372,12 @@ def engine(org, ls, pr, tri=None):
     return a
 
 
-def apply(rom: bytearray, seed) -> dict:
-    """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK)."""
+def apply(rom: bytearray, seed, shrines: bool = False) -> dict:
+    """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
+    shrines, their prize lines are kind 5 (lines 70-83)."""
     ls, pr = lines(seed), prices(seed)
+    if shrines:
+        ls.append(shrine_lines(seed))
     b1 = lambda x: R.off(1, x)
     # the quotes: the four shops' words over the old ones
     for q, w in zip(SHOP_QUOTES, WORDS):

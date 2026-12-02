@@ -1,0 +1,394 @@
+"""Shrines A-D (owner 2026-12-02): four small dungeons on the grid the chosen dungeons leave free.
+
+The grid: the second quest's levels 1-6 slot (first quest or Random Shapes dungeons), or the first quest's (second
+quest dungeons). The shrines take its top four rows (cells 0-61: each cell's room memory is one save byte).
+Their rooms come from the other quest's levels 1-6: each shrine is built from one level's rooms (its monsters and
+its guardian; that level's slot is the shrine's host: its sprite sets, palettes and level code).
+
+A shrine (12-16 rooms, the four at most 62):
+  - a shape like Random Shapes' (gambit.shapes.grow: blob, snake, branch or arms), at most 8 columns;
+  - the way in any room whose south isn't the shrine's (south out of it leaves: gambit.dungeons.exit_hook);
+  - always a guardian (a boss of its level a sword can beat: Aquamentus, Manhandla, a Gleeok), and the prize in a
+    triforce room behind it: the guardian's door to it a shutter, the prize room a dead end;
+  - no transports or stairs, no walk-through walls, at most 2 bomb walls and 2 open doors; every other door a
+    shutter (on the side of a room with monsters a sword can beat) or locked (no more locks than the keys found
+    before the first lock);
+  - the rooms next to the guardian roar while it lives (the game's own boss sound: gambit.roar).
+The prize: Legend of Link's shrine odds (gambit.offers' shrine lines, picked as Link takes it in: PICK).
+
+In the game (no cost in play: everything runs as a level or room loads):
+  entry   bank 5 $B49F (the overworld's door: LSR / LSR / STA $10) becomes JSR ENTRY: destinations $0A-$0D are
+          shrines A-D: SHRINE = 1-4, the level number the host's; any other level: SHRINE = 0.
+  load    bank 6's two level-load steps (its jump table at $8043: the block, the level information) go to wrappers:
+          a shrine's block from the shrine grid; the host's information, then the shrine's own (its way in, guardian,
+          prize room, item places, map, no stairs) and its room memory: save RAM $7F45 + 62 * file (cleared for a new
+          file: the inventory's unused $067B bit 1).
+  label   bank 5 $B02A (the level label) writes SHRINE-A..D into the tile buffer for a shrine.
+  prize   gambit.deck's room routine: in a shrine's prize room, the prize (bank 1, through the fixed bank).
+The overworld: four of its potion shops (destination $1A) become the shrines."""
+import copy
+
+from . import rom as R, space
+from .asm import Asm
+from .dungeons import (E, N, OPEN, S, SOLID, SHUTTER, W, Enemy, Item, RoomAction, RoomType, Side, WallType,
+                       STAIR_TYPES, _Trial, _reach, _back, neighbor)
+
+DESTS = (0x0A, 0x0B, 0x0C, 0x0D)
+POTION_SHOP = 0x1A
+SHRINE, PRIZE = 0x0166, 0x0167          # RAM (the stack page's unused bottom)
+FLAGS_BASE, CELLS = 0x7F45, 62          # each file's shrine room memory (save RAM, after gambit.deck's $7F00-$7F44)
+NEWFILE_BIT = 0x02                      # gambit.deck.FLAG ($067B) bit 1: this file's shrine memory is cleared
+GUARDS = (Enemy.AQUAMENTUS, Enemy.MANHANDLA, Enemy.GLEEOK_1, Enemy.GLEEOK_2, Enemy.GLEEOK_3, Enemy.GLEEOK_4)
+HARD = {Enemy.NOTHING, Enemy.THREE_PAIRS_OF_TRAPS, Enemy.CORNER_TRAPS, Enemy.BUBBLE, Enemy.BLUE_BUBBLE,
+        Enemy.RED_BUBBLE, Enemy.SINGLE_DIGDOGGER, Enemy.TRIPLE_DIGDOGGER, Enemy.RED_GOHMA, Enemy.BLUE_GOHMA,
+        Enemy.SINGLE_DODONGO, Enemy.TRIPLE_DODONGO}
+KEEP_ITEMS = (Item.KEY, Item.BOMBS, Item.FIVE_RUPEES)
+SOURCES = {"1q": (1, 3, 4, 5, 6), "shapes": (1, 3, 4, 5, 6), "2q": (1, 3, 4, 6)}   # levels with a guardian
+BLOCK_LOAD, INFO_LOAD, LOAD_TABLE = 0x8047, 0x8070, 0x8043   # bank 6
+ENTRY_HOOK, ENTRY_BYTES = 0xB49F, bytes.fromhex("4a4a8510")  # bank 5
+LABEL_HOOK, LABEL_BYTES = 0xB02A, bytes.fromhex("adb16bf0eb")
+LETTER_TILES = (0x0A, 0x0B, 0x0C, 0x0D)
+WORD = (0x1C, 0x11, 0x1B, 0x12, 0x17, 0x0E)                  # SHRINE
+DASH = 0x62
+
+
+def _rooms(level):
+    return {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
+
+
+def _usable(r) -> bool:
+    return not r.is_person and r.room_type not in STAIR_TYPES and r.room_type not in (
+        RoomType.ZELDA_ROOM, RoomType.GANON_ROOM, RoomType.DIAMOND_STAIR_ROOM) and \
+        r.room_action not in (RoomAction.BLOCK_DOOR, RoomAction.MONEY_OR_LIFE)
+
+
+def plan(world, dset: str, rng):
+    """The four shrines: [{letter, host, cells, rooms {cell: Room}, entrance, guardian, prize, item_positions}] and
+    the grid's LevelBlock. world: a fresh parse (both quests' levels)."""
+    from zora.model.levels import LevelBlock
+    from zora.model.rooms import Room, ItemInfo, SecretInfo
+    from .shapes import grow, STYLES
+    levels = world.levels if dset == "2q" else world.levels_2q
+    hosts = rng.sample(SOURCES[dset], 4)
+    for _ in range(1000):
+        counts = [rng.randint(12, 16) for _ in range(4)]
+        if sum(counts) <= CELLS:
+            break
+    for attempt in range(60):
+        try:
+            return _plan(levels, hosts, counts, rng)
+        except RuntimeError:
+            counts = [max(12, c - 1) for c in counts]
+    raise RuntimeError("shrines: no plan")
+
+
+def _plan(levels, hosts, counts, rng):
+    from zora.model.levels import LevelBlock
+    from zora.model.rooms import Room, ItemInfo, SecretInfo
+    from .shapes import grow, STYLES
+    block = LevelBlock([Room.blank(n) for n in range(128)])
+    out = []
+    taken = set(range(CELLS, 128))
+    for letter, (host, n) in enumerate(zip(hosts, counts)):
+        level = levels[host - 1]
+        src = _rooms(level)
+        cards = {c: r for c, r in src.items() if _usable(r)}
+        guards = [c for c, r in cards.items() if r.enemy in GUARDS]
+        g0 = level.boss_room if level.boss_room in guards else rng.choice(sorted(guards))
+        ent0 = level.entrance_room
+        tri0 = next((c for c, r in cards.items() if r.room_type == RoomType.TRIFORCE_ROOM), None)
+        if tri0 is None:
+            tri0 = next(c for c, r in src.items() if r.item_info.item == Item.TRIFORCE)
+        others = [c for c in sorted(cards) if c not in (g0, ent0, tri0)]
+        rng.shuffle(others)
+        others.sort(key=lambda c: cards[c].enemy in HARD)            # (monsters a sword can beat first)
+        n = min(n, 3 + len(others))
+        for _ in range(300):
+            style = rng.choice(STYLES)
+            free = [c for c in range(CELLS) if c not in taken]
+            st = rng.choice(free)
+            col = st % 16
+            lo = rng.randint(max(0, col - 7), min(col, 8))
+            cells = grow(n, st, taken, style, rng, lo)
+            if not cells:
+                continue
+            got = _lay(cells, rng)
+            if got:
+                break
+        else:
+            raise RuntimeError(f"shrine {'ABCD'[letter]}: no shape")
+        taken |= set(cells)
+        ent, guard, prize, tree = got
+        order = [c for c in cells if c not in (ent, guard, prize)]
+        assign = {ent: ent0, guard: g0, prize: tri0}
+        assign.update(zip(order, others))
+        rooms = {}
+        for c, old in assign.items():
+            r = copy.deepcopy(src[old])
+            r.room_num = c
+            item = r.item_info.item
+            keep = item if item in KEEP_ITEMS and c not in (guard, prize) else Item.NOTHING
+            r.item_info = ItemInfo(keep)
+            act = r.room_action if r.room_action in (RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM) else RoomAction.NONE
+            if act == RoomAction.ALL_DEAD_ITEM and keep == Item.NOTHING:
+                act = RoomAction.ALL_DEAD
+            r.secret_info = SecretInfo(act, r.item_position)
+            rooms[c] = r
+        rooms[prize].item_info = ItemInfo(Item.TRIFORCE)            # (the prize: shown by gambit.deck's routine)
+        rooms[prize].secret_info = SecretInfo(RoomAction.NONE, rooms[prize].item_position)
+        rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
+        if not _doors(rooms, tree, ent, guard, prize, rng):
+            raise RuntimeError(f"shrine {'ABCD'[letter]}: no doors")
+        for c, r in rooms.items():
+            block[c] = r
+        out.append(dict(letter=letter, host=host, cells=sorted(cells), rooms=rooms, entrance=ent, guardian=guard,
+                        prize=prize, item_positions=list(level.item_position_table)))
+    return out, block
+
+
+def _lay(cells, rng):
+    """(way in, guardian, prize, tree edges) on a shape: the prize a leaf of a random tree, the guardian its one
+    neighbour, the way in a room whose south isn't the shape's, as far from the guardian as can be."""
+    cs = set(cells)
+    for _ in range(40):
+        edges = [(c, sd) for c in cells for sd in (E, S) if neighbor(c, sd) in cs]
+        rng.shuffle(edges)
+        up = {c: c for c in cells}
+
+        def root(c):
+            while up[c] != c:
+                up[c] = up[up[c]]
+                c = up[c]
+            return c
+        tree = []
+        for c, sd in edges:
+            n = neighbor(c, sd)
+            if root(c) != root(n):
+                up[root(c)] = root(n)
+                tree.append((c, sd))
+        deg = {c: 0 for c in cells}
+        for c, sd in tree:
+            deg[c] += 1
+            deg[neighbor(c, sd)] += 1
+        leaves = [c for c in cells if deg[c] == 1]
+        rng.shuffle(leaves)
+        for prize in leaves:
+            guard = next(neighbor(c, sd) if c == prize else c for c, sd in tree if prize in (c, neighbor(c, sd)))
+            if deg[guard] < 2:
+                continue
+            # distances in the tree from the guardian
+            adj = {c: [] for c in cells}
+            for c, sd in tree:
+                adj[c].append(neighbor(c, sd))
+                adj[neighbor(c, sd)].append(c)
+            dist, todo = {guard: 0}, [guard]
+            while todo:
+                x = todo.pop(0)
+                for y in adj[x]:
+                    if y not in dist:
+                        dist[y] = dist[x] + 1
+                        todo.append(y)
+            ents = [c for c in cells if c not in (prize, guard) and neighbor(c, S) not in cs]
+            if not ents:
+                continue
+            ent = max(ents, key=lambda c: (dist[c], rng.random()))
+            return ent, guard, prize, tree
+    return None
+
+
+def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
+    """The doors on the tree's edges (every other side a wall)."""
+    for r in rooms.values():
+        for sd in Side:
+            r.walls[sd] = SOLID
+    rooms[ent].walls[S] = OPEN                                        # the way out
+    ok_shut = lambda c: rooms[c].enemy not in HARD and c != prize
+    inner = [(c, sd) for c, sd in tree if prize not in (c, neighbor(c, sd))]
+    keys = sum(1 for r in rooms.values() if r.item_info.item == Item.KEY)
+    for t in range(200):
+        rng.shuffle(inner)
+        inner.sort(key=lambda e: ok_shut(e[0]) or ok_shut(neighbor(*e)))   # (doors no shutter can go on first)
+        kinds = {}
+        n_open, n_bomb = rng.randint(0, 2), rng.randint(0, 2)
+        slots = ["open"] * n_open + ["bomb"] * n_bomb
+        rng.shuffle(slots)
+        p_lock = 0.3 * (1 - t / 200)
+        for e in inner:
+            c, n = e[0], neighbor(*e)
+            shut = ok_shut(c) or ok_shut(n)
+            if not shut:
+                kinds[e] = slots.pop() if slots else "lock"
+            elif slots and rng.random() < 0.3:
+                kinds[e] = slots.pop()
+            else:
+                kinds[e] = "lock" if rng.random() < p_lock else "shut"
+        # walls
+        for c, sd in inner:
+            n = neighbor(c, sd)
+            k = kinds[(c, sd)]
+            if k == "open":
+                a = b = OPEN
+            elif k == "bomb":
+                a = b = WallType.BOMB_HOLE
+            elif k == "lock":
+                a = b = WallType.LOCKED_DOOR_1
+            else:
+                a = SHUTTER if ok_shut(c) else OPEN
+                b = SHUTTER if ok_shut(n) else OPEN
+            rooms[c].walls[sd], rooms[n].walls[sd.opposite] = a, b
+        pe = next(e for e in tree if prize in (e[0], neighbor(*e)))
+        c, sd = pe
+        n = neighbor(c, sd)
+        g_side, p_side = (sd, sd.opposite) if c == guard else (sd.opposite, sd)
+        rooms[guard].walls[g_side] = SHUTTER                          # the prize: behind the guardian's shutter
+        rooms[prize].walls[p_side] = OPEN
+        # the locks: no more than the keys before the first lock (any order then works)
+        locked = [e for e in inner if kinds[e] == "lock"]
+        trial = {x: _Trial(r.room_type, {s: (SOLID if r.walls[s] == WallType.LOCKED_DOOR_1 else r.walls[s])
+                                         for s in Side}) for x, r in rooms.items()}
+        before = _reach(trial, {}, ent)
+        if len(locked) > sum(1 for x in before if rooms[x].item_info.item == Item.KEY):
+            continue
+        full = {x: _Trial(r.room_type, {s: r.walls[s] for s in Side}) for x, r in rooms.items()}
+        if _reach(full, {}, ent) != set(rooms) or not _back(full, {}, ent):
+            continue
+        if sum(1 for e in inner if kinds[e] == "open") > 2 or sum(1 for e in inner if kinds[e] == "bomb") > 2:
+            continue
+        for c, r in rooms.items():                                    # a shutter: the room opens it when cleared
+            if SHUTTER in [r.walls[s] for s in Side] and r.room_action == RoomAction.NONE:
+                r.secret_info = type(r.secret_info)(RoomAction.ALL_DEAD, r.item_position)
+        return True
+    return False
+
+
+GUARD_SOUND = {Enemy.AQUAMENTUS: 1, Enemy.GLEEOK_1: 1, Enemy.GLEEOK_2: 1, Enemy.GLEEOK_3: 1, Enemy.GLEEOK_4: 1,
+               Enemy.MANHANDLA: 3}
+
+
+def roars(shrines) -> None:
+    """The rooms next to each guardian roar its sound (the game's boss sound, while it lives)."""
+    from dataclasses import replace
+    from zora.model.enums import BossSound
+    for sh in shrines:
+        g = sh["guardian"]
+        snd = BossSound(GUARD_SOUND[sh["rooms"][g].enemy])
+        for sd in Side:
+            n = neighbor(g, sd)
+            if n in sh["rooms"]:
+                r = sh["rooms"][n]
+                r.item_info = replace(r.item_info, boss_sound=snd)
+
+
+def place(rom: bytearray, quest: int, rng) -> dict:
+    """Four of the overworld's potion shops become shrines A-D. {letter: screen}."""
+    from .overworld import B, ways_in, name
+    shops = [s for s in range(128) if rom[B + s] >> 2 == POTION_SHOP and ways_in(rom, s, quest, True)]
+    assert len(shops) >= 4, len(shops)
+    picks = rng.sample(shops, 4)
+    for k, s in enumerate(picks):
+        rom[B + s] = (rom[B + s] & 0x03) | (DESTS[k] << 2)
+    return {"ABCD"[k]: name(s) for k, s in enumerate(picks)}
+
+
+def _alloc5(rom, a_make):
+    for reg in ("bank5", "columns", "bank5b"):        # (bank5b last: gambit.deck takes most of it later)
+        org = space.next_free(rom, reg)
+        a = a_make(org)
+        bank, lo, hi = space.REGIONS[reg]
+        if org + len(a.bytes()) <= hi:
+            assert space.alloc(rom, reg, a.bytes()) == org
+            return a
+    raise AssertionError("bank 5: no room")
+
+
+def apply(rom: bytearray, shrines, block, dset: str, eng: dict) -> dict:
+    """The shrines in the game (see the module's docstring). Returns {"tramp": the prize's fixed-bank trampoline}."""
+    from zora.rom.serialize.levels import encode_level_block
+    from .dungeons import block_address, BLOCK_HIGH
+    from .deck import FLAG
+    from .offers import HEARTS, N, P, BANDS
+    grid, data = (0, 1) if dset == "2q" else (2, 3)
+    enc = encode_level_block(block, 0x03)
+    rom[block_address(grid):block_address(grid) + len(enc)] = enc
+    grid_cpu = BLOCK_HIGH[grid] << 8
+    org = BLOCK_HIGH[data] << 8
+    # bank 6: the load wrappers and the shrines' records (over the slot no level reads)
+    a = Asm(org)
+    a.label("blk").abs(0xAD, SHRINE).br(0xF0, "bv")
+    a.b(0xA9, 0x00, 0x85, 0x00, 0xA9, grid_cpu >> 8, 0x85, 0x01).abs(0x20, 0x80A4).abs(0x4C, 0x80D7)
+    a.label("bv").abs(0x4C, BLOCK_LOAD)
+    a.label("inf").abs(0x20, INFO_LOAD).abs(0xAD, SHRINE).br(0xD0, "is").b(0x60)
+    a.label("is").abs(0xAD, FLAG).b(0x29, NEWFILE_BIT).br(0xD0, "mem")             # a new file: clear its memory
+    a.b(0xA6, 0x16).abs(0xBC, "soff").b(0xA2, CELLS, 0xA9, 0x00)
+    a.label("clr").abs(0x99, FLAGS_BASE).b(0xC8, 0xCA).br(0xD0, "clr")
+    a.abs(0xAD, FLAG).b(0x09, NEWFILE_BIT).abs(0x8D, FLAG)
+    a.label("mem").b(0xA6, 0x16).abs(0xBD, "flo").abs(0x8D, 0x6BAF).b(0xA9, FLAGS_BASE >> 8).abs(0x8D, 0x6BB0)
+    a.abs(0xAE, SHRINE).abs(0xBD, "rlo").b(0x85, 0x00).abs(0xBD, "rhi").b(0x85, 0x01).b(0xA0, 0x00)
+    for at in (0x6BAD, 0x6BAE, 0x6BBC, 0x6BAB, 0x6BAC):                           # way in, prize, guardian, map
+        a.b(0xB1, 0x00).abs(0x8D, at).b(0xC8)
+    for k, (at, n) in enumerate(((0x6BA7, 4), (0x6BBD, 16))):                      # item places, map bits
+        a.b(0xA2, 0x00).label(f"c{k}").b(0xB1, 0x00).abs(0x9D, at).b(0xC8, 0xE8, 0xE0, n).br(0xD0, f"c{k}")
+    a.b(0xB1, 0x00, 0x85, 0x02, 0xC8, 0xA2, 0x00)                                 # the map's drawing
+    a.label("c2").b(0xB1, 0x00).abs(0x9D, 0x6BCD).b(0xC8, 0xE8, 0xE4, 0x02).br(0xD0, "c2")
+    a.b(0xA9, 0xFF, 0xA2, 0x09).label("st").abs(0x9D, 0x6BB2).b(0xCA).br(0x10, "st")   # no stairs
+    a.b(0x60)
+    a.label("soff").b(*[CELLS * f for f in range(3)])
+    a.label("flo").b(*[(FLAGS_BASE + CELLS * f) & 0xFF for f in range(3)])
+    from zora.generate.shapes.minimap import synthesize_minimap
+    recs = []
+    for sh in shrines:
+        md, cmds, ms, mc = synthesize_minimap(set(sh["cells"]))
+        recs.append(bytes([sh["entrance"], sh["prize"], sh["guardian"], ms, mc]) + bytes(sh["item_positions"]) +
+                    md + bytes([len(cmds)]) + cmds)
+    a.label("rlo").b(0)
+    a.out += [("lo", f"r{k}") for k in range(len(recs))]
+    a.label("rhi").b(0)
+    a.out += [("hi", f"r{k}") for k in range(len(recs))]
+    for k, r in enumerate(recs):
+        a.label(f"r{k}").b(*r)
+    code = a.bytes()
+    assert len(code) <= 0x300, len(code)
+    rom[block_address(data):block_address(data) + 0x300] = bytes(code) + b"\xFF" * (0x300 - len(code))
+    t = R.off(6, LOAD_TABLE)
+    assert rom[t:t + 4] == bytes.fromhex("47807080"), rom[t:t + 4].hex()
+    rom[t:t + 4] = bytes([a.labels["blk"] & 0xFF, a.labels["blk"] >> 8, a.labels["inf"] & 0xFF, a.labels["inf"] >> 8])
+    # bank 5: the overworld's door into a level, the label
+    hosts = [sh["host"] for sh in shrines]
+
+    def entry(org):
+        e = Asm(org)
+        e.label("e").b(0x4A, 0x4A, 0xC9, DESTS[0]).br(0x90, "lv").b(0xE9, DESTS[0] - 1).abs(0x8D, SHRINE)
+        e.b(0xAA).abs(0xBD, "host").b(0x85, 0x10, 0x60)
+        e.label("lv").b(0x85, 0x10, 0xA9, 0x00).abs(0x8D, SHRINE).b(0x60)
+        e.label("host").b(0, *hosts)
+        # the label: SHRINE-A..D in the tile buffer, for a shrine (else the game's own)
+        e.label("lab").abs(0xAD, SHRINE).br(0xD0, "shr").abs(0xAD, 0x6BB1).br(0xD0, "has").abs(0x4C, 0xB01A)
+        e.label("has").abs(0x4C, 0xB02F)
+        e.label("shr").abs(0xAE, 0x0301).b(0xA0, 0x00)
+        e.label("cp").abs(0xB9, "rec").abs(0x9D, 0x0302).b(0xE8, 0xC8, 0xC0, 10).br(0xD0, "cp")
+        e.abs(0xAD, SHRINE).b(0x18, 0x69, LETTER_TILES[0] - 1).abs(0x9D, 0x0302).b(0xE8)
+        e.b(0xA9, 0xFF).abs(0x9D, 0x0302).abs(0x8E, 0x0301).b(0xA9, 0x00).abs(0x4C, 0xB018)
+        e.label("rec").b(0x20, 0x42, 0x08, *WORD, DASH)
+        return e
+    e = _alloc5(rom, entry)
+    R.expect(rom, R.off(5, ENTRY_HOOK), ENTRY_BYTES, "the overworld's level door")
+    rom[R.off(5, ENTRY_HOOK):R.off(5, ENTRY_HOOK) + 4] = bytes([0x20, e.labels["e"] & 0xFF, e.labels["e"] >> 8, 0xEA])
+    R.expect(rom, R.off(5, LABEL_HOOK), LABEL_BYTES, "the level label")
+    L = e.labels["lab"]
+    rom[R.off(5, LABEL_HOOK):R.off(5, LABEL_HOOK) + 5] = bytes([0x4C, L & 0xFF, L >> 8, 0xEA, 0xEA])
+    # bank 1: the prize (Link's level: line L, 14-16 line 0), through the fixed bank
+    p = Asm(space.next_free(rom, "bank1"))
+    p.label("p").abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
+    p.label("pl").b(0x18, 0x69, 5 * BANDS, 0xA2, 0x01).abs(0x20, eng["pick"])
+    p.b(0xA9, 0x20).abs(0xAE, N).br(0xF0, "pn").abs(0xAE, P).abs(0xBD, eng["code"])
+    p.label("pn").abs(0x8D, PRIZE).b(0x60)
+    assert space.alloc(rom, "bank1", p.bytes()) == p.org
+    tramp = 0xFF43
+    tr = bytes([0xA9, 0x01, 0x20, 0xAC, 0xFF, 0x20, p.org & 0xFF, p.org >> 8, 0xA9, 0x05, 0x4C, 0xAC, 0xFF])
+    R.expect(rom, R.off(7, tramp), b"\xFF" * len(tr), "the fixed bank's free room ($FF43)")
+    rom[R.off(7, tramp):R.off(7, tramp) + len(tr)] = tr
+    from .dungeons import EXIT_HOOK, EXIT_BYTES, exit_hook
+    if rom[R.off(5, EXIT_HOOK):R.off(5, EXIT_HOOK) + 4] == EXIT_BYTES:
+        exit_hook(rom)                  # (a shrine's way in can be anywhere)
+    recs_at = [block_address(data) + a.labels[f"r{k}"] - org for k in range(len(recs))]
+    return dict(tramp=tramp, recs=recs_at, size=len(code) + len(e.bytes()) + len(p.bytes()) + len(tr))
