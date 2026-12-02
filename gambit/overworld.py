@@ -307,7 +307,7 @@ CAVES = {
     0x1F: "D7 E13 A10 H5".split(),              # (2026-12-02) shop C (shield 90, bait 100, heart 10)
     0x20: ["G10"],                              # (2026-12-02) shop D (key 80, blue ring 250, bait 60)
     0x22: "A16 B2 H15 E6".split(),              # (2026-12-02) the secrets: 100, 10, 30 rupees (the first: where
-    0x23: "E15 A2 C15 D12 F8".split(),          # a quest has it on a gambit screen; the rest the owner's)
+    0x23: "E15 C15 D12 F8".split(),          # a quest has it on a gambit screen; the rest the owner's)
     0x21: "C14 D14 C3 F9 A9 C6 D2 F13".split(),
     0x15: ["B13"],                              # (2026-12-02) the free hints, the pay-me hints: where they are
     0x19: ["H6"],
