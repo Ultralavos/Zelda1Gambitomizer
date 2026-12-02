@@ -14,7 +14,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     n1 = sum(bool(O.ways_in(van, s, 1)) for s in range(128))
     n2 = sum(bool(O.ways_in(q2, s, 2)) for s in range(128))
     ng = sum(bool(O.ways_in(g, s, 1, True)) for s in range(128))
-    assert (n1, n2, ng) == (72, 79, 92), (n1, n2, ng)
+    assert (n1, n2, ng) == (72, 79, 92 + len(O.DESIGNED)), (n1, n2, ng)
     for s in range(128):                # nothing a quest has is lost, but the second quest's on H5 and A12
         if O.ways_in(van, s, 1) or (O.ways_in(q2, s, 2) and s not in (O.H5, O.A12)):
             assert O.ways_in(g, s, 1, True), O.name(s)

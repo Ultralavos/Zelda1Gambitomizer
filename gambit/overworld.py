@@ -28,8 +28,6 @@ Q2_WRITES = ((D, 11, 0x7B), (D, 60, 0x7B), (D, 116, 0x5A), (A, 60, 0x72), (A, 11
              (F, 116, 0x00))
 RECORDER_LIST = R.off(7, 0xEF66)        # eleven screens; index 0 first quest only, the rest second only
 RECORDER_SCREENS = (0x42, 0x06, 0x29, 0x2B, 0x30, 0x3A, 0x3C, 0x58, 0x60, 0x6E, 0x72)
-RECORDER_QUEST_CHECK = R.off(7, 0xEF98)
-RECORDER_QUEST_CODE = bytes.fromhex("c000d00568d01bf00368f016")   # CPY #0 / BNE / PLA / BNE no / BEQ / PLA / BEQ no
 ARMOS_SCREENS = R.off(4, 0x8CB2)        # seven screens (the first hides the item), then their seven Xs
 LAYOUTS = R.off(5, 0x9418)              # 121 screen layouts, then 3 cave layouts: 16 column codes each
 COLUMN_DIRECTORY = 0x19D0F + R.HEADER   # 16 heap pointers (bank 5)
@@ -51,7 +49,7 @@ def check(rom: bytes) -> None:
     """The tables and code this module reads or changes are the vanilla game's."""
     R.expect(rom, Q2_LIST, bytes(Q2_OFFSETS + Q2_VALUES), "the second quest's eight writes")
     R.expect(rom, RECORDER_LIST, bytes(RECORDER_SCREENS), "the recorder's screens")
-    R.expect(rom, RECORDER_QUEST_CHECK, RECORDER_QUEST_CODE, "the recorder's quest check")
+    R.expect(rom, R.off(7, 0xEF98), bytes.fromhex("c000d00568d01bf00368f016"), "the recorder's quest check")
     R.expect(rom, R.off(6, 0x813B), bytes.fromhex("a97b8d096aa97b8d3a6aa95a8d726a"), "the second quest's layouts")
 
 
@@ -104,7 +102,10 @@ def ways_in(rom: bytes, s: int, quest: int, recorder_all: bool = False) -> list:
     arm = list(rom[ARMOS_SCREENS:ARMOS_SCREENS + 14])
     if s in arm[1:7] and SQ_ARMOS in layout(rom, s)[arm[7 + arm.index(s)] >> 4]:
         out.append("armos")
-    if s in RECORDER_SCREENS and (recorder_all or (s == E3) == (quest == 1)):
+    if recorder_all:
+        n = rom[R.off(7, 0xEF87)] + 1
+        rec = rom[R.off(7, 0xEF92):R.off(7, 0xEF92) + n] if rom[R.off(7, 0xEF84)] == 0xA5 else RECORDER_SCREENS
+    if (s in rec if recorder_all else s in RECORDER_SCREENS and (s == E3) == (quest == 1)):
         out.append("recorder")
     return out
 
@@ -123,6 +124,37 @@ def gambit_base(rom: bytearray) -> None:
         if s in (H5, A12) and rom[F + s] >> 6 == 2:
             continue
         rom[F + s] &= 0x3F
-    # the recorder: all eleven screens, whatever the quest (PLA, then straight on)
-    rom[RECORDER_QUEST_CHECK:RECORDER_QUEST_CHECK + 12] = bytes([0x68] + [0xEA] * 11)
+    for n, (kind, col, row, dst) in DESIGNED.items():
+        s = screen(n)
+        assert not rom[B + s] >> 2 and kind == "recorder", n
+        rom[B + s] = dst << 2 | rom[B + s] & 3          # where it leads (until the seed deals the entrances)
+        rom[A + s] = col << 4 | rom[A + s] & 0x0F       # the stairs' square: where Link comes back out
+        rom[F + s] = rom[F + s] & 0xF8 | row
+    recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
     assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only), "a first-quest entrance was lost"
+
+
+# The secrets designed for the screens that had none (owner): screen: (kind, column 0-15, row 0-7, destination).
+# A recorder stair comes up on the square Link leaves the cave at: column, and row + 1 of the screen's 11 rows.
+DESIGNED = {
+    "A9": ("recorder", 7, 4, 0x11),     # (2026-12-01) "have a recorder open a stair like A7" (A7's cave for now)
+}
+RECORDER_MAX = 18
+
+
+def recorder(rom: bytearray, screens) -> None:
+    """The recorder's secret screens: the list given (up to 18), in any quest. The game's routine ($EF71) scans
+    eleven screens at $EF66 and then checks the quest; here the scan (from $EF84) drops the quest check, and the
+    list sits in the room that frees ($EF92-$EFA3). $EF66-$EF70 (the old list) is left as it was, unused."""
+    assert len(screens) <= RECORDER_MAX and len(set(screens)) == len(screens)
+    at, tab = R.off(7, 0xEF84), 0xEF92
+    R.expect(rom, at, bytes.fromhex("a416b92d0648a5eba00ad966eff005"), "the recorder's scan")
+    code = bytes([0xA5, 0xEB,                           # LDA RoomId
+                  0xA0, len(screens) - 1,               # LDY #n - 1
+                  0xD9, tab & 0xFF, tab >> 8,           # CMP list,Y
+                  0xF0, 0xEFA4 - 0xEF8D,                # BEQ the stairs
+                  0x88, 0x10, 0xF8,                     # DEY / BPL
+                  0x30, 0xEFBA - 0xEF92])               # BMI the whirlwind (no quest on the stack any more)
+    assert len(code) == 14
+    rom[at:at + 14] = code
+    rom[at + 14:at + 14 + RECORDER_MAX] = bytes(screens) + bytes([0xFF] * (RECORDER_MAX - len(screens)))
