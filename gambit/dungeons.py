@@ -1,4 +1,5 @@
-"""Dungeon Room Shuffle (owner 2026-12-02): vanilla, own (each level's rooms dealt over its own cells), all (later).
+"""Dungeon Room Shuffle (owner 2026-12-02): vanilla, own (each level's rooms dealt over its own cells), all
+(the layouts mixed between the levels first: mix()).
 
 Own: every room of a level is a card (its layout and push block, monsters, item and trigger, palettes); the cells
 (the level's place on the map) stay. The entrance card goes to a cell whose south side isn't the level's own (the
@@ -21,7 +22,11 @@ ZORA = os.environ.get("ZORA_PATH", os.path.join(os.path.dirname(os.path.dirname(
 if ZORA not in sys.path:
     sys.path.insert(0, ZORA)
 
-from zora.model.enums import RoomAction, RoomType, Side, WallType       # noqa: E402
+from zora.model.enums import Enemy, Item, ItemPosition, RoomAction, RoomType, Side, WallType  # noqa: E402
+from zora.model.rooms import SecretInfo                                   # noqa: E402
+from zora.generate.drop_squares import drop_squares                       # noqa: E402
+from zora.generate.shapes.enemies import monster_barred                   # noqa: E402
+from zora.generate.shapes.bosses import boss_barred                       # noqa: E402
 from zora.model.room_grid import neighbor                                 # noqa: E402
 
 MODES = ("vanilla", "own", "all")
@@ -98,8 +103,9 @@ def reachable(level, rooms: dict, entrance: int) -> set:
     return cells
 
 
-def own(world, level_num: int, rng) -> dict:
-    """Shuffle one level's rooms over its own cells. Returns {old cell: new cell}."""
+def own(world, level_num: int, rng, shutters: dict = None) -> dict:
+    """Shuffle one level's rooms over its own cells. Returns {old cell: new cell}. shutters: {cell: sides} for the
+    push-block door rooms whose shutters are not their cell's (the All Dungeons mix)."""
     level = world.levels[level_num - 1]
     cells = sorted(level.room_nums)
     rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
@@ -115,6 +121,8 @@ def own(world, level_num: int, rng) -> dict:
         gate0 = entrance0 - 16 if rooms.get(entrance0 - 16) is not None and rooms[entrance0 - 16].is_person else None
     carried = {c: {s: t for s, t in walls0[c].items() if t == SHUTTER}
                for c, r in rooms.items() if r.room_action == RoomAction.BLOCK_DOOR}
+    if shutters is not None:
+        carried = {c: {s: SHUTTER for s in sides} for c, sides in shutters.items()}
     if ganon0 is not None:
         carried[ganon0] = dict(walls0[ganon0])
     if zelda0 is not None:
@@ -184,6 +192,12 @@ def own(world, level_num: int, rng) -> dict:
                 for side in Side:
                     if walls[c][side] == SHUTTER and side not in carried.get(new[c], {}):
                         walls[c][side] = OPEN
+            if any((walls[c][sd] == SOLID) != (walls[n][sd.opposite] == SOLID)
+                   for c in cells for sd in Side if (n := neighbor(c, sd)) in rooms):
+                continue                            # a carried door against a forced wall
+            if any(walls[c][sd] != SOLID and neighbor(c, sd) not in rooms and not (c == e and sd == S)
+                   for c in cells for sd in Side):
+                continue                            # a carried door out of the level
             trial = {c: _Trial(cards[new[c]]["layout_info"].room_type, walls[c]) for c in cells}
             links = _links(level)
             mlinks = {where[a]: where[b] for a, b in links.items()}
@@ -209,6 +223,129 @@ def own(world, level_num: int, rng) -> dict:
                     setattr(st, f, where[v])
         return where
     raise RuntimeError(f"level {level_num}: no deal reached every room")
+
+
+PUSH = (RoomAction.BLOCK_DOOR, RoomAction.BLOCK_STAIRS)
+
+
+def _ends(level) -> set:
+    """The rooms the level's stairways go down from."""
+    out = set()
+    for st in level.staircase_rooms:
+        if st.room_type == RoomType.TRANSPORT_STAIRCASE:
+            out |= {st.left_exit, st.right_exit}
+        elif st.return_dest is not None:
+            out.add(st.return_dest)
+    return out
+
+
+def _kept(level, rooms) -> set:
+    """The rooms that stay whole: the entrance, Zelda and Ganon, and the people (the old men, the bomb upgrade,
+    the hungry Goriya, Level 9's gate)."""
+    return {c for c, r in rooms.items() if r.room_type in (RoomType.ENTRANCE_ROOM, RoomType.ZELDA_ROOM,
+            RoomType.GANON_ROOM) or c == level.entrance_room or r.is_person or r.enemy == Enemy.HUNGRY_GORIYA}
+
+
+def _fits(layout, part, table) -> bool:
+    """Can this enemy and item part go on this layout (ZORA's bars; the item on one of its drop squares)?"""
+    code = layout["layout_info"].layout_code
+    rt = layout["layout_info"].room_type
+    if monster_barred(part["enemy_info"].monster_value, int(rt)):
+        return False
+    if boss_barred(int(rt), layout["layout_info"].movable_block, part["enemy_info"].enemy.value):
+        return False
+    item = part["item_info"].item
+    if item not in (Item.NOTHING, Item.TRIFORCE_OF_POWER) and not any(sq in drop_squares(code) for sq in table):
+        return False
+    return True
+
+
+def mix(world, rng) -> dict:
+    """All Dungeons: the layouts dealt between the levels (the stair rooms' by the levels' stair counts, the rest
+    to fill each level to its room count); each level's enemies and items dealt over the layouts it gets. Returns
+    {level: shutters} for own()."""
+    stairs, general, per = [], [], {}
+    for level in world.levels:
+        rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
+        kept, ends = _kept(level, rooms), _ends(level)
+        parts, slots = [], []
+        for c in sorted(set(rooms) - kept):
+            r = rooms[c]
+            lay = dict(layout_info=r.layout_info, palette_0=r.palette_0, palette_1=r.palette_1,
+                       push=r.room_action if r.room_action in PUSH else None,
+                       shutters=[sd for sd in Side if r.walls[sd] == SHUTTER] if r.room_action == RoomAction.BLOCK_DOOR
+                       else [])
+            (stairs if c in ends else general).append(lay)
+            trig = RoomAction.NONE if r.room_action in PUSH else r.room_action
+            parts.append(dict(enemy_info=r.enemy_info, item_info=r.item_info, trigger=trig,
+                              position=r.item_position, old=c))
+            slots.append(c)
+        per[level.level_num] = (rooms, ends, parts, slots)
+    for attempt in range(200):
+        rng.shuffle(stairs)
+        rng.shuffle(general)
+        si = gi = 0
+        plan = {}
+        for lv, (rooms, ends, parts, slots) in per.items():
+            lays = {}
+            for c in slots:
+                if c in ends:
+                    lays[c], si = stairs[si], si + 1
+                else:
+                    lays[c], gi = general[gi], gi + 1
+            plan[lv] = lays
+        deal = {}
+        for lv, (rooms, ends, parts, slots) in per.items():
+            table = world.levels[lv - 1].item_position_table
+            lays = plan[lv]
+            tri = [c for c in slots if lays[c]["layout_info"].room_type == RoomType.TRIFORCE_ROOM]
+            if not any(p["item_info"].item == Item.TRIFORCE for p in parts):
+                tri = []
+            best = None
+            for tries in range(3000):
+                order = list(parts)
+                rng.shuffle(order)
+                d = dict(zip(slots, order))
+                if not all(_fits(lays[c], d[c], table) for c in slots):
+                    continue
+                if tri and not any(d[c]["item_info"].item == Item.TRIFORCE for c in tri):
+                    continue                    # the triforce on a triforce room's layout, if the level has one
+                soft = sum(1 for c in slots if lays[c]["push"] and d[c]["trigger"] != RoomAction.NONE)
+                if best is None or soft < best[0]:
+                    best = (soft, d)
+                if soft == 0 or tries > 600:
+                    break
+            if best is None:
+                break
+            deal[lv] = best[1]
+        else:
+            break
+    else:
+        raise RuntimeError("All Dungeons: no deal fits")
+    out = {}
+    for lv, (rooms, ends, parts, slots) in per.items():
+        level = world.levels[lv - 1]
+        table = level.item_position_table
+        shutters = {}
+        boss = level.boss_room
+        for c in slots:
+            lay, part, r = plan[lv][c], deal[lv][c], rooms[c]
+            r.layout_info, r.palette_0, r.palette_1 = lay["layout_info"], lay["palette_0"], lay["palette_1"]
+            r.enemy_info, r.item_info = part["enemy_info"], part["item_info"]
+            squares = drop_squares(lay["layout_info"].layout_code)
+            pos = part["position"]
+            if part["item_info"].item not in (Item.NOTHING, Item.TRIFORCE_OF_POWER) and table[pos] not in squares:
+                pos = ItemPosition(rng.choice([i for i in range(4) if table[i] in squares]))
+            r.secret_info = SecretInfo(lay["push"] or part["trigger"], pos)
+            if lay["shutters"]:
+                shutters[c] = lay["shutters"]
+            if part["old"] == boss:
+                level.boss_room = c
+        for c, r in rooms.items():              # (the kept rooms' own push-block shutters: none, but keep the rule)
+            if c not in slots and r.room_action == RoomAction.BLOCK_DOOR:
+                shutters[c] = [sd for sd in Side if r.walls[sd] == SHUTTER]
+        out[lv] = shutters
+    return out
 
 
 class _Trial:
@@ -242,9 +379,8 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng) -> dict:
     assert mode in MODES, mode
     if mode == "vanilla":
         return {}
-    if mode == "all":
-        raise NotImplementedError("All Dungeons: not yet")
     world = parse(src)
-    moved = {lv: own(world, lv, rng) for lv in range(1, 10)}
+    shutters = mix(world, rng) if mode == "all" else {}
+    moved = {lv: own(world, lv, rng, shutters.get(lv)) for lv in range(1, 10)}
     write(out, world)
     return moved

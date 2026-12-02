@@ -11,7 +11,7 @@ Rules of the build:
 ## Now
 
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random]
-[--dungeons vanilla|own] [--seed N]`
+[--dungeons vanilla|own|all] [--seed N]`
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
 the gatekeeper) says "CHOOSE WISELY" and offers two items, each equally likely from what Link can still get: candle,
@@ -45,7 +45,13 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
   horizontal chute joins east and west only, a vertical one north and south, a T room east, north and west; the
   stairways keep their pairs at their rooms' new cells). The Choose wisely old men move with their rooms.
   `python3 scripts/dungeon_map.py ROM.nes OUT.png --dungeons own --seed N` draws the levels.
-- `all` (mixing rooms across levels): not yet.
+- `all`: the room layouts mixed between the levels, then each level shuffled as `own`. The stair rooms' layouts
+  are dealt by each level's stairway count (1, 0, 1, 1, 3, 3, 3, 4, 14), the rest to fill each level to its room
+  count; a push block's stairs or shutters go with its layout. The entrance, Zelda and Ganon and the people (the
+  old men, the bomb upgrade, the hungry Goriya, Level 9's gate) keep their whole rooms in their own level. Each
+  level's enemies, items and drops are dealt over the layouts it gets: no enemy on a layout ZORA bars it from, the
+  item on a square Link can reach (its level's spot), the triforce on a triforce room's layout when the level has
+  one. The stairways keep their pairs, at whichever rooms get those layouts.
 
 `docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`).
 

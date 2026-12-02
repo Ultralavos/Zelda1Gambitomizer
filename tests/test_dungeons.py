@@ -3,7 +3,11 @@ import os, random, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from gambit import dungeons as D, oldman as OM, rom as R
 from gambit.build import build
-from zora.model.enums import RoomType, WallType
+from collections import Counter
+from zora.model.enums import RoomAction, RoomType, WallType
+from zora.generate.drop_squares import misplaced_drops
+from zora.generate.shapes.enemies import monster_barred
+from zora.generate.shapes.bosses import boss_barred
 
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
@@ -26,6 +30,34 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                     assert rooms[c + 16].room_type == RoomType.GANON_ROOM
             if lv == 9:
                 assert rooms[b.entrance_room - 16].is_person                          # the gate's old man
-    g = build(van, dungeons="own", seed=3)                  # the old men's stubs look for their moved rooms
-    assert R.apply_ips(van, R.make_ips(van, g)) == g
+    # All Dungeons: the layouts dealt between the levels; each level's enemies and items over its own
+    lays = lambda w: Counter((r.layout_info, r.room_action if r.room_action in D.PUSH else None)
+                             for lv in w.levels for r in lv.rooms if r.room_num in lv.room_nums)
+    ens = lambda w: {lv.level_num: Counter((r.enemy_info, r.item_info.item) for r in lv.rooms if r.room_num in lv.room_nums)
+                     for lv in w.levels}
+    w0 = D.parse(van)
+    for seed in range(12):
+        w = D.parse(van)
+        rng = random.Random(f"test all {seed}")
+        sh = D.mix(w, rng)
+        for lv in range(1, 10):
+            D.own(w, lv, rng, sh.get(lv))
+        assert lays(w) == lays(w0) and ens(w) == ens(w0)
+        assert not misplaced_drops(w.levels)
+        for b in w.levels:
+            rooms = {r.room_num: r for r in b.rooms if r.room_num in b.room_nums}
+            assert D.reachable(b, rooms, b.entrance_room) == set(b.room_nums), (seed, b.level_num)
+            for c in D._ends(b):        # every stairway goes down from a stair layout
+                r = rooms[c]
+                assert r.room_type in (RoomType.NARROW_STAIR_ROOM, RoomType.SPIRAL_STAIR_ROOM) or \
+                    (r.room_type == RoomType.DIAMOND_STAIR_ROOM and r.movable_block) or \
+                    r.room_action == RoomAction.BLOCK_STAIRS, (b.level_num, hex(c))
+            for r in rooms.values():
+                assert not monster_barred(r.enemy_info.monster_value, int(r.room_type))
+                assert not boss_barred(int(r.room_type), r.movable_block, r.enemy.value)
+            boss0 = next(r for r in w0.levels[b.level_num - 1].rooms if r.room_num == w0.levels[b.level_num - 1].boss_room)
+            assert rooms[b.boss_room].enemy == boss0.enemy
+    for mode in ("own", "all"):
+        g = build(van, dungeons=mode, seed=3)
+        assert R.apply_ips(van, R.make_ips(van, g)) == g
     print(var, "ok")
