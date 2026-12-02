@@ -168,6 +168,7 @@ DESIGNED = {
     "D7": ("bomb", 5, 3, 0x21),         # (2026-12-01) "D6": 6-D (a bomb wall, as the ones before it)
     "D9": ("candle", 12, 6, 0x11),      # (2026-12-01) "bush at G13": 13-G
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
+    "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
