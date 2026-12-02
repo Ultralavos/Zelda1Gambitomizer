@@ -14,11 +14,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     n1 = sum(bool(O.ways_in(van, s, 1)) for s in range(128))
     n2 = sum(bool(O.ways_in(q2, s, 2)) for s in range(128))
     ng = sum(bool(O.ways_in(g, s, 1, True)) for s in range(128))
-    assert (n1, n2, ng) == (72, 79, 92 + len(O.DESIGNED)), (n1, n2, ng)
-    for s in range(128):                # nothing a quest has is lost, but the second quest's on H5 and A12
-        if O.ways_in(van, s, 1) or (O.ways_in(q2, s, 2) and s not in (O.H5, O.A12)):
+    assert (n1, n2, ng) == (72, 79, 92 - len(O.NO_SECRET) + len(O.DESIGNED)), (n1, n2, ng)
+    for s in range(128):                # nothing a quest has is lost, but the NO_SECRET screens'
+        if s not in O.NO_SECRET and (O.ways_in(van, s, 1) or O.ways_in(q2, s, 2)):
             assert O.ways_in(g, s, 1, True), O.name(s)
-    for s in (O.H5, O.A12):             # the first quest's screens
+    for s in O.NO_SECRET:
+        assert not O.ways_in(g, s, 1, True), O.name(s)
+    for s in O.FIRST_QUEST_SCREENS:     # the first quest's screens
         assert all(g[t + s] == van[t + s] for t in (O.A, O.B, O.C, O.D, O.F)), O.name(s)
     q2full = O.second_quest(van)        # every other screen's layout is one a quest has
     for s in range(128):
@@ -26,7 +28,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
     fl = O.flags(van)                   # flagged exactly where there's a way in; gambit: the designed ones
     for s in range(128):
-        assert bool(fl[s]) == bool(O.ways_in(g, s, 1, True)), O.name(s)
+        assert bool(fl[s]) == bool(O.ways_in(g, s, 1, True)) or s in O.NO_SECRET, O.name(s)
     assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED)
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 

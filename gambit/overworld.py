@@ -31,7 +31,11 @@ RECORDER_SCREENS = (0x42, 0x06, 0x29, 0x2B, 0x30, 0x3A, 0x3C, 0x58, 0x60, 0x6E, 
 ARMOS_SCREENS = R.off(4, 0x8CB2)        # seven screens (the first hides the item), then their seven Xs
 LAYOUTS = R.off(5, 0x9418)              # 121 screen layouts, then 3 cave layouts: 16 column codes each
 COLUMN_DIRECTORY = 0x19D0F + R.HEADER   # 16 heap pointers (bank 5)
-A12, H5, E3 = 0x0B, 0x74, 0x42
+A12, H5, E3, D13 = 0x0B, 0x74, 0x42, 0x3C
+FIRST_QUEST_SCREENS = (H5, A12, D13)    # the Gambit base keeps these screens as the first quest has them (owner;
+                                        # D13 2026-12-02: its open door, not the second quest's recorder lake)
+NO_SECRET = (E3,)                       # (owner 2026-12-02) the second quest's lake, no entrance (the first's
+                                        # recorder lake and its Level 7 door are gone)
 # squares (indexes into the game's square table) that are a way in
 SQ_OPEN, SQ_ROCK, SQ_BOMB, SQ_TREE, SQ_GRAVE, SQ_ARMOS = 0x0C, 0x26, 0x27, 0x28, 0x29, 0x2C
 WATER_SQUARES = (0x05, 0x06, 0x07, 0x08, 0x09)
@@ -137,14 +141,16 @@ def gambit_base(rom: bytearray) -> None:
     """Change a vanilla ROM's overworld into the Gambit overworld's base (see the module's text)."""
     check(rom)
     first_only = [s for s in range(128) if ways_in(rom, s, 1) and not ways_in(second_quest(rom), s, 2)]
-    for o, v in zip(Q2_OFFSETS, Q2_VALUES):         # the second quest's writes, but H5's and A12's
-        if o not in (H5, 0x80 + A12):
+    for o, v in zip(Q2_OFFSETS, Q2_VALUES):         # the second quest's writes, but the first-quest screens'
+        if o % 0x80 not in FIRST_QUEST_SCREENS:
             rom[B + o] = v
     for t, s, v in Q2_WRITES:
-        if s not in (H5, A12):
+        if s not in FIRST_QUEST_SCREENS:
             rom[t + s] = v
-    for s in range(128):                            # every secret on in either quest (H5 and A12: as the first)
-        if s in (H5, A12) and rom[F + s] >> 6 == 2:
+    for s in NO_SECRET:
+        rom[B + s] &= 0x03                          # no destination: no entrance
+    for s in range(128):                            # every secret on in either quest (the first-quest screens: as the first)
+        if s in FIRST_QUEST_SCREENS and rom[F + s] >> 6 == 2:
             continue
         rom[F + s] &= 0x3F
     from . import columns
@@ -177,8 +183,11 @@ def gambit_base(rom: bytearray) -> None:
     for n in NO_ZORA:
         rom[A + screen(n)] &= 0xF7
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in DESIGNED.items() if d[0] == "grave"])
-    recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
-    assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only), "a first-quest entrance was lost"
+    recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13)) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
+    assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only if s not in NO_SECRET), \
+        "a first-quest entrance was lost"
+    for n in OPEN:                                  # (owner 2026-12-02) the open screens: in with no item
+        assert set(ways_in(rom, screen(n), 1, recorder_all=True)) & {"open", "waterfall", "armos"}, (n, "not open")
 
 
 def paint(rom: bytearray, s: int, squares) -> None:
@@ -207,6 +216,11 @@ PAINT = {
 
 # A push whose stairs come up beside the rock, not under it (one of the level's 4 stair spots): (column, row)
 STAIRS = {"G6": (9, 5)}                 # (2026-12-02) "move rock back but keep staircase there": 10-F
+
+# The Gambit overworld's open screens (owner 2026-12-02): a way in that needs no item (a door, the waterfall, an
+# Armos to touch). Every other entrance is behind a secret.
+OPEN = ("A5 A11 A12 A13 A15 A16 B11 B13 B16 C3 C6 C16 D5 D8 D13 D14 E5 E6 E11 E15 F15 G5 G7 G16 H1 H5 H6 "
+        "H8").split()
 
 # Recorder screens whose stair comes up in water without draining it (owner)
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
