@@ -1,0 +1,49 @@
+"""python3 tests/test_deck.py : needs the clean ROMs, GAMBIT_PRG0 and GAMBIT_PRG1 (paths)."""
+import os, random, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from gambit import deck as D, rom as R
+from gambit.build import build
+
+for seed in range(300):                         # the deck: 1-10 unique cards, the rest filler, 20 in all
+    d = D.make(seed)
+    uniq = [c for c in d["deck"] if c < D.FILL_KIND]
+    assert len(d["deck"]) == 20 and len(uniq) == d["n"] and 1 <= d["n"] <= 10
+    from collections import Counter
+    cnt = Counter(uniq)
+    assert all(cnt[k] <= sum(1 for n, _ in D.ODDS if D.K[n] == k) for k in cnt)
+    assert sorted(d["l9"]) == sorted(D.K[x] for x in D.L9_KINDS) and d["l9_red"] in (0, 1)
+# the model over random play: no item twice beyond its tiers, a floor spot never a bomb pack / key / rupees
+for seed in range(200):
+    d = D.make(seed)
+    r = random.Random(seed)
+    kinds = [(D.FLOOR if i in (0, 1, 3, 4, 5, 7, 9, 11, 13, 15) else D.COAST if i == 18 else 0) | d["fallback"][i]
+             for i in range(20)]
+    recs, dealt, inv = [0] * 20, set(), {"taken": set()}
+    for spot in r.sample(range(20), 20):
+        got = D.model(d, recs, dealt, inv, spot, kinds)
+        if kinds[spot] & D.FLOOR:
+            assert got not in (0x00, 0x19, 0x0F), (seed, spot, got)
+        if spot == 18:
+            assert got != 0x0D
+        if r.random() < 0.7:                    # taken
+            inv["taken"].add(spot)
+            for k, cs in enumerate(D.CODES):
+                if got in cs:
+                    a = D.TIER_ADDR[k]
+                    if k == D.K["boomerang"]:
+                        inv[0x75 if got == 0x1E else 0x74] = 1
+                    else:
+                        inv[a] = cs.index(got) + 1
+            if got == D.LETTER:
+                inv[0x66] = 1
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    for ow, dg in (("gambit", "vanilla"), ("chaos", "all"), ("2q", "own"), ("1q", "all")):
+        for seed in (1, 2):
+            g = build(van, ow, "on", seed=seed, dungeons=dg, leveling="on")
+            assert R.apply_ips(van, R.make_ips(van, g)) == g
+            assert g[R.off(5, D.ROOM_HOOK)] == 0x20 and g[R.off(5, D.COAST_HOOK)] == 0x20
+            assert g[R.off(4, D.ARMOS_HOOK)] == 0x20
+            ls, l9 = D.spots(van, g)              # 18 level spots wherever the shuffle put them
+            assert len(ls) == 18 and len(l9) == 2
+    print(var, "ok")

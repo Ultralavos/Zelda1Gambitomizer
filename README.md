@@ -25,6 +25,17 @@ repeats), worked out at each visit, so offers change as Link levels up (nothing 
   closed. Their words: A "YOU CAN ONLY BUY ONE.", B "BUY ONE AND THE OTHERS ARE GONE.", C "IF YOU DON'T BUY NOW, MY
   WARES MAY CHANGE ONCE YOU LEVEL UP.", D "I HAVE BETTER WARES THAN THE OTHERS." (written over quotes no first-quest
   place says any more: a second-quest file's Level 3-8 old men of those kinds would say them).
+- The item deck (`gambit/deck.py`): levels 1-8's item cellars and heart containers, Level 1's boomerang room,
+  Level 2's magical boomerang room, the coast and the Armos (20 spots) take their items from a deck the seed builds:
+  1-10 unique cards by the owner's odds (upgrades give the next tier), the rest filler (blue potion 50, bomb pack
+  20, key 20, 5 rupees 10), shuffled. A spot takes the next card the first time Link reaches it and keeps it until
+  taken; floor spots (the hearts' rooms, the boomerang rooms) skip bomb packs, keys and rupees (none else left: a
+  blue potion); the coast skips the ladder (it stays). An item of a card's kind got anywhere removes the earliest
+  such card. The deck empty: the letter, then blue potions (floor) or each spot's own filler (bomb pack 50, key 30,
+  5 rupees 20). Level 9: one item cellar a red potion, the other the first Link can still get of the seed's order of
+  arrow, sword, ring upgrades, magic key, magic shield (all had: a red potion). Saved: 23 bytes a file in save RAM's
+  unused page ($7F00), kept at once; the inventory's unused $067B marks a file's deck as set up. 789 bytes of bank 5
+  ($AC2A), 14 of the fixed bank; runs once per spot as it loads (the loading frames measured the same as before).
 - Secret caves: each size's amount rolled per seed: small 1-20, medium 20-45, large 51-150.
 - No lag: it all runs once as a cave or the old man's room loads (a shop's loading frame measured 12,484 cycles of
   ~29,780; the frames and lag of entering a shop are the same as before). 1,256 bytes of bank 1.

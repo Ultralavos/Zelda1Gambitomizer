@@ -3,6 +3,8 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
 
   bank 5 $B8A0-$BE7F (1504 bytes)   the overworld's own columns (gambit.columns) and the markers
   bank 5 $BE80-$BF4F (208 bytes)    bank 5's routines ("bank5": gambit.leveling's status bar)
+  bank 5 $AC2A-$AFFF (982 bytes)    more of bank 5's ("bank5b": gambit.deck; free in both ROMs, as Legend of Link
+                                    found in play)
   bank 5 $9BD8-$9C07 (48 bytes)     layouts 124-126 (heap 0's old place, once it has moved: gambit.columns)
   bank 1 $B760-$BF4F (2032 bytes)  bank 1's routines ("bank1")
   bank 4 $B480-$BF4F (2768 bytes)  bank 4's routines ("bank4")
@@ -10,7 +12,7 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
   bank 7 $FF43-$FF4F (13 bytes)     not used yet"""
 from . import rom as R
 
-REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF50), "bank1": (1, 0xB760, 0xBF50), "bank4": (4, 0xB480, 0xBF50), "fixed": (7, 0xFFC0, 0xFFEB)}
+REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF50), "bank5b": (5, 0xAC2A, 0xB000), "bank1": (1, 0xB760, 0xBF50), "bank4": (4, 0xB480, 0xBF50), "fixed": (7, 0xFFC0, 0xFFEB)}
 _next = {}
 
 
