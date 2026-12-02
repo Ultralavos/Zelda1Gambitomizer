@@ -208,6 +208,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "H4": ("candle", 10, 5, 0x11),      # (2026-12-02) "burn lone bush": the lone tree at 11-F
     "G10": ("candle", 5, 5, 0x11),      # (2026-12-02) "bush at F6": 6-F
     "G6": ("bracelet", 10, 5, 0x11),    # (2026-12-02) push the boulder at 11-F: stairs at 10-F (STAIRS); no Zora
     "F14": ("candle", 9, 7, 0x11),      # (2026-12-02) "H10": 10-H (out above it, on the wide path)
