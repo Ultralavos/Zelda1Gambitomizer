@@ -120,8 +120,8 @@ GAMBIT, Q1, Q2 = "gambit", "1q", "2q"
 
 def flags(van: bytes) -> dict:
     """(Owner 2026-12-02) Each screen's entrance, flagged by where it comes from: "1q" (the screen has an entrance
-    and secret in the first quest), "2q" (in the second), "gambit" (one we designed: the Gambit overworld's own).
-    A screen can be both 1q and 2q; a gambit one is neither. Screen -> frozenset; no entrance: empty."""
+    and secret in the first quest), "2q" (in the second), "gambit" (the Gambit overworld's: the ones we designed,
+    which are neither 1q nor 2q, and the OPEN screens, which are 1q/2q too). Screen -> frozenset; none: empty."""
     q2 = second_quest(van)
     out = {}
     for s in range(128):
@@ -132,6 +132,8 @@ def flags(van: bytes) -> dict:
             f.add(Q2)
         if name(s) in DESIGNED:
             assert not f, (name(s), "designed on a screen with a quest's entrance")
+            f.add(GAMBIT)
+        if name(s) in OPEN:                         # (owner 2026-12-02) the open screens are Gambit's too
             f.add(GAMBIT)
         out[s] = frozenset(f)
     return out

@@ -29,9 +29,10 @@ def main(path):
     fl = O.flags(van)
     tag = lambda f: " ".join(t for t in (O.Q1, O.Q2, O.GAMBIT) if t in f) or "-"
     print("## Flags\n\nEach entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (in the second), "
-          "`gambit` (designed for the Gambit overworld only).\n")
+          "`gambit` (the Gambit overworld's: the designed ones, and the open screens).\n")
     print("| Flags | Screens | Which |\n|---|---|---|")
-    for combo in ((O.Q1, O.Q2), (O.Q1,), (O.Q2,), (O.GAMBIT,), ()):
+    for combo in ((O.Q1, O.Q2, O.GAMBIT), (O.Q1, O.Q2), (O.Q1, O.GAMBIT), (O.Q1,), (O.Q2, O.GAMBIT), (O.Q2,),
+                  (O.GAMBIT,), ()):
         sc = [O.name(s) for s in range(128) if fl[s] == frozenset(combo)]
         print(f"| {' '.join(combo) or 'none'} | {len(sc)} | {', '.join(sc)} |")
     print("\n## Every screen\n")
