@@ -22,15 +22,25 @@ def main(path):
     kinds = ("open", "waterfall", "bomb", "candle", "bracelet", "grave", "armos", "recorder")
     for k in kinds:
         print(f"| {k} | " + " | ".join(str(sum(1 for x in w if k in x[i])) for i in range(3)) + " |")
-    print("\n(A12 and C3 have an open door and an Armos stair to the same place in the first quest.)\n")
+    print("\n(A12 and C3 have an open door and an Armos stair to the same place in the first quest. C3's mouth is "
+          "open in the second quest too: the Armos list names it, but the door is the way in.)\n")
     print("Screens without an entrance in the Gambit base (" + str(sum(1 for x in w if not x[2])) + "): " +
           ", ".join(O.name(s) for s in range(128) if not w[s][2]) + "\n")
-    print("| Screen | First quest | Second quest | Gambit base |\n|---|---|---|---|")
+    fl = O.flags(van)
+    tag = lambda f: " ".join(t for t in (O.Q1, O.Q2, O.GAMBIT) if t in f) or "-"
+    print("## Flags\n\nEach entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (in the second), "
+          "`gambit` (designed for the Gambit overworld only).\n")
+    print("| Flags | Screens | Which |\n|---|---|---|")
+    for combo in ((O.Q1, O.Q2), (O.Q1,), (O.Q2,), (O.GAMBIT,), ()):
+        sc = [O.name(s) for s in range(128) if fl[s] == frozenset(combo)]
+        print(f"| {' '.join(combo) or 'none'} | {len(sc)} | {', '.join(sc)} |")
+    print("\n## Every screen\n")
+    print("| Screen | Flags | First quest | Second quest | Gambit base |\n|---|---|---|---|---|")
     for s in range(128):
         cells = []
         for rom, ways in ((van, w[s][0]), (q2, w[s][1]), (g, w[s][2])):
             cells.append(f"{dest(rom[O.B + s] >> 2)} ({', '.join(ways)})" if ways else "-")
-        print(f"| {O.name(s)} | " + " | ".join(cells) + " |")
+        print(f"| {O.name(s)} | {tag(fl[s])} | " + " | ".join(cells) + " |")
 
 
 if __name__ == "__main__":

@@ -24,4 +24,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for s in range(128):
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
-    print(var[-4:], "ok:", n1, n2, ng)
+    fl = O.flags(van)                   # flagged exactly where there's a way in; gambit: the designed ones
+    for s in range(128):
+        assert bool(fl[s]) == bool(O.ways_in(g, s, 1, True)), O.name(s)
+    assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED)
+    print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
+

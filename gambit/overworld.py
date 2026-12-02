@@ -111,6 +111,28 @@ def ways_in(rom: bytes, s: int, quest: int, recorder_all: bool = False) -> list:
     return out
 
 
+GAMBIT, Q1, Q2 = "gambit", "1q", "2q"
+
+
+def flags(van: bytes) -> dict:
+    """(Owner 2026-12-02) Each screen's entrance, flagged by where it comes from: "1q" (the screen has an entrance
+    and secret in the first quest), "2q" (in the second), "gambit" (one we designed: the Gambit overworld's own).
+    A screen can be both 1q and 2q; a gambit one is neither. Screen -> frozenset; no entrance: empty."""
+    q2 = second_quest(van)
+    out = {}
+    for s in range(128):
+        f = set()
+        if ways_in(van, s, 1):
+            f.add(Q1)
+        if ways_in(q2, s, 2):
+            f.add(Q2)
+        if name(s) in DESIGNED:
+            assert not f, (name(s), "designed on a screen with a quest's entrance")
+            f.add(GAMBIT)
+        out[s] = frozenset(f)
+    return out
+
+
 def gambit_base(rom: bytearray) -> None:
     """Change a vanilla ROM's overworld into the Gambit overworld's base (see the module's text)."""
     check(rom)
