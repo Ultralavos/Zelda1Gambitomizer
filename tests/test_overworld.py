@@ -31,8 +31,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
     placed = [n for ns in O.CAVES.values() for n in ns]
     assert len(placed) == len(set(placed)), "a screen placed twice"
-    for dest, ns in O.CAVES.items():
-        assert all(g[O.B + O.screen(n)] >> 2 == dest for n in ns), hex(dest)
+    for dest, ns in O.CAVES.items():     # each placed cave where CAVES puts it, and nowhere else
+        assert sorted(O.name(s) for s in range(128) if g[O.B + s] >> 2 == dest) == sorted(ns), hex(dest)
     for level, n in O.DUNGEONS.items():  # each level once, where DUNGEONS puts it
         assert [O.name(s) for s in range(128) if g[O.B + s] >> 2 == level] == [n], level
     for s in range(128):                # flagged 1q / 2q exactly where the quests have a way in

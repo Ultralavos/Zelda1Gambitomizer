@@ -193,6 +193,10 @@ def gambit_base(rom: bytearray) -> None:
     for level, n in DUNGEONS.items():
         assert rom[B + screen(n)] >> 2, (n, "no entrance for a dungeon")
         rom[B + screen(n)] = level << 2 | rom[B + screen(n)] & 3
+    placed = set(DUNGEONS.values()) | {n for ns in CAVES.values() for n in ns}
+    for s in range(128):
+        if rom[B + s] >> 2 and name(s) not in placed:
+            rom[B + s] = PLACEHOLDER << 2 | rom[B + s] & 3
     for dest, names in CAVES.items():
         for n in names:
             assert rom[B + screen(n)] >> 2 and n not in DUNGEONS.values(), n
@@ -289,11 +293,14 @@ BORDER_PALETTE = {"E12": 3}             # (table A bits 0-1)
 # to a placeholder (TAKE_ANY) until the caves are dealt.
 DUNGEONS = {1: "A11", 2: "D8", 3: "C11", 4: "E4", 5: "A5", 6: "E2", 7: "G8", 8: "F14", 9: "D10"}
 TAKE_ANY = 0x11
+PLACEHOLDER = 0x23
 # The Gambit overworld's caves, as the owner places them: destination ($10 + the cave's index): screens. Every other
-# gambit screen keeps a placeholder until it's placed.
+# gambit screen leads to PLACEHOLDER (a 10 rupee secret) until it's placed.
 CAVES = {
     TAKE_ANY: "H16 F1 D5 H11".split(),          # (2026-12-02) the four take-any caves
     0x14: "B14 C4 E10 H10".split(),             # (2026-12-02) the four Any roads, where the quests have them
+    0x12: ["D9"],                               # (2026-12-02) the white sword cave
+    0x13: ["C16"],                              # (2026-12-02) the magic sword cave
 }
 
 # Screens with no Zora (owner): table A bit 3 off
