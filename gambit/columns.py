@@ -1,0 +1,89 @@
+"""New columns for the overworld's screens. A screen's layout is 16 column codes; a code's high nibble picks one of
+16 heaps (through ColumnDirectoryOW), its low nibble a column in it (the game counts column starts, bit 7). A column
+is up to 11 square bytes (bits 0-5 the square, bit 6: the same square on the next row too).
+
+The vanilla heaps are packed one after another, 9 or 10 columns each (heap 15: 16), so a new column cannot be added
+in place. The first time a heap gets one, the whole heap is copied to the build's own room (gambit.space,
+"columns") with room after it for the columns it can still take, and its directory entry repointed; the old copy
+stays where it was, unused."""
+from . import overworld as O, rom as R, space
+
+HEAPS = 16
+HEAP0_POINTER = 0x9F9E          # bank 5: the first heap's address (after RoomLayoutsOW's), copied into the directory
+MAX_COLUMN = 11                 # bytes a new column can take at most
+
+
+def _heap(rom, h):
+    return rom[O.COLUMN_DIRECTORY + 2 * h] | rom[O.COLUMN_DIRECTORY + 2 * h + 1] << 8
+
+
+def _count(rom, h):
+    """The heap's columns, and its length in bytes (vanilla heaps end where the next begins; heap 15 has 16)."""
+    start = R.off(5, _heap(rom, h))
+    bank, lo, hi = space.REGIONS["columns"]
+    if lo <= _heap(rom, h) < hi:                         # one of ours: its count is kept in front of it
+        return rom[start - 1], None
+    if h == HEAPS - 1:
+        return 16, None
+    end = R.off(5, _heap(rom, h + 1))
+    return sum(1 for b in rom[start:end] if b & 0x80), end - start
+
+
+def encode(squares) -> bytes:
+    assert len(squares) == 11 and all(0 <= s < 0x40 for s in squares)
+    out, i = [], 0
+    while i < 11:
+        if i + 1 < 11 and squares[i + 1] == squares[i]:
+            out.append(squares[i] | 0x40); i += 2
+        else:
+            out.append(squares[i]); i += 1
+    out[0] |= 0x80
+    return bytes(out)
+
+
+def find(rom, squares):
+    for h in range(HEAPS):
+        for i in range(_count(rom, h)[0]):
+            if O.column(rom, h << 4 | i) == list(squares):
+                return h << 4 | i
+    return None
+
+
+def add(rom: bytearray, squares) -> int:
+    """The code of a column with these 11 squares: an existing one, or a new one."""
+    code = find(rom, squares)
+    if code is not None:
+        return code
+    bank, lo, hi = space.REGIONS["columns"]
+    for h in range(HEAPS):
+        n, size = _count(rom, h)
+        if n >= 16:
+            continue
+        if size is not None:                             # a vanilla heap: move it, with room for 16 columns
+            old = R.off(5, _heap(rom, h))
+            body = bytes(rom[old:old + size])
+            at = space.alloc(rom, "columns", bytes([n]) + body + b"\xFF" * (MAX_COLUMN * (16 - n))) + 1
+            start = R.off(5, at)
+            rom[start + size:start + size + MAX_COLUMN * (16 - n)] = b"\xFF" * (MAX_COLUMN * (16 - n))
+            rom[O.COLUMN_DIRECTORY + 2 * h] = at & 0xFF
+            rom[O.COLUMN_DIRECTORY + 2 * h + 1] = at >> 8
+            if h == 0:                                   # (the game sets the directory's first entry itself when
+                p = R.off(5, HEAP0_POINTER)              #  it loads the overworld, from this pointer)
+                R.expect(rom, p - 2, bytes([0x18, 0x94, old - R.off(5, 0x8000) & 0xFF, (old - R.off(5, 0x8000) >> 8) + 0x80]),
+                         "the overworld's layout and heap pointers")
+                rom[p], rom[p + 1] = at & 0xFF, at >> 8
+        start = R.off(5, _heap(rom, h))
+        end = start
+        seen = 0
+        while seen < n or not rom[end] & 0x80 and rom[end] != 0xFF:      # past the heap's last column
+            if rom[end] & 0x80:
+                seen += 1
+            end += 1
+        col = encode(squares)
+        assert all(b == 0xFF for b in rom[end:end + len(col)])
+        rom[end:end + len(col)] = col
+        rom[start - 1] = n + 1
+        code = h << 4 | n
+        assert O.column(rom, code) == list(squares)
+        return code
+    raise AssertionError("no heap has room for a column")

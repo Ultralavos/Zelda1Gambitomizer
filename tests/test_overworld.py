@@ -20,4 +20,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert O.ways_in(g, s, 1, True), O.name(s)
     for s in (O.H5, O.A12):             # the first quest's screens
         assert all(g[t + s] == van[t + s] for t in (O.A, O.B, O.C, O.D, O.F)), O.name(s)
+    q2full = O.second_quest(van)        # every other screen's layout is one a quest has
+    for s in range(128):
+        if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
+            assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
     print(var[-4:], "ok:", n1, n2, ng)

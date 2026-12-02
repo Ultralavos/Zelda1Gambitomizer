@@ -1,0 +1,20 @@
+"""The build's one map of the room it uses in the ROM. Every region is free ($FF) in both PRG0 and PRG1 (checked
+when it is first used); a region belongs to one purpose, and nothing is placed anywhere else.
+
+  bank 5 $B8A0-$BF4F (1712 bytes)   the overworld's own columns (gambit.columns)"""
+from . import rom as R
+
+REGIONS = {"columns": (5, 0xB8A0, 0xBF50)}
+_next = {}
+
+
+def alloc(rom: bytearray, region: str, data: bytes) -> int:
+    """Put data in the region's next free bytes; its CPU address."""
+    bank, lo, hi = REGIONS[region]
+    key = (id(rom), region)
+    at = _next.get(key, lo)
+    assert at + len(data) <= hi, f"{region}: full"
+    R.expect(rom, R.off(bank, at), b"\xFF" * len(data), f"{region}: free room")
+    rom[R.off(bank, at):R.off(bank, at) + len(data)] = data
+    _next[key] = at + len(data)
+    return at

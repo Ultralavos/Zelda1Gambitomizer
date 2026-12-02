@@ -124,20 +124,34 @@ def gambit_base(rom: bytearray) -> None:
         if s in (H5, A12) and rom[F + s] >> 6 == 2:
             continue
         rom[F + s] &= 0x3F
+    from . import columns
     for n, (kind, col, row, dst) in DESIGNED.items():
         s = screen(n)
-        assert not rom[B + s] >> 2 and kind == "recorder", n
+        assert not rom[B + s] >> 2, n
         rom[B + s] = dst << 2 | rom[B + s] & 3          # where it leads (until the seed deals the entrances)
-        rom[A + s] = col << 4 | rom[A + s] & 0x0F       # the stairs' square: where Link comes back out
-        rom[F + s] = rom[F + s] & 0xF8 | row
+        if kind == "recorder":                          # (col, row): where Link comes back out
+            ex, ey = col, row
+        else:                                           # (col, row): the secret's square; Link comes out on it
+            square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE}[kind]
+            lay = rom[D + s] & 0x7F
+            assert [x for x in range(128) if rom[D + x] & 0x7F == lay] == [s], f"{n}: its layout is shared"
+            squares = column(rom, rom[LAYOUTS + 16 * lay + col])
+            squares[row] = square
+            rom[LAYOUTS + 16 * lay + col] = columns.add(rom, squares)
+            ex, ey = col, row - 1
+        rom[A + s] = ex << 4 | rom[A + s] & 0x0F
+        rom[F + s] = rom[F + s] & 0xF8 | ey
     recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
     assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only), "a first-quest entrance was lost"
 
 
-# The secrets designed for the screens that had none (owner): screen: (kind, column 0-15, row 0-7, destination).
-# A recorder stair comes up on the square Link leaves the cave at: column, and row + 1 of the screen's 11 rows.
+# The secrets designed for the screens that had none (owner): screen: (kind, column, row, destination).
+# bomb / candle / bracelet / grave: the secret's square, column 0-15 (the pictures' 1-16) and row 0-10 (A-K).
+# recorder: the stair always comes up on the game's one square (column 6, row 5); column 0-15 and row 0-7 here are
+# where Link comes back out (the game's row: one less than the picture's).
 DESIGNED = {
     "A9": ("recorder", 7, 4, 0x11),     # (2026-12-01) "have a recorder open a stair like A7" (A7's cave for now)
+    "B8": ("bomb", 5, 4, 0x21),         # (2026-12-01) "bomb wall cave on the E row": 6-E, the rock over the path
 }
 RECORDER_MAX = 18
 
