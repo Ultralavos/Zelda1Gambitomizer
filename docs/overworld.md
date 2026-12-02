@@ -24,8 +24,8 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 
 | Flags | Screens | Which |
 |---|---|---|
-| 1q 2q gambit | 34 | A5, A11, A13, A15, A16, B1, B5, B11, B13, B14, B16, C3, C4, C6, C14, C16, D5, D8, D13, D14, E5, E6, E10, E11, E15, F15, G5, G7, G16, H1, H5, H6, H8, H10 |
-| 1q 2q | 25 | A2, A4, A8, A14, B3, B4, B7, B15, C7, C9, D4, E7, E9, E12, E14, F2, F7, F12, G4, G9, G11, H7, H9, H13, H14 |
+| 1q 2q gambit | 35 | A2, A5, A11, A13, A15, A16, B1, B5, B11, B13, B14, B16, C3, C4, C6, C14, C16, D5, D8, D13, D14, E5, E6, E10, E11, E15, F15, G5, G7, G16, H1, H5, H6, H8, H10 |
+| 1q 2q | 24 | A4, A8, A14, B3, B4, B7, B15, C7, C9, D4, E7, E9, E12, E14, F2, F7, F12, G4, G9, G11, H7, H9, H13, H14 |
 | 1q gambit | 2 | A12, G8 |
 | 1q | 11 | A6, C2, C8, C13, E3, E8, G3, G12, G14, H2, H12 |
 | 2q gambit | 5 | A10, B2, B12, D11, F9 |
@@ -38,7 +38,7 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | Screen | Flags | First quest | Second quest | Gambit base |
 |---|---|---|---|---|
 | A1 | 2q | - | Level 9 (bomb) | Level 9 (bomb) |
-| A2 | 1q 2q | cave $17 (bomb) | cave $17 (bomb) | cave $17 (bomb) |
+| A2 | 1q 2q gambit | cave $17 (bomb) | cave $17 (bomb) | cave $17 (bomb) |
 | A3 | 2q | - | cave $1A (bomb) | cave $1A (bomb) |
 | A4 | 1q 2q | cave $17 (bomb) | cave $17 (bomb) | cave $17 (bomb) |
 | A5 | 1q 2q gambit | cave $1A (open) | cave $1A (open) | cave $1A (open) |

@@ -245,7 +245,7 @@ BRACELET = "A10 B2 B12 B14 C4 E10 H10".split()
 # ... and its recorder screens from the second quest (owner 2026-12-02)
 RECORDER = "D11 F9".split()
 # ... and bomb screens from both quests (owner 2026-12-02)
-BOMB = "B1 B5 C14".split()
+BOMB = "A2 B1 B5 C14".split()
 
 # Recorder screens whose stair comes up in water without draining it (owner)
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
