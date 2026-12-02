@@ -11,8 +11,8 @@ A shrine (12-16 rooms, the four at most 62):
   - always a guardian (a boss of its level a sword can beat: Aquamentus, Manhandla, a Gleeok), and the prize in a
     triforce room behind it: the guardian's door to it a shutter, the prize room a dead end;
   - no transports or stairs, no walk-through walls, at most 2 bomb walls and 2 open doors; every other door a
-    shutter (on the side of a room with monsters a sword can beat) or locked (no more locks than the keys found
-    before the first lock);
+    shutter (on the side of a room with monsters a sword can beat) or locked (no key logic, owner 2026-12-02:
+    keys can be bought);
   - the rooms next to the guardian roar while it lives (the game's own boss sound: gambit.roar).
 The prize: Legend of Link's shrine odds (gambit.offers' shrine lines, picked as Link takes it in: PICK).
 
@@ -204,7 +204,6 @@ def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
     rooms[ent].walls[S] = OPEN                                        # the way out
     ok_shut = lambda c: rooms[c].enemy not in HARD and c != prize
     inner = [(c, sd) for c, sd in tree if prize not in (c, neighbor(c, sd))]
-    keys = sum(1 for r in rooms.values() if r.item_info.item == Item.KEY)
     for t in range(200):
         rng.shuffle(inner)
         inner.sort(key=lambda e: ok_shut(e[0]) or ok_shut(neighbor(*e)))   # (doors no shutter can go on first)
@@ -242,13 +241,7 @@ def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
         g_side, p_side = (sd, sd.opposite) if c == guard else (sd.opposite, sd)
         rooms[guard].walls[g_side] = SHUTTER                          # the prize: behind the guardian's shutter
         rooms[prize].walls[p_side] = OPEN
-        # the locks: no more than the keys before the first lock (any order then works)
-        locked = [e for e in inner if kinds[e] == "lock"]
-        trial = {x: _Trial(r.room_type, {s: (SOLID if r.walls[s] == WallType.LOCKED_DOOR_1 else r.walls[s])
-                                         for s in Side}) for x, r in rooms.items()}
-        before = _reach(trial, {}, ent)
-        if len(locked) > sum(1 for x in before if rooms[x].item_info.item == Item.KEY):
-            continue
+        # (owner 2026-12-02) no key logic: keys can be bought (the wood sword cave's shop)
         full = {x: _Trial(r.room_type, {s: r.walls[s] for s in Side}) for x, r in rooms.items()}
         if _reach(full, {}, ent) != set(rooms) or not _back(full, {}, ent):
             continue

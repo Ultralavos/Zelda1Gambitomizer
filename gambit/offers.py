@@ -262,7 +262,7 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
-def engine(org, ls, pr, tri=None):
+def engine(org, ls, pr, tri=None, wood=None):
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
     lower = [NAMES.index(i[3]) if i[3] else 0x1F for i in ITEMS]
@@ -306,7 +306,15 @@ def engine(org, ls, pr, tri=None):
     a.label("new").abs(0xAC, N).abs(0x99, P).abs(0xEE, N)
     a.label("next0").abs(0x4C, "next")
     # SHOP (InitCave's STA $0415; Y = the cave; Y kept)
-    a.label("shop").abs(0x8D, 0x0415).abs(0xAD, 0x0350)
+    a.label("shop").abs(0x8D, 0x0415)
+    if wood:                            # the wood shop: its words, wares and prices (in shop A's cave place)
+        a.abs(0xAD, WOOD).br(0xF0, "nw").b(0xA9, 2 * WOOD_QUOTE).abs(0x8D, 0x0415)
+        a.b(0xA2, 3 * (WOOD_KEEPER - 0x6A), 0xA0, 0x00)                         # X: shop A's place, Y: the ware
+        a.label("wl").abs(0xBD, WARES).b(0x29, 0xC0).abs(0x19, "w_it").abs(0x9D, WARES)
+        a.abs(0xB9, "w_pr").abs(0x9D, PRICE_RAM).b(0xE8, 0xC8, 0xC0, 0x03).br(0xD0, "wl")
+        a.b(0xA0, WOOD_KEEPER - 0x6A, 0x60)                                      # (Y kept: the cave, shop A's)
+        a.label("nw")
+    a.abs(0xAD, 0x0350)
     a.b(0xC9, TRI_TYPES[0]).br(0xF0, "tri").b(0xC9, TRI_TYPES[1]).br(0xF0, "tri")
     a.b(0xC9, SHOP_TYPES[0]).br(0x90, "s_no")
     a.b(0xC9, SHOP_TYPES[-1] + 1).br(0x90, "s_yes")
@@ -367,12 +375,55 @@ def engine(org, ls, pr, tri=None):
     a.label("lo2").b(0, *[COND2[n][1] for n in c2names])
     a.label("hi2").b(0, *[COND2[n][2] for n in c2names])
     a.label("price").b(*[pr[k][n] for k in range(4) for n in NAMES])
+    if wood:
+        a.label("w_it").b(*[c for _, c, _ in WOOD_ITEMS])
+        a.label("w_pr").b(*wood["prices"])
+        # WCHK (InitCave's LDA $0350, before its take test): the wood sword cave as the wood shop (shop A's
+        # keeper; past the take test: never closed); with leveling only once its sword is taken
+        a.label("wchk").b(0xA9, 0x00).abs(0x8D, WOOD).abs(0xAD, 0x0350).b(0xC9, WOOD_CAVE).br(0xD0, "wc_x")
+        if wood["after"]:
+            a.abs(0x20, 0x7314).br(0xF0, "wc_n")                                 # (Z set: not taken yet)
+        a.b(0xA9, WOOD_KEEPER).abs(0x8D, 0x0350).b(0xA9, 0x01).abs(0x8D, WOOD)
+        a.b(0x68, 0x68).abs(0x4C, 0x85F9)
+        a.label("wc_n").b(0xA9, WOOD_CAVE)
+        a.label("wc_x").b(0x60)
     a.label("lens").b(*lens)
     a.label("data").b(*data)
     return a
 
 
-def apply(rom: bytearray, seed, shrines: bool = False) -> dict:
+# Quotes only second-quest hint old men say (every one of them is a Choose wisely old man here, or isn't in the game):
+# their text room holds the triforce caves' words and the wood shop's
+SPARE_QUOTES = (0x1A, 0x1C, 0x1E)       # (IF YOU GO IN THE DIRECTION..., THERE ARE SECRETS WHERE..., SOUTH OF ARROW...)
+WOOD_QUOTE = 0x1E
+WOOD_WORDS = ["KEYS, BOMBS AND HEARTS."]
+# (owner 2026-12-02) the wood sword cave's shop: a key, a bomb pack and a pity heart (Legend of Link's prices
+# 90 / 20 / 5, +-20% per seed); with leveling once its sword is taken, else from the start. Shop A's keeper and
+# flags; one buy a visit (as every shop), never closed.
+WOOD_ITEMS = (("key", 0x19, 90), ("bomb pack", 0x00, 20), ("pity heart", 0x22, 5))
+WOOD_CAVE, WOOD_KEEPER = 0x6A, 0x77
+WOOD = 0x0164                           # RAM: this cave is the wood shop (stack page)
+TAKE_TEST_LDA = 0x85D7                  # bank 1, InitCave: LDA $0350 (before the take test)
+
+
+def spare(rom: bytearray, q: int, text: bytes) -> int:
+    """Write text over spare quote q's (it must fit); its address."""
+    b1 = lambda x: R.off(1, x)
+    p = rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
+    end = p
+    while rom[b1(end)] & 0xC0 != 0xC0:
+        end += 1
+    assert len(text) <= end + 1 - p, (hex(q), len(text), end + 1 - p)
+    rom[b1(p):b1(p) + len(text)] = text
+    return p
+
+
+def wood_prices(seed):
+    r = random.Random(f"gambitomizer {seed} wood shop")
+    return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
+
+
+def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "always") -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
     shrines, their prize lines are kind 5 (lines 70-83)."""
     ls, pr = lines(seed), prices(seed)
@@ -390,12 +441,15 @@ def apply(rom: bytearray, seed, shrines: bool = False) -> dict:
         rom[b1(p):b1(p) + len(t)] = t
     # the triforce caves' words (the two quotes pointed at them, in bank 1's room)
     tri = triforce_caves(seed)
-    for q, (count, _, _) in zip(TRI_QUOTES, tri):
+    for q, room, (count, _, _) in zip(TRI_QUOTES, SPARE_QUOTES, tri):
         t = words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
-        at = space.alloc(rom, "bank1", t)
+        at = spare(rom, room, t)
         rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([at & 0xFF, at >> 8])
     # the engine
-    a = engine(space.next_free(rom, "bank1"), ls, pr, tri)
+    wd = None if wood == "off" else dict(after=wood == "after", prices=wood_prices(seed))
+    if wd:
+        spare(rom, WOOD_QUOTE, words(WOOD_WORDS))
+    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd)
     code = a.bytes()
     # the data's address in the reader's ADC #lo / ADC #hi
     d = a.labels["data"]
@@ -410,6 +464,10 @@ def apply(rom: bytearray, seed, shrines: bool = False) -> dict:
     tr = a.labels["trireq"]
     rom[b1(HEART_TEST):b1(HEART_TEST) + len(HEART_BYTES)] = (                # JSR TRI / BCS take / RTS
         bytes([0x20, tr & 0xFF, tr >> 8, 0xB0, 0x890F - (HEART_TEST + 5), 0x60]) + b"\xEA" * (len(HEART_BYTES) - 6))
+    if wd:
+        R.expect(rom, b1(TAKE_TEST_LDA), b"\xAD\x50\x03", "InitCave's type before its take test")
+        w = a.labels["wchk"]
+        rom[b1(TAKE_TEST_LDA):b1(TAKE_TEST_LDA) + 3] = bytes([0x20, w & 0xFF, w >> 8])
     R.expect(rom, b1(TAKE_TEST), b"\xC9\x7B", "InitCave's take test")
     rom[b1(TAKE_TEST) + 1] = SHOP_TYPES[0]
     # the secret caves' amounts
@@ -418,4 +476,4 @@ def apply(rom: bytearray, seed, shrines: bool = False) -> dict:
         o = CAVE_PRICES + 3 * c + 1
         assert rom[o] in (10, 30, 100), (hex(c), rom[o])
         rom[o] = v
-    return dict(labels=a.labels, lines=ls, prices=pr, secrets=am, tri=tri, size=len(code))
+    return dict(labels=a.labels, lines=ls, prices=pr, secrets=am, tri=tri, wood=wd, size=len(code))

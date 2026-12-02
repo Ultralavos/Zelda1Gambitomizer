@@ -23,5 +23,6 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 and not R.off(5, 0xAC2A) <= i < R.off(5, 0xB000)]   # the item deck (no heart containers in it)
         assert all(k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xB8A0) <= i < R.off(5, 0xBF50)   # (bank 5's regions)
+                   or R.off(1, 0xB760) <= i < R.off(1, 0xBF50) or R.off(1, 0x8A07) <= i < R.off(1, 0x8A1B)   # (the wood shop: after the sword: bank 1's routines move)
                    for i in diff), [hex(i) for i in diff if not (t <= i < t + 16)][:4]
     print(var, "ok")
