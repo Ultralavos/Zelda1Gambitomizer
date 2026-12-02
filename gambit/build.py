@@ -35,6 +35,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None) -> b
         overworld.check(out)
         overworld.brown_and_candles(out)
         M.apply(out, overworld.marks(out, 1), mode)
+    from . import oldman
+    oldman.apply(out)                   # (every overworld: the dungeons are the first quest's)
     return bytes(out)
 
 

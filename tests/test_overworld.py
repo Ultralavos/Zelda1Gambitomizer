@@ -9,7 +9,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     assert R.version(van) == var[-4:]
     q1 = build(van, "1q")               # the first quest's overworld: the brown screens and the candle rule only
     assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128))
-    assert sum(a != b for a, b in zip(q1, van)) < 80
+    from gambit import oldman as OM      # (and the "Choose wisely" old men: every overworld)
+    for lv in OM.ROOMS:
+        t = q1[R.off(1, OM.TABLE) + 2 * lv] | q1[R.off(1, OM.TABLE) + 2 * lv + 1] << 8
+        assert 0xB760 <= t < 0xBF50, lv
     q2 = build(van, "2q")
     g = build(van)
     assert R.apply_ips(van, R.make_ips(van, g)) == g

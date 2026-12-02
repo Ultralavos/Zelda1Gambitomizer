@@ -19,6 +19,11 @@ def reset(rom) -> None:
         del _next[k]
 
 
+def next_free(rom, region: str) -> int:
+    """Where the region's next alloc will go."""
+    return _next.get((id(rom), region), REGIONS[region][1])
+
+
 def alloc(rom: bytearray, region: str, data: bytes) -> int:
     """Put data in the region's next free bytes; its CPU address."""
     bank, lo, hi = REGIONS[region]

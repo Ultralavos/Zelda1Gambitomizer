@@ -12,6 +12,11 @@ Rules of the build:
 
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random] [--seed N]`
 
+Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
+the gatekeeper) says "CHOOSE WISELY" and offers two items, each equally likely from what Link can still get: candle,
+ring, sword, boomerang and arrows (the next tier), raft, recorder, ladder, power bracelet, magic key, bow, bait,
+wand, book; Link takes one, the other vanishes (none left: a red potion). Drawn again each visit until one is taken.
+
 `--markers` (any overworld; on the overworld only, never in caves or dungeons): the icon of the item a secret needs drawn on its square (bomb, red candle on a
 green bush, blue candle on a brown or white one; power bracelet, recorder): none (the default), have (once Link has
 the item), on, or random (one of the three). Drawn as the screen loads: no cost a frame.
