@@ -80,8 +80,19 @@ octorok, 9 a blue lynel, 15 a blue wizzrobe...) less Link's heart containers; a 
 Aquamentus, 20 Manhandla, 30 Patra...). Every 50 XP is a heart container and a heart, up to 16 (then no more XP).
 The XP is saved with the file and shown under the rupees ("XP 37"), added to the end of the game's own tile
 buffer (0.067: it used to write at its start, over what the game had queued). No lag: the status bar's digits are written
-only when the XP changes (and every 32nd frame), 15-30 CPU cycles a frame more than vanilla (a frame has ~29,780);
+only when the XP changes (and every 32nd frame, and at once after a transition; the XP icon is in the status bar's
+template, so it comes back with the other icons), 15-30 CPU cycles a frame more than vanilla (a frame has ~29,780);
 a level-up's frame measured 17,414. The heart containers in the levels and caves are kept.
+
+Every option: fast text (a person's words 2 frames a letter, ZORA's speed-up text).
+
+Player options (`gambit/player.py`; they don't change the seed's game; CLI `--noflash --ctrl1 --selectswap`, the page's
+Player tab, remembered in the browser): reduce flashing (the bomb's grey flash, the Triforce of Power's, a level's
+end and the ending's), Up + A on controller 1 (the item screen's Continue / Save / Retry), Select swaps the B item
+(instead of pausing).
+
+The page (`web/`, published from the `alpha` branch to https://ultralavos.github.io/Zelda1Gambitomizer/): builds in
+the browser (Pyodide) from the player's PRG0 or PRG1 ROM.
 
 `docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`).
 

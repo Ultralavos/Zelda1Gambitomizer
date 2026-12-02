@@ -28,6 +28,12 @@
   .bad { color: var(--bad) !important; } .good { color: var(--good); }
   #log { font: 13px ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; margin: 12px 0 0; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tab { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 6px 14px; font-weight: 600; }
+  .tab[aria-selected=true] { background: var(--accent); color: #1a1500; border-color: var(--accent); }
+  label.check { display: flex; grid-template-columns: none; align-items: flex-start; gap: 10px; }
+  label.check input { margin-top: 5px; }
+  label.check span small { display: block; color: var(--muted); font-size: .85rem; }
   @media (max-width: 520px) { label { grid-template-columns: 1fr; gap: 4px; } }
 </style>
 </head>
@@ -43,7 +49,11 @@
   </section>
 
   <section>
-    <h2>Options</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-game" aria-selected="true" data-panel="panel-game">Game</button>
+      <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
+    </div>
+    <div id="panel-game" role="tabpanel">
     <label>Overworld
       <select id="overworld">
         <option value="gambit" selected>Gambit</option>
@@ -72,7 +82,17 @@
       </select></label>
     <label>Seed
       <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off"></label>
-    <p class="hint">Every build has the item deck, the Choose Wisely old men, the level-based shops and the seed's prices and secret amounts.</p>
+    <p class="hint">Every build has the item deck, the Choose Wisely old men, the level-based shops, the seed's prices and secret amounts, and fast text.</p>
+    </div>
+    <div id="panel-player" role="tabpanel" hidden>
+      <label class="check"><input type="checkbox" id="opt-noflash" data-player="noflash">
+        <span>Reduce flashing<small>No grey flash from bombs, no flash from the Triforce of Power, a level's end or the ending.</small></span></label>
+      <label class="check"><input type="checkbox" id="opt-ctrl1" data-player="ctrl1">
+        <span>Up + A on controller 1<small>On the item screen, Up + A on controller 1 opens Continue / Save / Retry (vanilla: controller 2).</small></span></label>
+      <label class="check"><input type="checkbox" id="opt-selectswap" data-player="selectswap">
+        <span>Select swaps the B item<small>Select moves the B item to the next one instead of pausing.</small></span></label>
+      <p class="hint">Player options don't change the seed's game. Your choices are remembered in this browser.</p>
+    </div>
   </section>
 
   <button id="build" disabled>Build</button>

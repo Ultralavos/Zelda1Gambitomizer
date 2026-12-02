@@ -42,6 +42,25 @@ function download(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+// the tabs
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((u) => {
+    u.setAttribute("aria-selected", String(u === t));
+    $(u.dataset.panel).hidden = u !== t;
+  });
+}));
+// the player's options, remembered in this browser
+const PLAYER_KEY = "gambitomizer-player";
+const playerBoxes = [...document.querySelectorAll("[data-player]")];
+try {
+  const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || "[]");
+  playerBoxes.forEach((b) => { b.checked = saved.includes(b.dataset.player); });
+} catch (e) { /* no storage: the defaults */ }
+const player = () => playerBoxes.filter((b) => b.checked).map((b) => b.dataset.player);
+playerBoxes.forEach((b) => b.addEventListener("change", () => {
+  try { localStorage.setItem(PLAYER_KEY, JSON.stringify(player())); } catch (e) { /* not remembered */ }
+}));
+
 let last = null;
 $("build").addEventListener("click", () => {
   if (!rom) return;
@@ -52,7 +71,7 @@ $("build").addEventListener("click", () => {
   status("Building...");
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed,
                        overworld: $("overworld").value, markers: $("markers").value,
-                       dungeons: $("dungeons").value, leveling: $("leveling").value });
+                       dungeons: $("dungeons").value, leveling: $("leveling").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

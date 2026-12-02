@@ -1,5 +1,6 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--seed N]
+    [--noflash] [--ctrl1] [--selectswap]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
 import sys
@@ -11,7 +12,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
-          leveling: str = "off") -> bytes:
+          leveling: str = "off", player=()) -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -46,6 +47,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out)
+    from . import player as P
+    P.fast_text(out)                    # (always)
+    P.apply(out, player)                # (the player's options: not the seed's game)
     return bytes(out)
 
 
@@ -71,13 +75,15 @@ def main(argv):
     if "--seed" in argv:
         seed = argv[argv.index("--seed") + 1]
         args.remove(seed)
+    from . import player as P
+    pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl)
+    out = build(src, ow, mk, seed, dg, lvl, pl)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dg}, leveling {lvl}, seed {seed}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dg}, leveling {lvl}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

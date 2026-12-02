@@ -13,14 +13,15 @@ How:
   the digits World_ChangeRupees' LDA FrameCounter / LSR (bank 1 code run from RAM, bank 5 in) becomes JSR SHOW
              (bank 5): on the odd frames (the game's status bar work is on the even ones) it adds "XP" and the
              digits to the end of the game's tile buffer ($0302, its length at $0301, $FF at the end) when the XP changed since they were last written, or every 32nd
-             frame (a status bar redrawn by the game gets them back); carry comes back as the frame's low bit, as
+             frame, and on the first odd frame after play was paused (a level, a cave or a screen loaded: the
+             frame counter moved more than one since the last call); carry comes back as the frame's low bit, as
              the LSR left it. An even frame costs 15 cycles more than vanilla, an odd one ~30 (a frame has ~29,780).
   the icon   "XP" in one tile: the common background patterns' $60 (blank; the markers use $31-$5F)."""
 from . import rom as R, space
 from .asm import Asm
 
 XP = 0x0677                             # the XP (saved with the file)
-TMP, SHOWN = 0x0174, 0x0175             # RAM (the stack page's unused bottom; gambit.oldman has $0160-$0170)
+TMP, SHOWN, LAST = 0x0174, 0x0175, 0x0176   # RAM (the stack page's unused bottom; gambit.oldman has $0160-$0170)
 PER_HEART = 50
 HEART_CONTAINER = 0x1A
 TAKE_ITEM = 0x7370
@@ -30,6 +31,7 @@ SHOW_HOOK = 0xA54B                      # bank 1 (copied to RAM; World_ChangeRup
 SHOW_BYTES = bytes.fromhex("a5154a")
 HEARTS = 0x066F                         # HeartValues: containers - 1 in the high nibble
 ICON_TILE = 0x60
+HUD_COLUMN = bytes.fromhex("206b84f724f961ff")   # the template's record: PPU $206B, 4 tiles down (PRG0 / PRG1 differ)
 COMMON_BG = 0x878F                      # (file) CommonBackgroundPatterns tile 0
 TABLE_SIZE = 0x4B
 BOSS = 0x80
@@ -96,6 +98,9 @@ def kill_code(org: int) -> Asm:
 
 def show_code(org: int) -> Asm:
     a = Asm(org)
+    # a frame skipped since the last call (a level, cave or screen loaded: the status bar drawn again): draw at once
+    a.b(0xA5, 0x15, 0x38).abs(0xED, LAST).b(0xC9, 0x02).br(0x90, "same").b(0xA9, 0xFF).abs(0x8D, SHOWN)
+    a.label("same").b(0xA5, 0x15).abs(0x8D, LAST)
     a.b(0xA5, 0x15, 0x4A).br(0x90, "ret")                       # even frame: carry clear, as vanilla
     a.abs(0xAD, XP).abs(0xCD, SHOWN).br(0xD0, "draw")
     a.b(0xA5, 0x15, 0x29, 0x3E).br(0xD0, "odd")                 # every 32nd odd frame anyway
@@ -135,6 +140,11 @@ def apply(rom: bytearray) -> None:
     rom[R.off(7, KILL_HOOK):R.off(7, KILL_HOOK) + 10] = bytes([0x20, kill & 0xFF, kill >> 8]) + b"\xEA" * 7
     R.expect(rom, R.off(1, SHOW_HOOK), SHOW_BYTES, "World_ChangeRupees' frame check")
     rom[R.off(1, SHOW_HOOK):R.off(1, SHOW_HOOK) + 3] = bytes([0x20, show & 0xFF, show >> 8])
+    # the status bar's template (bank 6: column 11 drawn down: the rupee, a blank, the key, the bomb icons): the icon
+    # in the blank, so it comes back with the others when a level, cave or screen is drawn
+    at = rom.find(HUD_COLUMN)
+    assert at > 0 and rom.find(HUD_COLUMN, at + 1) < 0, "the status bar's icon column"
+    rom[at + 4] = ICON_TILE
     t = COMMON_BG + 16 * ICON_TILE
     assert not any(rom[t:t + 16]), "the XP icon's tile is not blank"
     rom[t:t + 16] = _icon()
