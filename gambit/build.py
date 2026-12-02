@@ -81,6 +81,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out)
+    from . import letter
+    letter.apply(out)                   # (always: the letter is used up; Level 9's guard takes it)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)

@@ -12,12 +12,16 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
   bank 7 $FF43-$FF4F (13 bytes)     not used yet
   bank 1 $9EC4-$9FFF (316 bytes)    bank 1's free run, as Legend of Link found it ("bank1b")
   bank 1 $8CAE-$8CFF (82 bytes)     after InitUnderworldPerson's table's RTS ("bank1c": words)
-  bank 1 $A423-$A4FF (221 bytes)    $FF fill before $A500's code ("bank1d": gambit.secret's cave code)"""
+  bank 1 $A423-$A4FF (221 bytes)    $FF fill before $A500's code ("bank1d": gambit.secret's cave code)
+  bank 1 $BFC0-$BFF9 (58 bytes)     after the bank's reset stub, before the vectors ("bank1e")
+  bank 1 $8077-$80A0, $8152-$8178   quotes $01's and $07's old words ("q01", "q07": gambit.letter frees them;
+                                    not free in a clean ROM)"""
 from . import rom as R
 
 REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF50), "bank5b": (5, 0xAC2A, 0xB000), "bank1": (1, 0xB760, 0xBF50), "bank4": (4, 0xB480, 0xBF50), "fixed": (7, 0xFFC0, 0xFFEB),
            "bank1b": (1, 0x9EC4, 0xA000), "bank1c": (1, 0x8CAE, 0x8D00),
-           "bank1d": (1, 0xA423, 0xA500)}
+           "bank1d": (1, 0xA423, 0xA500), "bank1e": (1, 0xBFC0, 0xBFFA),
+           "q01": (1, 0x8077, 0x80A1), "q07": (1, 0x8152, 0x8179)}
 _next = {}
 
 

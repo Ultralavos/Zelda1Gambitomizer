@@ -17,12 +17,16 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         t = L.COMMON_BG + 16 * L.ICON_TILE
         assert any(on[t:t + 16]) and not any(off[t:t + 16])     # the icon; the markers never use its tile
         hud = on.find(L.HUD_COLUMN[:4]) + 4                         # (the XP icon in the status bar's template)
-        from gambit import overworld as O, offers as OF
+        from gambit import overworld as O, offers as OF, space
         diff = [i for i in range(len(van)) if on[i] != off[i] and i != hud   # leveling touches only its own bytes,
                 and not O.B <= i < O.B + 128                    # the take-any caves' destinations,
                 and not R.off(5, 0xAC2A) <= i < R.off(5, 0xB000)]   # the item deck (no heart containers in it)
-        assert all(k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
+        from gambit import letter as LT
+        ub = van.find(LT.USE_B) + len(LT.USE_B) - 1              # (Link's B: its JSR moves with bank 5's routines)
+        ok = lambda i: (ub <= i < ub + 3 or k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xB8A0) <= i < R.off(5, 0xBF50)   # (bank 5's regions)
                    or R.off(1, 0xB760) <= i < R.off(1, 0xBF50) or R.off(1, 0x8A07) <= i < R.off(1, 0x8A1B)   # (the wood shop: after the sword: bank 1's routines move)
-                   for i in diff), [hex(i) for i in diff if not (t <= i < t + 16)][:4]
+                   or R.off(1, 0x8000) <= i < R.off(1, 0x804C)          # (the quotes' pointers, and the words
+                   or any(R.off(1, lo) <= i < R.off(1, hi) for b, lo, hi in space.REGIONS.values() if b == 1))   #  that move with them)
+        assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]
     print(var, "ok")

@@ -518,8 +518,7 @@ def tri_hints(rom: bytearray, tri) -> dict:
     out = {}
     for dest, q, k in TRI_HINTS:
         at = [s for s in range(128) if rom[O.B + s] >> 2 == TRI_DESTS[k]]
-        if not at:
-            continue
+        assert at, hex(TRI_DESTS[k])    # (gambit.letter: the grave's old quote $07 is the letter's now)
         open_ = [s for s in at if O.ways_in(rom, s, 1, True) or O.ways_in(rom, s, 2, True)]
         s = (open_ or at)[0]
         rows = [f"WITH {tri[k][0]} TRIFORCE PIECES", "A PRIZE AWAITS", SC.HEAD[SC.REGION[s]]]
@@ -559,8 +558,8 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
         t = words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
         if q == TRI_QUOTES[1]:          # (in spare quote $1A's old room: no one says it; gambit.secret moves $1A)
             at = spare(rom, 0x1A, t)
-        else:
-            at = space.alloc(rom, "bank1b", t)
+        else:                           # (in the guard's old room: gambit.letter gives him new words)
+            at = spare(rom, 0x22, t)
         rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([at & 0xFF, at >> 8])
     # the engine
     wd = None if wood == "off" else dict(when=wood, prices=wood_prices(seed))

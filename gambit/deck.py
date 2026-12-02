@@ -19,8 +19,8 @@ blue -> red, ring blue -> red, arrows -> silver, boomerang -> magical).
   - The coast never takes the ladder (it stays for the next spot).
   - When Link gets an item of a card's kind anywhere (a shop, an old man, a cave), the earliest card of that kind
     leaves the deck (progressive: one card per tier he gains; cards he took from the deck's spots count as theirs).
-  - The deck empty: the letter (unless Link has it or a spot holds it); then floor spots a blue potion, the others
-    their own filler, rolled when the seed is built (bomb pack 50%, key 30%, 5 rupees 20%).
+  - The deck empty: the letter, once (unless Link has it; a spot's record keeps it, taken or not: gambit.letter uses
+    it up); then floor spots a blue potion, the others their own filler, rolled when the seed is built (bomb pack 50%, key 30%, 5 rupees 20%).
 Level 9: one item cellar (by the seed) holds a red potion; the other, when Link enters, the first item he can still
 get of the seed's order of: arrow upgrade, sword upgrade, ring upgrade, magic key, magic shield (each 20%,
 shuffled); with all of them, a red potion.
