@@ -1,4 +1,4 @@
-"""python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit]
+"""python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit] [--markers none|have|on|random]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
 import sys
@@ -6,11 +6,12 @@ import sys
 from . import VERSION, overworld, rom as R
 
 
-def build(src: bytes, ow: str = "gambit") -> bytes:
+def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None) -> bytes:
+    from . import markers as M
     R.version(src)
     out = bytearray(src)
     if ow == "gambit":
-        overworld.gambit_base(out)
+        overworld.gambit_base(out, M.pick(markers, seed))
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest(out)
@@ -25,13 +26,17 @@ def main(argv):
     if "--overworld" in argv:
         ow = argv[argv.index("--overworld") + 1]
         args.remove(ow)
+    mk = "none"
+    if "--markers" in argv:
+        mk = argv[argv.index("--markers") + 1]
+        args.remove(mk)
     src = open(args[0], "rb").read()
-    out = build(src, ow)
+    out = build(src, ow, mk)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"{sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

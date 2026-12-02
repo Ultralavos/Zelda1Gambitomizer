@@ -44,5 +44,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for s in range(128):                # flagged 1q / 2q exactly where the quests have a way in
         assert (O.Q1 in fl[s]) == bool(O.ways_in(van, s, 1)) and (O.Q2 in fl[s]) == bool(O.ways_in(q2, s, 2)), O.name(s)
     assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED) | set(O.OPEN) | set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED)
+    from gambit import markers as M      # markers: none changes nothing more; have / on mark the 46 item secrets
+    assert build(van, "gambit", "none") == g
+    for mode in ("have", "on"):
+        gm = build(van, "gambit", mode)
+        assert len(O.marks(gm)) == 46 and O.marks(gm) == O.marks(g)
+    assert M.pick("random", 1) in M.MODES
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 

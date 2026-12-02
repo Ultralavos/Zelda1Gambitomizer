@@ -10,7 +10,11 @@ Rules of the build:
 
 ## Now
 
-`python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit]`
+`python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit] [--markers none|have|on|random]`
+
+`--markers` (the Gambit overworld): the icon of the item a secret needs drawn on its square (bomb, red candle on a
+green bush, blue candle on a brown or white one, power bracelet, recorder): none (the default), have (once Link has
+the item), on, or random (one of the three). Drawn as the screen loads: no cost a frame.
 
 - `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
   quest's), with 75 entrances, the screens flagged `gambit` (docs/overworld.md): 33 secrets designed for it, 28 open

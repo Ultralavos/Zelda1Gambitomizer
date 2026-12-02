@@ -1,0 +1,144 @@
+"""Item markers (owner 2026-12-02): the icon of the item a secret needs, drawn into the secret's square.
+
+  none  no markers
+  have  a marker only once Link has that item (bombs: at least one; the red candle for a green bush)
+  on    every marker, always
+  random  one of the three, picked when the patch is built
+
+What needs what: a bomb wall bombs; a burnable bush the red candle if green (palette 2), else the blue (either
+candle burns it: gambit.overworld.candle_rule); a push rock the power bracelet; a recorder screen the recorder (its
+marker on the stair's square, column 7 row F). Graves and Armos need nothing: no marker.
+
+How (background tiles, no cost a frame): the art is the square's own four tiles with the item's sprite (8x16) laid
+over its middle with a black outline, in the screen's palette there; the tiles go in the common background
+patterns' blank $31-$60. LayoutRoomOrCaveOW (bank 5)'s loop end ($AABA: BCS / JMP next column) jumps to a stub that,
+once the screen's squares are in PlayAreaTiles ($6530), looks the screen up: if it has a marker, Link has the item
+(the table's minimum; 0 for "on") and the square still shows its plain look (not opened; not a cave's layout), its
+four tiles become the marker's. An opened secret draws its own tiles over it."""
+import random
+
+from . import rom as R, space
+
+MODES = ("none", "have", "on")
+PLAY = 0x6530                           # PlayAreaTiles: 22 tiles a column, column-major
+COMMON_BG = 0x878F                      # (file) CommonBackgroundPatterns tile 0
+OW_BG = 0xC94B                          # (file) the overworld's background patterns, tile $70
+SPR = 0x808F                            # (file) Link's and the items' sprite patterns tile 0
+FREE_TILES = range(0x31, 0x61)          # blank in both ROMs, never drawn
+LAYOUT_END = 0xAABA                     # bank 5: BCS RTS / JMP $AA2E
+SQ_PRIMARY, SQ_SECONDARY = 0xA97C, 0xA9B4
+BOMBS, CANDLE, BRACELET, RECORDER = 0x0658, 0x065B, 0x0665, 0x065C
+# icon: (sprite tile, its colours 1-3 -> the background's 0-3)
+ICONS = {
+    "bomb": (0x34, {1: 3, 2: 2, 3: 0}),
+    "red candle": (0x26, {1: 2, 2: 0, 3: 2}),
+    "blue candle": (0x26, {1: 2, 2: 0, 3: 3}),
+    "bracelet": (0x4E, {1: 3, 2: 2, 3: 0}),
+    "recorder": (0x24, {1: 2, 2: 3, 3: 0}),
+}
+NEED = {"bomb": (BOMBS, 1), "red candle": (CANDLE, 2), "blue candle": (CANDLE, 1), "bracelet": (BRACELET, 1),
+        "recorder": (RECORDER, 1)}
+
+
+def _tile(rom, o):
+    b = rom[o:o + 16]
+    return [[((b[y] >> (7 - x)) & 1) | (((b[8 + y] >> (7 - x)) & 1) << 1) for x in range(8)] for y in range(8)]
+
+
+def _bytes(px):
+    lo = bytes(sum(((px[y][x] & 1) << (7 - x)) for x in range(8)) for y in range(8))
+    hi = bytes(sum((((px[y][x] >> 1) & 1) << (7 - x)) for x in range(8)) for y in range(8))
+    return lo + hi
+
+
+def _bg(rom, t):
+    return _tile(rom, (COMMON_BG + 16 * t) if t < 0x70 else (OW_BG + 16 * (t - 0x70)))
+
+
+def quad(rom, sq):
+    """A square's four tiles: top-left, bottom-left, top-right, bottom-right."""
+    if sq < 0x10:
+        o = R.off(5, SQ_SECONDARY) + 4 * sq
+        return tuple(rom[o:o + 4])
+    t = rom[R.off(5, SQ_PRIMARY) + sq]
+    return (t, t + 1, t + 2, t + 3)
+
+
+def art(rom, base, icon):
+    """16x16 pixels (colour indexes): the base square's tiles with the icon over its middle, outlined in black."""
+    tl, bl, tr, br = (_bg(rom, t) for t in base)
+    px = [tl[y] + tr[y] for y in range(8)] + [bl[y] + br[y] for y in range(8)]
+    t, cmap = ICONS[icon]
+    ic = _tile(rom, SPR + 16 * t) + _tile(rom, SPR + 16 * (t + 1))
+    mask = [[ic[y][x] != 0 for x in range(8)] for y in range(16)]
+    for y in range(16):                 # the outline: around the icon, inside the square
+        for x in range(-1, 9):
+            near = any(0 <= y + dy < 16 and 0 <= x + dx < 8 and mask[y + dy][x + dx]
+                       for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)))
+            if near and not (0 <= x < 8 and mask[y][x]) and 0 <= x + 4 < 16:
+                px[y][x + 4] = 0
+    for y in range(16):
+        for x in range(8):
+            if mask[y][x]:
+                px[y][x + 4] = cmap[ic[y][x]]
+    return px
+
+
+def _split(px):
+    """16x16 -> the four tiles' bytes (top-left, bottom-left, top-right, bottom-right)."""
+    return [_bytes([row[x0:x0 + 8] for row in px[y0:y0 + 8]]) for x0, y0 in ((0, 0), (0, 8), (8, 0), (8, 8))]
+
+
+def pick(mode, seed=None):
+    if mode == "random":
+        mode = random.Random(seed).choice(MODES)
+    assert mode in MODES, mode
+    return mode
+
+
+def apply(rom: bytearray, marks, mode: str) -> dict:
+    """marks: [(screen, column, row, icon, base square)]. Returns {screen: icon} drawn (none: {})."""
+    if mode == "none":
+        return {}
+    combos = sorted({(icon, quad(rom, sq)) for _, _, _, icon, sq in marks})
+    assert 4 * len(combos) <= len(FREE_TILES), "marker tiles: no room"
+    tiles = {}
+    for i, (icon, base) in enumerate(combos):
+        ts = [FREE_TILES[4 * i + k] for k in range(4)]
+        for t, data in zip(ts, _split(art(rom, base, icon))):
+            assert not any(rom[COMMON_BG + 16 * t:COMMON_BG + 16 * t + 16]), hex(t)
+            rom[COMMON_BG + 16 * t:COMMON_BG + 16 * t + 16] = data
+        tiles[(icon, base)] = ts
+    n = len(marks)
+    idx = bytearray([0xFF] * 128)
+    cols = [bytearray(n) for _ in range(10)]          # item, min, ptr lo, ptr hi, expected, t0-t3
+    for i, (s, c, r, icon, sq) in enumerate(sorted(marks)):
+        assert idx[s] == 0xFF, s
+        idx[s] = i
+        addr, least = NEED[icon]
+        p = PLAY + 44 * c + 2 * r
+        base = quad(rom, sq)
+        for k, v in enumerate((addr & 0xFF, least if mode == "have" else 0, p & 0xFF, p >> 8, base[0],
+                               *tiles[(icon, base)])):
+            cols[k][i] = v
+    data = bytes(idx) + b"".join(bytes(c) for c in cols)
+    tab = space.alloc(rom, "columns", data)
+    col = lambda k: tab + 128 + k * n
+    code = bytes([
+        0xB0, 0x03, 0x4C, 0x2E, 0xAA,                                   # BCS end / JMP next column (as the game)
+        0xA4, 0xEB, 0xB9, *_w(tab), 0xC9, 0xFF, 0xF0, 0x37, 0xAA,       # end: X = the screen's marker, or RTS
+        0xBC, *_w(col(0)), 0xB9, 0x00, 0x06, 0xDD, *_w(col(1)), 0x90, 0x2B,   # Link's item below the minimum: RTS
+        0xBD, *_w(col(2)), 0x85, 0x0C, 0xBD, *_w(col(3)), 0x85, 0x0D,
+        0xA0, 0x00, 0xB1, 0x0C, 0xDD, *_w(col(4)), 0xD0, 0x18,          # not the plain look (opened, a cave): RTS
+        0xBD, *_w(col(5)), 0x91, 0x0C, 0xC8, 0xBD, *_w(col(6)), 0x91, 0x0C,
+        0xA0, 22, 0xBD, *_w(col(7)), 0x91, 0x0C, 0xC8, 0xBD, *_w(col(8)), 0x91, 0x0C,
+        0x60])
+    assert len(code) == 70
+    at = space.alloc(rom, "columns", code)
+    R.expect(rom, R.off(5, LAYOUT_END), b"\xB0\x34\x4C\x2E\xAA", "the layout loop's end")
+    rom[R.off(5, LAYOUT_END):R.off(5, LAYOUT_END) + 5] = bytes([0x4C, at & 0xFF, at >> 8, 0xEA, 0xEA])
+    return {s: icon for s, _, _, icon, _ in marks}
+
+
+def _w(a):
+    return a & 0xFF, a >> 8

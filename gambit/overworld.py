@@ -143,8 +143,35 @@ def flags(van: bytes) -> dict:
 PLAIN = {SQ_BOMB: 0x1B, SQ_TREE: 0x19, SQ_ROCK: 0x13, SQ_GRAVE: 0x14}     # a secret's square -> its plain look
 
 
-def gambit_base(rom: bytearray) -> None:
-    """Change a vanilla ROM's overworld into the Gambit overworld's base (see the module's text)."""
+def palette_at(rom, s: int, col: int, row: int) -> int:
+    """A square's palette: the border's (2 squares wide: table A bits 0-1) or the inside's (table B's)."""
+    ring = col < 2 or col > 13 or row < 2 or row > 8
+    return rom[(A if ring else B) + s] & 3
+
+
+def marks(rom) -> list:
+    """The gambit secrets that need an item: (screen, column, row, icon, the square's plain look)."""
+    out = []
+    for s in range(128):
+        w = ways_in(rom, s, 1, recorder_all=True)
+        if not w:
+            continue
+        L = layout(rom, s)
+        for k, sq, icon in (("bomb", SQ_BOMB, "bomb"), ("candle", SQ_TREE, None), ("bracelet", SQ_ROCK, "bracelet")):
+            if k in w:
+                for c in range(16):
+                    for r in range(11):
+                        if L[c][r] == sq:
+                            ic = icon or ("red candle" if palette_at(rom, s, c, r) == 2 else "blue candle")
+                            out.append((s, c, r, ic, PLAIN[sq]))
+        if "recorder" in w:
+            out.append((s, 6, 5, "recorder", L[6][5]))
+    return out
+
+
+def gambit_base(rom: bytearray, markers: str = "none") -> None:
+    """Change a vanilla ROM's overworld into the Gambit overworld's base (see the module's text); markers: the
+    item markers' mode (gambit.markers)."""
     check(rom)
     fl = flags(bytes(rom))
     for o, v in zip(Q2_OFFSETS, Q2_VALUES):         # the second quest's writes, but the first-quest screens'
@@ -224,6 +251,8 @@ def gambit_base(rom: bytearray) -> None:
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
                        if d[0] == "grave"])
     recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13) and GAMBIT in fl[s]) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
+    from . import markers as M                      # (after the recorder's list: its screens are marked too)
+    M.apply(rom, marks(rom), markers)
     assert [s for s in range(128) if ways_in(rom, s, 1, recorder_all=True)] == \
         [s for s in range(128) if GAMBIT in fl[s]], "the gambit screens, and only they, have a way in"
     for n in OPEN:                                  # (owner 2026-12-02) the open screens: in with no item
