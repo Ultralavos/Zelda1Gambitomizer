@@ -10,7 +10,8 @@ Rules of the build:
 
 ## Now
 
-`python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random] [--seed N]`
+`python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random]
+[--dungeons vanilla|own] [--seed N]`
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
 the gatekeeper) says "CHOOSE WISELY" and offers two items, each equally likely from what Link can still get: candle,
@@ -34,6 +35,18 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
 - `2q`: the second quest's overworld, played in a first-quest save file (its secrets all on, the first quest's own
   gone). `1q`: the first quest's. Both also get the Gambit overworld's brown screens (C9, E12) and its candle rule.
 
-`docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`). Dungeons are not touched yet.
+`--dungeons` (Dungeon Room Shuffle, first-quest levels):
+- `vanilla` (the default): every room where it is.
+- `own`: each level's rooms dealt over its own cells, with their enemies, drops, items and push blocks. The entrance
+  goes to a bottom-row cell (the game leaves a level only south off the map's bottom row). The doors and bomb walls
+  are dealt again, each axis keeping the level's own mix; shutters open, except those a push block opens (they move
+  with the room) and Ganon's. A narrow stair room keeps its east side solid; Zelda is walled north, east and west,
+  with Ganon right below her. Level 9's gate old man stands above the entrance. Every room must be reachable (a
+  horizontal chute joins east and west only, a vertical one north and south, a T room east, north and west; the
+  stairways keep their pairs at their rooms' new cells). The Choose wisely old men move with their rooms.
+  `python3 scripts/dungeon_map.py ROM.nes OUT.png --dungeons own --seed N` draws the levels.
+- `all` (mixing rooms across levels): not yet.
 
-Tests: `GAMBIT_PRG0=... GAMBIT_PRG1=... python3 tests/test_overworld.py`
+`docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`).
+
+Tests: `GAMBIT_PRG0=... GAMBIT_PRG1=... python3 tests/test_overworld.py` and `tests/test_dungeons.py`
