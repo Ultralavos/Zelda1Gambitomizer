@@ -195,35 +195,103 @@ def brown_and_candles(rom: bytearray) -> None:
     candle_rule(rom)
 
 
-def gambit_base(rom: bytearray, markers: str = "none") -> None:
-    """Change a vanilla ROM's overworld into the Gambit overworld's base (see the module's text); markers: the
-    item markers' mode (gambit.markers)."""
+def gambit_plan(van: bytes) -> dict:
+    """The Gambit overworld's plan (see build_overworld): its 75 screens, as the owner placed everything."""
+    fl = flags(van)
+    drawn = {name(s) for s in range(128) if GAMBIT in fl[s]}
+    dest = {n: level for level, n in DUNGEONS.items()}
+    for d, ns in CAVES.items():
+        for n in ns:
+            dest[n] = d
+    return {"first_quest": set(FIRST_QUEST_SCREENS), "designed": dict(DESIGNED), "reworked": dict(REWORKED),
+            "drawn": drawn, "dest": dest, "no_zora": list(NO_ZORA),
+            "recorder": [s for s in RECORDER_SCREENS if s not in (E3, D13) and name(s) in drawn] +
+                        [screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"]}
+
+
+ANY_ROADS = "B14 C4 E10 H10".split()
+WATERFALL_SCREEN = "B11"
+CHAOS_SCREENS = 75
+
+
+def chaos_plan(van: bytes, rng) -> dict:
+    """(Owner 2026-12-02) Chaos: 75 screens. A12 a coin flip (the first quest's open door, or the second's fairy
+    fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
+    stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 and G8 a coin
+    flip each between their versions (D13: the first quest's open door / the second's recorder lake; G8: the first
+    quest's bomb wall / Gambit's boulder). H5: the first quest's, as Gambit. The Gambit caves' counts dealt at
+    random over them, but the wood sword at H8."""
+    q2 = second_quest(van)
+    ways = {s: set(ways_in(van, s, 1)) | set(ways_in(q2, s, 2)) for s in range(128)}
+    fixed = set(ANY_ROADS) | {WATERFALL_SCREEN}
+    fixed |= {name(s) for s in range(128) if ways[s] & {"open", "armos", "waterfall"}}
+    fixed.discard("A12")
+    first = {H5}
+    if rng.random() < 0.5:
+        fixed.add("A12")
+        first.add(A12)
+    d13_first = rng.random() < 0.5
+    if d13_first:
+        first.add(D13)
+    pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"},
+                  key=screen)
+    rng.shuffle(pool)
+    drawn = fixed | set(pool[:CHAOS_SCREENS - len(fixed)])
+    reworked = {n: d for n, d in REWORKED.items() if n in drawn and rng.random() < 0.5}
+    designed = {n: d for n, d in DESIGNED.items() if n in drawn}
+    rec = [s for s in RECORDER_SCREENS if name(s) in drawn and (s != D13 or not d13_first)]
+    rec += [screen(n) for n, d in designed.items() if d[0] == "recorder"]
+    gp = gambit_plan(van)
+    contents = sorted(gp["dest"].values())
+    contents.remove(0x10)                           # the wood sword: H8's
+    others = sorted(drawn - {"H8"}, key=screen)
+    rng.shuffle(contents)
+    dest = dict(zip(others, contents))
+    dest["H8"] = 0x10
+    assert len(drawn) == CHAOS_SCREENS and len(dest) == CHAOS_SCREENS
+    return {"first_quest": first, "designed": designed, "reworked": reworked, "drawn": drawn, "dest": dest,
+            "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec}
+
+
+def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None) -> None:
+    """Change a vanilla ROM's overworld into the Gambit overworld (plan None) or another plan's (Chaos):
+      first_quest  screens that keep the first quest's tables (the rest: the second quest's)
+      designed / reworked  the designed secrets to build (DESIGNED / REWORKED entries)
+      drawn        the screens with an entrance; every other screen's secret is plain and leads nowhere
+      dest         each drawn screen's destination (dungeon level, or $10 + cave index)
+      recorder     the recorder's screens;  no_zora  screens with no Zora
+    markers: the item markers' mode (gambit.markers)."""
     check(rom)
-    fl = flags(bytes(rom))
+    gambit = plan is None
+    plan = plan or gambit_plan(bytes(rom))
+    fq = plan["first_quest"]
     for o, v in zip(Q2_OFFSETS, Q2_VALUES):         # the second quest's writes, but the first-quest screens'
-        if o % 0x80 not in FIRST_QUEST_SCREENS:
+        if o % 0x80 not in fq:
             rom[B + o] = v
     for t, s, v in Q2_WRITES:
-        if s not in FIRST_QUEST_SCREENS:
+        if s not in fq:
             rom[t + s] = v
-    for s in NO_SECRET:
-        rom[B + s] &= 0x03                          # no destination: no entrance
     for s in range(128):                            # every secret on in either quest (the first-quest screens: as the first)
-        if s in FIRST_QUEST_SCREENS and rom[F + s] >> 6 == 2:
+        if s in fq and rom[F + s] >> 6 == 2:
             continue
         rom[F + s] &= 0x3F
-    from . import columns
-    for n, (kind, col, row, dst) in list(DESIGNED.items()) + [(n, d + (None,)) for n, d in REWORKED.items()]:
+    for n, (kind, col, row, dst) in list(plan["designed"].items()) + \
+            [(n, d + (None,)) for n, d in plan["reworked"].items()]:
         s = screen(n)
         if dst is not None:                             # a new entrance (a reworked one keeps its own)
             assert not rom[B + s] >> 2, n
-            rom[B + s] = dst << 2 | rom[B + s] & 3      # where it leads (until the seed deals the entrances)
+            rom[B + s] = dst << 2 | rom[B + s] & 3
         if kind == "recorder":                          # (col, row): where Link comes back out
             ex, ey = col, row
         else:                                           # (col, row): the secret's square; Link comes out on it
             square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE,
                       "open": SQ_OPEN}[kind]
-            paint(rom, s, [(col, row, square)] + PAINT.get(n, []))
+            if n in REWORKED:                           # the reworked screen's old secret: plain
+                L = layout(rom, s)
+                old = [(c, r, PLAIN[L[c][r]]) for c in range(16) for r in range(11) if L[c][r] in PLAIN]
+            else:
+                old = []
+            paint(rom, s, old + [(col, row, square)] + PAINT.get(n, []))
             col, row = STAIRS.get(n, (col, row))       # a push's stairs may come up beside the rock
             ex, ey = col, row - 1                       # (a bomb wall, a door: Link comes out of it)
             if kind not in ("bomb", "open"):            # stairs: beside them, as the game's own (ground, $0E)
@@ -240,43 +308,32 @@ def gambit_base(rom: bytearray, markers: str = "none") -> None:
             spots = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
             assert col << 4 | 4 + row in spots, (n, "no stair spot there", [hex(x) for x in spots])
             rom[F + s] = rom[F + s] & 0xCF | spots.index(col << 4 | 4 + row) << 4
-    for s in range(128):                            # the dungeons: where DUNGEONS puts them
-        if 1 <= rom[B + s] >> 2 <= 9:
-            rom[B + s] = TAKE_ANY << 2 | rom[B + s] & 3
-    for level, n in DUNGEONS.items():
-        assert rom[B + screen(n)] >> 2, (n, "no entrance for a dungeon")
-        rom[B + screen(n)] = level << 2 | rom[B + screen(n)] & 3
-    placed = set(DUNGEONS.values()) | {n for ns in CAVES.values() for n in ns}
-    for s in range(128):
-        if rom[B + s] >> 2 and name(s) not in placed:
-            rom[B + s] = PLACEHOLDER << 2 | rom[B + s] & 3
-    for dest, names in CAVES.items():
-        for n in names:
-            assert rom[B + screen(n)] >> 2 and n not in DUNGEONS.values(), n
-            rom[B + screen(n)] = dest << 2 | rom[B + screen(n)] & 3
+    drawn = plan["drawn"]
+    for n, d in plan["dest"].items():               # where each drawn screen leads
+        assert n in drawn and rom[B + screen(n)] >> 2, (n, "no entrance")
+        rom[B + screen(n)] = d << 2 | rom[B + screen(n)] & 3
     brown_and_candles(rom)
-    for n in NO_ZORA:
+    for n in plan["no_zora"]:
         rom[A + screen(n)] &= 0xF7
-    # (owner 2026-12-02) only the 75 gambit screens have a way in: every other screen's entrance goes, and its
-    # secret's square looks as the plain one (a bomb wall rock, a bush, a boulder, a grave); off the recorder's list
-    gone = [s for s in range(128) if rom[B + s] >> 2 and GAMBIT not in fl[s]]
+    # (owner 2026-12-02) only the drawn screens have a way in: every other screen's entrance goes, and its secret's
+    # square looks as the plain one (a bomb wall rock, a bush, a boulder, a grave); off the recorder's list
+    gone = [s for s in range(128) if rom[B + s] >> 2 and name(s) not in drawn]
     for s in gone:
         L = layout(rom, s)
         sq = [(c, r, PLAIN[L[c][r]]) for c in range(16) for r in range(11) if L[c][r] in PLAIN]
-        assert not any(L[c][r] in (SQ_OPEN, SQ_ARMOS) for c in range(16) for r in range(11)) or s not in [
-            screen(n) for n in OPEN], name(s)
         sharers = [x for x in range(128) if rom[D + x] & 0x7F == rom[D + s] & 0x7F]
         if sq:
-            assert all(x in gone for x in sharers), (name(s), "shares a layout with a gambit screen")
-            paint(rom, s, sq, shared=True)
+            paint(rom, s, sq, shared=all(x in gone for x in sharers))   # (else a layout of its own)
         rom[B + s] &= 0x03
-    quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
-                       if d[0] == "grave"])
-    recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13) and GAMBIT in fl[s]) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
+    quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(plan["designed"].items()) +
+                       list(plan["reworked"].items()) if d[0] == "grave"])
+    recorder(rom, tuple(plan["recorder"]))
     from . import markers as M                      # (after the recorder's list: its screens are marked too)
     M.apply(rom, marks(rom), markers)
-    assert [s for s in range(128) if ways_in(rom, s, 1, recorder_all=True)] == \
-        [s for s in range(128) if GAMBIT in fl[s]], "the gambit screens, and only they, have a way in"
+    assert {name(s) for s in range(128) if ways_in(rom, s, 1, recorder_all=True)} == drawn, \
+        "the drawn screens, and only they, have a way in"
+    if not gambit:
+        return
     for n in OPEN:                                  # (owner 2026-12-02) the open screens: in with no item
         assert set(ways_in(rom, screen(n), 1, recorder_all=True)) & {"open", "waterfall", "armos"}, (n, "not open")
     for n in BRACELET:

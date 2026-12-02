@@ -1,9 +1,13 @@
-"""python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit] [--markers none|have|on|random]
+"""python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
+    [--markers none|have|on|random] [--seed N]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
 import sys
 
 from . import VERSION, overworld, rom as R
+
+
+OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None) -> bytes:
@@ -12,9 +16,15 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None) -> b
     from . import space
     out = bytearray(src)
     space.reset(out)
-    mode = M.pick(markers, seed)
+    import random
+    rng = random.Random(f"gambitomizer {seed}")
+    if ow == "random":
+        ow = rng.choice(OVERWORLDS[:4])
+    mode = M.pick(markers, rng.random())
     if ow == "gambit":
         overworld.gambit_base(out, mode)
+    elif ow == "chaos":
+        overworld.gambit_base(out, mode, overworld.chaos_plan(bytes(src), rng))
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest_option(out)
@@ -38,13 +48,17 @@ def main(argv):
     if "--markers" in argv:
         mk = argv[argv.index("--markers") + 1]
         args.remove(mk)
+    seed = None
+    if "--seed" in argv:
+        seed = argv[argv.index("--seed") + 1]
+        args.remove(seed)
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk)
+    out = build(src, ow, mk, seed)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, seed {seed}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

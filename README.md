@@ -10,7 +10,7 @@ Rules of the build:
 
 ## Now
 
-`python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit] [--markers none|have|on|random]`
+`python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random] [--seed N]`
 
 `--markers` (any overworld; on the overworld only, never in caves or dungeons): the icon of the item a secret needs drawn on its square (bomb, red candle on a
 green bush, blue candle on a brown or white one; power bracelet, recorder): none (the default), have (once Link has
@@ -21,6 +21,11 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
   screens, and 14 bomb, power bracelet and recorder screens from the quests. Every other screen's secret is gone (plain
   squares). Dungeons 1-9 at A11, D8, C11, E4, A5, E2, G8, F14, D10; every cave placed (gambit.overworld.CAVES). The blue candle burns
   only brown and white bushes, the red any.
+- `chaos`: 75 screens drawn at random (`--seed`): A12 a coin flip (the first quest's open door or the second's fairy
+  fountain), the four Any roads, the waterfall and every screen open in any overworld (Armos stairs too), then the
+  other screens with an entrance in any overworld shuffled and drawn to 75 (D13 and G8 a coin flip between their
+  versions); the Gambit overworld's caves and dungeons dealt over them at random, but the wood sword at H8.
+- `random`: one of 1q, 2q, gambit, chaos (by the seed).
 - `2q`: the second quest's overworld, played in a first-quest save file (its secrets all on, the first quest's own
   gone). `1q`: the first quest's. Both also get the Gambit overworld's brown screens (C9, E12) and its candle rule.
 

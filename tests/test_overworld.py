@@ -57,5 +57,15 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for ow, q, n in (("1q", 1, 43), ("2q", 2, 52)):     # the quests' overworlds: their own item secrets marked
         assert build(van, ow, "none") == (q1 if ow == "1q" else q2)
         assert len(O.marks(build(van, ow, "on"), q)) == n
+    from collections import Counter     # Chaos: 75 screens, the Gambit caves' counts, the wood sword at H8; a seed
+    gdest = Counter(g[O.B + s] >> 2 for s in range(128) if O.ways_in(g, s, 1, True))
+    for seed in range(4):
+        c = build(van, "chaos", "on", seed)
+        assert c == build(van, "chaos", "on", seed)
+        drawn = [s for s in range(128) if O.ways_in(c, s, 1, True)]
+        assert len(drawn) == 75 and c[O.B + O.screen("H8")] >> 2 == 0x10
+        assert Counter(c[O.B + s] >> 2 for s in drawn) == gdest
+        assert {O.name(s) for s in drawn} >= set(O.ANY_ROADS) | {"B11", "H8", "D13"}
+    assert build(van, "random", "none", 7) in [build(van, ow, "none", 7) for ow in ("1q", "2q", "gambit", "chaos")]
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 
