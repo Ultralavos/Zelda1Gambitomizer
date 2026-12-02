@@ -21,13 +21,16 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for s in O.NO_SECRET:
         assert not O.ways_in(g, s, 1, True), O.name(s)
     for s in O.FIRST_QUEST_SCREENS:     # the first quest's screens
-        assert all(g[t + s] == van[t + s] for t in (O.A, O.B, O.C, O.D, O.F)), O.name(s)
+        assert all(g[t + s] == van[t + s] for t in (O.A, O.C, O.D, O.F)) and g[O.B + s] & 3 == van[O.B + s] & 3, \
+            O.name(s)                   # (B's destination: DUNGEONS may change it)
     q2full = O.second_quest(van)        # every other screen's layout is one a quest has
     for s in range(128):
         if O.name(s) in O.REWORKED:
             continue
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
+    for level, n in O.DUNGEONS.items():  # each level once, where DUNGEONS puts it
+        assert [O.name(s) for s in range(128) if g[O.B + s] >> 2 == level] == [n], level
     fl = O.flags(van)                   # flagged exactly where there's a way in; gambit: the designed ones
     for s in range(128):
         assert bool(fl[s]) == bool(O.ways_in(g, s, 1, True)) or s in O.NO_SECRET, O.name(s)

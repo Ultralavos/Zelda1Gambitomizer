@@ -184,6 +184,12 @@ def gambit_base(rom: bytearray) -> None:
             spots = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
             assert col << 4 | 4 + row in spots, (n, "no stair spot there", [hex(x) for x in spots])
             rom[F + s] = rom[F + s] & 0xCF | spots.index(col << 4 | 4 + row) << 4
+    for s in range(128):                            # the dungeons: where DUNGEONS puts them
+        if 1 <= rom[B + s] >> 2 <= 9:
+            rom[B + s] = TAKE_ANY << 2 | rom[B + s] & 3
+    for level, n in DUNGEONS.items():
+        assert rom[B + screen(n)] >> 2, (n, "no entrance for a dungeon")
+        rom[B + screen(n)] = level << 2 | rom[B + screen(n)] & 3
     for n, p in INNER_PALETTE.items():
         rom[B + screen(n)] = rom[B + screen(n)] & 0xFC | p
     for n, p in BORDER_PALETTE.items():
@@ -258,6 +264,11 @@ NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's 
 # A screen's inner palette (table B bits 0-1; the border's is table A's): 0 white, 2 green, 3 brown (owner)
 INNER_PALETTE = {"C9": 3, "E12": 3}     # (2026-12-02) "turn all bushes brown on C9"; E12 "turn them all brown"
 BORDER_PALETTE = {"E12": 3}             # (table A bits 0-1)
+
+# The Gambit overworld's dungeons (owner 2026-12-02): level: screen. Every other screen that led to a level leads
+# to a placeholder (TAKE_ANY) until the caves are dealt.
+DUNGEONS = {1: "A11", 2: "D8", 3: "C11", 4: "E4", 5: "A5", 6: "E2", 7: "G8", 8: "F14", 9: "D10"}
+TAKE_ANY = 0x11
 
 # Screens with no Zora (owner): table A bit 3 off
 NO_ZORA = ("G6",)                       # (2026-12-02)
