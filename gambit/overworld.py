@@ -142,6 +142,11 @@ def gambit_base(rom: bytearray) -> None:
                 ex = next((c for c in (col - 1, col + 1) if 0 <= c < 16 and L[c][row] == 0x0E), col)
         rom[A + s] = ex << 4 | rom[A + s] & 0x0F
         rom[F + s] = rom[F + s] & 0xF8 | ey
+        if kind in ("grave", "bracelet"):               # a push's stairs: one of the level's 4 spots (F bits 4-5)
+            spots = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
+            assert col << 4 | 4 + row in spots, (n, "no stair spot there", [hex(x) for x in spots])
+            rom[F + s] = rom[F + s] & 0xCF | spots.index(col << 4 | 4 + row) << 4
+    quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in DESIGNED.items() if d[0] == "grave"])
     recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
     assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only), "a first-quest entrance was lost"
 
@@ -189,11 +194,41 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "E1": ("grave", 6, 5, 0x11),        # (2026-12-02) "F7 push and remove the ghini spawn from that one"
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
 #        (2026-12-01)
 RECORDER_MAX = 18
+STAIR_SPOTS = 0x19339              # (file) LevelInfo_ShortcutOrItemPosArray: a push's stairs, column << 4 | row + 4
+GHINI_CALL = 0xA271                 # bank 1: the tile object's spawn, JSR FindEmptyMonsterSlot ($FEBB; Z: none)
+
+
+def quiet_graves(rom: bytearray, graves) -> None:
+    """(Owner 2026-12-02) A designed grave calls up no Ghini when Link touches it: bank 1's tile object spawn
+    asks FindEmptyMonsterSlot through a routine that answers "none" (Z) on a listed screen for a square within
+    16 px across / 24 down of the grave (as LoL's secret grave). Y only (FindEmptyMonsterSlot sets it anyway).
+    It runs only when Link touches a rock or grave: no cost a frame."""
+    if not graves:
+        return
+    from . import space
+    R.expect(rom, R.off(1, GHINI_CALL), b"\x20\xBB\xFE", "the tile object's FindEmptyMonsterSlot")
+    table = b"".join(bytes([s, c * 16, 0x40 + r * 16]) for s, c, r in graves) + b"\xFF"
+    code = lambda a, t: bytes([
+        0xA0, 0x00,                                  # LDY #0
+        0xB9, t & 0xFF, t >> 8, 0xC9, 0xFF, 0xF0, 0x2C,      # loop: LDA T,Y / CMP #$FF / BEQ none
+        0xC5, 0xEB, 0xD0, 0x23,                      # CMP $EB (the screen) / BNE next
+        0xA5, 0x00, 0x38, 0xF9, (t + 1) & 0xFF, (t + 1) >> 8, 0xB0, 0x04, 0x49, 0xFF, 0x69, 0x01,
+        0xC9, 0x10, 0xB0, 0x13,                      # |x - grave x| >= 16: next
+        0xA5, 0x01, 0x38, 0xF9, (t + 2) & 0xFF, (t + 2) >> 8, 0xB0, 0x04, 0x49, 0xFF, 0x69, 0x01,
+        0xC9, 0x18, 0xB0, 0x03,                      # |y - grave y| >= 24: next
+        0xA9, 0x00, 0x60,                            # LDA #0 / RTS: no slot, no Ghini
+        0xC8, 0xC8, 0xC8, 0xD0, 0xCD,                # next: INY x3 / BNE loop
+        0x4C, 0xBB, 0xFE])                           # none listed: JMP FindEmptyMonsterSlot
+    n = len(code(0, 0))
+    a = space.alloc(rom, "bank1", code(0, 0) + table)
+    rom[R.off(1, a):R.off(1, a) + n] = code(a, a + n)
+    rom[R.off(1, GHINI_CALL + 1):R.off(1, GHINI_CALL + 3)] = bytes([a & 0xFF, a >> 8])
 
 
 def recorder(rom: bytearray, screens) -> None:
