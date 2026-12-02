@@ -38,10 +38,10 @@ REGION = (
     2, 3, 3, 3, 5, 5, 5, 4, 4, 5, 5, 8, 8, 8, 8, 7,
     2, 3, 3, 3, 3, 6, 4, 4, 4, 5, 5, 8, 8, 8, 8, 7,
     3, 3, 3, 3, 3, 6, 4, 4, 4, 4, 4, 7, 7, 7, 7, 7)
-HEAD = {1: "UP TO DEATH MOUNTAIN.", 2: "OVER NEAR THE GRAVEYARD.", 3: "INTO THE DEAD WOODS.",   # (owner 2026-12-02)
-        4: "BACK TO VANILLA START.", 5: "TO SOME LAKEFRONT PROPERTY.", 6: "SOMEWHERE ALONG THE RIVER.",
-        7: "OUT TO THE COAST.", 8: "TO THE LUSH EAST FOREST.", 9: "UP TO THE LOST HILLS.",
-        10: "TO THE ARID DESERT."}
+HEAD = {1: "UP ON DEATH MOUNTAIN.", 2: "OVER NEAR THE GRAVEYARD.", 3: "IN THE DEAD WOODS.",   # (owner 2026-12-02)
+        4: "BACK BY VANILLA START.", 5: "IN A LAKESIDE PROPERTY.", 6: "ALONG THE RIVER.",
+        7: "OUT NEAR THE COAST.", 8: "IN THE LUSH EAST FOREST.", 9: "UP IN THE LOST HILLS.",
+        10: "IN THE ARID DESERT."}
 KIND_SQ = {"bomb": O.SQ_BOMB, "red candle": O.SQ_TREE, "blue candle": O.SQ_TREE, "bracelet": O.SQ_ROCK}
 _VARIANTS = {}
 
@@ -130,19 +130,9 @@ def build(out: bytearray, spot: dict) -> dict:
 def hint_text(spot) -> list:
     if spot is None:
         return VACATION
-    head = HEAD[REGION[spot["screen"]]]
-    return wrap("ONCE YOU HAVE ALL FOUR SHRINE PRIZES, HEAD " + head) or \
-        wrap("WITH ALL FOUR SHRINE PRIZES, HEAD " + head)          # (a long place: the rows' room)
-
-
-def wrap(text: str, width: int = 24):
-    """A quote's rows (at most 3 of 24), or None."""
-    rows = [""]
-    for w in text.split():
-        if rows[-1] and len(rows[-1]) + 1 + len(w) > width:
-            rows.append("")
-        rows[-1] = (rows[-1] + " " + w).strip()
-    return rows if len(rows) <= 3 else None
+    rows = ["CLEAR ALL 4 SHRINES,", "YOUR PRIZE AWAITS", HEAD[REGION[spot["screen"]]]]
+    assert all(len(r) <= 24 for r in rows), rows
+    return rows
 
 
 def place_hint(rom: bytearray, quest: int, rng) -> int:
