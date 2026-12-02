@@ -151,6 +151,8 @@ def gambit_base(rom: bytearray) -> None:
             spots = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
             assert col << 4 | 4 + row in spots, (n, "no stair spot there", [hex(x) for x in spots])
             rom[F + s] = rom[F + s] & 0xCF | spots.index(col << 4 | 4 + row) << 4
+    for n in NO_ZORA:
+        rom[A + screen(n)] &= 0xF7
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in DESIGNED.items() if d[0] == "grave"])
     recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
     assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only), "a first-quest entrance was lost"
@@ -177,8 +179,12 @@ DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
 PAINT = {
+    "G6": [(10, 5, 0x0E)],              # (2026-12-02) the boulder at 11-F moves to 10-F (the push's square)
     # (2026-12-02) D16, F6 and F16 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
 }
+
+# Screens with no Zora (owner): table A bit 3 off
+NO_ZORA = ("G6",)                       # (2026-12-02)
 
 # The secrets designed for the screens that had none (owner): screen: (kind, column, row, destination).
 # bomb / candle / bracelet / grave: the secret's square, column 0-15 (the pictures' 1-16) and row 0-10 (A-K).
@@ -199,6 +205,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "G6": ("bracelet", 9, 5, 0x11),     # (2026-12-02) "move 11 F rock to 10 F" and push it; no Zora (NO_ZORA)
     "F14": ("candle", 9, 7, 0x11),      # (2026-12-02) "H10": 10-H (out above it, on the wide path)
     "F13": ("candle", 5, 8, 0x11),      # (2026-12-02) "I6": the bush at 6-I, the row I path's end
     "F11": ("candle", 13, 6, 0x11),     # (2026-12-02) "one of the 2 lone bushes": 14-G
