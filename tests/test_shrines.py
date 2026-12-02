@@ -15,6 +15,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert len({sh["host"] for sh in plan}) == 4 and all(h in SR.SOURCES[dset] for h in (sh["host"] for sh in plan))
             used = set()
             for sh in plan:
+                assert sh["host"] in SR.ENEMY_SETS[sh["enemy_set"]] and sh["guardian_from"] in SR.BOSS_SETS[sh["boss_set"]]
+            for sh in plan:
                 cells, rooms = set(sh["cells"]), sh["rooms"]
                 assert 12 <= len(cells) <= 16 and max(cells) < SR.CELLS and not cells & used
                 used |= cells

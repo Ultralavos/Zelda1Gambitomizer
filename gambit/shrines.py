@@ -2,14 +2,17 @@
 
 The grid: the second quest's levels 1-6 slot (first quest or Random Shapes dungeons), or the first quest's (second
 quest dungeons). The shrines take its top four rows (cells 0-61: each cell's room memory is one save byte).
-Their rooms come from the other quest's levels 1-6: each shrine is built from one level's rooms (its monsters and
-its guardian; that level's slot is the shrine's host: its sprite sets, palettes and level code).
+Their rooms come from the other quest's levels 1-9. Each shrine rolls an enemy set (A: levels 1, 2, 7; B: 3, 5, 8;
+C: 4, 6, 9) and a boss group (A: levels 1, 2, 5, 7; B: 3, 4, 6, 8; C: 9) when the seed is built: its host is a level
+of that enemy set (its rooms and monsters, palettes, level code: Link is "in" that level), its guardian a boss room of
+a level of that boss group (its graphics: bank 3's boss-set getter, $80BC, gives a shrine its group's).
 
 A shrine (12-16 rooms, the four at most 62):
   - a shape like Random Shapes' (gambit.shapes.grow: blob, snake, branch or arms), at most 8 columns;
   - the way in any room whose south isn't the shrine's (south out of it leaves: gambit.dungeons.exit_hook);
-  - always a guardian (a boss of its level a sword can beat: Aquamentus, Manhandla, a Gleeok), and the prize in a
-    triforce room behind it: the guardian's door to it a shutter, the prize room a dead end;
+  - always a guardian (owner 2026-12-02: any boss, Patra too: Aquamentus, Dodongos, Digdoggers (group A); Manhandla,
+    a Gleeok, Gohma (B); Patra (C); some want an item: bombs, the recorder, arrows), and the prize in a triforce
+    room (a host with none, Level 9: a plain room of its own, emptied) behind the guardian's shutter, a dead end;
   - no transports or stairs, no walk-through walls, at most 2 bomb walls and 2 open doors; every other door a
     shutter (on the side of a room with monsters a sword can beat) or locked (no key logic, owner 2026-12-02:
     keys can be bought);
@@ -41,12 +44,21 @@ POTION_SHOP = 0x1A
 SHRINE, PRIZE = 0x0166, 0x0167          # RAM (the stack page's unused bottom)
 FLAGS_BASE, CELLS = 0x7F45, 62          # each file's shrine room memory (save RAM, after gambit.deck's $7F00-$7F44)
 NEWFILE_BIT = 0x02                      # gambit.deck.FLAG ($067B) bit 1: this file's shrine memory is cleared
-GUARDS = (Enemy.AQUAMENTUS, Enemy.MANHANDLA, Enemy.GLEEOK_1, Enemy.GLEEOK_2, Enemy.GLEEOK_3, Enemy.GLEEOK_4)
+GUARDS = (Enemy.AQUAMENTUS, Enemy.SINGLE_DODONGO, Enemy.TRIPLE_DODONGO, Enemy.MANHANDLA, Enemy.GLEEOK_1,
+          Enemy.GLEEOK_2, Enemy.GLEEOK_3, Enemy.GLEEOK_4, Enemy.SINGLE_DIGDOGGER, Enemy.TRIPLE_DIGDOGGER,
+          Enemy.RED_GOHMA, Enemy.BLUE_GOHMA, Enemy.PATRA_1, Enemy.PATRA_2)
 HARD = {Enemy.NOTHING, Enemy.THREE_PAIRS_OF_TRAPS, Enemy.CORNER_TRAPS, Enemy.BUBBLE, Enemy.BLUE_BUBBLE,
         Enemy.RED_BUBBLE, Enemy.SINGLE_DIGDOGGER, Enemy.TRIPLE_DIGDOGGER, Enemy.RED_GOHMA, Enemy.BLUE_GOHMA,
         Enemy.SINGLE_DODONGO, Enemy.TRIPLE_DODONGO}
 KEEP_ITEMS = (Item.KEY, Item.BOMBS, Item.FIVE_RUPEES)
-SOURCES = {"1q": (1, 3, 4, 5, 6), "shapes": (1, 3, 4, 5, 6), "2q": (1, 3, 4, 6)}   # levels with a guardian
+SOURCES = {d: tuple(range(1, 10)) for d in ("1q", "shapes", "2q")}   # the hosts: any level
+# (owner 2026-12-02) each shrine rolls an enemy set and a boss group: its host a level of that enemy set (its
+# rooms, monsters, palettes and level code), its guardian a boss of a level of that boss group (its graphics: the
+# boss group's, through bank 3's boss-set getter). Sprite sets go by the level number in both quests.
+ENEMY_SETS = {"A": (1, 2, 7), "B": (3, 5, 8), "C": (4, 6, 9)}
+BOSS_SETS = {"A": (1, 2, 5, 7), "B": (3, 4, 6, 8), "C": (9,)}
+BOSS_PTR = {"A": 0x9FDB, "B": 0xA3DB, "C": 0xA7DB}       # bank 3: the boss pattern blocks
+BOSS_GET, BOSS_GET_BYTES = 0x80BC, bytes.fromhex("a5100aaabd14808500e8bd1480850160")   # bank 3
 BLOCK_LOAD, INFO_LOAD, LOAD_TABLE = 0x8047, 0x8070, 0x8043   # bank 6
 ENTRY_HOOK, ENTRY_BYTES = 0xB49F, bytes.fromhex("4a4a8510")  # bank 5
 LABEL_HOOK, LABEL_BYTES = 0xB02A, bytes.fromhex("adb16bf0eb")
@@ -74,40 +86,65 @@ def plan(world, dset: str, rng):
     from zora.model.rooms import Room, ItemInfo, SecretInfo
     from .shapes import grow, STYLES
     levels = world.levels if dset == "2q" else world.levels_2q
-    hosts = rng.sample(SOURCES[dset], 4)
+    picks, used = [], set()
+    for _ in range(4):
+        es, bs = rng.choice("ABC"), rng.choice("ABC")
+        opts = [lv for lv in ENEMY_SETS[es] if lv not in used] or list(ENEMY_SETS[es])
+        host = rng.choice(opts)
+        used.add(host)
+        picks.append((host, es, bs))
     for _ in range(1000):
         counts = [rng.randint(12, 16) for _ in range(4)]
         if sum(counts) <= CELLS:
             break
     for attempt in range(60):
         try:
-            return _plan(levels, hosts, counts, rng)
+            return _plan(levels, picks, counts, rng)
         except RuntimeError:
             counts = [max(12, c - 1) for c in counts]
     raise RuntimeError("shrines: no plan")
 
 
-def _plan(levels, hosts, counts, rng):
+def _guardian(levels, bs, rng):
+    """(level, room) of a boss of the boss group bs: one of its bosses (alike), then one of its rooms."""
+    rooms = [(lv, r) for lv in BOSS_SETS[bs] for r in _rooms(levels[lv - 1]).values()
+             if r.enemy in GUARDS and _usable(r)]
+    fam = lambda e: e.name.split("_")[-1] if e.name.startswith(("SINGLE", "TRIPLE")) else e.name.split("_")[0]
+    kind = rng.choice(sorted({fam(r.enemy) for _, r in rooms}))
+    return rng.choice(sorted(((lv, r) for lv, r in rooms if fam(r.enemy) == kind), key=lambda x: (x[0], x[1].room_num)))
+
+
+def _plan(levels, picks, counts, rng):
     from zora.model.levels import LevelBlock
-    from zora.model.rooms import Room, ItemInfo, SecretInfo
+    from zora.model.rooms import Room, ItemInfo, SecretInfo, EnemyInfo
     from .shapes import grow, STYLES
     block = LevelBlock([Room.blank(n) for n in range(128)])
     out = []
     taken = set(range(CELLS, 128))
-    for letter, (host, n) in enumerate(zip(hosts, counts)):
+    for letter, ((host, es, bs), n) in enumerate(zip(picks, counts)):
         level = levels[host - 1]
-        src = _rooms(level)
-        cards = {c: r for c, r in src.items() if _usable(r)}
-        guards = [c for c, r in cards.items() if r.enemy in GUARDS]
-        g0 = level.boss_room if level.boss_room in guards else rng.choice(sorted(guards))
+        src = dict(_rooms(level))
+        glv, groom = _guardian(levels, bs, rng)
+        g0 = 0x100                                                    # (the guardian's room: a key of its own)
+        groom = copy.deepcopy(groom)
+        q_src = levels[glv - 1].qty_table[groom.enemy_info.count_index]
+        if q_src in level.qty_table:                                  # (its count, in the host's count table)
+            groom.enemy_info = EnemyInfo(groom.enemy, level.qty_table.index(q_src))
+        src[g0] = groom
+        cards = {c: r for c, r in src.items() if _usable(r) and (c == g0 or r.enemy not in GUARDS)}
         ent0 = level.entrance_room
         tri0 = next((c for c, r in cards.items() if r.room_type == RoomType.TRIFORCE_ROOM), None)
         if tri0 is None:
-            tri0 = next(c for c, r in src.items() if r.item_info.item == Item.TRIFORCE)
+            tri0 = next((c for c, r in src.items() if r.item_info.item == Item.TRIFORCE), None)
+        if tri0 is None:                                              # (Level 9: a room of its own, emptied)
+            tri0 = rng.choice(sorted(c for c, r in cards.items() if r.enemy not in GUARDS and c != ent0
+                                     and r.room_type in (RoomType.PLAIN_ROOM, RoomType.SINGLE_BLOCK_ROOM,
+                                                         RoomType.FOUR_SHORT_ROOM, RoomType.FOUR_TALL_ROOM)))
         others = [c for c in sorted(cards) if c not in (g0, ent0, tri0)]
         rng.shuffle(others)
         others.sort(key=lambda c: cards[c].enemy in HARD)            # (monsters a sword can beat first)
-        n = min(n, 3 + len(others))
+        while 3 + len(others) < n:                                    # (a small host: some rooms twice)
+            others.append(rng.choice(others[:max(1, len(others))]))
         for _ in range(300):
             style = rng.choice(STYLES)
             free = [c for c in range(CELLS) if c not in taken]
@@ -140,13 +177,15 @@ def _plan(levels, hosts, counts, rng):
             r.secret_info = SecretInfo(act, r.item_position)
             rooms[c] = r
         rooms[prize].item_info = ItemInfo(Item.TRIFORCE)            # (the prize: shown by gambit.deck's routine)
+        rooms[prize].enemy_info = EnemyInfo(Enemy.NOTHING)          # (no monsters with it)
         rooms[prize].secret_info = SecretInfo(RoomAction.NONE, rooms[prize].item_position)
         rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
         if not _doors(rooms, tree, ent, guard, prize, rng):
             raise RuntimeError(f"shrine {'ABCD'[letter]}: no doors")
         for c, r in rooms.items():
             block[c] = r
-        out.append(dict(letter=letter, host=host, cells=sorted(cells), rooms=rooms, entrance=ent, guardian=guard,
+        out.append(dict(letter=letter, host=host, enemy_set=es, boss_set=bs, guardian_from=glv,
+                        cells=sorted(cells), rooms=rooms, entrance=ent, guardian=guard,
                         prize=prize, item_positions=list(level.item_position_table)))
     return out, block
 
@@ -259,17 +298,13 @@ def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
     return False
 
 
-GUARD_SOUND = {Enemy.AQUAMENTUS: 1, Enemy.GLEEOK_1: 1, Enemy.GLEEOK_2: 1, Enemy.GLEEOK_3: 1, Enemy.GLEEOK_4: 1,
-               Enemy.MANHANDLA: 3}
-
-
 def roars(shrines) -> None:
     """The rooms next to each guardian roar its sound (the game's boss sound, while it lives)."""
     from dataclasses import replace
-    from zora.model.enums import BossSound
+    from .roar import sound_of
     for sh in shrines:
         g = sh["guardian"]
-        snd = BossSound(GUARD_SOUND[sh["rooms"][g].enemy])
+        snd = sound_of(sh["rooms"][g].enemy)
         for sd in Side:
             n = neighbor(g, sd)
             if n in sh["rooms"]:
@@ -386,6 +421,16 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
         e.label("rec").b(0x20, 0x42, 0x08, *WORD, DASH)
         return e
     e = _alloc5(rom, entry)
+    # bank 3: the boss-set getter (A = the level * 2 -> $00/$01): in a shrine, its boss group's
+    g = Asm(space.next_free(rom, "bank3"))
+    g.label("bg").b(0xA5, 0x10, 0x0A, 0xAA).br(0xF0, "v").abs(0xAC, SHRINE).br(0xF0, "v")
+    g.abs(0xB9, "blo").b(0x85, 0x00).abs(0xB9, "bhi").b(0x85, 0x01, 0x60)
+    g.label("v").abs(0xBD, 0x8014).b(0x85, 0x00, 0xE8).abs(0xBD, 0x8014).b(0x85, 0x01, 0x60)
+    g.label("blo").b(0, *[BOSS_PTR[sh["boss_set"]] & 0xFF for sh in shrines])
+    g.label("bhi").b(0, *[BOSS_PTR[sh["boss_set"]] >> 8 for sh in shrines])
+    assert space.alloc(rom, "bank3", g.bytes()) == g.org
+    R.expect(rom, R.off(3, BOSS_GET), BOSS_GET_BYTES, "bank 3's boss-set getter")
+    rom[R.off(3, BOSS_GET):R.off(3, BOSS_GET) + 3] = bytes([0x4C, g.labels["bg"] & 0xFF, g.labels["bg"] >> 8])
     R.expect(rom, R.off(5, ENTRY_HOOK), ENTRY_BYTES, "the overworld's level door")
     rom[R.off(5, ENTRY_HOOK):R.off(5, ENTRY_HOOK) + 4] = bytes([0x20, e.labels["e"] & 0xFF, e.labels["e"] >> 8, 0xEA])
     R.expect(rom, R.off(5, LABEL_HOOK), LABEL_BYTES, "the level label")
