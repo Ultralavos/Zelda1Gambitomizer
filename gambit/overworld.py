@@ -163,6 +163,7 @@ DESIGNED = {
                                         #  15-C, the lower middle one of the north four
     "D3": ("bomb", 6, 4, 0x21),         # (2026-12-01) "could we bomb E7": 7-E, beside the waterfall
     "D6": ("bomb", 9, 3, 0x21),         # (2026-12-01) "D9, 10, 11, 14 or 15 bomb wall": 10-D
+    "D7": ("bomb", 5, 3, 0x21),         # (2026-12-01) "D6": 6-D (a bomb wall, as the ones before it)
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
