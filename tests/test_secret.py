@@ -39,6 +39,15 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 assert L[sp["col"]][sp["row"]] == SC.KIND_SQ[sp["icon"]]
                 p = out[b1(OF.QUOTES) + 2 * SC.DONGO_QUOTE] | out[b1(OF.QUOTES) + 2 * SC.DONGO_QUOTE + 1] << 8
                 assert out[b1(p):b1(p) + len(OF.words(SC.DONGO))] == OF.words(SC.DONGO)
+            # the two hint old men: where each triforce cave is
+            tri = OF.triforce_caves(seed)
+            for dest, q, k in OF.TRI_HINTS:
+                c = out[b1(OF.CAVE_QUOTES) + dest - 0x10]
+                assert c & 0x3F == 2 * q
+                p = out[b1(OF.QUOTES) + 2 * q] | out[b1(OF.QUOTES) + 2 * q + 1] << 8
+                cave = [s for s in range(128) if out[O.B + s] >> 2 == OF.TRI_DESTS[k]]
+                want = OF.words([f"WITH {tri[k][0]} TRIFORCE PIECES", "A PRIZE AWAITS", SC.HEAD[SC.REGION[cave[0]]]])
+                assert out[b1(p):b1(p) + len(want)] == want, (ow, seed, k)
             assert R.apply_ips(van, R.make_ips(van, out)) == out
     SC.build, SC.place_hint = orig_b, orig_h
     assert spots > 8, spots

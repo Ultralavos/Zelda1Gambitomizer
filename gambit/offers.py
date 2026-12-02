@@ -496,6 +496,41 @@ def spare(rom: bytearray, q: int, text: bytes, n: int = 1, at=None) -> int:
     return p
 
 
+# (owner 2026-12-02) the two hint old men (the grave's, dest $19; Level 8's tree, dest $15): where each triforce
+# cave is: "WITH N TRIFORCE PIECES / A PRIZE AWAITS / <ZORA's region, gambit.secret.HEAD>". Their own quotes
+# ($07, $03: $03 a Level 9 person's too) stay; the cave table points them at two spare quotes'.
+CAVE_QUOTES = 0x85A2                    # bank 1: each cave's quote (x2, low 6 bits) and flags (high 2), by dest - $10
+TRI_HINTS = ((0x19, 0x16, 0), (0x15, 0x14, 1))   # (hint dest, its new quote, triforce cave 0: 3-5, 1: 6-8)
+TRI_DESTS = (0x12, 0x13)                # the triforce caves (the white and magic sword caves)
+
+
+def alloc_words(rom, text: bytes) -> int:
+    for region in ("bank1b", "bank1d", "bank1c"):
+        if space.next_free(rom, region) + len(text) <= space.REGIONS[region][2]:
+            return space.alloc(rom, region, text)
+    raise AssertionError("bank 1: no room for words")
+
+
+def tri_hints(rom: bytearray, tri) -> dict:
+    """The hint old men's words (see TRI_HINTS); {hint dest: rows}."""
+    from . import overworld as O, secret as SC
+    b1 = lambda x: R.off(1, x)
+    out = {}
+    for dest, q, k in TRI_HINTS:
+        at = [s for s in range(128) if rom[O.B + s] >> 2 == TRI_DESTS[k]]
+        if not at:
+            continue
+        open_ = [s for s in at if O.ways_in(rom, s, 1, True) or O.ways_in(rom, s, 2, True)]
+        s = (open_ or at)[0]
+        rows = [f"WITH {tri[k][0]} TRIFORCE PIECES", "A PRIZE AWAITS", SC.HEAD[SC.REGION[s]]]
+        p = alloc_words(rom, words(rows))
+        rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([p & 0xFF, p >> 8])
+        c = b1(CAVE_QUOTES) + dest - 0x10
+        rom[c] = rom[c] & 0xC0 | 2 * q
+        out[dest] = rows
+    return out
+
+
 def wood_prices(seed):
     r = random.Random(f"gambitomizer {seed} wood shop")
     return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
@@ -522,7 +557,10 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     old = {q: rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8 for q in TRI_QUOTES}
     for q, (count, _, _) in zip(TRI_QUOTES, tri):
         t = words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
-        at = space.alloc(rom, "bank1b", t)
+        if q == TRI_QUOTES[1]:          # (in spare quote $1A's old room: no one says it; gambit.secret moves $1A)
+            at = spare(rom, 0x1A, t)
+        else:
+            at = space.alloc(rom, "bank1b", t)
         rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([at & 0xFF, at >> 8])
     # the engine
     wd = None if wood == "off" else dict(when=wood, prices=wood_prices(seed))
@@ -567,6 +605,7 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
         rom[b1(TAKE_TEST_LDA):b1(TAKE_TEST_LDA) + 3] = bytes([0x20, w & 0xFF, w >> 8])
     R.expect(rom, b1(TAKE_TEST), b"\xC9\x7B", "InitCave's take test")
     rom[b1(TAKE_TEST) + 1] = SHOP_TYPES[0]
+    tri_hints(rom, tri)
     # the secret caves' amounts
     am = secrets(seed)
     for c, v in am.items():
