@@ -13,8 +13,7 @@ Rules of the build:
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit] [--markers none|have|on|random]`
 
 `--markers` (any overworld; on the overworld only, never in caves or dungeons): the icon of the item a secret needs drawn on its square (bomb, red candle on a
-green bush, blue candle on a brown or white one; in the quests' overworlds the blue candle on every bush, as any
-candle burns them; power bracelet, recorder): none (the default), have (once Link has
+green bush, blue candle on a brown or white one; power bracelet, recorder): none (the default), have (once Link has
 the item), on, or random (one of the three). Drawn as the screen loads: no cost a frame.
 
 - `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
@@ -22,7 +21,8 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
   screens, and 14 bomb, power bracelet and recorder screens from the quests. Every other screen's secret is gone (plain
   squares). Dungeons 1-9 at A11, D8, C11, E4, A5, E2, G8, F14, D10; every cave placed (gambit.overworld.CAVES). The blue candle burns
   only brown and white bushes, the red any.
-- `2q`: the second quest's overworld in a first-quest file's tables. `1q`: the ROM unchanged.
+- `2q`: the second quest's overworld, played in a first-quest save file (its secrets all on, the first quest's own
+  gone). `1q`: the first quest's. Both also get the Gambit overworld's brown screens (C9, E12) and its candle rule.
 
 `docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`). Dungeons are not touched yet.
 

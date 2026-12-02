@@ -58,6 +58,21 @@ def check(rom: bytes) -> None:
     R.expect(rom, R.off(6, 0x813B), bytes.fromhex("a97b8d096aa97b8d3a6aa95a8d726a"), "the second quest's layouts")
 
 
+def second_quest_option(rom: bytearray) -> bytearray:
+    """(2026-12-02) The second quest's overworld for a first-quest save file: its tables, every second-quest-only
+    secret on (quest bits 0), the first-quest-only entrances gone, and the recorder's list its own (not E3)."""
+    from . import space
+    out = second_quest(rom)
+    space.reset(out)
+    for s in range(128):
+        q = out[F + s] >> 6
+        if q == 1:
+            out[B + s] &= 0x03
+        out[F + s] &= 0x3F
+    recorder(out, tuple(x for x in RECORDER_SCREENS if x != E3))
+    return out
+
+
 def second_quest(rom: bytes) -> bytearray:
     """The tables as the game has them in the second quest (the recorder list is not a table write)."""
     out = bytearray(rom)
@@ -151,7 +166,7 @@ def palette_at(rom, s: int, col: int, row: int) -> int:
 
 def marks(rom, quest: int = 0) -> list:
     """The secrets that need an item: (screen, column, row, icon, the square's plain look). quest 0: the Gambit
-    overworld (its candle rule: the red candle for a green bush); 1 / 2: a quest's overworld (any candle)."""
+    overworld; 1 / 2: a quest's. A green bush needs the red candle (the candle rule, every overworld)."""
     out = []
     for s in range(128):
         w = ways_in(rom, s, quest or 1, recorder_all=not quest)
@@ -163,12 +178,21 @@ def marks(rom, quest: int = 0) -> list:
                 for c in range(16):
                     for r in range(11):
                         if L[c][r] == sq:
-                            ic = icon or ("red candle" if not quest and palette_at(rom, s, c, r) == 2
-                                          else "blue candle")
+                            ic = icon or ("red candle" if palette_at(rom, s, c, r) == 2 else "blue candle")
                             out.append((s, c, r, ic, PLAIN[sq]))
         if "recorder" in w:
             out.append((s, 6, 5, "recorder", L[6][5]))
     return out
+
+
+def brown_and_candles(rom: bytearray) -> None:
+    """(Owner 2026-12-02: every overworld, the quests' too) the brown screens (INNER_PALETTE, BORDER_PALETTE) and
+    the candle rule (the blue burns only brown and white bushes)."""
+    for n, p in INNER_PALETTE.items():
+        rom[B + screen(n)] = rom[B + screen(n)] & 0xFC | p
+    for n, p in BORDER_PALETTE.items():
+        rom[A + screen(n)] = rom[A + screen(n)] & 0xFC | p
+    candle_rule(rom)
 
 
 def gambit_base(rom: bytearray, markers: str = "none") -> None:
@@ -230,10 +254,7 @@ def gambit_base(rom: bytearray, markers: str = "none") -> None:
         for n in names:
             assert rom[B + screen(n)] >> 2 and n not in DUNGEONS.values(), n
             rom[B + screen(n)] = dest << 2 | rom[B + screen(n)] & 3
-    for n, p in INNER_PALETTE.items():
-        rom[B + screen(n)] = rom[B + screen(n)] & 0xFC | p
-    for n, p in BORDER_PALETTE.items():
-        rom[A + screen(n)] = rom[A + screen(n)] & 0xFC | p
+    brown_and_candles(rom)
     for n in NO_ZORA:
         rom[A + screen(n)] &= 0xF7
     # (owner 2026-12-02) only the 75 gambit screens have a way in: every other screen's entrance goes, and its
@@ -249,7 +270,6 @@ def gambit_base(rom: bytearray, markers: str = "none") -> None:
             assert all(x in gone for x in sharers), (name(s), "shares a layout with a gambit screen")
             paint(rom, s, sq, shared=True)
         rom[B + s] &= 0x03
-    candle_rule(rom)
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
                        if d[0] == "grave"])
     recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13) and GAMBIT in fl[s]) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))

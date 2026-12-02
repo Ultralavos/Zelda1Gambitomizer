@@ -7,12 +7,16 @@ from gambit.build import build
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     assert R.version(van) == var[-4:]
-    assert build(van, "1q") == van
+    q1 = build(van, "1q")               # the first quest's overworld: the brown screens and the candle rule only
+    assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128))
+    assert sum(a != b for a, b in zip(q1, van)) < 80
     q2 = build(van, "2q")
     g = build(van)
     assert R.apply_ips(van, R.make_ips(van, g)) == g
-    n1 = sum(bool(O.ways_in(van, s, 1)) for s in range(128))
+    n1 = sum(bool(O.ways_in(q1, s, 1)) for s in range(128))
     n2 = sum(bool(O.ways_in(q2, s, 2)) for s in range(128))
+    assert sum(bool(O.ways_in(q2, s, 1, True)) for s in range(128)) == 79   # (in a first-quest save file)
+    assert all(q2[O.F + s] >> 6 == 0 for s in range(128))
     ng = sum(bool(O.ways_in(g, s, 1, True)) for s in range(128))
     fl = O.flags(van)
     assert (n1, n2, ng) == (72, 79, 75), (n1, n2, ng)
@@ -51,7 +55,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert len(O.marks(gm)) == 46 and O.marks(gm) == O.marks(g)
     assert M.pick("random", 1) in M.MODES
     for ow, q, n in (("1q", 1, 43), ("2q", 2, 52)):     # the quests' overworlds: their own item secrets marked
-        assert build(van, ow, "none") == (van if ow == "1q" else q2)
+        assert build(van, ow, "none") == (q1 if ow == "1q" else q2)
         assert len(O.marks(build(van, ow, "on"), q)) == n
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 

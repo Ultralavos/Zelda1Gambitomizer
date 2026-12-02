@@ -13,6 +13,12 @@ REGIONS = {"columns": (5, 0xB8A0, 0xBF50), "bank1": (1, 0xB760, 0xBF50), "bank4"
 _next = {}
 
 
+def reset(rom) -> None:
+    """A new ROM to fill: forget what was allocated in one before at the same address (id)."""
+    for k in [k for k in _next if k[0] == id(rom)]:
+        del _next[k]
+
+
 def alloc(rom: bytearray, region: str, data: bytes) -> int:
     """Put data in the region's next free bytes; its CPU address."""
     bank, lo, hi = REGIONS[region]

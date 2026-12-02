@@ -9,17 +9,21 @@ from . import VERSION, overworld, rom as R
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None) -> bytes:
     from . import markers as M
     R.version(src)
+    from . import space
     out = bytearray(src)
+    space.reset(out)
     mode = M.pick(markers, seed)
     if ow == "gambit":
         overworld.gambit_base(out, mode)
     elif ow == "2q":
         overworld.check(out)
-        out = bytearray(overworld.second_quest(out))
+        out = overworld.second_quest_option(out)
+        overworld.brown_and_candles(out)
         M.apply(out, overworld.marks(out, 2), mode)
     else:
         assert ow == "1q", ow
         overworld.check(out)
+        overworld.brown_and_candles(out)
         M.apply(out, overworld.marks(out, 1), mode)
     return bytes(out)
 
