@@ -47,3 +47,25 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             ls, l9 = D.spots(van, g)              # 18 level spots wherever the shuffle put them
             assert len(ls) == 18 and len(l9) == 2
     print(var, "ok")
+
+# leveling off: 9 heart container cards (dealt anywhere, below 16 containers); leveling on: none, and the take-any
+# caves become a medium secret, two small secrets and a money making game
+from gambit import overworld as O
+for seed in range(100):
+    d9 = D.make(seed, D.HEART_CARDS)
+    assert d9["deck"].count(D.HC_KIND) == 9 and len(d9["deck"]) == 20
+    assert D.make(seed)["deck"].count(D.HC_KIND) == 0
+    kinds = [D.FLOOR | 0x19] * 20
+    recs, dealt = [0] * 20, set()
+    got = [D.model(d9, recs, dealt, {0x6F: 0x22}, s, kinds) for s in range(20)]
+    assert got.count(0x1A) == 9, got
+    assert D.model(d9, [0] * 20, set(), {0x6F: 0xF0}, 0, kinds) != 0x1A
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    for ow in ("gambit", "chaos", "1q", "2q"):
+        q = 2 if ow == "2q" else 1
+        for lv in ("off", "on"):
+            g = build(van, ow, seed=4, leveling=lv)
+            ta = [s for s in range(128) if g[O.B + s] >> 2 == 0x11 and O.ways_in(g, s, q, True)]
+            assert len(ta) == (4 if lv == "off" else 0), (ow, lv, len(ta))
+    print(var, "take anys ok")

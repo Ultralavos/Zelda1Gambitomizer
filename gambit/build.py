@@ -37,13 +37,16 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         overworld.check(out)
         overworld.brown_and_candles(out)
         M.apply(out, overworld.marks(out, 1), mode)
+    assert leveling in ("off", "on"), leveling
+    if leveling == "on":                # (leveling's heart containers: the take-any caves become rupees and a game)
+        overworld.swap_take_anys(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} take any"))
     from . import dungeons as DG, oldman, offers
     moved = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"))
     eng = offers.apply(out, seed)       # (every option: the shops, prices, secret amounts; the old men's items)
     oldman.apply(out, moved, eng["labels"])   # (every overworld: the dungeons are the first quest's)
     from . import deck
-    deck.apply(out, bytes(src), seed)   # (every option: the item deck; after the dungeon shuffle)
-    assert leveling in ("off", "on"), leveling
+    deck.apply(out, bytes(src), seed,   # (every option: the item deck; after the dungeon shuffle; leveling off: 9
+               0 if leveling == "on" else deck.HEART_CARDS)   #  heart containers in it)
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out)

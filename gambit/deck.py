@@ -54,6 +54,8 @@ ODDS = [("boomerang", 10), ("boomerang", 10), ("candle", 10), ("raft", 10), ("ba
 assert sum(w for _, w in ODDS) == 100
 FILLER = [(0x1F, 50), (0x00, 20), (0x19, 20), (0x0F, 10)]          # blue potion, bomb pack, key, 5 rupees
 FILL_KIND = 16                                                     # + the filler's index
+HC_KIND = FILL_KIND + len(FILLER)                                  # a heart container (leveling off: 9 of them)
+HEART_CARDS = 9
 SPOT_FALLBACK = [(0x00, 50), (0x19, 30), (0x0F, 20)]
 L9_KINDS = ["arrows", "sword", "ring", "magic key", "shield"]
 N_SPOTS, N_CARDS = 20, 20
@@ -78,13 +80,15 @@ def roll(weights, r):
     return [weights[i][0] for _, i in sorted(keyed)]
 
 
-def make(seed):
-    """The seed's deck (card kinds), the spots' filler, Level 9's order and red-potion cellar (0 / 1)."""
+def make(seed, hearts=0):
+    """The seed's deck (card kinds), the spots' filler, Level 9's order and red-potion cellar (0 / 1). hearts: heart
+    container cards (leveling off: 9, the heart containers leveling would give)."""
     r = random.Random(f"gambitomizer {seed} deck")
     n = r.randint(1, 10)
     unique = [K[name] for name in roll(ODDS, r)[:n]]
-    filler = [FILL_KIND + r.choices(range(len(FILLER)), [w for _, w in FILLER])[0] for _ in range(N_CARDS - n)]
-    deck = unique + filler
+    filler = [FILL_KIND + r.choices(range(len(FILLER)), [w for _, w in FILLER])[0]
+              for _ in range(N_CARDS - n - hearts)]
+    deck = unique + [HC_KIND] * hearts + filler
     r.shuffle(deck)
     fallback = [r.choices([c for c, _ in SPOT_FALLBACK], [w for _, w in SPOT_FALLBACK])[0] for _ in range(N_SPOTS)]
     l9 = [K[x] for x in L9_KINDS]
@@ -153,7 +157,9 @@ def code(org, d, level_spots, l9, armos_screen):
     a.label("cl").abs(0x20, "bit").abs(0x39, SAVE).br(0xD0, "cn")              # dealt already
     a.abs(0xAE, CI).abs(0xBD, "deck").b(0xC9, FILL_KIND).br(0x90, "uniq")
     a.br(0xF0, "fill")                                                         # a blue potion: anywhere
-    a.abs(0xAC, SPOT).abs(0xB9, "kind").br(0x10, "fill")                       # floor: not bombs, keys, rupees
+    a.b(0xC9, HC_KIND).br(0xD0, "nhc").abs(0xAD, 0x066F).b(0xC9, 0xF0).br(0x90, "fill")   # a heart container:
+    a.abs(0x4C, "cn")                                                          # anywhere, below 16 (else left)
+    a.label("nhc").abs(0xAC, SPOT).abs(0xB9, "kind").br(0x10, "fill")          # floor: not bombs, keys, rupees
     a.abs(0xEE, SKIP).br(0xD0, "cn")
     a.label("fill").abs(0xAE, CI).abs(0xBD, "deck").b(0x38, 0xE9, FILL_KIND, 0xA8).abs(0xB9, "fcode")
     a.abs(0x4C, "take")
@@ -225,7 +231,7 @@ def code(org, d, level_spots, l9, armos_screen):
     a.label("tmax").b(*[len(c) for c in CODES])
     a.label("tbase").b(*tb)
     a.label("codes").b(*flat)
-    a.label("fcode").b(*[c for c, _ in FILLER])
+    a.label("fcode").b(*[c for c, _ in FILLER], HEART_CONTAINER)
     a.label("deck").b(*d["deck"])
     a.label("kind").b(*kinds)
     a.label("flo").b(*[x & 0xFF for x in fl])
@@ -236,9 +242,9 @@ def code(org, d, level_spots, l9, armos_screen):
     return a
 
 
-def apply(rom: bytearray, src: bytes, seed) -> dict:
+def apply(rom: bytearray, src: bytes, seed, hearts=0) -> dict:
     """The deck's routines and hooks (after the dungeon shuffle)."""
-    d = make(seed)
+    d = make(seed, hearts)
     level_spots, l9 = spots(src, bytes(rom))
     armos = rom[R.off(4, ARMOS_TABLE)]
     a = code(space.next_free(rom, "bank5b"), d, level_spots, l9, armos)
@@ -274,6 +280,11 @@ def model(d, recs, dealt, inv, spot, kinds):
     for c, card in enumerate(d["deck"]):
         if c in dealt:
             continue
+        if card == HC_KIND:
+            if inv.get(0x6F, 0x22) >= 0xF0:
+                continue
+            got = HEART_CONTAINER
+            break
         if card >= FILL_KIND:
             if card != FILL_KIND and kinds[spot] & FLOOR:
                 skip = True

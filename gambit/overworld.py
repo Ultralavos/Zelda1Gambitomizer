@@ -567,3 +567,19 @@ def recorder(rom: bytearray, screens) -> None:
     cpu = space.alloc(rom, "fixed", code)
     rom[hook:hook + 4] = bytes([0x4C, cpu & 0xFF, cpu >> 8, 0xEA])
     return drain
+
+
+# (owner 2026-12-02) with leveling on (its heart containers), the overworld's four take-any caves become a medium
+# secret, two small secrets and a money making game (in an order the seed shuffles)
+TAKE_ANY_SWAP = (0x21, 0x23, 0x23, 0x16)
+
+
+def swap_take_anys(rom: bytearray, quest: int, rng) -> dict:
+    """The take-any caves (destination $11) the overworld's quest reaches -> TAKE_ANY_SWAP. Returns {screen: dest}."""
+    screens = [s for s in range(128) if rom[B + s] >> 2 == 0x11 and ways_in(rom, s, quest, True)]
+    assert len(screens) == len(TAKE_ANY_SWAP), [name(s) for s in screens]
+    dests = list(TAKE_ANY_SWAP)
+    rng.shuffle(dests)
+    for s, dst in zip(screens, dests):
+        rom[B + s] = (rom[B + s] & 0x03) | (dst << 2)
+    return {name(s): dst for s, dst in zip(screens, dests)}

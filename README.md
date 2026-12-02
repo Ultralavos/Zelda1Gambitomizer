@@ -81,7 +81,10 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
   item on a square Link can reach (its level's spot), the triforce on a triforce room's layout when the level has
   one. The stairways keep their pairs, at whichever rooms get those layouts.
 
-`--leveling on` (the basics of Legend of Link's experience hearts): a kill gives XP, the enemy's value (5 an
+`--leveling on` (the basics of Legend of Link's experience hearts; its heart containers stand in for the take-any
+caves': the overworld's four take-any caves become a medium secret, two small secrets and a money making game, in an
+order the seed shuffles. Leveling off: the take-any caves stay, and the item deck gets 9 heart container cards,
+dealt to any spot while Link has fewer than 16): a kill gives XP, the enemy's value (5 an
 octorok, 9 a blue lynel, 15 a blue wizzrobe...) less Link's heart containers; a boss's value counts whole (15
 Aquamentus, 20 Manhandla, 30 Patra...). Every 50 XP is a heart container and a heart, up to 16 (then no more XP).
 The XP is saved with the file and shown under the rupees ("XP 37"), added to the end of the game's own tile

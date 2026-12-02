@@ -17,8 +17,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         t = L.COMMON_BG + 16 * L.ICON_TILE
         assert any(on[t:t + 16]) and not any(off[t:t + 16])     # the icon; the markers never use its tile
         hud = on.find(L.HUD_COLUMN[:4]) + 4                         # (the XP icon in the status bar's template)
-        diff = [i for i in range(len(van)) if on[i] != off[i] and i != hud]   # leveling touches only its own bytes
+        from gambit import overworld as O, offers as OF
+        diff = [i for i in range(len(van)) if on[i] != off[i] and i != hud   # leveling touches only its own bytes,
+                and not O.B <= i < O.B + 128                    # the take-any caves' destinations,
+                and not R.off(5, 0xAC2A) <= i < R.off(5, 0xB000)]   # the item deck (no heart containers in it)
         assert all(k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xBE80) <= i < R.off(5, 0xBF50)
-                   for i in diff), [hex(i) for i in diff][:4]
+                   for i in diff), [hex(i) for i in diff if not (t <= i < t + 16)][:4]
     print(var, "ok")
