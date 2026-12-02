@@ -153,6 +153,7 @@ DESIGNED = {
     "A9": ("recorder", 7, 4, 0x11),     # (2026-12-01) "have a recorder open a stair like A7" (A7's cave for now)
     "B8": ("bomb", 11, 3, 0x21),        # (2026-12-01) "bomb wall cave on the E row ... one on the east ... needing
                                         #  ladder": 12-D, the rock over the river (Link bombs it from the ladder)
+    "C11": ("bomb", 4, 1, 0x21),        # (2026-12-01) "a bomb wall somewhere on the B row": 5-B
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
