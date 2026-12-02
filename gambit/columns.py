@@ -29,6 +29,10 @@ def _count(rom, h):
     return sum(1 for b in rom[start:end] if b & 0x80), end - start
 
 
+def column_of(rom, code):
+    return O.column(rom, code)
+
+
 def encode(squares) -> bytes:
     assert len(squares) == 11 and all(0 <= s < 0x40 for s in squares)
     out, i = [], 0
@@ -55,11 +59,15 @@ def _move(rom: bytearray, h: int) -> None:
     if size is None:
         return
     old = R.off(5, _heap(rom, h))
-    body = bytes(rom[old:old + size])
+    # each column re-encoded on its own: the game's columns overlap (one reads on into the next one's bytes, the
+    # heap's last into the next heap), so the bytes can't simply be copied
+    body = b"".join(encode(column_of(rom, h << 4 | i)) for i in range(n))
     at = space.alloc(rom, "columns", bytes([n]) + body + b"\xFF" * (MAX_COLUMN * (16 - n))) + 1
     rom[O.COLUMN_DIRECTORY + 2 * h] = at & 0xFF
     rom[O.COLUMN_DIRECTORY + 2 * h + 1] = at >> 8
-    rom[old:old + size] = b"\xFF" * size        # (its old place: free)
+    if h == 0:                                   # (heap 0's old place: free for layouts 124-126; nothing reads
+        rom[old:old + size] = b"\xFF" * size    #  into it - the cave layouts are before it. Other heaps' old
+                                                 #  places stay: the heap before may read on into them)
     if h == 0:                                   # (the game sets the directory's first entry itself when it loads
         p = R.off(5, HEAP0_POINTER)              #  the overworld, from this pointer)
         R.expect(rom, p, bytes([0xD8, 0x9B]), "the first heap's pointer")

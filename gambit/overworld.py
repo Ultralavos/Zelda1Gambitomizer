@@ -133,16 +133,11 @@ def gambit_base(rom: bytearray) -> None:
         if kind == "recorder":                          # (col, row): where Link comes back out
             ex, ey = col, row
         else:                                           # (col, row): the secret's square; Link comes out on it
-            square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE}[kind]
-            lay = rom[D + s] & 0x7F
-            if [x for x in range(128) if rom[D + x] & 0x7F == lay] != [s]:     # shared: a copy of its own
-                lay = columns.new_layout(rom, rom[LAYOUTS + 16 * lay:LAYOUTS + 16 * lay + 16])
-                rom[D + s] = rom[D + s] & 0x80 | lay
-            squares = column(rom, rom[LAYOUTS + 16 * lay + col])
-            squares[row] = square
-            rom[LAYOUTS + 16 * lay + col] = columns.add(rom, squares)
-            ex, ey = col, row - 1                       # (a bomb wall: Link comes out of the cave mouth)
-            if kind != "bomb":                          # stairs: beside them, as the game's own (ground, $0E)
+            square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE,
+                      "open": SQ_OPEN}[kind]
+            paint(rom, s, [(col, row, square)] + PAINT.get(n, []))
+            ex, ey = col, row - 1                       # (a bomb wall, a door: Link comes out of it)
+            if kind not in ("bomb", "open"):            # stairs: beside them, as the game's own (ground, $0E)
                 L = layout(rom, s)
                 ex = next((c for c in (col - 1, col + 1) if 0 <= c < 16 and L[c][row] == 0x0E), col)
         rom[A + s] = ex << 4 | rom[A + s] & 0x0F
@@ -150,6 +145,33 @@ def gambit_base(rom: bytearray) -> None:
     recorder(rom, RECORDER_SCREENS + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
     assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only), "a first-quest entrance was lost"
 
+
+def paint(rom: bytearray, s: int, squares) -> None:
+    """Change squares (column 0-15, row 0-10, square) of screen s's layout, giving it a layout of its own first
+    if other screens share it."""
+    from . import columns
+    lay = rom[D + s] & 0x7F
+    if [x for x in range(128) if rom[D + x] & 0x7F == lay] != [s]:
+        lay = columns.new_layout(rom, rom[LAYOUTS + 16 * lay:LAYOUTS + 16 * lay + 16])
+        rom[D + s] = rom[D + s] & 0x80 | lay
+    for col in sorted({c for c, _, _ in squares}):
+        sq = column(rom, rom[LAYOUTS + 16 * lay + col])
+        for c, r, v in squares:
+            if c == col:
+                sq[r] = v
+        rom[LAYOUTS + 16 * lay + col] = columns.add(rom, sq)
+
+
+# Squares: dock / bridge planks $0B; a big tree's six (the level 1 screen D8's), its door the open square $0C
+DOCK = 0x0B
+TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
+# More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
+PAINT = {
+    # (2026-12-02) "bridge tiles ... going east and then north to a tree like the one at D8": planks east from the
+    # beach along row H (10-13), then north up column 13 (D-G) to a big tree in the sea (12-14, B-C), door 13-C
+    "D16": [(c, 7, DOCK) for c in range(9, 13)] + [(12, r, DOCK) for r in range(3, 7)]
+           + [(11 + i, 1, TREE_DOOR[0][i]) for i in range(3)] + [(11, 2, TREE_DOOR[1][0]), (13, 2, TREE_DOOR[1][2])],
+}
 
 # The secrets designed for the screens that had none (owner): screen: (kind, column, row, destination).
 # bomb / candle / bracelet / grave: the secret's square, column 0-15 (the pictures' 1-16) and row 0-10 (A-K).
@@ -170,6 +192,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "D16": ("open", 12, 2, 0x11),       # (2026-12-02) a big tree's door in the sea, by bridge (PAINT)
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
