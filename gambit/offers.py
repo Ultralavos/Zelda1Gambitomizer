@@ -379,10 +379,12 @@ def engine(org, ls, pr, tri=None, wood=None):
         a.label("w_it").b(*[c for _, c, _ in WOOD_ITEMS])
         a.label("w_pr").b(*wood["prices"])
         # WCHK (InitCave's LDA $0350, before its take test): the wood sword cave as the wood shop (shop A's
-        # keeper; past the take test: never closed); with leveling only once its sword is taken
+        # keeper; past the take test: never closed): once its sword is taken, or (leveling) at 9 hearts
         a.label("wchk").b(0xA9, 0x00).abs(0x8D, WOOD).abs(0xAD, 0x0350).b(0xC9, WOOD_CAVE).br(0xD0, "wc_x")
-        if wood["after"]:
+        if wood["when"] == "taken":
             a.abs(0x20, 0x7314).br(0xF0, "wc_n")                                 # (Z set: not taken yet)
+        else:                                                                    # 9 heart containers ($8x)
+            a.abs(0xAD, HEARTS).b(0xC9, 0x80).br(0x90, "wc_n")
         a.b(0xA9, WOOD_KEEPER).abs(0x8D, 0x0350).b(0xA9, 0x01).abs(0x8D, WOOD)
         a.b(0x68, 0x68).abs(0x4C, 0x85F9)
         a.label("wc_n").b(0xA9, WOOD_CAVE)
@@ -398,8 +400,8 @@ SPARE_QUOTES = (0x1A, 0x1C, 0x1E)       # (IF YOU GO IN THE DIRECTION..., THERE 
 WOOD_QUOTE = 0x1E
 WOOD_WORDS = ["KEYS, BOMBS AND HEARTS."]
 # (owner 2026-12-02) the wood sword cave's shop: a key, a bomb pack and a pity heart (Legend of Link's prices
-# 90 / 20 / 5, +-20% per seed); with leveling once its sword is taken, else from the start. Shop A's keeper and
-# flags; one buy a visit (as every shop), never closed.
+# 90 / 20 / 5, +-20% per seed): leveling off, once its sword is taken; leveling on, once Link has 9 heart
+# containers. Shop A's keeper and flags; one buy a visit (as every shop), never closed.
 WOOD_ITEMS = (("key", 0x19, 90), ("bomb pack", 0x00, 20), ("pity heart", 0x22, 5))
 WOOD_CAVE, WOOD_KEEPER = 0x6A, 0x77
 WOOD = 0x0164                           # RAM: this cave is the wood shop (stack page)
@@ -423,7 +425,7 @@ def wood_prices(seed):
     return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
 
 
-def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "always") -> dict:
+def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken") -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
     shrines, their prize lines are kind 5 (lines 70-83)."""
     ls, pr = lines(seed), prices(seed)
@@ -446,7 +448,7 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "always") -> 
         at = spare(rom, room, t)
         rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([at & 0xFF, at >> 8])
     # the engine
-    wd = None if wood == "off" else dict(after=wood == "after", prices=wood_prices(seed))
+    wd = None if wood == "off" else dict(when=wood, prices=wood_prices(seed))
     if wd:
         spare(rom, WOOD_QUOTE, words(WOOD_WORDS))
     a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd)

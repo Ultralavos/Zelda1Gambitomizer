@@ -55,7 +55,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import dungeons as DG, oldman, offers
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset)
     eng = offers.apply(out, seed, shrines,   # (every option: the shops, prices, secret amounts; old men's items;
-                       "after" if leveling == "on" else "always")   #  the wood sword cave's shop)
+                       "hearts" if leveling == "on" else "taken")   #  the wood sword cave's shop)
     oldman.apply(out, moved, eng["labels"], men)
     shrine = None
     if shrines:
