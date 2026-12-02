@@ -48,12 +48,12 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | A9 | gambit | - | - | cave $21 (recorder) |
 | A10 | 2q gambit | - | cave $13 (bracelet) | cave $1F (bracelet) |
 | A11 | 1q 2q gambit | cave $12 (open) | cave $12 (open) | Level 1 (open) |
-| A12 | 1q gambit | Level 5 (open, armos) | - | cave $23 (open, armos) |
+| A12 | 1q gambit | Level 5 (open, armos) | - | cave $16 (open, armos) |
 | A13 | 1q 2q gambit | cave $1E (open) | cave $1E (open) | cave $1E (open) |
 | A14 | 1q 2q | cave $1A (bomb) | cave $1A (bomb) | - |
-| A15 | 1q 2q gambit | cave $18 (open) | cave $1E (open) | cave $23 (open) |
+| A15 | 1q 2q gambit | cave $18 (open) | cave $1E (open) | cave $1A (open) |
 | A16 | 1q 2q gambit | cave $22 (open) | cave $20 (open) | cave $22 (open) |
-| B1 | 1q 2q gambit | cave $16 (bomb) | cave $16 (bomb) | cave $23 (bomb) |
+| B1 | 1q 2q gambit | cave $16 (bomb) | cave $16 (bomb) | cave $16 (bomb) |
 | B2 | 2q gambit | - | cave $18 (bracelet) | cave $22 (bracelet) |
 | B3 | 1q 2q | cave $1F (bomb) | cave $1F (bomb) | - |
 | B4 | 1q 2q | cave $21 (bomb) | cave $21 (bomb) | - |
@@ -64,11 +64,11 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | B9 | 2q | - | cave $1A (bomb) | - |
 | B10 | 2q | - | Level 7 (bomb) | - |
 | B11 | 1q 2q gambit | cave $1B (waterfall) | cave $1B (waterfall) | cave $1B (waterfall) |
-| B12 | 2q gambit | - | Level 5 (bracelet) | cave $23 (bracelet) |
+| B12 | 2q gambit | - | Level 5 (bracelet) | cave $1A (bracelet) |
 | B13 | 1q 2q gambit | cave $15 (armos) | cave $15 (armos) | cave $15 (armos) |
 | B14 | 1q 2q gambit | cave $14 (bracelet) | cave $14 (bracelet) | cave $14 (bracelet) |
 | B15 | 1q 2q | cave $17 (bomb) | cave $17 (bomb) | - |
-| B16 | 1q 2q gambit | cave $16 (open) | cave $16 (open) | cave $23 (open) |
+| B16 | 1q 2q gambit | cave $16 (open) | cave $16 (open) | cave $16 (open) |
 | C1 | 2q | - | cave $11 (grave) | - |
 | C2 | 1q | cave $13 (grave) | - | - |
 | C3 | 1q 2q gambit | Level 6 (open, armos) | cave $21 (open, armos) | cave $21 (open, armos) |
@@ -97,32 +97,32 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | D10 | gambit | - | - | Level 9 (bomb) |
 | D11 | 2q gambit | - | cave $11 (recorder) | cave $1D (recorder) |
 | D12 | gambit | - | - | cave $23 (recorder) |
-| D13 | 1q 2q gambit | Level 2 (open) | Level 2 (recorder) | cave $23 (open) |
+| D13 | 1q 2q gambit | Level 2 (open) | Level 2 (recorder) | cave $1A (open) |
 | D14 | 1q 2q gambit | cave $21 (armos) | cave $21 (armos) | cave $21 (armos) |
 | D15 | gambit | - | - | cave $17 (recorder) |
 | D16 | - | - | - | - |
-| E1 | gambit | - | - | cave $23 (grave) |
+| E1 | gambit | - | - | cave $1A (grave) |
 | E2 | gambit | - | - | Level 6 (candle) |
 | E3 | 1q | Level 7 (recorder) | - | - |
 | E4 | gambit | - | - | Level 4 (candle) |
-| E5 | 1q 2q gambit | cave $1D (open) | cave $1D (open) | cave $23 (open) |
+| E5 | 1q 2q gambit | cave $1D (open) | cave $1D (open) | cave $1A (open) |
 | E6 | 1q 2q gambit | Level 4 (open) | Level 4 (open) | cave $22 (open) |
 | E7 | 1q 2q | cave $1F (candle) | cave $1F (candle) | - |
 | E8 | 1q | cave $11 (candle) | - | - |
 | E9 | 1q 2q | cave $21 (candle) | cave $21 (candle) | - |
 | E10 | 1q 2q gambit | cave $14 (bracelet) | cave $14 (bracelet) | cave $14 (bracelet) |
-| E11 | 1q 2q gambit | cave $1D (open) | cave $1D (open) | cave $23 (open) |
+| E11 | 1q 2q gambit | cave $1D (open) | cave $1D (open) | cave $16 (open) |
 | E12 | 1q 2q | cave $1A (candle) | cave $1A (candle) | - |
 | E13 | gambit | - | - | cave $1F (bomb) |
 | E14 | 1q 2q | cave $1F (candle) | cave $1F (candle) | - |
 | E15 | 1q 2q gambit | cave $23 (armos) | cave $23 (armos) | cave $23 (armos) |
-| E16 | gambit | - | - | cave $23 (recorder) |
+| E16 | gambit | - | - | cave $1A (recorder) |
 | F1 | gambit | - | - | cave $11 (bomb) |
 | F2 | 1q 2q | cave $23 (candle) | cave $23 (candle) | - |
 | F3 | gambit | - | - | cave $17 (candle) |
 | F4 | 2q | - | cave $22 (candle) | - |
 | F5 | gambit | - | - | cave $17 (candle) |
-| F6 | gambit | - | - | cave $23 (recorder) |
+| F6 | gambit | - | - | cave $16 (recorder) |
 | F7 | 1q 2q | cave $23 (candle) | cave $23 (candle) | - |
 | F8 | gambit | - | - | cave $23 (candle) |
 | F9 | 2q gambit | - | cave $21 (recorder) | cave $21 (recorder) |
@@ -137,7 +137,7 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | G2 | gambit | - | - | cave $1D (candle) |
 | G3 | 1q | cave $22 (candle) | - | - |
 | G4 | 1q 2q | cave $17 (candle) | cave $17 (candle) | - |
-| G5 | 1q 2q gambit | cave $1A (open) | cave $1A (open) | cave $23 (open) |
+| G5 | 1q 2q gambit | cave $1A (open) | cave $1A (open) | cave $1A (open) |
 | G6 | gambit | - | - | cave $18 (bracelet) |
 | G7 | 1q 2q gambit | cave $1E (open) | cave $1E (open) | cave $1E (open) |
 | G8 | 1q gambit | cave $21 (bomb) | - | Level 7 (bracelet) |

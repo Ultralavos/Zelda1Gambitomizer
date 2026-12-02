@@ -35,6 +35,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for dest, ns in O.CAVES.items():     # each placed cave where CAVES puts it, and nowhere else
         assert sorted(O.name(s) for s in range(128) if g[O.B + s] >> 2 == dest and
                       (dest != O.PLACEHOLDER or O.name(s) in placed)) == sorted(ns), hex(dest)
+    assert len(placed) + len(O.DUNGEONS) == 75, "every gambit screen placed"
     for s in range(128):                # the unplaced gambit screens: the placeholder
         if O.GAMBIT in fl[s] and O.name(s) not in placed and O.name(s) not in O.DUNGEONS.values():
             assert g[O.B + s] >> 2 == O.PLACEHOLDER, O.name(s)

@@ -15,7 +15,7 @@ Rules of the build:
 - `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
   quest's), with 75 entrances, the screens flagged `gambit` (docs/overworld.md): 33 secrets designed for it, 28 open
   screens, and 14 bomb, power bracelet and recorder screens from the quests. Every other screen's secret is gone (plain
-  squares). Dungeons 1-9 at A11, D8, C11, E4, A5, E2, G8, F14, D10; the caves are still to deal. The blue candle burns
+  squares). Dungeons 1-9 at A11, D8, C11, E4, A5, E2, G8, F14, D10; every cave placed (gambit.overworld.CAVES). The blue candle burns
   only brown and white bushes, the red any.
 - `2q`: the second quest's overworld in a first-quest file's tables. `1q`: the ROM unchanged.
 
