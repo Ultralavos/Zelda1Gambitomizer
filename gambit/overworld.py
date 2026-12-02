@@ -180,11 +180,14 @@ DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
 PAINT = {
-    # (2026-12-02) D16, F6 and F16 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
+    # (2026-12-02) D16 and F16 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
 }
 
 # A push whose stairs come up beside the rock, not under it (one of the level's 4 stair spots): (column, row)
 STAIRS = {"G6": (9, 5)}                 # (2026-12-02) "move rock back but keep staircase there": 10-F
+
+# Recorder screens whose stair comes up in water without draining it (owner)
+NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
 
 # Screens with no Zora (owner): table A bit 3 off
 NO_ZORA = ("G6",)                       # (2026-12-02)
@@ -208,6 +211,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "F6": ("recorder", 7, 4, 0x11),     # (2026-12-02) "recorder on F6": stair in the river's mouth, no drain (NO_DRAIN)
     "G2": ("candle", 7, 3, 0x11),       # (2026-12-02) "G2 burn D8": 8-D (out below it, on the wide path)
     "H16": ("bomb", 3, 3, 0x21),        # (2026-12-02) "bomb wall": 4-D, the rock face
     "H15": ("bomb", 8, 3, 0x21),        # (2026-12-02) "bomb wall": 9-D, the rock face over the beach
@@ -286,7 +290,7 @@ def recorder(rom: bytearray, screens) -> None:
     # $FF34) run only on the screens whose stair square is water: E3's lake and D13's. Elsewhere the stair still
     # comes up when it always did.
     from . import space
-    drain = [s for s in screens if layout(rom, s)[6][5] in WATER_SQUARES]
+    drain = [s for s in screens if layout(rom, s)[6][5] in WATER_SQUARES and s not in map(screen, NO_DRAIN)]
     hook = R.off(7, 0xFF0A)
     R.expect(rom, hook, bytes.fromhex("9848a007b9e0fe"), "the recorder's water fade")
     code = bytes([0xA5, 0xEB])                          # LDA RoomId
