@@ -301,6 +301,12 @@ CAVES = {
     0x14: "B14 C4 E10 H10".split(),             # (2026-12-02) the four Any roads, where the quests have them
     0x10: ["H8"],                               # (2026-12-02) the wood sword cave
     0x18: ["G6"],                               # (2026-12-02) the letter ("show this to the old woman")
+    0x1E: "A13 F15 G7".split(),                 # (2026-12-02) the candle shop (shield 160, key 100, candle 60),
+                                                # where the first quest has its three
+    0x15: ["B13"],                              # (2026-12-02) the free hints, the pay-me hints: where they are
+    0x19: ["H6"],
+    0x1B: ["B11"],
+    0x1C: ["H1"],
     0x12: ["D9"],                               # (2026-12-02) the white sword cave
     0x13: ["C16"],                              # (2026-12-02) the magic sword cave
 }
