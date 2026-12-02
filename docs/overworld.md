@@ -20,12 +20,12 @@ Screens without an entrance in the Gambit base (4): C5, D16, E3, F16
 
 ## Flags
 
-Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (in the second), `gambit` (the Gambit overworld's: the designed ones, the open screens, and power bracelet and recorder screens from the quests).
+Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (in the second), `gambit` (the Gambit overworld's: the designed ones, the open screens, and power bracelet, recorder and bomb screens from the quests).
 
 | Flags | Screens | Which |
 |---|---|---|
-| 1q 2q gambit | 31 | A5, A11, A13, A15, A16, B11, B13, B14, B16, C3, C4, C6, C16, D5, D8, D13, D14, E5, E6, E10, E11, E15, F15, G5, G7, G16, H1, H5, H6, H8, H10 |
-| 1q 2q | 28 | A2, A4, A8, A14, B1, B3, B4, B5, B7, B15, C7, C9, C14, D4, E7, E9, E12, E14, F2, F7, F12, G4, G9, G11, H7, H9, H13, H14 |
+| 1q 2q gambit | 34 | A5, A11, A13, A15, A16, B1, B5, B11, B13, B14, B16, C3, C4, C6, C14, C16, D5, D8, D13, D14, E5, E6, E10, E11, E15, F15, G5, G7, G16, H1, H5, H6, H8, H10 |
+| 1q 2q | 25 | A2, A4, A8, A14, B3, B4, B7, B15, C7, C9, D4, E7, E9, E12, E14, F2, F7, F12, G4, G9, G11, H7, H9, H13, H14 |
 | 1q gambit | 2 | A12, G8 |
 | 1q | 11 | A6, C2, C8, C13, E3, E8, G3, G12, G14, H2, H12 |
 | 2q gambit | 5 | A10, B2, B12, D11, F9 |
@@ -53,11 +53,11 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | A14 | 1q 2q | cave $1A (bomb) | cave $1A (bomb) | cave $1A (bomb) |
 | A15 | 1q 2q gambit | cave $18 (open) | cave $1E (open) | cave $1E (open) |
 | A16 | 1q 2q gambit | cave $22 (open) | cave $20 (open) | cave $20 (open) |
-| B1 | 1q 2q | cave $16 (bomb) | cave $16 (bomb) | cave $16 (bomb) |
+| B1 | 1q 2q gambit | cave $16 (bomb) | cave $16 (bomb) | cave $16 (bomb) |
 | B2 | 2q gambit | - | cave $18 (bracelet) | cave $18 (bracelet) |
 | B3 | 1q 2q | cave $1F (bomb) | cave $1F (bomb) | cave $1F (bomb) |
 | B4 | 1q 2q | cave $21 (bomb) | cave $21 (bomb) | cave $21 (bomb) |
-| B5 | 1q 2q | cave $17 (bomb) | cave $17 (bomb) | cave $17 (bomb) |
+| B5 | 1q 2q gambit | cave $17 (bomb) | cave $17 (bomb) | cave $17 (bomb) |
 | B6 | 2q | - | cave $1E (bomb) | cave $1E (bomb) |
 | B7 | 1q 2q | cave $16 (bomb) | cave $16 (bomb) | cave $16 (bomb) |
 | B8 | gambit | - | - | cave $21 (bomb) |
@@ -82,7 +82,7 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | C11 | gambit | - | - | cave $21 (bomb) |
 | C12 | 2q | - | cave $23 (recorder) | cave $23 (recorder) |
 | C13 | 1q | cave $11 (bomb) | - | cave $11 (bomb) |
-| C14 | 1q 2q | cave $21 (bomb) | cave $21 (bomb) | cave $21 (bomb) |
+| C14 | 1q 2q gambit | cave $21 (bomb) | cave $21 (bomb) | cave $21 (bomb) |
 | C15 | gambit | - | - | cave $11 (recorder) |
 | C16 | 1q 2q gambit | cave $11 (open) | cave $11 (open) | cave $11 (open) |
 | D1 | 2q | - | Level 6 (recorder) | Level 6 (recorder) |

@@ -133,7 +133,8 @@ def flags(van: bytes) -> dict:
         if name(s) in DESIGNED:
             assert not f, (name(s), "designed on a screen with a quest's entrance")
             f.add(GAMBIT)
-        if name(s) in OPEN or name(s) in BRACELET or name(s) in RECORDER or name(s) in REWORKED:  # (owner 2026-12-02) the open and bracelet screens: Gambit's too
+        if name(s) in OPEN or name(s) in BRACELET or name(s) in RECORDER or name(s) in BOMB or \
+                name(s) in REWORKED:  # (owner 2026-12-02) the open and bracelet screens: Gambit's too
             f.add(GAMBIT)
         out[s] = frozenset(f)
     return out
@@ -194,6 +195,8 @@ def gambit_base(rom: bytearray) -> None:
         assert set(ways_in(rom, screen(n), 1, recorder_all=True)) & {"open", "waterfall", "armos"}, (n, "not open")
     for n in BRACELET:
         assert "bracelet" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no rock to push")
+    for n in BOMB:
+        assert "bomb" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no bomb wall")
     for n in RECORDER:
         assert "recorder" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "not a recorder screen")
 
@@ -241,6 +244,8 @@ OPEN = ("A5 A11 A12 A13 A15 A16 B11 B13 B16 C3 C6 C16 D5 D8 D13 D14 E5 E6 E11 E1
 BRACELET = "A10 B2 B12 B14 C4 E10 H10".split()
 # ... and its recorder screens from the second quest (owner 2026-12-02)
 RECORDER = "D11 F9".split()
+# ... and bomb screens from both quests (owner 2026-12-02)
+BOMB = "B1 B5 C14".split()
 
 # Recorder screens whose stair comes up in water without draining it (owner)
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
