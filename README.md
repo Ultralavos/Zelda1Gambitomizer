@@ -14,9 +14,20 @@ Rules of the build:
 [--dungeons vanilla|own|all] [--leveling off|on] [--seed N]`
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
-the gatekeeper) says "CHOOSE WISELY" and offers two items, each equally likely from what Link can still get: candle,
-ring, sword, boomerang and arrows (the next tier), raft, recorder, ladder, power bracelet, magic key, bow, bait,
-wand, book; Link takes one, the other vanishes (none left: a red potion). Drawn again each visit until one is taken.
+the gatekeeper) says "CHOOSE WISELY" and offers two items; Link takes one, the other vanishes (none left: a red potion).
+
+Every option, from Legend of Link 1.0 (`gambit/offers.py`, odds in `gambit/data/old_men_shops.tsv`): Link's level is
+his heart containers. Each seed rolls the odds into a line per level for the old men and for each shop kind; an offer
+is the first items of the line Link can get (owned ones skipped; a higher tier without the lower gives the lower; no
+repeats), worked out at each visit, so offers change as Link levels up (nothing saved yet).
+- Old men: two items, free. Shops: three, at the seed's prices (each item's price +-20% per shop kind). Shop D (G10,
+  the one the Gambit overworld has once) offers one level higher. Buy one and the others are gone, and the shop stays
+  closed. Their words: A "YOU CAN ONLY BUY ONE.", B "BUY ONE AND THE OTHERS ARE GONE.", C "IF YOU DON'T BUY NOW, MY
+  WARES MAY CHANGE ONCE YOU LEVEL UP.", D "I HAVE BETTER WARES THAN THE OTHERS." (written over quotes no first-quest
+  place says any more: a second-quest file's Level 3-8 old men of those kinds would say them).
+- Secret caves: each size's amount rolled per seed: small 1-20, medium 20-45, large 51-150.
+- No lag: it all runs once as a cave or the old man's room loads (a shop's loading frame measured 12,484 cycles of
+  ~29,780; the frames and lag of entering a shop are the same as before). 1,256 bytes of bank 1.
 
 `--markers` (any overworld; on the overworld only, never in caves or dungeons): the icon of the item a secret needs drawn on its square (bomb, red candle on a
 green bush, blue candle on a brown or white one; power bracelet, recorder): none (the default), have (once Link has

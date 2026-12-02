@@ -8,7 +8,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     assert R.version(van) == var[-4:]
     q1 = build(van, "1q")               # the first quest's overworld: the brown screens and the candle rule only
-    assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128))
+    from gambit import offers as OF      # (but the secret caves' amounts: table E's prices, gambit.offers)
+    amounts = {OF.CAVE_PRICES + 3 * c + 1 for c in OF.SECRETS}
+    assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128) if t + s not in amounts)
     from gambit import oldman as OM      # (and the "Choose wisely" old men: every overworld)
     for lv in OM.ROOMS:
         t = q1[R.off(1, OM.TABLE) + 2 * lv] | q1[R.off(1, OM.TABLE) + 2 * lv + 1] << 8

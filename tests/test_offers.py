@@ -1,0 +1,47 @@
+"""python3 tests/test_offers.py : needs the clean ROMs, GAMBIT_PRG0 and GAMBIT_PRG1 (paths)."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from gambit import offers as OF, rom as R
+from gambit.build import build
+
+for seed in range(20):                          # the lines: every listed item once, by the odds; packed losslessly
+    ls = OF.lines(seed)
+    t = OF.table()
+    for kind in range(OF.KINDS):
+        for b, lab in enumerate(t):
+            want = {n for n, v in t[lab].items() if v[0 if kind == 0 else 1] > 0}
+            assert set(ls[kind][b]) == want and len(ls[kind][b]) == len(want)
+    data, lens = OF.pack(ls)
+    bits = "".join(f"{x:08b}" for x in data)
+    k = 0
+    for kind in range(OF.KINDS):
+        for b in range(OF.BANDS):
+            got = [OF.NAMES[int(bits[5 * (k + i):5 * (k + i) + 5], 2)] for i in range(lens[kind * OF.BANDS + b])]
+            assert got == ls[kind][b]
+            k += lens[kind * OF.BANDS + b]
+    for kind, pr in enumerate(OF.prices(seed)):  # +-20%
+        assert all(round(p * 0.8) <= pr[n] <= round(p * 1.2) for n, p in OF.PRICES.items())
+    am = OF.secrets(seed)
+    assert all(lo <= am[c] <= hi for c, (lo, hi) in OF.SECRETS.items())
+# the reference: a higher tier without the lower gives the lower; owned ones skipped; no repeats
+ls = OF.lines(1)
+inv = {OF.SWORD: 0, OF.CANDLE: 0}
+for lv in range(1, 17):
+    got = OF.offer(ls, 1, lv, inv, 3)
+    assert "magical sword" not in got and "white sword" not in got and "red candle" not in got
+    assert len(got) == len(set(got))
+
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    for ow in ("gambit", "chaos", "2q", "1q"):
+        g = build(van, ow, "on", seed=7, dungeons="all", leveling="on")
+        assert R.apply_ips(van, R.make_ips(van, g)) == g
+        assert g[R.off(1, OF.QUOTE_STORE)] == 0x20 and g[R.off(1, OF.TAKE_TEST) + 1] == 0x77
+        am = OF.secrets(7)
+        for c, v in am.items():
+            assert g[OF.CAVE_PRICES + 3 * c + 1] == v
+        for q, w in zip(OF.SHOP_QUOTES, OF.WORDS):   # the shops' words in place
+            p = g[R.off(1, OF.QUOTES) + 2 * q] | g[R.off(1, OF.QUOTES) + 2 * q + 1] << 8
+            t = OF.words(w)
+            assert g[R.off(1, p):R.off(1, p) + len(t)] == t
+    print(var, "ok")

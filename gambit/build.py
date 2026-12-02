@@ -36,9 +36,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         overworld.check(out)
         overworld.brown_and_candles(out)
         M.apply(out, overworld.marks(out, 1), mode)
-    from . import dungeons as DG, oldman
+    from . import dungeons as DG, oldman, offers
     moved = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"))
-    oldman.apply(out, moved)            # (every overworld: the dungeons are the first quest's)
+    eng = offers.apply(out, seed)       # (every option: the shops, prices, secret amounts; the old men's items)
+    oldman.apply(out, moved, eng["labels"])   # (every overworld: the dungeons are the first quest's)
     assert leveling in ("off", "on"), leveling
     if leveling == "on":
         from . import leveling as LV

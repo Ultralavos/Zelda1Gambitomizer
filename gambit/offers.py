@@ -1,0 +1,320 @@
+"""Offers (owner 2026-12-02, from Legend of Link 1.0): the shops' wares and the Choose wisely old men's items by
+Link's level, the seed's prices, and the secret caves' amounts.
+
+Link's level is his heart containers (1-16). data/old_men_shops.tsv (Legend of Link's) gives, per level (1-3 as one,
+then 4-16), every item's odds for the old men and for the shops. When the seed is built each list's odds for each
+level are rolled into a line (weighted, no repeats: likelier items tend to come first): one line per level for the
+old men, and for each of the four shop kinds (A-D) its own. An offer is the first items of the line Link can get:
+an item he has (or can't use: silver arrows without the bow) is skipped; a higher tier whose lower one he lacks gives
+the lower one (magical sword -> white -> wood, red candle -> blue, red ring -> blue, silver arrows -> arrows, magic
+boomerang -> boomerang); no item twice. Nothing is saved: an offer is worked out again at each visit, so it changes
+when Link levels up.
+
+  old men   two items, free (take one, the other is gone; gambit.oldman); none left: a red potion
+  shops     three, at the seed's prices (each item's Legend of Link price, +-20% per shop kind); Shop D (one on the
+            Gambit overworld) offers one level higher (at most 16). Buy one and the others are gone, and the shop
+            stays closed (as a take-any cave remembers its take). Each kind has its own words:
+              A  YOU CAN ONLY BUY ONE.
+              B  BUY ONE AND THE OTHERS / ARE GONE.
+              C  IF YOU DON'T BUY NOW, / MY WARES MAY CHANGE / ONCE YOU LEVEL UP.
+              D  I HAVE BETTER WARES / THAN THE OTHERS.
+  secrets   each size's amount rolled once per seed (every cave of that size the same): small 1-20, medium 20-45,
+            large 51-150.
+
+Not in the vanilla game, so left out of Legend of Link's table: the bomb upgrade and the blue book.
+
+How (bank 1; no cost in play: everything runs once, as a cave or the old man's room loads):
+  the lines   5 bits an item, packed (70 lines, ~1,000 items in ~620 bytes), with a length per line.
+  PICK        A = the line, X = how many: P = the items (indexes), N = how many found.
+  shops       InitCave's STA $0415 (the quote, $8606) becomes JSR SHOP: for shop types $77-$7A, the quote (SHOP_QUOTES:
+              written over four quotes no first-quest place says any more, so no room is used) and the three wares and prices written into the cave table in RAM ($6A7E / $6ABA + 3 * cave), their flag
+              bits kept, before InitCave copies them. InitCave's take test (CMP #$7B at $85E2) becomes CMP #$77: the
+              shops remember a purchase."""
+import os
+import random
+
+from . import rom as R, space
+from .asm import Asm
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SWORD, ARROWS, BOW, CANDLE, RECORDER, WAND, RAFT, BOOK, RING, LADDER, MAGIC_KEY, BRACELET = (
+    0x57, 0x59, 0x5A, 0x5B, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65)
+BOOMERANG, MAGIC_BOOMERANG, SHIELD, BAIT, KEYS, BOMBS = 0x74, 0x75, 0x76, 0x5D, 0x6E, 0x58
+ANY = (0, 0, 0)
+# (name, item code, (address in page $06, lo, hi): offered while lo <= [addr] < hi (hi 0: no bound), lower tier)
+ITEMS = [
+    ("boomerang", 0x1D, (BOOMERANG, 0, 1), None),
+    ("blue candle", 0x06, (CANDLE, 0, 1), None),
+    ("bait", 0x04, (BAIT, 0, 1), None),
+    ("power bracelet", 0x14, (BRACELET, 0, 1), None),
+    ("raft", 0x0C, (RAFT, 0, 1), None),
+    ("white sword", 0x02, (SWORD, 1, 2), "wood sword"),
+    ("bow", 0x0A, (BOW, 0, 1), None),
+    ("arrows", 0x08, (ARROWS, 0, 1), None),
+    ("wand", 0x10, (WAND, 0, 1), None),
+    ("ladder", 0x0D, (LADDER, 0, 1), None),
+    ("recorder", 0x05, (RECORDER, 0, 1), None),
+    ("red book", 0x11, (BOOK, 0, 1), None),
+    ("blue ring", 0x12, (RING, 0, 1), None),
+    ("red candle", 0x07, (CANDLE, 1, 2), "blue candle"),
+    ("magic shield", 0x1C, (SHIELD, 0, 1), None),
+    ("key", 0x19, (KEYS, 0, 1), None),
+    ("bomb pack", 0x00, (BOMBS, 0, 5), None),
+    ("pity heart", 0x22, ANY, None),
+    ("magic boomer", 0x1E, (MAGIC_BOOMERANG, 0, 1), "boomerang"),
+    ("silver arrows", 0x09, (ARROWS, 1, 2), "arrows"),
+    ("magical sword", 0x03, (SWORD, 2, 3), "white sword"),
+    ("red ring", 0x13, (RING, 1, 2), "blue ring"),
+    ("magic key", 0x0B, (MAGIC_KEY, 0, 1), None),
+    ("wood sword", 0x01, (SWORD, 0, 1), None),       # (no odds: the white sword's lower tier)
+]
+NAMES = [i[0] for i in ITEMS]
+# the second conditions (1-3): the magic boomerang (has the boomerang), the boomerang (no magic one), silver (the bow)
+COND2 = {"boomerang": (MAGIC_BOOMERANG, 0, 1), "magic boomer": (BOOMERANG, 1, 0), "silver arrows": (BOW, 1, 0)}
+LEFT_OUT = ("bomb upgrade", "blue book")
+PRICES = {"key": 20, "bomb pack": 5, "bait": 20, "pity heart": 10, "arrows": 40, "silver arrows": 150,
+          "blue candle": 40, "red candle": 80, "boomerang": 40, "magic boomer": 50, "power bracelet": 50, "raft": 50,
+          "ladder": 75, "recorder": 75, "bow": 80, "wand": 125, "white sword": 150, "magical sword": 225,
+          "magic shield": 50, "blue ring": 150, "red ring": 225, "red book": 75, "magic key": 200, "wood sword": 50}
+BANDS = 14                              # levels 1-3, 4, 5, ..., 16
+KINDS = 5                               # the old men, shops A-D
+SHOP_TYPES = range(0x77, 0x7B)          # shops A-D ($6A + cave $0D-$10)
+WORDS = [["YOU CAN ONLY BUY ONE."],
+         ["BUY ONE AND THE OTHERS", "ARE GONE."],
+         ["IF YOU DON'T BUY NOW,", "MY WARES MAY CHANGE", "ONCE YOU LEVEL UP."],
+         ["I HAVE BETTER WARES", "THAN THE OTHERS."]]
+QUOTES = 0x8000                         # bank 1: the quotes' pointers
+# the shops' words over quotes no first-quest place says any more: $0E (the shops' old BUY SOMETHIN' WILL YA!),
+# $15 / $18 / $20 (the Level 3 / 5 / 8 old men the Choose wisely old men replaced); each fits its old one
+SHOP_QUOTES = (0x0E, 0x18, 0x15, 0x20)  # shops A-D
+QUOTE_STORE = 0x8606                    # bank 1, InitCave: STA $0415
+TAKE_TEST = 0x85E2                      # bank 1, InitCave: CMP #$7B
+CAVE_PRICES = 0x1864C                   # (file) the cave table's prices (LevelBlockOW + $23C): 20 caves x 3
+SECRETS = {0x13: (1, 20), 0x11: (20, 45), 0x12: (51, 150)}   # cave index: small (10), medium (30), large (100)
+WARES, PRICE_RAM = 0x6A7E, 0x6ABA
+HEARTS = 0x066F
+# RAM: the picks and the shop's kind in the stack page's unused bottom ($0160-$0163; gambit.oldman $0170,
+# gambit.leveling $0174-$0175); the rest the zero page's scratch $00-$0C (free while a cave or room starts: InitCave
+# itself uses $00-$03 after the hook, and nothing it returns to keeps a value there)
+P, KIND = 0x0160, 0x0163
+N, WANT, BP, LEFT, CUR, T, TS, T1 = 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0C
+SY, T3, T4, TP = 0x03, 0x06, 0x07, 0x08            # (the shop, after PICK: $03 is InitCave's, written after us)
+CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24, ",": 0x28,
+         "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
+
+
+def table():
+    """{level label: {item: (old men, shop)}}, Legend of Link's odds out of 100, without LEFT_OUT."""
+    rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(HERE, "data", "old_men_shops.tsv")) if l.strip()]
+    head = rows[0][1:]
+    out = {}
+    for r in rows[1:]:
+        cells = {n: tuple(int(x) for x in c.split("-")) for n, c in zip(head, r[1:])}
+        assert sum(v[0] for v in cells.values()) == 100 and sum(v[1] for v in cells.values()) == 100, r[0]
+        out[r[0]] = {n: v for n, v in cells.items() if n not in LEFT_OUT}
+    assert list(out) == ["1-3"] + [str(h) for h in range(4, 17)]
+    assert set(n for row in out.values() for n in row) <= set(NAMES)
+    return out
+
+
+def roll(weights, r):
+    """Every item with odds, drawn one at a time by the odds of those left (Legend of Link's lines)."""
+    return sorted([k for k, w in weights.items() if w > 0], key=lambda k: -r.random() ** (1 / weights[k]))
+
+
+def lines(seed):
+    """[kind][band] -> item names: kind 0 the old men, 1-4 shops A-D."""
+    t = table()
+    out = []
+    for kind in range(KINDS):
+        r = random.Random(f"gambitomizer {seed} offers {kind}")
+        col = 0 if kind == 0 else 1
+        out.append([roll({k: v[col] for k, v in t[lab].items()}, r) for lab in t])
+    return out
+
+
+def prices(seed):
+    """[shop kind 0-3] {item: price}: +-20% of PRICES."""
+    out = []
+    for kind in range(4):
+        r = random.Random(f"gambitomizer {seed} prices {kind}")
+        out.append({n: max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for n, p in PRICES.items()})
+    return out
+
+
+def secrets(seed):
+    r = random.Random(f"gambitomizer {seed} secrets")
+    return {c: r.randint(lo, hi) for c, (lo, hi) in SECRETS.items()}
+
+
+def band(level: int) -> int:
+    return 0 if level <= 3 else level - 3
+
+
+def can(inv, name):
+    """Link may get this item now (the conditions)."""
+    def ok(c):
+        a, lo, hi = c
+        return a == 0 or (lo <= inv.get(a, 0) and (hi == 0 or inv.get(a, 0) < hi))
+    i = NAMES.index(name)
+    return ok(ITEMS[i][2]) and ok(COND2.get(name, ANY))
+
+
+def offer(ls, kind, level, inv, want):
+    """The reference: what PICK gives (item names)."""
+    got = []
+    for name in ls[kind][band(level)]:
+        n = name
+        while n is not None and not can(inv, n):
+            n = ITEMS[NAMES.index(n)][3]
+        if n is not None and n not in got:
+            got.append(n)
+            if len(got) == want:
+                break
+    return got
+
+
+def pack(ls):
+    """The lines: 5 bits an item (index into ITEMS), MSB first; the lengths."""
+    bits, lens = [], []
+    for kind in range(KINDS):
+        for b in range(BANDS):
+            lens.append(len(ls[kind][b]))
+            for name in ls[kind][b]:
+                v = NAMES.index(name)
+                bits += [(v >> (4 - k)) & 1 for k in range(5)]
+    bits += [0] * (-len(bits) % 8 + 8)          # (a byte more: the reader reads two)
+    data = bytes(sum(bits[i + k] << (7 - k) for k in range(8)) for i in range(0, len(bits), 8))
+    return data, bytes(lens)
+
+
+def words(rows) -> bytes:
+    """The game's quote text: each row centred in 24 (skip $25), line ends $80 / $40, the last $C0."""
+    out = []
+    for k, row in enumerate(rows):
+        line = [0x25] * ((24 - len(row)) // 2) + [CHARS[c] for c in row]
+        last = len(rows) - 1
+        line[-1] |= 0xC0 if k == last else (0x80 if k == 0 else 0x40)
+        out += line
+    return bytes(out)
+
+
+def engine(org, ls, pr):
+    """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
+    data, lens = pack(ls)
+    lower = [NAMES.index(i[3]) if i[3] else 0x1F for i in ITEMS]
+    c2names = list(COND2)
+    ext = [lower[k] | ((c2names.index(n) + 1) << 5 if n in COND2 else 0) for k, n in enumerate(NAMES)]
+    a = Asm(org)
+    # PICK: A = line, X = how many
+    a.label("pick").abs(0x8E, WANT).b(0xAA, 0xA9, 0x00).abs(0x8D, N).abs(0x8D, BP).abs(0x8D, BP + 1)
+    a.abs(0xBD, "lens").abs(0x8D, LEFT)
+    a.label("sum").b(0xCA).br(0x30, "x5").abs(0xBD, "lens").b(0x18).abs(0x6D, BP).abs(0x8D, BP)
+    a.br(0x90, "sum").abs(0xEE, BP + 1).br(0xB0, "sum")                    # (INC leaves C set)
+    a.label("x5").abs(0xAD, BP).abs(0x8D, T).abs(0xAD, BP + 1).abs(0x8D, T1)   # BP = 5 * entries before
+    a.abs(0x0E, BP).abs(0x2E, BP + 1).abs(0x0E, BP).abs(0x2E, BP + 1)
+    a.abs(0xAD, BP).b(0x18).abs(0x6D, T).abs(0x8D, BP).abs(0xAD, BP + 1).abs(0x6D, T1).abs(0x8D, BP + 1)
+    a.label("next").abs(0xAD, LEFT).br(0xD0, "n1").b(0x60)
+    a.label("n1").abs(0xAD, N).abs(0xCD, WANT).br(0x90, "n2").b(0x60)
+    a.label("n2")
+    a.abs(0xCE, LEFT)
+    # the item at BP: (bytes BP>>3, +1) shifted left BP&7, the top 5 bits
+    a.abs(0xAD, BP).b(0x29, 0x07).abs(0x8D, TS)
+    a.abs(0xAD, BP + 1).b(0x85, 0x01).abs(0xAD, BP)
+    a.b(0x46, 0x01, 0x6A, 0x46, 0x01, 0x6A, 0x46, 0x01, 0x6A)              # (LSR $01 / ROR A) x3
+    a.b(0x18).label("dlo").b(0x69, 0).b(0x85, 0x00).b(0xA5, 0x01).label("dhi").b(0x69, 0).b(0x85, 0x01)
+    a.b(0xA0, 0x00, 0xB1, 0x00, 0x85, 0x02, 0xC8, 0xB1, 0x00)
+    a.abs(0xAE, TS).br(0xF0, "top").label("shl").b(0x0A, 0x26, 0x02, 0xCA).br(0xD0, "shl")
+    a.label("top").b(0xA5, 0x02, 0x4A, 0x4A, 0x4A).abs(0x8D, CUR)
+    a.abs(0xAD, BP).b(0x18, 0x69, 0x05).abs(0x8D, BP).br(0x90, "res").abs(0xEE, BP + 1)
+    # the item: its conditions, else its lower tier
+    a.label("res").abs(0xAE, CUR)
+    a.label("chk").abs(0xBC, "a1").br(0xF0, "c2").abs(0xB9, 0x0600).abs(0xDD, "lo1").br(0x90, "low")
+    a.abs(0xBD, "hi1").br(0xF0, "c2").abs(0xB9, 0x0600).abs(0xDD, "hi1").br(0xB0, "low")
+    a.label("c2").abs(0xBD, "ext").b(0x29, 0x60).br(0xF0, "ok").abs(0x8E, T)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A, 0x4A, 0xAA)
+    a.abs(0xBC, "a2").abs(0xB9, 0x0600).abs(0xDD, "lo2").br(0x90, "low2")
+    a.abs(0xBD, "hi2").br(0xF0, "ok2").abs(0xB9, 0x0600).abs(0xDD, "hi2").br(0xB0, "low2")
+    a.label("ok2").abs(0xAE, T).br(0x10, "ok")                                # (X < $80)
+    a.label("low2").abs(0xAE, T)
+    a.label("low").abs(0xBD, "ext").b(0x29, 0x1F, 0xC9, 0x1F).br(0xF0, "next0").b(0xAA).br(0x10, "chk")
+    a.label("ok").b(0x8A).abs(0xAC, N)
+    a.label("dup").b(0x88).br(0x30, "new").abs(0xD9, P).br(0xF0, "next0").br(0xD0, "dup")
+    a.label("new").abs(0xAC, N).abs(0x99, P).abs(0xEE, N)
+    a.label("next0").abs(0x4C, "next")
+    # SHOP (InitCave's STA $0415; Y = the cave; Y kept)
+    a.label("shop").abs(0x8D, 0x0415).abs(0xAD, 0x0350).b(0xC9, SHOP_TYPES[0]).br(0x90, "s_no")
+    a.b(0xC9, SHOP_TYPES[-1] + 1).br(0x90, "s_yes")
+    a.label("s_no").b(0x60)
+    a.label("s_yes")
+    a.b(0x38, 0xE9, SHOP_TYPES[0]).abs(0x8D, KIND)                           # kind 0-3
+    a.b(0xAA).abs(0xBD, "qid").abs(0x8D, 0x0415)                             # its words
+    a.abs(0x8C, SY)
+    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)                            # level - 1
+    a.abs(0xAE, KIND).b(0xE0, 0x03).br(0xD0, "s_lv").b(0xC9, 0x0F).br(0xB0, "s_lv").b(0x69, 0x01)   # D: + 1
+    a.label("s_lv").b(0xC9, 0x03).br(0x90, "s_b0").b(0xE9, 0x02).br(0xB0, "s_bd")
+    a.label("s_b0").b(0xA9, 0x00)
+    a.label("s_bd").b(0x18).abs(0x7D, "base").b(0xA2, 0x03).abs(0x20, "pick")   # line = (kind + 1) * 14 + band
+    a.abs(0xAD, SY).b(0x0A, 0x18).abs(0x6D, SY).abs(0x8D, T3)                # 3 * cave
+    # (T is PICK's: the price goes in TP)
+    a.b(0xA2, 0x00)
+    a.label("s_w").b(0xA9, 0x3F).abs(0x8D, T4).b(0xA9, 0x00).abs(0x8D, TP)      # (empty: no item, no price)
+    a.abs(0xEC, N).br(0xB0, "s_put")
+    a.abs(0xBC, P).abs(0xB9, "code").abs(0x8D, T4)
+    a.b(0x98).abs(0xAC, KIND).b(0x18).abs(0x79, "poff").b(0xA8).abs(0xB9, "price").abs(0x8D, TP)
+    a.label("s_put").abs(0xAC, T3).abs(0xB9, WARES).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES)
+    a.abs(0xAD, TP).abs(0x99, PRICE_RAM).abs(0xEE, T3).b(0xE8, 0xE0, 0x03).br(0xD0, "s_w")
+    a.abs(0xAC, SY)
+    a.label("s_out").b(0x60)
+    # tables
+    a.label("qid").b(*[2 * q for q in SHOP_QUOTES])
+    a.label("base").b(*[(k + 1) * BANDS for k in range(4)])
+    a.label("poff").b(*[k * len(NAMES) for k in range(4)])
+    a.label("code").b(*[i[1] for i in ITEMS])
+    a.label("a1").b(*[i[2][0] for i in ITEMS])
+    a.label("lo1").b(*[i[2][1] for i in ITEMS])
+    a.label("hi1").b(*[i[2][2] for i in ITEMS])
+    a.label("ext").b(*ext)
+    a.label("a2").b(0, *[COND2[n][0] for n in c2names])
+    a.label("lo2").b(0, *[COND2[n][1] for n in c2names])
+    a.label("hi2").b(0, *[COND2[n][2] for n in c2names])
+    a.label("price").b(*[pr[k][n] for k in range(4) for n in NAMES])
+    a.label("lens").b(*lens)
+    a.label("data").b(*data)
+    return a
+
+
+def apply(rom: bytearray, seed) -> dict:
+    """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK)."""
+    ls, pr = lines(seed), prices(seed)
+    b1 = lambda x: R.off(1, x)
+    # the quotes: the four shops' words over the old ones
+    for q, w in zip(SHOP_QUOTES, WORDS):
+        p = rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
+        end = p
+        while rom[b1(end)] & 0xC0 != 0xC0:
+            end += 1
+        t = words(w)
+        assert len(t) <= end + 1 - p, (hex(q), len(t), end + 1 - p)
+        rom[b1(p):b1(p) + len(t)] = t
+    # the engine
+    a = engine(space.next_free(rom, "bank1"), ls, pr)
+    code = a.bytes()
+    # the data's address in the reader's ADC #lo / ADC #hi
+    d = a.labels["data"]
+    code = bytearray(code)
+    code[a.labels["dlo"] - a.org + 1] = d & 0xFF
+    code[a.labels["dhi"] - a.org + 1] = d >> 8
+    assert space.alloc(rom, "bank1", bytes(code)) == a.org
+    R.expect(rom, b1(QUOTE_STORE), b"\x8D\x15\x04", "InitCave's quote store")
+    s = a.labels["shop"]
+    rom[b1(QUOTE_STORE):b1(QUOTE_STORE) + 3] = bytes([0x20, s & 0xFF, s >> 8])
+    R.expect(rom, b1(TAKE_TEST), b"\xC9\x7B", "InitCave's take test")
+    rom[b1(TAKE_TEST) + 1] = SHOP_TYPES[0]
+    # the secret caves' amounts
+    am = secrets(seed)
+    for c, v in am.items():
+        o = CAVE_PRICES + 3 * c + 1
+        assert rom[o] in (10, 30, 100), (hex(c), rom[o])
+        rom[o] = v
+    return dict(labels=a.labels, lines=ls, prices=pr, secrets=am, size=len(code))
