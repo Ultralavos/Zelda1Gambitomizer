@@ -117,7 +117,7 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | E14 | 1q 2q | cave $1F (candle) | cave $1F (candle) | - |
 | E15 | 1q 2q gambit | cave $23 (armos) | cave $23 (armos) | cave $23 (armos) |
 | E16 | gambit | - | - | cave $11 (recorder) |
-| F1 | gambit | - | - | cave $21 (bomb) |
+| F1 | gambit | - | - | cave $11 (bomb) |
 | F2 | 1q 2q | cave $23 (candle) | cave $23 (candle) | - |
 | F3 | gambit | - | - | cave $11 (candle) |
 | F4 | 2q | - | cave $22 (candle) | - |
@@ -164,4 +164,4 @@ Each entrance's flags: `1q` (an entrance and secret in the first quest), `2q` (i
 | H13 | 1q 2q | cave $16 (bomb) | cave $16 (bomb) | - |
 | H14 | 1q 2q | cave $17 (bomb) | cave $17 (bomb) | - |
 | H15 | gambit | - | - | cave $21 (bomb) |
-| H16 | gambit | - | - | cave $21 (bomb) |
+| H16 | gambit | - | - | cave $11 (bomb) |
