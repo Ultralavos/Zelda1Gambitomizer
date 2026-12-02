@@ -208,6 +208,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
+    "H15": ("bomb", 8, 3, 0x21),        # (2026-12-02) "bomb wall": 9-D, the rock face over the beach
     "H11": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder": on the sand
     "H4": ("candle", 10, 5, 0x11),      # (2026-12-02) "burn lone bush": the lone tree at 11-F
     "G10": ("candle", 5, 5, 0x11),      # (2026-12-02) "bush at F6": 6-F
