@@ -395,8 +395,44 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict) -> dict:
     rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, 0x42, 0xFF, 0xEA])
     R.expect(rom, R.off(5, HELD), bytes.fromhex("a91b"), "the triforce's exit: the held item")
     rom[R.off(5, HELD):R.off(5, HELD) + 2] = bytes([0xA5, 0xAB])                # (the room's item: the prize too)
+    letters(rom, shrines)
     from .dungeons import EXIT_HOOK, EXIT_BYTES, exit_hook
     if rom[R.off(5, EXIT_HOOK):R.off(5, EXIT_HOOK) + 4] == EXIT_BYTES:
         exit_hook(rom)                  # (a shrine's way in can be anywhere)
     recs_at = [block_address(data) + a.labels[f"r{k}"] - org for k in range(len(recs))]
     return dict(tramp=tramp, recs=recs_at, size=len(code) + len(e.bytes()) + len(p.bytes()) + 39)
+
+
+ROW_SITE = 0xB28E                       # bank 5: LDA SubmenuTransferBufSelectorsOW,Y ($B225) / STA TileBufSelector
+TRI_SEL, TRI_ROW = 0x5A, 0xA235         # the triforce frame's bottom row's selector; its record (bank 6)
+
+
+def letters(rom: bytearray, shrines) -> None:
+    """(owner 2026-12-02, as Legend of Link) The overworld item screen's TRIFORCE gets A B to its left and C D to
+    its right, each shrine's letter once its prize is taken (its prize room's memory, bit $10). The submenu's row cue
+    for the triforce frame's bottom row writes that row and the letters' row into the tile buffer instead
+    (selector 0). Once per item screen."""
+    enc = lambda c: 0x24 if c == " " else ord(c) - 55
+    b6 = R.off(6, TRI_ROW)
+    bottom = bytes(rom[b6:b6 + 15])
+    assert bottom[:3] == bytes([0x2B, 0x6A, 0x0C]) and rom[b6 + 15] == 0xFF, bottom.hex()
+    text = list(bottom) + [0x2B, 0xA9, 0x0E] + [enc(c) for c in "AB TRIFORCE CD"] + [0xFF]
+    spots = tuple(15 + 3 + x for x in (0, 1, 12, 13))         # A B ... C D in the record
+    R.expect(rom, R.off(5, ROW_SITE), bytes([0xB9, 0x25, 0xB2, 0x85, 0x14]), "the item screen's row cue")
+
+    def build(org):
+        a = Asm(org)
+        a.label("row").b(0xB9, 0x25, 0xB2, 0xC9, TRI_SEL).br(0xF0, "t_go").b(0x60)
+        a.label("t_go").b(0xA2, len(text) - 1)
+        a.label("t_cp").abs(0xBD, "rec").abs(0x9D, 0x0302).b(0xCA).br(0x10, "t_cp")
+        for k, sp in enumerate(spots):
+            a.b(0xA4, 0x16).abs(0xB9, "soff").b(0x18, 0x69, shrines[k]["prize"], 0xA8)
+            a.abs(0xB9, FLAGS_BASE).b(0x29, 0x10).br(0xD0, f"t_k{k}").b(0xA9, 0x24).abs(0x8D, 0x0302 + sp)
+            a.label(f"t_k{k}")
+        a.b(0xA9, len(text) - 1).abs(0x8D, 0x0301).b(0xA9, 0x00, 0x60)        # (selector 0: the tile buffer)
+        a.label("soff").b(*[CELLS * f for f in range(3)])
+        a.label("rec").b(*text)
+        return a
+    a = _alloc5(rom, build)
+    r = a.labels["row"]
+    rom[R.off(5, ROW_SITE):R.off(5, ROW_SITE) + 3] = bytes([0x20, r & 0xFF, r >> 8])
