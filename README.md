@@ -36,6 +36,12 @@ repeats), worked out at each visit, so offers change as Link levels up (nothing 
   arrow, sword, ring upgrades, magic key, magic shield (all had: a red potion). Saved: 23 bytes a file in save RAM's
   unused page ($7F00), kept at once; the inventory's unused $067B marks a file's deck as set up. 789 bytes of bank 5
   ($AC2A), 14 of the fixed bank; runs once per spot as it loads (the loading frames measured the same as before).
+- The triforce caves (Legend of Link 1.0): the white sword cave (D9 on the Gambit overworld) asks for 3-5 triforces,
+  the magic sword cave (C16) for 6-8 (the seed's picks; the old man says SHOW ME n TRIFORCES / AND YOU CAN HAVE
+  THIS.). With that many, Link takes the first item of the seed's rolled list he doesn't have (an upgrade's next
+  tier): 4-triforce odds white sword 25, bow 20, wand 15, ladder 10, recorder 10, bracelet 5, raft 5, candle 5, red
+  book 4, blue ring 1; 8-triforce sword 30, bow 30, arrows 20, book 10, ring 5, magic key 5. All had: a red potion.
+  Taking it empties the cave for good.
 - Secret caves: each size's amount rolled per seed: small 1-20, medium 20-45, large 51-150.
 - No lag: it all runs once as a cave or the old man's room loads (a shop's loading frame measured 12,484 cycles of
   ~29,780; the frames and lag of entering a shop are the same as before). 1,256 bytes of bank 1.

@@ -147,6 +147,47 @@ def secrets(seed):
     return {c: r.randint(lo, hi) for c, (lo, hi) in SECRETS.items()}
 
 
+# The triforce caves (owner 2026-12-02, Legend of Link 1.0): the white sword cave (person $6C) asks for 3-5
+# triforces, the magic sword cave ($6D) 6-8 (the seed's picks); with that many, the first item of the seed's rolled
+# list Link doesn't have (an upgrade's next tier); with all: a red potion. Taking it empties the cave for good.
+TRI4_ODDS = {"blue ring": 1, "white sword": 25, "bow": 20, "wand": 15, "red book": 4, "ladder": 10, "recorder": 10,
+             "power bracelet": 5, "raft": 5, "candle upgrade": 5}
+TRI8_ODDS = {"arrow upgrade": 20, "magic key": 5, "book upgrade": 10, "ring upgrade": 5, "sword upgrade": 30, "bow": 30}
+TRI_ENTRIES = {"blue ring": [(0x12, RING, 1)], "white sword": [(0x01, SWORD, 1), (0x02, SWORD, 2)],
+               "bow": [(0x0A, BOW, 1)], "wand": [(0x10, WAND, 1)], "red book": [(0x11, BOOK, 1)],
+               "ladder": [(0x0D, LADDER, 1)], "recorder": [(0x05, RECORDER, 1)],
+               "power bracelet": [(0x14, BRACELET, 1)], "raft": [(0x0C, RAFT, 1)],
+               "candle upgrade": [(0x06, CANDLE, 1), (0x07, CANDLE, 2)],
+               "arrow upgrade": [(0x08, ARROWS, 1), (0x09, ARROWS, 2)], "magic key": [(0x0B, MAGIC_KEY, 1)],
+               "book upgrade": [(0x11, BOOK, 1)],                 # (no blue book in the vanilla game)
+               "ring upgrade": [(0x12, RING, 1), (0x13, RING, 2)],
+               "sword upgrade": [(0x01, SWORD, 1), (0x02, SWORD, 2), (0x03, SWORD, 3)]}
+TRI_TYPES = (0x6C, 0x6D)
+TRI_QUOTES = (0x01, 0x0F)               # (the sword caves' MASTER USING IT..., the shops' old BOY, THIS IS REALLY
+                                         #  EXPENSIVE!): pointed at the caves' own words
+HEART_TEST = 0x88FC                     # bank 1: LDY #$40 / ... / CPY HeartValues / BEQ take / BCC take / RTS
+HEART_BYTES = bytes.fromhex("a040ad5003c96cf002a0b0cc6f06f003900160")
+
+
+def triforce_caves(seed):
+    """[(count, names in order, entries)] for the 4- and 8-triforce caves."""
+    r = random.Random(f"gambitomizer {seed} triforce caves")
+    out = []
+    for lo, odds in ((3, TRI4_ODDS), (6, TRI8_ODDS)):
+        count = r.randint(lo, lo + 2)
+        names = roll(odds, r)
+        out.append((count, names, [e for n in names for e in TRI_ENTRIES[n]]))
+    return out
+
+
+def tri_prize(cave, inv):
+    """The reference: what the cave offers (an item code)."""
+    for code, addr, most in cave[2]:
+        if inv.get(addr, 0) < most:
+            return code
+    return 0x20
+
+
 def band(level: int) -> int:
     return 0 if level <= 3 else level - 3
 
@@ -199,7 +240,7 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
-def engine(org, ls, pr):
+def engine(org, ls, pr, tri=None):
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
     lower = [NAMES.index(i[3]) if i[3] else 0x1F for i in ITEMS]
@@ -243,9 +284,27 @@ def engine(org, ls, pr):
     a.label("new").abs(0xAC, N).abs(0x99, P).abs(0xEE, N)
     a.label("next0").abs(0x4C, "next")
     # SHOP (InitCave's STA $0415; Y = the cave; Y kept)
-    a.label("shop").abs(0x8D, 0x0415).abs(0xAD, 0x0350).b(0xC9, SHOP_TYPES[0]).br(0x90, "s_no")
+    a.label("shop").abs(0x8D, 0x0415).abs(0xAD, 0x0350)
+    a.b(0xC9, TRI_TYPES[0]).br(0xF0, "tri").b(0xC9, TRI_TYPES[1]).br(0xF0, "tri")
+    a.b(0xC9, SHOP_TYPES[0]).br(0x90, "s_no")
     a.b(0xC9, SHOP_TYPES[-1] + 1).br(0x90, "s_yes")
     a.label("s_no").b(0x60)
+    # a triforce cave (Y = the cave; kept): its words, its prize in the middle place
+    a.label("tri").abs(0x8C, SY).b(0x38, 0xE9, TRI_TYPES[0]).abs(0x8D, KIND).b(0xAA)
+    a.abs(0xBD, "tq").abs(0x8D, 0x0415).abs(0xBC, "ts")
+    a.label("t_lp").b(0x98).abs(0xAE, KIND).abs(0xDD, "te").br(0xB0, "t_none")
+    a.abs(0xBE, "ea").abs(0xBD, 0x0600).abs(0xD9, "em").br(0x90, "t_got").b(0xC8).br(0xD0, "t_lp")
+    a.label("t_none").b(0xA9, 0x20).br(0xD0, "t_put")
+    a.label("t_got").abs(0xB9, "ec")
+    a.label("t_put").abs(0x8D, T4).abs(0xAD, SY).b(0x0A, 0x18).abs(0x6D, SY).b(0xA8)
+    a.abs(0xB9, WARES + 1).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES + 1)
+    a.b(0xA9, 0x00).abs(0x99, PRICE_RAM + 1).abs(0xAC, SY).b(0x60)
+    # TRI (the cave's take: C set when Link has the triforces it asks for; X kept)
+    a.label("trireq").b(0x8A, 0x48, 0xA2, 0x08, 0xA0, 0x00).abs(0xAD, 0x0671)
+    a.label("tc").b(0x4A).br(0x90, "tn").b(0xC8)
+    a.label("tn").b(0xCA).br(0xD0, "tc").b(0x68, 0xAA)
+    a.abs(0xAD, 0x0350).b(0xC9, TRI_TYPES[0]).br(0xF0, "t4").b(0xC0, tri[1][0], 0x60)
+    a.label("t4").b(0xC0, tri[0][0], 0x60)
     a.label("s_yes")
     a.b(0x38, 0xE9, SHOP_TYPES[0]).abs(0x8D, KIND)                           # kind 0-3
     a.b(0xAA).abs(0xBD, "qid").abs(0x8D, 0x0415)                             # its words
@@ -268,6 +327,13 @@ def engine(org, ls, pr):
     a.label("s_out").b(0x60)
     # tables
     a.label("qid").b(*[2 * q for q in SHOP_QUOTES])
+    ents = tri[0][2] + tri[1][2]
+    a.label("tq").b(*[2 * q for q in TRI_QUOTES])
+    a.label("ts").b(0, len(tri[0][2]))
+    a.label("te").b(len(tri[0][2]), len(ents))
+    a.label("ec").b(*[e[0] for e in ents])
+    a.label("ea").b(*[e[1] for e in ents])
+    a.label("em").b(*[e[2] for e in ents])
     a.label("base").b(*[(k + 1) * BANDS for k in range(4)])
     a.label("poff").b(*[k * len(NAMES) for k in range(4)])
     a.label("code").b(*[i[1] for i in ITEMS])
@@ -297,8 +363,14 @@ def apply(rom: bytearray, seed) -> dict:
         t = words(w)
         assert len(t) <= end + 1 - p, (hex(q), len(t), end + 1 - p)
         rom[b1(p):b1(p) + len(t)] = t
+    # the triforce caves' words (the two quotes pointed at them, in bank 1's room)
+    tri = triforce_caves(seed)
+    for q, (count, _, _) in zip(TRI_QUOTES, tri):
+        t = words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
+        at = space.alloc(rom, "bank1", t)
+        rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([at & 0xFF, at >> 8])
     # the engine
-    a = engine(space.next_free(rom, "bank1"), ls, pr)
+    a = engine(space.next_free(rom, "bank1"), ls, pr, tri)
     code = a.bytes()
     # the data's address in the reader's ADC #lo / ADC #hi
     d = a.labels["data"]
@@ -309,6 +381,10 @@ def apply(rom: bytearray, seed) -> dict:
     R.expect(rom, b1(QUOTE_STORE), b"\x8D\x15\x04", "InitCave's quote store")
     s = a.labels["shop"]
     rom[b1(QUOTE_STORE):b1(QUOTE_STORE) + 3] = bytes([0x20, s & 0xFF, s >> 8])
+    R.expect(rom, b1(HEART_TEST), HEART_BYTES, "the sword caves' heart test")
+    tr = a.labels["trireq"]
+    rom[b1(HEART_TEST):b1(HEART_TEST) + len(HEART_BYTES)] = (                # JSR TRI / BCS take / RTS
+        bytes([0x20, tr & 0xFF, tr >> 8, 0xB0, 0x890F - (HEART_TEST + 5), 0x60]) + b"\xEA" * (len(HEART_BYTES) - 6))
     R.expect(rom, b1(TAKE_TEST), b"\xC9\x7B", "InitCave's take test")
     rom[b1(TAKE_TEST) + 1] = SHOP_TYPES[0]
     # the secret caves' amounts
@@ -317,4 +393,4 @@ def apply(rom: bytearray, seed) -> dict:
         o = CAVE_PRICES + 3 * c + 1
         assert rom[o] in (10, 30, 100), (hex(c), rom[o])
         rom[o] = v
-    return dict(labels=a.labels, lines=ls, prices=pr, secrets=am, size=len(code))
+    return dict(labels=a.labels, lines=ls, prices=pr, secrets=am, tri=tri, size=len(code))

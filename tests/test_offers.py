@@ -45,3 +45,22 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             t = OF.words(w)
             assert g[R.off(1, p):R.off(1, p) + len(t)] == t
     print(var, "ok")
+
+# the triforce caves: 3-5 and 6-8, the lists by the odds, a red potion when all are had
+for seed in range(50):
+    c4, c8 = OF.triforce_caves(seed)
+    assert 3 <= c4[0] <= 5 and 6 <= c8[0] <= 8
+    assert set(c4[1]) == set(OF.TRI4_ODDS) and set(c8[1]) == set(OF.TRI8_ODDS)
+    assert OF.tri_prize(c4, {}) in (0x01, 0x0C, 0x0D, 0x10, 0x0A, 0x14, 0x06, 0x05, 0x11, 0x12)
+    full = {OF.SWORD: 3, OF.ARROWS: 2, OF.BOW: 1, OF.CANDLE: 2, OF.RAFT: 1, OF.RING: 2, OF.LADDER: 1,
+            OF.MAGIC_KEY: 1, OF.BRACELET: 1, OF.RECORDER: 1, OF.WAND: 1, OF.BOOK: 1}
+    assert OF.tri_prize(c4, full) == 0x20 and OF.tri_prize(c8, full) == 0x20
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    g = build(van, seed=9)
+    assert g[R.off(1, OF.HEART_TEST)] == 0x20                       # the heart test: the triforce count
+    for q, (count, _, _) in zip(OF.TRI_QUOTES, OF.triforce_caves(9)):
+        p = g[R.off(1, OF.QUOTES) + 2 * q] | g[R.off(1, OF.QUOTES) + 2 * q + 1] << 8
+        t = OF.words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
+        assert g[R.off(1, p):R.off(1, p) + len(t)] == t
+    print(var, "triforce caves ok")
