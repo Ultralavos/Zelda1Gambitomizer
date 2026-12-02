@@ -1,0 +1,4 @@
+*.nes
+__pycache__/
+*.pyc
+/out/
