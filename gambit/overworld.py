@@ -136,6 +136,7 @@ def gambit_base(rom: bytearray) -> None:
             square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE,
                       "open": SQ_OPEN}[kind]
             paint(rom, s, [(col, row, square)] + PAINT.get(n, []))
+            col, row = STAIRS.get(n, (col, row))       # a push's stairs may come up beside the rock
             ex, ey = col, row - 1                       # (a bomb wall, a door: Link comes out of it)
             if kind not in ("bomb", "open"):            # stairs: beside them, as the game's own (ground, $0E)
                 L = layout(rom, s)
@@ -179,9 +180,11 @@ DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
 PAINT = {
-    "G6": [(10, 5, 0x0E)],              # (2026-12-02) the boulder at 11-F moves to 10-F (the push's square)
     # (2026-12-02) D16, F6 and F16 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
 }
+
+# A push whose stairs come up beside the rock, not under it (one of the level's 4 stair spots): (column, row)
+STAIRS = {"G6": (9, 5)}                 # (2026-12-02) "move rock back but keep staircase there": 10-F
 
 # Screens with no Zora (owner): table A bit 3 off
 NO_ZORA = ("G6",)                       # (2026-12-02)
@@ -205,7 +208,7 @@ DESIGNED = {
     "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
     "D12": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder"
     "D15": ("recorder", 7, 4, 0x11),    # (2026-12-02) "recorder" (the sea stays: the stair is on sand)
-    "G6": ("bracelet", 9, 5, 0x11),     # (2026-12-02) "move 11 F rock to 10 F" and push it; no Zora (NO_ZORA)
+    "G6": ("bracelet", 10, 5, 0x11),    # (2026-12-02) push the boulder at 11-F: stairs at 10-F (STAIRS); no Zora
     "F14": ("candle", 9, 7, 0x11),      # (2026-12-02) "H10": 10-H (out above it, on the wide path)
     "F13": ("candle", 5, 8, 0x11),      # (2026-12-02) "I6": the bush at 6-I, the row I path's end
     "F11": ("candle", 13, 6, 0x11),     # (2026-12-02) "one of the 2 lone bushes": 14-G
