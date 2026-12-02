@@ -96,16 +96,16 @@ def make(seed, hearts=0):
     return dict(n=n, deck=deck, fallback=fallback, l9=l9, l9_red=r.randrange(2))
 
 
-def spots(src: bytes, out: bytes):
+def spots(src: bytes, out: bytes, dset: str = "1q"):
     """[(level, room, kind)] for the 18 level spots (cellars, hearts, the two boomerangs), read from the finished
     level tables (the dungeon shuffle moves rooms); and Level 9's two item cellars."""
     from . import dungeons as D
     from zora.model.enums import RoomType
-    from zora.rom.layout import LEVEL_1_6_DATA_ADDRESS, LEVEL_7_9_DATA_ADDRESS
     world = D.parse(src)
+    D.prepare(world, dset)
     level_spots, l9 = [], []
     for lv in world.levels:
-        base = LEVEL_1_6_DATA_ADDRESS if lv.level_num <= 6 else LEVEL_7_9_DATA_ADDRESS
+        base = D.block_address(D.slots(dset)[0 if lv.level_num <= 6 else 1])
         item = lambda c: out[base + 4 * 0x80 + c] & 0x1F
         cellars = [st.room_num for st in lv.staircase_rooms if st.room_type == RoomType.ITEM_STAIRCASE]
         if lv.level_num == 9:
@@ -242,10 +242,10 @@ def code(org, d, level_spots, l9, armos_screen):
     return a
 
 
-def apply(rom: bytearray, src: bytes, seed, hearts=0) -> dict:
+def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q") -> dict:
     """The deck's routines and hooks (after the dungeon shuffle)."""
     d = make(seed, hearts)
-    level_spots, l9 = spots(src, bytes(rom))
+    level_spots, l9 = spots(src, bytes(rom), dset)
     armos = rom[R.off(4, ARMOS_TABLE)]
     a = code(space.next_free(rom, "bank5b"), d, level_spots, l9, armos)
     assert space.alloc(rom, "bank5b", a.bytes()) == a.org

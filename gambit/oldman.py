@@ -40,9 +40,11 @@ def room_num(name: str) -> int:
     return "ABCDEFGH".index(name[0]) * 16 + int(name[1:]) - 1
 
 
-def apply(rom: bytearray, moved: dict = None, eng: dict = None) -> None:
-    """moved: the dungeon shuffle's {level: {old cell: new cell}} (the old men move with their rooms)."""
+def apply(rom: bytearray, moved: dict = None, eng: dict = None, men: dict = None) -> None:
+    """moved: the dungeon shuffle's {level: {old cell: new cell}} (the old men move with their rooms); men: {level:
+    cell} the old men (the second quest's dungeons: gambit.dungeons.old_men), else ROOMS."""
     moved = moved or {}
+    men = men or {lv: room_num(n) for lv, n in ROOMS.items()}
     from . import offers as OF
     b1 = lambda a: R.off(1, a)
     # the words: in place of quote $13's
@@ -57,8 +59,8 @@ def apply(rom: bytearray, moved: dict = None, eng: dict = None) -> None:
 
     def build(org):
         a = Asm(org)
-        for lv, n in ROOMS.items():
-            room = moved.get(lv, {}).get(room_num(n), room_num(n))
+        for lv, c in men.items():
+            room = moved.get(lv, {}).get(c, c)
             a.label(f"lv{lv}").b(0xA4, 0x16).abs(0xB9, 0x062D).br(0xD0, f"v{lv}")       # a second-quest file
             a.b(0xA5, 0xEB, 0xC9, room).br(0xD0, f"v{lv}").abs(0x4C, "choice")         # not his room
             a.label(f"v{lv}").abs(0x4C, vanilla[lv])
@@ -82,6 +84,6 @@ def apply(rom: bytearray, moved: dict = None, eng: dict = None) -> None:
 
     a = build(space.next_free(rom, "bank1"))
     assert space.alloc(rom, "bank1", a.bytes()) == a.org
-    for lv in ROOMS:
+    for lv in men:
         t = a.labels[f"lv{lv}"]
         rom[b1(TABLE) + 2 * lv:b1(TABLE) + 2 * lv + 2] = bytes([t & 0xFF, t >> 8])

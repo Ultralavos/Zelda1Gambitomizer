@@ -72,7 +72,8 @@ $("build").addEventListener("click", () => {
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed,
                        overworld: $("overworld").value, markers: $("markers").value,
                        dungeons: $("dungeons").value, leveling: $("leveling").value,
-                       woodsword: $("woodsword").value === "on", start: $("start").value, player: player() });
+                       woodsword: $("woodsword").value === "on", start: $("start").value,
+                       dungeonset: $("dungeonset").value, player: player() });
 });
 
 worker.onmessage = (ev) => {

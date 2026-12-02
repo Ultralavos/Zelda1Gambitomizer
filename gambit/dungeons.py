@@ -30,6 +30,10 @@ from zora.generate.shapes.bosses import boss_barred                       # noqa
 from zora.model.room_grid import neighbor                                 # noqa: E402
 
 MODES = ("vanilla", "own", "all")
+SETS = ("1q", "2q")                         # (owner 2026-12-02) the dungeons: the first quest's or the second's
+BLOCK_POINTERS = 0x18010                    # (file) bank 6 $8000: the first quest's level block pointers (level * 2)
+BLOCK_HIGH = (0x87, 0x8A, 0x8D, 0x90)       # 1Q 1-6, 1Q 7-9, 2Q 1-6, 2Q 7-9 ($8700 ...)
+QUEST_BRANCHES = (0x112DC, 0x1135D, 0x1139D)   # (file) the rope's and the Stalfos' quest tests: BEQ; BNE = 2Q's
 OPEN, SOLID, SHUTTER = WallType.OPEN_DOOR, WallType.SOLID_WALL, WallType.SHUTTER_DOOR
 N, E, S, W = Side.NORTH, Side.EAST, Side.SOUTH, Side.WEST
 CHUTE_H, CHUTE_V = RoomType.HORIZONTAL_CHUTE_ROOM, RoomType.VERTICAL_CHUTE_ROOM
@@ -40,14 +44,81 @@ def parse(src: bytes):
     return parse_rom(src)
 
 
-def write(out: bytearray, world) -> None:
-    """The two first-quest level blocks and the nine levels' information blocks."""
-    from zora.rom.layout import LEVEL_1_6_DATA_ADDRESS, LEVEL_7_9_DATA_ADDRESS, LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE
+def prepare(world, dset: str):
+    """The set's levels as world.levels / world.blocks (2Q: copies of the second quest's, as ZORA's Dungeon quest
+    makes them: its level information with the second quest's replacement bytes). Returns the blocks' slots."""
+    assert dset in SETS, dset
+    if dset == "1q":
+        return (0, 1)
+    from zora.generate.steps.dungeon_quest import SetSource, vanilla_set
+    blocks, levels = [], []
+    for i in range(2):
+        b, lv = vanilla_set(world, i, SetSource.SECOND_QUEST)
+        blocks.append(b)
+        levels += lv
+    world.blocks, world.levels = blocks, levels
+    return (2, 3)
+
+
+ELDERS = (Enemy.ELDER, Enemy.ELDER_2, Enemy.ELDER_3, Enemy.ELDER_4, Enemy.ELDER_5, Enemy.ELDER_6)
+
+
+def old_men(world, rng) -> dict:
+    """(owner 2026-12-02) The second quest's levels: each level's old man for the choice ({level: cell}): its hint
+    old man nearest the entrance (Level 9: not the gatekeeper above it); a level with none gets one, in a room of
+    its own (an ordinary room with no item, stairs, push block, shutter or boss made a black room with an old man)."""
+    out = {}
+    for level in world.levels:
+        rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
+        e = level.entrance_room
+        gate = e - 16 if level.level_num == 9 else None
+        dist = lambda c: abs(c % 16 - e % 16) + abs(c // 16 - e // 16)
+        have = sorted((c for c, r in rooms.items() if r.is_person and r.enemy in ELDERS and c != gate), key=dist)
+        if have:
+            out[level.level_num] = have[0]
+            continue
+        ends = _ends(level)
+        ok = [c for c, r in rooms.items() if c != e and c not in ends and c != level.boss_room
+              and not r.is_person and r.item_info.item == Item.NOTHING and r.room_action in (RoomAction.NONE,
+              RoomAction.ALL_DEAD) and r.room_type not in (RoomType.TRIFORCE_ROOM, RoomType.ENTRANCE_ROOM,
+              RoomType.NARROW_STAIR_ROOM, RoomType.ZELDA_ROOM, RoomType.GANON_ROOM)]
+        c = rng.choice(sorted(ok))
+        r = rooms[c]
+        for side in Side:                       # (nothing left to beat: its shutters open)
+            if r.walls[side] == SHUTTER:
+                r.walls[side] = OPEN
+        r.enemy_info = type(r.enemy_info)(enemy=Enemy.ELDER, count_index=0)
+        r.layout_info = type(r.layout_info)(room_type=RoomType.BLACK_ROOM, movable_block=False)
+        r.palette_0, r.palette_1 = 2, 0
+        r.secret_info = SecretInfo(RoomAction.NONE, r.item_position)
+        out[level.level_num] = c
+    return out
+
+
+def slots(dset: str):
+    return (0, 1) if dset == "1q" else (2, 3)
+
+
+def block_address(slot: int) -> int:
+    from zora.rom.layout import LEVEL_1_6_DATA_ADDRESS
+    return LEVEL_1_6_DATA_ADDRESS + 0x300 * slot
+
+
+def write(out: bytearray, world, dset: str = "1q") -> None:
+    """The set's two level blocks (in their own slots), the levels' block pointers and the nine levels' information
+    blocks; with 2Q, the monsters' quest tests take the second quest's way."""
+    from zora.rom.layout import LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
     code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
-    for addr, block in ((LEVEL_1_6_DATA_ADDRESS, world.blocks[0]), (LEVEL_7_9_DATA_ADDRESS, world.blocks[1])):
+    for slot, block in zip(slots(dset), world.blocks):
         enc = encode_level_block(block, code)
-        out[addr:addr + len(enc)] = enc
+        out[block_address(slot):block_address(slot) + len(enc)] = enc
+    for lv in range(1, 10):
+        out[BLOCK_POINTERS + 2 * lv] = 0x00
+        out[BLOCK_POINTERS + 2 * lv + 1] = BLOCK_HIGH[slots(dset)[0 if lv <= 6 else 1]]
+    for a in QUEST_BRANCHES:
+        assert out[a] in (0xF0, 0xD0) and out[a - 5:a] == bytes.fromhex("a416b92d06"), hex(a)
+        out[a] = 0xF0 if dset == "1q" else 0xD0
     for lv in world.levels:
         o = LEVEL_INFO_ADDRESS + lv.level_num * LEVEL_INFO_SIZE
         blk = bytearray(out[o:o + LEVEL_INFO_SIZE])
@@ -68,6 +139,26 @@ def _links(level) -> dict:
     return out
 
 
+STAIR_TYPES = (RoomType.NARROW_STAIR_ROOM, RoomType.SPIRAL_STAIR_ROOM)
+
+
+def has_stairs(room) -> bool:
+    """A room Link can go down from: a stair room (the diamond one with its block), or a push block that shows
+    stairs."""
+    return room.room_type in STAIR_TYPES or (room.room_type == RoomType.DIAMOND_STAIR_ROOM and room.movable_block) \
+        or room.room_action == RoomAction.BLOCK_STAIRS
+
+
+def _dlinks(level, rooms) -> dict:
+    """Transport stairways as Link takes them: room -> [rooms], from an end with stairs (2Q has one-way ones: an end
+    with none is only arrived at)."""
+    out = {}
+    for a, b in _links(level).items():
+        if has_stairs(rooms[a]):
+            out.setdefault(a, []).append(b)
+    return out
+
+
 def passes(room_type, a, b) -> bool:
     """Can Link go from side a (None: up the stairs) to side b inside a room of this layout (the owner's rules)?"""
     if a is None:
@@ -83,27 +174,29 @@ def passes(room_type, a, b) -> bool:
 
 def reachable(level, rooms: dict, entrance: int) -> set:
     """The level's cells Link reaches from the entrance (arriving from the south)."""
-    links = _links(level)
-    seen, todo, cells = set(), [(entrance, S)], set()
-    while todo:
-        c, a = todo.pop()
-        if (c, a) in seen:
-            continue
-        seen.add((c, a))
-        cells.add(c)
-        r = rooms[c]
-        for b in Side:
-            if not passes(r.room_type, a, b) or r.walls[b] == SOLID:
-                continue
-            n = neighbor(c, b)
-            if n in rooms and rooms[n].walls[b.opposite] != SOLID:
-                todo.append((n, b.opposite))
-        if c in links:
-            todo.append((links[c], None))
-    return cells
+    return _reach(rooms, _dlinks(level, rooms), entrance)
 
 
-def own(world, level_num: int, rng, shutters: dict = None) -> dict:
+def _bomb_repair(trial, links, e, walls, fixed, rooms, most=3) -> bool:
+    """(owner 2026-12-02, second quest) A room left out: up to `most` solid walls between a room Link reaches and one
+    he doesn't become bomb walls (both sides). True if every room is then reached and left."""
+    cells = set(trial)
+    for _ in range(most):
+        got = _reach(trial, links, e)
+        if got == cells and _back(trial, links, e):
+            return True
+        spots = sorted((c, sd) for c in sorted(got) for sd in Side
+                       if (n := neighbor(c, sd)) in cells and n not in got and walls[c][sd] == SOLID
+                       and walls[n][sd.opposite] == SOLID and (c, sd) not in fixed and (n, sd.opposite) not in fixed)
+        if not spots:
+            return False
+        c, sd = spots[0]
+        n = neighbor(c, sd)
+        walls[c][sd] = walls[n][sd.opposite] = WallType.BOMB_HOLE
+    return _reach(trial, links, e) == cells and _back(trial, links, e)
+
+
+def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False) -> dict:
     """Shuffle one level's rooms over its own cells. Returns {old cell: new cell}. shutters: {cell: sides} for the
     push-block door rooms whose shutters are not their cell's (the All Dungeons mix)."""
     level = world.levels[level_num - 1]
@@ -132,18 +225,23 @@ def own(world, level_num: int, rng, shutters: dict = None) -> dict:
         for side in (E, S):
             n = neighbor(c, side)
             if n in rooms:
-                pools[side].append((walls0[c][side], walls0[n][side.opposite]))
+                pools[side].append((walls0[c][side], walls0[n][side.opposite]))   # (2Q's one-way pairs too)
     edge = [c for c in cells if c >= 0x70]  # (the game leaves a level only south off the map's bottom row)
+    # a level in pieces (joined only by transport stairways, as the second quest's): the stairway rooms stay put, so
+    # each piece keeps its way in
+    pinned = set(_links(level)) if len(_pieces(cells)) > 1 else set()
+    dlinks = _dlinks(level, rooms)
     for attempt in range(400):
         # place the cards
-        free = list(cells)
-        where = {}
+        free = [c for c in cells if c not in pinned]
+        where = {c: c for c in pinned}
         if zelda0 is not None:
             spots = [c for c in free if neighbor(c, S) in rooms and neighbor(c, S) in free]
             z = rng.choice(spots)
             where[zelda0], where[ganon0] = z, neighbor(z, S)
             free.remove(z), free.remove(neighbor(z, S))
-        ents = [c for c in edge if c in free and (gate0 is None or (neighbor(c, N) in free))]
+        ents = [c for c in edge if c in free and (gate0 is None or (neighbor(c, N) in free))
+                and (not pinned or _piece_of(cells, c) == _piece_of(cells, entrance0))]
         if not ents:
             continue
         e = rng.choice(ents)
@@ -168,40 +266,74 @@ def own(world, level_num: int, rng, shutters: dict = None) -> dict:
                     if n in rooms:
                         walls[n][side.opposite] = OPEN if t == SHUTTER else t
                         fixed.add((n, side.opposite))
+            clash = False
             for c in cells:                         # forced solid sides
                 rt = cards[new[c]]["layout_info"].room_type
                 forced = [E] if rt == RoomType.NARROW_STAIR_ROOM else ([N, E, W] if new[c] == zelda0 else [])
                 for side in forced:
+                    n = neighbor(c, side)
+                    if ((c, side) in fixed and walls[c][side] != SOLID) or \
+                            (n in rooms and (n, side.opposite) in fixed and walls[n][side.opposite] != SOLID):
+                        clash = True
                     walls[c][side] = SOLID
                     fixed.add((c, side))
                     n = neighbor(c, side)
                     if n in rooms:
                         walls[n][side.opposite] = SOLID
                         fixed.add((n, side.opposite))
-            for side in (E, S):                     # deal the doors between the cells, per axis
-                pool = list(pools[side])
-                rng.shuffle(pool)
-                for c in cells:
+            # deal the doors between the cells, per axis: first a random tree of the level's passable pairs (so a
+            # maze-like level, few doors to spare, still joins up), then the rest of each axis's pairs
+            free_edges = [(c, side) for c in cells for side in (E, S)
+                          if (n := neighbor(c, side)) in rooms and (c, side) not in fixed
+                          and (n, side.opposite) not in fixed]
+            pool = {side: list(pools[side]) for side in (E, S)}
+            for side in pool:
+                rng.shuffle(pool[side])
+            passable = {side: [p for p in pool[side] if SOLID not in p] for side in pool}
+            solid = {side: [p for p in pool[side] if SOLID in p] for side in pool}
+            up = {c: c for c in cells}
+
+            def root(c):
+                while up[c] != c:
+                    up[c] = up[up[c]]
+                    c = up[c]
+                return c
+            for c in cells:                         # the fixed doors already join their rooms
+                for side in (E, S):
                     n = neighbor(c, side)
-                    if n not in rooms or (c, side) in fixed or (n, side.opposite) in fixed:
-                        continue
-                    a, b = pool.pop() if pool else (SOLID, SOLID)
-                    walls[c][side], walls[n][side.opposite] = a, b
+                    if n in rooms and ((c, side) in fixed or (n, side.opposite) in fixed) and \
+                            SOLID not in (walls[c][side], walls[n][side.opposite]):
+                        up[root(c)] = root(n)
+            rng.shuffle(free_edges)
+            later = []
+            for c, side in free_edges:
+                n = neighbor(c, side)
+                if root(c) != root(n) and passable[side]:
+                    walls[c][side], walls[n][side.opposite] = passable[side].pop()
+                    up[root(c)] = root(n)
+                else:
+                    later.append((c, side))
+            for side in (E, S):
+                pool[side] = passable[side] + solid[side]
+                rng.shuffle(pool[side])
+            for c, side in later:
+                n = neighbor(c, side)
+                walls[c][side], walls[n][side.opposite] = pool[side].pop() if pool[side] else (SOLID, SOLID)
             walls[e][S] = walls0[entrance0][S]      # the way out
             for c in cells:                         # shutters open, but the carried ones
                 for side in Side:
                     if walls[c][side] == SHUTTER and side not in carried.get(new[c], {}):
                         walls[c][side] = OPEN
-            if any((walls[c][sd] == SOLID) != (walls[n][sd.opposite] == SOLID)
-                   for c in cells for sd in Side if (n := neighbor(c, sd)) in rooms):
+            if clash:
                 continue                            # a carried door against a forced wall
             if any(walls[c][sd] != SOLID and neighbor(c, sd) not in rooms and not (c == e and sd == S)
                    for c in cells for sd in Side):
                 continue                            # a carried door out of the level
             trial = {c: _Trial(cards[new[c]]["layout_info"].room_type, walls[c]) for c in cells}
-            links = _links(level)
-            mlinks = {where[a]: where[b] for a, b in links.items()}
-            if _reach(trial, mlinks, e) == set(cells):
+            mlinks = {where[a]: [where[b] for b in bs] for a, bs in dlinks.items()}
+            if _reach(trial, mlinks, e) == set(cells) and _back(trial, mlinks, e):
+                break
+            if bombs and _bomb_repair(trial, mlinks, e, walls, fixed, rooms):
                 break
         else:
             continue
@@ -223,6 +355,27 @@ def own(world, level_num: int, rng, shutters: dict = None) -> dict:
                     setattr(st, f, where[v])
         return where
     raise RuntimeError(f"level {level_num}: no deal reached every room")
+
+
+def _pieces(cells) -> list:
+    """The cells' 4-connected pieces on the grid."""
+    left, out = set(cells), []
+    while left:
+        todo, piece = [left.pop()], set()
+        while todo:
+            c = todo.pop()
+            piece.add(c)
+            for sd in Side:
+                n = neighbor(c, sd)
+                if n in left:
+                    left.discard(n)
+                    todo.append(n)
+        out.append(piece)
+    return out
+
+
+def _piece_of(cells, c) -> frozenset:
+    return frozenset(next(p for p in _pieces(cells) if c in p))
 
 
 PUSH = (RoomAction.BLOCK_DOOR, RoomAction.BLOCK_STAIRS)
@@ -264,7 +417,7 @@ def mix(world, rng) -> dict:
     """All Dungeons: the layouts dealt between the levels (the stair rooms' by the levels' stair counts, the rest
     to fill each level to its room count); each level's enemies and items dealt over the layouts it gets. Returns
     {level: shutters} for own()."""
-    stairs, general, per = [], [], {}
+    stairs, landings, general, per = [], [], [], {}
     for level in world.levels:
         rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
         kept, ends = _kept(level, rooms), _ends(level)
@@ -275,7 +428,10 @@ def mix(world, rng) -> dict:
                        push=r.room_action if r.room_action in PUSH else None,
                        shutters=[sd for sd in Side if r.walls[sd] == SHUTTER] if r.room_action == RoomAction.BLOCK_DOOR
                        else [])
-            (stairs if c in ends else general).append(lay)
+            if c in ends:                   # (an end Link goes down from needs stairs: 2Q's arrival-only ends don't)
+                (stairs if has_stairs(r) else landings).append(lay)
+            else:
+                general.append(lay)
             trig = RoomAction.NONE if r.room_action in PUSH else r.room_action
             parts.append(dict(enemy_info=r.enemy_info, item_info=r.item_info, trigger=trig,
                               position=r.item_position, old=c))
@@ -283,14 +439,17 @@ def mix(world, rng) -> dict:
         per[level.level_num] = (rooms, ends, parts, slots)
     for attempt in range(200):
         rng.shuffle(stairs)
+        rng.shuffle(landings)
         rng.shuffle(general)
-        si = gi = 0
+        si = li = gi = 0
         plan = {}
         for lv, (rooms, ends, parts, slots) in per.items():
             lays = {}
             for c in slots:
-                if c in ends:
+                if c in ends and has_stairs(rooms[c]):
                     lays[c], si = stairs[si], si + 1
+                elif c in ends:
+                    lays[c], li = landings[li], li + 1
                 else:
                     lays[c], gi = general[gi], gi + 1
             plan[lv] = lays
@@ -354,8 +513,10 @@ class _Trial:
         self.walls = walls
 
 
-def _reach(rooms, links, entrance):
-    seen, todo, cells = set(), [(entrance, S)], set()
+def _reach(rooms, links, entrance, start=S):
+    """The cells reached from a cell (arriving from side start). A side's door takes Link out whatever the next
+    room's side is (2Q's one-way walls); links: {cell: [cells]} (stairways, from an end with stairs)."""
+    seen, todo, cells = set(), [(entrance, start)], set()
     while todo:
         c, a = todo.pop()
         if (c, a) in seen:
@@ -367,20 +528,32 @@ def _reach(rooms, links, entrance):
             if not passes(r.room_type, a, b) or r.walls[b] == SOLID:
                 continue
             n = neighbor(c, b)
-            if n in rooms and rooms[n].walls[b.opposite] != SOLID:
+            if n in rooms:
                 todo.append((n, b.opposite))
-        if c in links:
-            todo.append((links[c], None))
+        for t in links.get(c, ()):
+            todo.append((t, None))
     return cells
 
 
-def shuffle(src: bytes, out: bytearray, mode: str, rng) -> dict:
-    """Apply the mode to out (levels parsed from src). Returns {level: {old cell: new cell}}."""
+def _back(rooms, links, entrance) -> bool:
+    """Link gets back to the entrance from every room (no room he can't leave the way he came)."""
+    return all(entrance in _reach(rooms, links, c, None) for c in rooms)
+
+
+def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q") -> tuple:
+    """Apply the set and the mode to out (levels parsed from src). Returns ({level: {old cell: new cell}}, the old
+    men's cells before the shuffle: {level: cell}, None for the first quest's own)."""
     assert mode in MODES, mode
-    if mode == "vanilla":
-        return {}
+    if mode == "vanilla" and dset == "1q":
+        return {}, None
     world = parse(src)
-    shutters = mix(world, rng) if mode == "all" else {}
-    moved = {lv: own(world, lv, rng, shutters.get(lv)) for lv in range(1, 10)}
-    write(out, world)
-    return moved
+    prepare(world, dset)
+    men = old_men(world, rng) if dset == "2q" else None
+    moved = {}
+    if mode != "vanilla":
+        shutters = mix(world, rng) if mode == "all" else {}
+        moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q") for lv in range(1, 10)}
+    write(out, world, dset)
+    global LAST
+    LAST = world                        # (tests)
+    return moved, men

@@ -60,4 +60,23 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for mode in ("own", "all"):
         g = build(van, dungeons=mode, seed=3)
         assert R.apply_ips(van, R.make_ips(van, g)) == g
+    # (2026-12-02) the second quest's dungeons: its blocks in their own slots, the levels pointing at them, the
+    # monsters' quest tests its way; one-way walls and stairs kept; every room reached and left; an old man each
+    for mode in ("vanilla", "own", "all"):
+        for seed in range(6):
+            out = bytearray(van)
+            moved, men = D.shuffle(van, out, mode, random.Random(f"test 2q {seed}"), "2q")
+            assert out[D.BLOCK_POINTERS + 2:D.BLOCK_POINTERS + 20] == bytes([0, 0x8D] * 6 + [0, 0x90] * 3)
+            assert all(out[a] == 0xD0 for a in D.QUEST_BRANCHES)
+            assert out[D.block_address(0):D.block_address(2)] == van[D.block_address(0):D.block_address(2)]
+            for b in D.LAST.levels:
+                rooms = {r.room_num: r for r in b.rooms if r.room_num in b.room_nums}
+                tr = {c: D._Trial(r.room_type, D._sides(r)) for c, r in rooms.items()}
+                dl = D._dlinks(b, rooms)
+                assert D._reach(tr, dl, b.entrance_room) == set(rooms), (mode, seed, b.level_num)
+                assert D._back(tr, dl, b.entrance_room), (mode, seed, b.level_num)
+                man = moved.get(b.level_num, {}).get(men[b.level_num], men[b.level_num])
+                assert rooms[man].is_person and rooms[man].enemy in D.ELDERS, (mode, seed, b.level_num)
+        g = build(van, dungeons=mode, seed=3, dungeonset="2q")
+        assert R.apply_ips(van, R.make_ips(van, g)) == g
     print(var, "ok")
