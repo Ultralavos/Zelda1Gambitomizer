@@ -1,10 +1,12 @@
 """The build's one map of the room it uses in the ROM. Every region is free ($FF) in both PRG0 and PRG1 (checked
 when it is first used); a region belongs to one purpose, and nothing is placed anywhere else.
 
-  bank 5 $B8A0-$BF4F (1712 bytes)   the overworld's own columns (gambit.columns)"""
+  bank 5 $B8A0-$BF4F (1712 bytes)   the overworld's own columns (gambit.columns)
+  bank 7 $FFC0-$FFEA (43 bytes)     small routines that must be in the fixed bank ("fixed")
+  bank 7 $FF43-$FF4F (13 bytes)     not used yet"""
 from . import rom as R
 
-REGIONS = {"columns": (5, 0xB8A0, 0xBF50)}
+REGIONS = {"columns": (5, 0xB8A0, 0xBF50), "fixed": (7, 0xFFC0, 0xFFEB)}
 _next = {}
 
 

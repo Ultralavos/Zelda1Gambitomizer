@@ -34,6 +34,7 @@ COLUMN_DIRECTORY = 0x19D0F + R.HEADER   # 16 heap pointers (bank 5)
 A12, H5, E3 = 0x0B, 0x74, 0x42
 # squares (indexes into the game's square table) that are a way in
 SQ_OPEN, SQ_ROCK, SQ_BOMB, SQ_TREE, SQ_GRAVE, SQ_ARMOS = 0x0C, 0x26, 0x27, 0x28, 0x29, 0x2C
+WATER_SQUARES = (0x05, 0x06, 0x07, 0x08, 0x09)
 WATERFALL = 0x1A                        # B11: the way in is through the waterfall
 
 
@@ -154,6 +155,7 @@ DESIGNED = {
     "B8": ("bomb", 11, 3, 0x21),        # (2026-12-01) "bomb wall cave on the E row ... one on the east ... needing
                                         #  ladder": 12-D, the rock over the river (Link bombs it from the ladder)
     "C11": ("bomb", 4, 1, 0x21),        # (2026-12-01) "a bomb wall somewhere on the B row": 5-B
+    "C15": ("recorder", 7, 4, 0x11),    # (2026-12-01) a recorder stair on the beach; the sea must not drain
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
@@ -177,3 +179,21 @@ def recorder(rom: bytearray, screens) -> None:
     assert len(code) == 14
     rom[at:at + 14] = code
     rom[at + 14:at + 14 + RECORDER_MAX] = bytes(screens) + bytes([0xFF] * (RECORDER_MAX - len(screens)))
+    # (owner 2026-12-01) the water drains only where the stair is under it. The recorder's secret ($5E, $FEF4)
+    # fades the water's color in eleven steps and makes water walkable on every screen it works on - C15's whole
+    # sea would drain and Link could walk off across it. Now the fade's steps (and their undoing when Link leaves,
+    # $FF34) run only on the screens whose stair square is water: E3's lake and D13's. Elsewhere the stair still
+    # comes up when it always did.
+    from . import space
+    drain = [s for s in screens if layout(rom, s)[6][5] in WATER_SQUARES]
+    hook = R.off(7, 0xFF0A)
+    R.expect(rom, hook, bytes.fromhex("9848a007b9e0fe"), "the recorder's water fade")
+    code = bytes([0xA5, 0xEB])                          # LDA RoomId
+    for i, s in enumerate(drain):                       # CMP #screen / BEQ go
+        code += bytes([0xC9, s, 0xF0, 4 * (len(drain) - 1 - i) + 1])
+    code += bytes([0x60,                                # RTS (no fade here)
+                   0x98, 0x48, 0xA0, 0x07,              # go: TYA / PHA / LDY #7 (the four bytes replaced)
+                   0x4C, 0x0E, 0xFF])                   # JMP back
+    cpu = space.alloc(rom, "fixed", code)
+    rom[hook:hook + 4] = bytes([0x4C, cpu & 0xFF, cpu >> 8, 0xEA])
+    return drain
