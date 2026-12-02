@@ -140,10 +140,13 @@ def flags(van: bytes) -> dict:
     return out
 
 
+PLAIN = {SQ_BOMB: 0x1B, SQ_TREE: 0x19, SQ_ROCK: 0x13, SQ_GRAVE: 0x14}     # a secret's square -> its plain look
+
+
 def gambit_base(rom: bytearray) -> None:
     """Change a vanilla ROM's overworld into the Gambit overworld's base (see the module's text)."""
     check(rom)
-    first_only = [s for s in range(128) if ways_in(rom, s, 1) and not ways_in(second_quest(rom), s, 2)]
+    fl = flags(bytes(rom))
     for o, v in zip(Q2_OFFSETS, Q2_VALUES):         # the second quest's writes, but the first-quest screens'
         if o % 0x80 not in FIRST_QUEST_SCREENS:
             rom[B + o] = v
@@ -196,12 +199,25 @@ def gambit_base(rom: bytearray) -> None:
         rom[A + screen(n)] = rom[A + screen(n)] & 0xFC | p
     for n in NO_ZORA:
         rom[A + screen(n)] &= 0xF7
+    # (owner 2026-12-02) only the 75 gambit screens have a way in: every other screen's entrance goes, and its
+    # secret's square looks as the plain one (a bomb wall rock, a bush, a boulder, a grave); off the recorder's list
+    gone = [s for s in range(128) if rom[B + s] >> 2 and GAMBIT not in fl[s]]
+    for s in gone:
+        L = layout(rom, s)
+        sq = [(c, r, PLAIN[L[c][r]]) for c in range(16) for r in range(11) if L[c][r] in PLAIN]
+        assert not any(L[c][r] in (SQ_OPEN, SQ_ARMOS) for c in range(16) for r in range(11)) or s not in [
+            screen(n) for n in OPEN], name(s)
+        sharers = [x for x in range(128) if rom[D + x] & 0x7F == rom[D + s] & 0x7F]
+        if sq:
+            assert all(x in gone for x in sharers), (name(s), "shares a layout with a gambit screen")
+            paint(rom, s, sq, shared=True)
+        rom[B + s] &= 0x03
     candle_rule(rom)
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
                        if d[0] == "grave"])
-    recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13)) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
-    assert all(ways_in(rom, s, 1, recorder_all=True) for s in first_only if s not in NO_SECRET), \
-        "a first-quest entrance was lost"
+    recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13) and GAMBIT in fl[s]) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
+    assert [s for s in range(128) if ways_in(rom, s, 1, recorder_all=True)] == \
+        [s for s in range(128) if GAMBIT in fl[s]], "the gambit screens, and only they, have a way in"
     for n in OPEN:                                  # (owner 2026-12-02) the open screens: in with no item
         assert set(ways_in(rom, screen(n), 1, recorder_all=True)) & {"open", "waterfall", "armos"}, (n, "not open")
     for n in BRACELET:
@@ -212,12 +228,12 @@ def gambit_base(rom: bytearray) -> None:
         assert "recorder" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "not a recorder screen")
 
 
-def paint(rom: bytearray, s: int, squares) -> None:
+def paint(rom: bytearray, s: int, squares, shared: bool = False) -> None:
     """Change squares (column 0-15, row 0-10, square) of screen s's layout, giving it a layout of its own first
-    if other screens share it."""
+    if other screens share it (shared: change the shared one, for every screen that has it)."""
     from . import columns
     lay = rom[D + s] & 0x7F
-    if [x for x in range(128) if rom[D + x] & 0x7F == lay] != [s]:
+    if not shared and [x for x in range(128) if rom[D + x] & 0x7F == lay] != [s]:
         lay = columns.new_layout(rom, rom[LAYOUTS + 16 * lay:LAYOUTS + 16 * lay + 16])
         rom[D + s] = rom[D + s] & 0x80 | lay
     for col in sorted({c for c, _, _ in squares}):

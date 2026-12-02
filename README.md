@@ -12,8 +12,11 @@ Rules of the build:
 
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit]`
 
-- `gambit` (the default): the Gambit overworld's base. The second quest's overworld (H5 and A12 as the first
-  quest's), plus every first-quest entrance the second quest lacks: 124 screens with an entrance so far (91 from the two quests, plus the designed ones), 4 still without.
+- `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
+  quest's), with 75 entrances, the screens flagged `gambit` (docs/overworld.md): 33 secrets designed for it, 28 open
+  screens, and 14 bomb, power bracelet and recorder screens from the quests. Every other screen's secret is gone (plain
+  squares). Dungeons 1-9 at A11, D8, C11, E4, A5, E2, G8, F14, D10; the caves are still to deal. The blue candle burns
+  only brown and white bushes, the red any.
 - `2q`: the second quest's overworld in a first-quest file's tables. `1q`: the ROM unchanged.
 
 `docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`). Dungeons are not touched yet.
