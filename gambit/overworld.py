@@ -583,3 +583,16 @@ def swap_take_anys(rom: bytearray, quest: int, rng) -> dict:
     for s, dst in zip(screens, dests):
         rom[B + s] = (rom[B + s] & 0x03) | (dst << 2)
     return {name(s): dst for s, dst in zip(screens, dests)}
+
+
+def deal_entrances(rom: bytearray, quest: int, rng) -> None:
+    """(owner 2026-12-02) The overworld picks only the entrance screens: its dungeons and caves (its own counts) are
+    dealt over them at random, but the wood sword cave stays at H8."""
+    screens = [s for s in range(128) if ways_in(rom, s, quest, True)]
+    h8 = screen("H8")
+    keep = [s for s in screens if s == h8 and rom[B + s] >> 2 == 0x10]
+    rest = [s for s in screens if s not in keep]
+    dests = [rom[B + s] >> 2 for s in rest]
+    rng.shuffle(dests)
+    for s, d in zip(rest, dests):
+        rom[B + s] = (rom[B + s] & 0x03) | (d << 2)

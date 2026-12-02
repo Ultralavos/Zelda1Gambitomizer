@@ -50,6 +50,9 @@ repeats), worked out at each visit, so offers change as Link levels up (nothing 
 green bush, blue candle on a brown or white one; power bracelet, recorder): none (the default), have (once Link has
 the item), on, or random (one of the three). Drawn as the screen loads: no cost a frame.
 
+Every overworld (0.072): the choice picks only the screens with an entrance (and their secrets); its own dungeons and
+caves are dealt over them at random by the seed, but the wood sword cave stays at H8.
+
 - `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
   quest's), with 75 entrances, the screens flagged `gambit` (docs/overworld.md): 33 secrets designed for it, 28 open
   screens, and 14 bomb, power bracelet and recorder screens from the quests. Every other screen's secret is gone (plain

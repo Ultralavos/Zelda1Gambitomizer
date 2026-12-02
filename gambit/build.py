@@ -12,7 +12,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
-          leveling: str = "off", player=()) -> bytes:
+          leveling: str = "off", player=(), deal: bool = True) -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -37,6 +37,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         overworld.check(out)
         overworld.brown_and_candles(out)
         M.apply(out, overworld.marks(out, 1), mode)
+    if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
+        overworld.deal_entrances(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} entrances"))
     assert leveling in ("off", "on"), leveling
     if leveling == "on":                # (leveling's heart containers: the take-any caves become rupees and a game)
         overworld.swap_take_anys(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} take any"))

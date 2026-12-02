@@ -7,7 +7,7 @@ from gambit.build import build
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     assert R.version(van) == var[-4:]
-    q1 = build(van, "1q")               # the first quest's overworld: the brown screens and the candle rule only
+    q1 = build(van, "1q", deal=False)    # the first quest's overworld: the brown screens and the candle rule only
     from gambit import offers as OF      # (but the secret caves' amounts: table E's prices, gambit.offers)
     amounts = {OF.CAVE_PRICES + 3 * c + 1 for c in OF.SECRETS}
     assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128) if t + s not in amounts)
@@ -15,8 +15,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for lv in OM.ROOMS:
         t = q1[R.off(1, OM.TABLE) + 2 * lv] | q1[R.off(1, OM.TABLE) + 2 * lv + 1] << 8
         assert 0xB760 <= t < 0xBF50, lv
-    q2 = build(van, "2q")
-    g = build(van)
+    q2 = build(van, "2q", deal=False)
+    g = build(van, deal=False)          # (the placements as designed; built, they're dealt at random: below)
     assert R.apply_ips(van, R.make_ips(van, g)) == g
     n1 = sum(bool(O.ways_in(q1, s, 1)) for s in range(128))
     n2 = sum(bool(O.ways_in(q2, s, 2)) for s in range(128))
@@ -54,14 +54,14 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert (O.Q1 in fl[s]) == bool(O.ways_in(van, s, 1)) and (O.Q2 in fl[s]) == bool(O.ways_in(q2, s, 2)), O.name(s)
     assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED) | set(O.OPEN) | set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED)
     from gambit import markers as M      # markers: none changes nothing more; have / on mark the 46 item secrets
-    assert build(van, "gambit", "none") == g
+    assert build(van, "gambit", "none", deal=False) == g
     for mode in ("have", "on"):
-        gm = build(van, "gambit", mode)
+        gm = build(van, "gambit", mode, deal=False)
         assert len(O.marks(gm)) == 46 and O.marks(gm) == O.marks(g)
     assert M.pick("random", 1) in M.MODES
     for ow, q, n in (("1q", 1, 43), ("2q", 2, 52)):     # the quests' overworlds: their own item secrets marked
-        assert build(van, ow, "none") == (q1 if ow == "1q" else q2)
-        assert len(O.marks(build(van, ow, "on"), q)) == n
+        assert build(van, ow, "none", deal=False) == (q1 if ow == "1q" else q2)
+        assert len(O.marks(build(van, ow, "on", deal=False), q)) == n
     from collections import Counter     # Chaos: 75 screens, the Gambit caves' counts, the wood sword at H8; a seed
     gdest = Counter(g[O.B + s] >> 2 for s in range(128) if O.ways_in(g, s, 1, True))
     for seed in range(4):
@@ -71,6 +71,16 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert len(drawn) == 75 and c[O.B + O.screen("H8")] >> 2 == 0x10
         assert Counter(c[O.B + s] >> 2 for s in drawn) == gdest
         assert {O.name(s) for s in drawn} >= set(O.ANY_ROADS) | {"B11", "H8", "D13"}
+    for ow, base, q in (("1q", q1, 1), ("2q", q2, 2), ("gambit", g, 1)):   # dealt: the same screens and contents
+        want = Counter(base[O.B + s] >> 2 for s in range(128) if O.ways_in(base, s, q, True))
+        seen = set()
+        for seed in range(3):
+            d = build(van, ow, "none", seed)
+            got = [s for s in range(128) if O.ways_in(d, s, q, True)]
+            assert got == [s for s in range(128) if O.ways_in(base, s, q, True)]
+            assert Counter(d[O.B + s] >> 2 for s in got) == want and d[O.B + O.screen("H8")] >> 2 == 0x10
+            seen.add(tuple(d[O.B + s] >> 2 for s in got))
+        assert len(seen) == 3, ow
     assert build(van, "random", "none", 7) in [build(van, ow, "none", 7) for ow in ("1q", "2q", "gambit", "chaos")]
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 
