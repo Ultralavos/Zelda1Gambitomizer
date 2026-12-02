@@ -190,6 +190,7 @@ def gambit_base(rom: bytearray) -> None:
         rom[A + screen(n)] = rom[A + screen(n)] & 0xFC | p
     for n in NO_ZORA:
         rom[A + screen(n)] &= 0xF7
+    candle_rule(rom)
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(DESIGNED.items()) + list(REWORKED.items())
                        if d[0] == "grave"])
     recorder(rom, tuple(s for s in RECORDER_SCREENS if s not in (E3, D13)) + tuple(screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"))
@@ -308,6 +309,32 @@ DESIGNED = {
 RECORDER_MAX = 18
 STAIR_SPOTS = 0x19339              # (file) LevelInfo_ShortcutOrItemPosArray: a push's stairs, column << 4 | row + 4
 GHINI_CALL = 0xA271                 # bank 1: the tile object's spawn, JSR FindEmptyMonsterSlot ($FEBB; Z: none)
+
+
+BURN_CALL = 0x8F2D                   # bank 4: UpdateTree's JSR CheckTileObjWeaponCollision ($8F3F; Z: no hit)
+CANDLE = 0x065B                     # 1 blue, 2 red
+
+
+def candle_rule(rom: bytearray) -> None:
+    """(Owner 2026-12-02) The red candle burns every bush; the blue one only brown and white ones, not green. A
+    secret bush's colour is its screen's palette there: the border's (table A bits 0-1, the outer ring 2 squares
+    wide) or the inside's (table B's), as WRAM's copies $687E / $68FE hold them; 2 is green. (As LoL's v2.02.)
+    It runs only while a fire touches a secret bush: no cost a frame."""
+    from . import space
+    R.expect(rom, R.off(4, BURN_CALL), b"\x20\x3F\x8F", "UpdateTree's collision check")
+    code = bytes([
+        0xAD, CANDLE & 0xFF, CANDLE >> 8, 0xC9, 0x02, 0xB0, 0x31,     # the red candle: as the game
+        0x98, 0x48,                                                    # TYA / PHA
+        0xB5, 0x70, 0xC9, 0x20, 0x90, 0x17, 0xC9, 0xE0, 0xB0, 0x13,   # x outside $20-$DF: the border
+        0xB5, 0x84, 0xC9, 0x60, 0x90, 0x0D, 0xC9, 0xD0, 0xB0, 0x09,   # y outside $60-$CF: the border
+        0xA4, 0xEB, 0xB9, 0xFE, 0x68, 0xD0, 0x07, 0xF0, 0x05,         # the inside's palette
+        0xA4, 0xEB, 0xB9, 0x7E, 0x68,                                  # the border's
+        0x29, 0x03, 0xC9, 0x02, 0xD0, 0x05,                            # not green: burns
+        0x68, 0xA8, 0xA9, 0x00, 0x60,                                  # green: no hit (Z)
+        0x68, 0xA8, 0x4C, 0x3F, 0x8F])                                 # JMP CheckTileObjWeaponCollision
+    assert len(code) == 0x3B
+    a = space.alloc(rom, "bank4", code)
+    rom[R.off(4, BURN_CALL + 1):R.off(4, BURN_CALL + 3)] = bytes([a & 0xFF, a >> 8])
 
 
 def quiet_graves(rom: bytearray, graves) -> None:
