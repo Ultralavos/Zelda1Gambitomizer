@@ -49,6 +49,40 @@ def find(rom, squares):
     return None
 
 
+def _move(rom: bytearray, h: int) -> None:
+    """Move vanilla heap h to the build's room, with room for 16 columns (once)."""
+    n, size = _count(rom, h)
+    if size is None:
+        return
+    old = R.off(5, _heap(rom, h))
+    body = bytes(rom[old:old + size])
+    at = space.alloc(rom, "columns", bytes([n]) + body + b"\xFF" * (MAX_COLUMN * (16 - n))) + 1
+    rom[O.COLUMN_DIRECTORY + 2 * h] = at & 0xFF
+    rom[O.COLUMN_DIRECTORY + 2 * h + 1] = at >> 8
+    rom[old:old + size] = b"\xFF" * size        # (its old place: free)
+    if h == 0:                                   # (the game sets the directory's first entry itself when it loads
+        p = R.off(5, HEAP0_POINTER)              #  the overworld, from this pointer)
+        R.expect(rom, p, bytes([0xD8, 0x9B]), "the first heap's pointer")
+        rom[p], rom[p + 1] = at & 0xFF, at >> 8
+
+
+# Layouts 124-126: RoomLayoutsOW (121 layouts, $9418) and the 3 cave layouts run on into heap 0's old place
+# ($9BD8, 53 bytes) - a screen's layout number goes up to 127, so once heap 0 has moved, three more fit there.
+NEW_LAYOUTS = (124, 125, 126)
+
+
+def new_layout(rom: bytearray, codes) -> int:
+    """A layout of its own (16 column codes) for a screen whose layout others share."""
+    assert len(codes) == 16
+    _move(rom, 0)
+    used = {rom[O.D + s] & 0x7F for s in range(128)}
+    n = next(x for x in NEW_LAYOUTS if x not in used and rom[O.LAYOUTS + 16 * x] == 0xFF)
+    at = O.LAYOUTS + 16 * n
+    R.expect(rom, at, b"\xFF" * 16, "a new layout's room")
+    rom[at:at + 16] = bytes(codes)
+    return n
+
+
 def add(rom: bytearray, squares) -> int:
     """The code of a column with these 11 squares: an existing one, or a new one."""
     code = find(rom, squares)
@@ -60,18 +94,7 @@ def add(rom: bytearray, squares) -> int:
         if n >= 16:
             continue
         if size is not None:                             # a vanilla heap: move it, with room for 16 columns
-            old = R.off(5, _heap(rom, h))
-            body = bytes(rom[old:old + size])
-            at = space.alloc(rom, "columns", bytes([n]) + body + b"\xFF" * (MAX_COLUMN * (16 - n))) + 1
-            start = R.off(5, at)
-            rom[start + size:start + size + MAX_COLUMN * (16 - n)] = b"\xFF" * (MAX_COLUMN * (16 - n))
-            rom[O.COLUMN_DIRECTORY + 2 * h] = at & 0xFF
-            rom[O.COLUMN_DIRECTORY + 2 * h + 1] = at >> 8
-            if h == 0:                                   # (the game sets the directory's first entry itself when
-                p = R.off(5, HEAP0_POINTER)              #  it loads the overworld, from this pointer)
-                R.expect(rom, p - 2, bytes([0x18, 0x94, old - R.off(5, 0x8000) & 0xFF, (old - R.off(5, 0x8000) >> 8) + 0x80]),
-                         "the overworld's layout and heap pointers")
-                rom[p], rom[p + 1] = at & 0xFF, at >> 8
+            _move(rom, h)
         start = R.off(5, _heap(rom, h))
         end = start
         seen = 0

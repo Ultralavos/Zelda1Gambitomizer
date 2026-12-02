@@ -135,7 +135,9 @@ def gambit_base(rom: bytearray) -> None:
         else:                                           # (col, row): the secret's square; Link comes out on it
             square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE}[kind]
             lay = rom[D + s] & 0x7F
-            assert [x for x in range(128) if rom[D + x] & 0x7F == lay] == [s], f"{n}: its layout is shared"
+            if [x for x in range(128) if rom[D + x] & 0x7F == lay] != [s]:     # shared: a copy of its own
+                lay = columns.new_layout(rom, rom[LAYOUTS + 16 * lay:LAYOUTS + 16 * lay + 16])
+                rom[D + s] = rom[D + s] & 0x80 | lay
             squares = column(rom, rom[LAYOUTS + 16 * lay + col])
             squares[row] = square
             rom[LAYOUTS + 16 * lay + col] = columns.add(rom, squares)
@@ -165,6 +167,7 @@ DESIGNED = {
     "D6": ("bomb", 9, 3, 0x21),         # (2026-12-01) "D9, 10, 11, 14 or 15 bomb wall": 10-D
     "D7": ("bomb", 5, 3, 0x21),         # (2026-12-01) "D6": 6-D (a bomb wall, as the ones before it)
     "D9": ("candle", 12, 6, 0x11),      # (2026-12-01) "bush at G13": 13-G
+    "D10": ("bomb", 7, 1, 0x21),        # (2026-12-02) "bomb wall row B": 8-B (D10's own layout: E3 and E4 share it)
 }
 # Decided, not built yet (owner):
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
