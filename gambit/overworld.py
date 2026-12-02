@@ -303,6 +303,9 @@ CAVES = {
     0x18: ["G6"],                               # (2026-12-02) the letter ("show this to the old woman")
     0x1E: "A13 F15 G7".split(),                 # (2026-12-02) the candle shop (shield 160, key 100, candle 60),
                                                 # where the first quest has its three
+    0x1D: "D6 G16 D11 G2".split(),              # (2026-12-02) shop A (shield 130, bombs 20, arrows 80)
+    0x1F: "D7 E13 A10 H5".split(),              # (2026-12-02) shop C (shield 90, bait 100, heart 10)
+    0x20: ["G10"],                              # (2026-12-02) shop D (key 80, blue ring 250, bait 60)
     0x15: ["B13"],                              # (2026-12-02) the free hints, the pay-me hints: where they are
     0x19: ["H6"],
     0x1B: ["B11"],
