@@ -101,8 +101,11 @@ def spots(src: bytes, out: bytes, dset: str = "1q"):
     level tables (the dungeon shuffle moves rooms); and Level 9's two item cellars."""
     from . import dungeons as D
     from zora.model.enums import RoomType
-    world = D.parse(src)
-    D.prepare(world, dset)
+    if dset == "shapes":                # (the shapes' own levels: the dungeon shuffle's world, just written)
+        world = D.LAST
+    else:
+        world = D.parse(src)
+        D.prepare(world, dset)
     level_spots, l9 = [], []
     for lv in world.levels:
         base = D.block_address(D.slots(dset)[0 if lv.level_num <= 6 else 1])

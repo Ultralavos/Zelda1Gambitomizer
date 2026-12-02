@@ -30,7 +30,7 @@ from zora.generate.shapes.bosses import boss_barred                       # noqa
 from zora.model.room_grid import neighbor                                 # noqa: E402
 
 MODES = ("vanilla", "own", "all")
-SETS = ("1q", "2q")                         # (owner 2026-12-02) the dungeons: the first quest's or the second's
+SETS = ("1q", "2q", "shapes")                         # (owner 2026-12-02) the dungeons: the first quest's or the second's
 BLOCK_POINTERS = 0x18010                    # (file) bank 6 $8000: the first quest's level block pointers (level * 2)
 BLOCK_HIGH = (0x87, 0x8A, 0x8D, 0x90)       # 1Q 1-6, 1Q 7-9, 2Q 1-6, 2Q 7-9 ($8700 ...)
 QUEST_BRANCHES = (0x112DC, 0x1135D, 0x1139D)   # (file) the rope's and the Stalfos' quest tests: BEQ; BNE = 2Q's
@@ -48,7 +48,7 @@ def prepare(world, dset: str):
     """The set's levels as world.levels / world.blocks (2Q: copies of the second quest's, as ZORA's Dungeon quest
     makes them: its level information with the second quest's replacement bytes). Returns the blocks' slots."""
     assert dset in SETS, dset
-    if dset == "1q":
+    if dset != "2q":
         return (0, 1)
     from zora.generate.steps.dungeon_quest import SetSource, vanilla_set
     blocks, levels = [], []
@@ -96,7 +96,7 @@ def old_men(world, rng) -> dict:
 
 
 def slots(dset: str):
-    return (0, 1) if dset == "1q" else (2, 3)
+    return (2, 3) if dset == "2q" else (0, 1)
 
 
 def block_address(slot: int) -> int:
@@ -118,7 +118,8 @@ def write(out: bytearray, world, dset: str = "1q") -> None:
         out[BLOCK_POINTERS + 2 * lv + 1] = BLOCK_HIGH[slots(dset)[0 if lv <= 6 else 1]]
     for a in QUEST_BRANCHES:
         assert out[a] in (0xF0, 0xD0) and out[a - 5:a] == bytes.fromhex("a416b92d06"), hex(a)
-        out[a] = 0xF0 if dset == "1q" else 0xD0
+        out[a] = 0xD0 if dset == "2q" else 0xF0
+    exit_hook(out)
     for lv in world.levels:
         o = LEVEL_INFO_ADDRESS + lv.level_num * LEVEL_INFO_SIZE
         blk = bytearray(out[o:o + LEVEL_INFO_SIZE])
@@ -196,7 +197,8 @@ def _bomb_repair(trial, links, e, walls, fixed, rooms, most=3) -> bool:
     return _reach(trial, links, e) == cells and _back(trial, links, e)
 
 
-def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False) -> dict:
+def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, pools: dict = None,
+        anywhere: bool = True) -> dict:
     """Shuffle one level's rooms over its own cells. Returns {old cell: new cell}. shutters: {cell: sides} for the
     push-block door rooms whose shutters are not their cell's (the All Dungeons mix)."""
     level = world.levels[level_num - 1]
@@ -220,13 +222,17 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False) 
         carried[ganon0] = dict(walls0[ganon0])
     if zelda0 is not None:
         carried[zelda0] = dict(walls0[zelda0])
-    pools = {E: [], S: []}
+    given, pools = pools, {E: [], S: []}
     for c in cells:
         for side in (E, S):
             n = neighbor(c, side)
-            if n in rooms:
+            if n in rooms and given is None:
                 pools[side].append((walls0[c][side], walls0[n][side.opposite]))   # (2Q's one-way pairs too)
-    edge = [c for c in cells if c >= 0x70]  # (the game leaves a level only south off the map's bottom row)
+    if given is not None:                   # (Random Shapes: the level's own pairs, from its first-quest cells)
+        pools = {side: list(given[side]) for side in (E, S)}
+    # the way in (owner 2026-12-02): any cell whose south isn't one of the level's own rooms (exit_hook: south out of
+    # the way in leaves the level; the game itself only leaves south off the map's bottom row)
+    edge = [c for c in cells if (neighbor(c, S) not in rooms if anywhere else c >= 0x70)]
     # a level in pieces (joined only by transport stairways, as the second quest's): the stairway rooms stay put, so
     # each piece keeps its way in
     pinned = set(_links(level)) if len(_pieces(cells)) > 1 else set()
@@ -308,8 +314,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False) 
             later = []
             for c, side in free_edges:
                 n = neighbor(c, side)
-                if root(c) != root(n) and passable[side]:
-                    walls[c][side], walls[n][side.opposite] = passable[side].pop()
+                if root(c) != root(n) and (passable[side] or given is not None):
+                    walls[c][side], walls[n][side.opposite] = passable[side].pop() if passable[side] else (OPEN, OPEN)
                     up[root(c)] = root(n)
                 else:
                     later.append((c, side))
@@ -320,6 +326,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False) 
                 n = neighbor(c, side)
                 walls[c][side], walls[n][side.opposite] = pool[side].pop() if pool[side] else (SOLID, SOLID)
             walls[e][S] = walls0[entrance0][S]      # the way out
+            if neighbor(e, S) in rooms:
+                walls[neighbor(e, S)][N] = SOLID
             for c in cells:                         # shutters open, but the carried ones
                 for side in Side:
                     if walls[c][side] == SHUTTER and side not in carried.get(new[c], {}):
@@ -525,7 +533,7 @@ def _reach(rooms, links, entrance, start=S):
         cells.add(c)
         r = rooms[c]
         for b in Side:
-            if not passes(r.room_type, a, b) or r.walls[b] == SOLID:
+            if not passes(r.room_type, a, b) or r.walls[b] == SOLID or (c == entrance and b == S and start == S):
                 continue
             n = neighbor(c, b)
             if n in rooms:
@@ -546,6 +554,8 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q") -> tup
     assert mode in MODES, mode
     if mode == "vanilla" and dset == "1q":
         return {}, None
+    if dset == "shapes":
+        return _shapes(src, out, mode, rng)
     world = parse(src)
     prepare(world, dset)
     men = old_men(world, rng) if dset == "2q" else None
@@ -557,3 +567,44 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q") -> tup
     global LAST
     LAST = world                        # (tests)
     return moved, men
+
+
+def _shapes(src: bytes, out: bytearray, mode: str, rng) -> tuple:
+    """Random Shapes (gambit.shapes), then the room shuffle's own rules over the shapes (All Dungeons: the mix
+    first). Returns as shuffle: the moves from the first quest's cells, and the old men's first-quest cells."""
+    from . import shapes as SH
+    from .oldman import ROOMS, room_num
+    for attempt in range(20):
+        world = parse(src)
+        reloc, pools = SH.make(world, rng)
+        try:
+            shutters = mix(world, rng) if mode == "all" else {}
+            moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True) for lv in range(1, 10)}
+        except RuntimeError:
+            continue
+        both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}
+        write(out, world, "shapes")
+        global LAST
+        LAST = world
+        return both, {lv: room_num(n) for lv, n in ROOMS.items()}
+    raise RuntimeError("Random Shapes: no shapes dealt")
+
+
+EXIT_HOOK = 0xB543                      # bank 5: a room change's "LDA $EC / BPL" (past the map: leave the level)
+EXIT_BYTES = bytes.fromhex("a5ec1012")
+START_ROOM = 0x6BAD                     # the level information's way in (RAM)
+
+
+def exit_hook(out: bytearray) -> None:
+    """(Random Shapes) South out of a level's way in leaves the level, wherever on the map it is (the game leaves
+    only south off the bottom row). Runs at a room change only."""
+    from . import rom as R, space
+    from .asm import Asm
+    a = Asm(space.next_free(out, "bank5"))
+    a.b(0xA5, 0x10).br(0xF0, "van").b(0xE0, 0x01).br(0xD0, "van")             # a level, going south (X 1)
+    a.b(0xA5, 0xEB).abs(0xCD, START_ROOM).br(0xD0, "van").abs(0x4C, 0xB547)    # from the way in: leave
+    a.label("van").b(0xA5, 0xEC).br(0x10, "ret").abs(0x4C, 0xB547)
+    a.label("ret").abs(0x4C, 0xB559)
+    assert space.alloc(out, "bank5", a.bytes()) == a.org
+    R.expect(out, R.off(5, EXIT_HOOK), EXIT_BYTES, "the room change's level exit")
+    out[R.off(5, EXIT_HOOK):R.off(5, EXIT_HOOK) + 4] = bytes([0x4C, a.org & 0xFF, a.org >> 8, 0xEA])

@@ -20,7 +20,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             where = D.own(world, lv, rng)
             rooms = {r.room_num: r for r in b.rooms if r.room_num in b.room_nums}
             assert sorted(where) == sorted(a.room_nums) == sorted(where.values())   # each card once, own cells
-            assert b.entrance_room >= 0x70, (lv, b.entrance_room)                     # the way out: the bottom row
+            assert D.neighbor(b.entrance_room, D.S) not in b.room_nums, (lv, b.entrance_room)   # the way out
             assert D.reachable(b, rooms, b.entrance_room) == set(b.room_nums), (seed, lv)
             for c, r in rooms.items():
                 if r.room_type == RoomType.NARROW_STAIR_ROOM:
@@ -78,5 +78,31 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 man = moved.get(b.level_num, {}).get(men[b.level_num], men[b.level_num])
                 assert rooms[man].is_person and rooms[man].enemy in D.ELDERS, (mode, seed, b.level_num)
         g = build(van, dungeons=mode, seed=3, dungeonset="2q")
+        assert R.apply_ips(van, R.make_ips(van, g)) == g
+    # (2026-12-02) Random Shapes: counts in range, one piece no wider than 8 columns, the way in on the bottom row,
+    # cellars on free cells, every room reached and left, the old men moved with their rooms
+    from gambit import shapes as SH
+    for mode in ("vanilla", "own", "all"):
+        for seed in range(5):
+            out = bytearray(van)
+            moved, men = D.shuffle(van, out, mode, random.Random(f"test shapes {seed}"), "shapes")
+            w = D.LAST
+            for bi, grid in enumerate(SH.GRIDS):
+                cells = [c for lv in grid for c in w.levels[lv - 1].room_nums]
+                stairs = [c for lv in grid for c in w.levels[lv - 1].staircase_nums]
+                assert len(set(cells)) == len(cells) and not set(cells) & set(stairs)
+            for b in w.levels:
+                lo, hi = SH.RANGES[b.level_num]
+                assert len(b.room_nums) <= hi and (len(b.room_nums) >= lo or len(b.room_nums) == len(SH.essential(b)))
+                cols = {c % 16 for c in b.room_nums}
+                assert max(cols) - min(cols) < 8 and len(D._pieces(b.room_nums)) == 1
+                assert D.neighbor(b.entrance_room, D.S) not in b.room_nums
+                rooms = {r.room_num: r for r in b.rooms if r.room_num in b.room_nums}
+                tr = {c: D._Trial(r.room_type, D._sides(r)) for c, r in rooms.items()}
+                dl = D._dlinks(b, rooms)
+                assert D._reach(tr, dl, b.entrance_room) == set(rooms) and D._back(tr, dl, b.entrance_room)
+                assert rooms[moved[b.level_num][men[b.level_num]]].is_person
+            assert not misplaced_drops(w.levels)
+        g = build(van, dungeons=mode, seed=3, dungeonset="shapes")
         assert R.apply_ips(van, R.make_ips(van, g)) == g
     print(var, "ok")
