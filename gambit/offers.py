@@ -262,7 +262,7 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
-def engine(org, ls, pr, tri=None, wood=None):
+def engine(org, ls, pr, tri=None, wood=None, secret=None):
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
     lower = [NAMES.index(i[3]) if i[3] else 0x1F for i in ITEMS]
@@ -307,6 +307,9 @@ def engine(org, ls, pr, tri=None, wood=None):
     a.label("next0").abs(0x4C, "next")
     # SHOP (InitCave's STA $0415; Y = the cave; Y kept)
     a.label("shop").abs(0x8D, 0x0415)
+    if secret:                          # (gambit.secret: C set: done)
+        a.abs(0x20, secret["labels"]["sx"]).br(0x90, "sx_c").b(0x60)
+        a.label("sx_c")
     if wood:                            # the wood shop: its words, wares and prices (in shop A's cave place)
         a.abs(0xAD, WOOD).br(0xF0, "nw").b(0xA9, 2 * WOOD_QUOTE).abs(0x8D, 0x0415)
         a.b(0xA2, 3 * (WOOD_KEEPER - 0x6A), 0xA0, 0x00)                         # X: shop A's place, Y: the ware
@@ -394,9 +397,10 @@ def engine(org, ls, pr, tri=None, wood=None):
     return a
 
 
-# Quotes only second-quest hint old men say (every one of them is a Choose wisely old man here, or isn't in the game):
-# their text room holds the triforce caves' words and the wood shop's
-SPARE_QUOTES = (0x1A, 0x1C, 0x1E)       # (IF YOU GO IN THE DIRECTION..., THERE ARE SECRETS WHERE..., SOUTH OF ARROW...)
+# Quotes no person says in this game (the dungeons' persons' quotes by level and type, bank 1 $8A1B / $8A61 / $8A80,
+# less the Choose wisely old men's: $1A, $1D and $1E; not $1C, a first-quest Level 6 old man's): the wood shop's
+# words over $1E's; gambit.secret's quotes point at bank 1's free run
+SPARE_QUOTES = (0x1A, 0x1D, 0x1E)
 WOOD_QUOTE = 0x1E
 WOOD_WORDS = ["KEYS, BOMBS AND HEARTS."]
 # (owner 2026-12-02) the wood sword cave's shop: a key, a bomb pack and a pity heart (Legend of Link's prices
@@ -408,13 +412,85 @@ WOOD = 0x0164                           # RAM: this cave is the wood shop (stack
 TAKE_TEST_LDA = 0x85D7                  # bank 1, InitCave: LDA $0350 (before the take test)
 
 
-def spare(rom: bytearray, q: int, text: bytes) -> int:
-    """Write text over spare quote q's (it must fit); its address."""
+CAVE_TAKE = 0x891E                      # bank 1: the cave's take: JSR TakeItem ($7370)
+SECRET_FIRST = ((0x09, 0x59, 2), (0x13, 0x62, 2), (0x0B, 0x64, 1))   # silver arrows, red ring, magic key
+SECRET_QUEUE = ((0x0A, 0x5A, 1),)                                    # then the bow; then a red potion
+
+
+def _secret(a, secret, lib) -> None:
+    """(gambit.secret) In InitCave's quote store (Y = the cave; Y kept): the hint old man's screen: its words; the
+    spot's take-any: Dongo's words, the three wares (the triforce sale in the third's place)."""
+    from . import secret as SC
+    a.label("sx").b(0xA5, 0xEB, 0xC9, secret["hint"]).br(0xD0, "sx_h").b(0xA9, 2 * SC.HINT_QUOTE).abs(0x8D, 0x0415)
+    a.b(0x38, 0x60)
+    a.label("sx_h")
+    spot = secret["spot"]
+    if not spot:
+        a.label("sx_n").b(0x18, 0x60)
+        return
+    a.b(0xA5, 0xEB, 0xC9, spot["screen"]).br(0xF0, "sx_g").abs(0x4C, "sx_n")
+    a.label("sx_g").abs(0xAD, 0x0350).b(0xC9, 0x6B).br(0xF0, "sx_g2").abs(0x4C, "sx_n")
+    a.label("sx_g2")
+    a.b(0xA9, 2 * SC.DONGO_QUOTE).abs(0x8D, 0x0415).b(0x98, 0x48)
+    a.b(0xA9, 0x00).abs(0x8D, SC.SALE_N).abs(0x8D, T)                                # T: the queue's place
+    for k, (code, addr, most) in enumerate(SECRET_FIRST):
+        if k == 2 and spot["sale"]:
+            # the pieces Link lacks, at most the seed's: in the third place, 50 a piece, the price shown
+            a.abs(0xAD, 0x0671).b(0x49, 0xFF, 0xA0, 0x00)
+            a.label("ts_c").b(0x0A).br(0x90, "ts_n").b(0xC8)
+            a.label("ts_n").b(0xC9, 0x00).br(0xD0, "ts_c").b(0xC0, spot["sale"] + 1).br(0x90, "ts_k")
+            a.b(0xA0, spot["sale"])
+            a.label("ts_k").b(0x98).br(0xF0, "ts_no").abs(0x8D, SC.SALE_N)
+            a.abs(0xB9, lib["ts_pr"]).abs(0x8D, PRICE_RAM + 3 + k)
+            a.b(0xA9, 0x9B).abs(0x20, lib["sx_put2"])                                        # $1B | $80: priced
+            a.b(0xBA).abs(0xBD, 0x0106).b(0x09, 0x80).abs(0x9D, 0x0106)                  # the pay bit (pushed)
+            a.abs(0x4C, "sx_end")
+            a.label("ts_no")
+        a.abs(0xAD, 0x0600 + addr).b(0xC9, most).br(0xB0, f"sx_q{k}").b(0xA9, code).br(0xD0, f"sx_p{k}")
+        a.label(f"sx_q{k}").abs(0x20, lib["sx_queue"])
+        a.label(f"sx_p{k}").b(0xA2, k).abs(0x20, lib["sx_put"])
+    a.label("sx_end").b(0x68, 0xA8, 0x38, 0x60)
+    a.label("sx_n").b(0x18, 0x60)
+
+
+def _secret_lib(a) -> None:
+    """(gambit.secret) _secret's helpers and the cave's take, in a run of their own."""
+    from . import secret as SC
+    # sx_queue: A = the queue's next item Link lacks (T on past it), else a red potion
+    a.label("sx_queue").abs(0xAE, T)
+    for j, (code, addr, most) in enumerate(SECRET_QUEUE):
+        a.b(0xE0, j).br(0xD0, f"sq_{j}").abs(0xEE, T).abs(0xAD, 0x0600 + addr).b(0xC9, most).br(0xB0, f"sq_{j}x")
+        a.b(0xA9, code, 0x60)
+        a.label(f"sq_{j}x").b(0xE8)
+        a.label(f"sq_{j}")
+    a.b(0xA9, 0x20, 0x60)
+    # sx_put: X = the place (0-2), A = the item: the take-any's ware (its flag bits kept), no price
+    a.label("sx_put").abs(0x8D, T1).abs(0xBD, WARES + 3).b(0x29, 0x40).abs(0x0D, T1).abs(0x9D, WARES + 3)
+    a.b(0xA9, 0x00).abs(0x9D, PRICE_RAM + 3).b(0x60)
+    a.label("sx_put2").abs(0x8D, T1).abs(0xAD, WARES + 5).b(0x29, 0x40).abs(0x0D, T1).abs(0x8D, WARES + 5).b(0x60)
+    a.label("ts_pr").b(*[SC.SALE_PRICE * k for k in range(4)])
+    # ctake (the cave's JSR TakeItem): the triforce bought there: the pieces Link lacks (SALE_N of them) are his
+    a.label("ctake").b(0xC9, 0x1B).br(0xD0, "ct_go").abs(0xAC, SC.SALE_N).br(0xF0, "ct_go")
+    a.b(0x8A, 0x48, 0xA2, 0x00)
+    a.label("ct_l").abs(0xBD, "ct_m").abs(0x2D, 0x0671).br(0xD0, "ct_n")
+    a.abs(0xBD, "ct_m").abs(0x0D, 0x0671).abs(0x8D, 0x0671).b(0x88).br(0xF0, "ct_d")
+    a.label("ct_n").b(0xE8, 0xE0, 0x08).br(0xD0, "ct_l")
+    a.label("ct_d").b(0xA9, 0x00).abs(0x8D, SC.SALE_N).b(0x68, 0xAA, 0xA9, 0x1B, 0x60)
+    a.label("ct_m").b(0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80)
+    a.label("ct_go").abs(0x4C, 0x7370)
+
+
+def spare(rom: bytearray, q: int, text: bytes, n: int = 1, at=None) -> int:
+    """Write text over spare quote q's room (and the next n - 1 quotes', which follow it; it must fit); its
+    address. at: the room's address (q's pointer already moved)."""
     b1 = lambda x: R.off(1, x)
-    p = rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
+    p = at if at is not None else rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
     end = p
-    while rom[b1(end)] & 0xC0 != 0xC0:
+    for _ in range(n):
+        while rom[b1(end)] & 0xC0 != 0xC0:
+            end += 1
         end += 1
+    end -= 1
     assert len(text) <= end + 1 - p, (hex(q), len(text), end + 1 - p)
     rom[b1(p):b1(p) + len(text)] = text
     return p
@@ -425,7 +501,7 @@ def wood_prices(seed):
     return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
 
 
-def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken") -> dict:
+def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None) -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
     shrines, their prize lines are kind 5 (lines 70-83)."""
     ls, pr = lines(seed), prices(seed)
@@ -443,15 +519,30 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken") -> d
         rom[b1(p):b1(p) + len(t)] = t
     # the triforce caves' words (the two quotes pointed at them, in bank 1's room)
     tri = triforce_caves(seed)
-    for q, room, (count, _, _) in zip(TRI_QUOTES, SPARE_QUOTES, tri):
+    old = {q: rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8 for q in TRI_QUOTES}
+    for q, (count, _, _) in zip(TRI_QUOTES, tri):
         t = words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
-        at = spare(rom, room, t)
+        at = space.alloc(rom, "bank1b", t)
         rom[b1(QUOTES) + 2 * q:b1(QUOTES) + 2 * q + 2] = bytes([at & 0xFF, at >> 8])
     # the engine
     wd = None if wood == "off" else dict(when=wood, prices=wood_prices(seed))
-    if wd:
-        spare(rom, WOOD_QUOTE, words(WOOD_WORDS))
-    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd)
+    if wd:                              # (its words in $0F's old room: $0F points at a triforce cave's words)
+        at = spare(rom, TRI_QUOTES[1], words(WOOD_WORDS), at=old[TRI_QUOTES[1]])
+        rom[b1(QUOTES) + 2 * WOOD_QUOTE:b1(QUOTES) + 2 * WOOD_QUOTE + 2] = bytes([at & 0xFF, at >> 8])
+    if secret:                          # (gambit.secret) its words in bank 1's free run, two spare quotes at them
+        from . import secret as SC
+        at = space.alloc(rom, "bank1c", words(SC.hint_text(secret["spot"])))
+        rom[b1(QUOTES) + 2 * SC.HINT_QUOTE:b1(QUOTES) + 2 * SC.HINT_QUOTE + 2] = bytes([at & 0xFF, at >> 8])
+        if secret["spot"]:              # (Dongo's words over $1D's and $1E's old room: 75 bytes; $1E is the wood
+            spare(rom, SC.DONGO_QUOTE, words(SC.DONGO), 2)   #  shop's, at $0F's old room)
+        lib = Asm(space.next_free(rom, "bank1b"))
+        _secret_lib(lib)
+        assert space.alloc(rom, "bank1b", lib.bytes()) == lib.org
+        sx = Asm(space.next_free(rom, "bank1d"))
+        _secret(sx, secret, lib.labels)
+        assert space.alloc(rom, "bank1d", sx.bytes()) == sx.org
+        secret = dict(secret, labels=dict(sx.labels, **lib.labels))
+    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret)
     code = a.bytes()
     # the data's address in the reader's ADC #lo / ADC #hi
     d = a.labels["data"]
@@ -466,6 +557,10 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken") -> d
     tr = a.labels["trireq"]
     rom[b1(HEART_TEST):b1(HEART_TEST) + len(HEART_BYTES)] = (                # JSR TRI / BCS take / RTS
         bytes([0x20, tr & 0xFF, tr >> 8, 0xB0, 0x890F - (HEART_TEST + 5), 0x60]) + b"\xEA" * (len(HEART_BYTES) - 6))
+    if secret and secret["spot"] and secret["spot"]["sale"]:
+        R.expect(rom, b1(CAVE_TAKE), bytes([0x20, 0x70, 0x73]), "the cave's take (JSR TakeItem)")
+        c = secret["labels"]["ctake"]
+        rom[b1(CAVE_TAKE) + 1:b1(CAVE_TAKE) + 3] = bytes([c & 0xFF, c >> 8])
     if wd:
         R.expect(rom, b1(TAKE_TEST_LDA), b"\xAD\x50\x03", "InitCave's type before its take test")
         w = a.labels["wchk"]

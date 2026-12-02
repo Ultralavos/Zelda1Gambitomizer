@@ -13,8 +13,8 @@ How (background tiles, no cost a frame): the art is the square's own four tiles 
 over its middle with a black outline, in the screen's palette there; the tiles go in the common background
 patterns' blank $31-$60. LayoutRoomOrCaveOW (bank 5)'s loop end ($AABA: BCS / JMP next column) jumps to a stub that,
 once the screen's squares are in PlayAreaTiles ($6530), looks the screen up: if it has a marker, Link has the item
-(the table's minimum; 0 for "on") and the square still shows its plain look (not opened; not a cave's layout), its
-four tiles become the marker's. An opened secret draws its own tiles over it."""
+(the table's minimum; 0 for "on"), the square still shows its plain look (not opened) and the layout is not a
+cave's (mode $0B), its four tiles become the marker's. An opened secret draws its own tiles over it."""
 import random
 
 from . import rom as R, space
@@ -96,10 +96,18 @@ def pick(mode, seed=None):
     return mode
 
 
-def apply(rom: bytearray, marks, mode: str) -> dict:
-    """marks: [(screen, column, row, icon, base square)]. Returns {screen: icon} drawn (none: {})."""
+def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
+    """marks: [(screen, column, row, icon, base square)]. extra: [(screen, column, row, icon, base square, address,
+    least)]: drawn whatever the mode, once the byte at address (page $06) is at least least (gambit.secret's spot).
+    Returns {screen: icon} drawn (none: {})."""
     if mode == "none":
-        return {}
+        marks = []
+        if not extra:
+            return {}
+    need = {}
+    for s, c, r, icon, sq, addr, least in extra:
+        marks = [m for m in marks if m[0] != s] + [(s, c, r, icon, sq)]
+        need[s] = (addr, least)
     combos = sorted({(icon, quad(rom, sq)) for _, _, _, icon, sq in marks})
     assert 4 * len(combos) <= len(FREE_TILES), "marker tiles: no room"
     tiles = {}
@@ -116,26 +124,32 @@ def apply(rom: bytearray, marks, mode: str) -> dict:
         assert idx[s] == 0xFF, s
         idx[s] = i
         addr, least = NEED[icon]
+        if mode == "on":
+            least = 0
+        addr, least = need.get(s, (addr, least))
         p = PLAY + 44 * c + 2 * r
         base = quad(rom, sq)
-        for k, v in enumerate((addr & 0xFF, least if mode == "have" else 0, p & 0xFF, p >> 8, base[0],
+        for k, v in enumerate((addr & 0xFF, least, p & 0xFF, p >> 8, base[0],
                                *tiles[(icon, base)])):
             cols[k][i] = v
     data = bytes(idx) + b"".join(bytes(c) for c in cols)
     tab = space.alloc(rom, "columns", data)
     col = lambda k: tab + 128 + k * n
-    code = bytes([
-        0xB0, 0x03, 0x4C, 0x2E, 0xAA,                                   # BCS end / JMP next column (as the game)
-        0xA5, 0x10, 0xD0, 0x40,                                         # end: the overworld only (level 0)
-        0xA4, 0xEB, 0xB9, *_w(tab), 0xC9, 0xFF, 0xF0, 0x37, 0xAA,       # end: X = the screen's marker, or RTS
-        0xBC, *_w(col(0)), 0xB9, 0x00, 0x06, 0xDD, *_w(col(1)), 0x90, 0x2B,   # Link's item below the minimum: RTS
-        0xBD, *_w(col(2)), 0x85, 0x0C, 0xBD, *_w(col(3)), 0x85, 0x0D,
-        0xA0, 0x00, 0xB1, 0x0C, 0xDD, *_w(col(4)), 0xD0, 0x18,          # not the plain look (opened, a cave): RTS
-        0xBD, *_w(col(5)), 0x91, 0x0C, 0xC8, 0xBD, *_w(col(6)), 0x91, 0x0C,
-        0xA0, 22, 0xBD, *_w(col(7)), 0x91, 0x0C, 0xC8, 0xBD, *_w(col(8)), 0x91, 0x0C,
-        0x60])
-    assert len(code) == 74
+    from .asm import Asm
+    a = Asm(space.next_free(rom, "columns"))
+    a.b(0xB0, 0x03, 0x4C, 0x2E, 0xAA)                                  # BCS end / JMP next column (as the game)
+    a.b(0xA5, 0x10).br(0xD0, "x")                                      # end: the overworld only (level 0)
+    a.b(0xA5, 0x12, 0xC9, 0x0B).br(0xF0, "x")                          # not a cave's layout (mode $0B: going in)
+    a.b(0xA4, 0xEB).abs(0xB9, tab).b(0xC9, 0xFF).br(0xF0, "x").b(0xAA)  # X = the screen's marker, or RTS
+    a.abs(0xBC, col(0)).b(0xB9, 0x00, 0x06).abs(0xDD, col(1)).br(0x90, "x")   # Link's item below the minimum: RTS
+    a.abs(0xBD, col(2)).b(0x85, 0x0C).abs(0xBD, col(3)).b(0x85, 0x0D)
+    a.b(0xA0, 0x00, 0xB1, 0x0C).abs(0xDD, col(4)).br(0xD0, "x")        # not the plain look (opened): RTS
+    a.abs(0xBD, col(5)).b(0x91, 0x0C, 0xC8).abs(0xBD, col(6)).b(0x91, 0x0C)
+    a.b(0xA0, 22).abs(0xBD, col(7)).b(0x91, 0x0C, 0xC8).abs(0xBD, col(8)).b(0x91, 0x0C)
+    a.label("x").b(0x60)
+    code = a.bytes()
     at = space.alloc(rom, "columns", code)
+    assert at == a.org
     R.expect(rom, R.off(5, LAYOUT_END), b"\xB0\x34\x4C\x2E\xAA", "the layout loop's end")
     rom[R.off(5, LAYOUT_END):R.off(5, LAYOUT_END) + 5] = bytes([0x4C, at & 0xFF, at >> 8, 0xEA, 0xEA])
     return {s: icon for s, _, _, icon, _ in marks}

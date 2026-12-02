@@ -328,8 +328,9 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None) -> Non
     quiet_graves(rom, [(screen(n), d[1], d[2]) for n, d in list(plan["designed"].items()) +
                        list(plan["reworked"].items()) if d[0] == "grave"])
     recorder(rom, tuple(plan["recorder"]))
-    from . import markers as M                      # (after the recorder's list: its screens are marked too)
-    M.apply(rom, marks(rom), markers)
+    if markers is not None:                         # (None: the caller marks, gambit.build: after the shrines)
+        from . import markers as M                  # (after the recorder's list: its screens are marked too)
+        M.apply(rom, marks(rom), markers)
     assert {name(s) for s in range(128) if ways_in(rom, s, 1, recorder_all=True)} == drawn, \
         "the drawn screens, and only they, have a way in"
     if not gambit:

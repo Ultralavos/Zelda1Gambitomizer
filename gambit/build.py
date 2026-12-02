@@ -26,19 +26,17 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         ow = rng.choice(OVERWORLDS[:4])
     mode = M.pick(markers, rng.random())
     if ow == "gambit":
-        overworld.gambit_base(out, mode)
+        overworld.gambit_base(out, None)
     elif ow == "chaos":
-        overworld.gambit_base(out, mode, overworld.chaos_plan(bytes(src), rng))
+        overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng))
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest_option(out)
         overworld.brown_and_candles(out)
-        M.apply(out, overworld.marks(out, 2), mode)
     else:
         assert ow == "1q", ow
         overworld.check(out)
         overworld.brown_and_candles(out)
-        M.apply(out, overworld.marks(out, 1), mode)
     if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
         overworld.deal_entrances(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} entrances"))
     quest = 2 if ow == "2q" else 1
@@ -47,21 +45,34 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     assert leveling in ("off", "on"), leveling
     if leveling == "on":                # (leveling's heart containers: the take-any caves become rupees and a game)
         overworld.swap_take_anys(out, quest, random.Random(f"gambitomizer {seed} take any"))
-    if shrines:                         # (four potion shops become shrines A-D)
-        from . import shrines as SR
+    secret = None
+    if shrines:                         # (four potion shops become shrines A-D; a fifth the smuggler's hint)
+        from . import shrines as SR, secret as SC
         SR.place(out, quest, random.Random(f"gambitomizer {seed} shrines"))
+        sr = random.Random(f"gambitomizer {seed} shrine secret")
+        hint = SC.place_hint(out, quest, sr)
+        spot = SC.choose(out, bytes(src), ow, quest, sr) if sr.random() < SC.CHANCE else None
+        if spot:
+            SC.build(out, spot)
+            spot["sale"] = sr.choice(SC.SALES)
+        secret = dict(spot=spot, hint=hint)
+    extra = []
+    if secret and secret["spot"]:
+        sp = secret["spot"]
+        extra = [(sp["screen"], sp["col"], sp["row"], sp["icon"], sp["base"], SC.ON, 1)]
+    M.apply(out, overworld.marks(out, quest if ow in ("1q", "2q") else 0), mode, extra)   # (the markers, after)
     assert start in overworld.STARTS, start
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
     from . import dungeons as DG, oldman, offers
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset)
     eng = offers.apply(out, seed, shrines,   # (every option: the shops, prices, secret amounts; old men's items;
-                       "hearts" if leveling == "on" else "taken")   #  the wood sword cave's shop)
+                       "hearts" if leveling == "on" else "taken", secret)   #  the wood sword cave's shop)
     oldman.apply(out, moved, eng["labels"], men)
     shrine = None
     if shrines:
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
         SR.roars(plan)
-        shrine = SR.apply(out, plan, grid, dungeonset, eng["labels"])
+        shrine = SR.apply(out, plan, grid, dungeonset, eng["labels"], secret["spot"])
     from . import roar
     roar_chk = roar.apply(out)          # (always: -ROAR- on the status bar)
     from . import deck

@@ -48,5 +48,5 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert R.apply_ips(van, R.make_ips(van, out)) == out
             dest = lambda rom: [rom[O.B + s] >> 2 for s in range(128) if O.ways_in(rom, s, q, True)]
             assert sorted(d for d in dest(out) if d in SR.DESTS) == list(SR.DESTS)
-            assert dest(out).count(SR.POTION_SHOP) == dest(plain).count(SR.POTION_SHOP) - 4
+            assert dest(out).count(SR.POTION_SHOP) == dest(plain).count(SR.POTION_SHOP) - 5   # (and the smuggler's hint)
     print(var, "ok")
