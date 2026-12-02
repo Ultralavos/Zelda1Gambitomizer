@@ -1,5 +1,5 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
-    [--markers none|have|on|random] [--dungeons vanilla|own|all] [--seed N]
+    [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--seed N]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
 import sys
@@ -10,7 +10,8 @@ from . import VERSION, overworld, rom as R
 OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
-def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla") -> bytes:
+def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
+          leveling: str = "off") -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -38,6 +39,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import dungeons as DG, oldman
     moved = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"))
     oldman.apply(out, moved)            # (every overworld: the dungeons are the first quest's)
+    assert leveling in ("off", "on"), leveling
+    if leveling == "on":
+        from . import leveling as LV
+        LV.apply(out)
     return bytes(out)
 
 
@@ -55,17 +60,21 @@ def main(argv):
     if "--dungeons" in argv:
         dg = argv[argv.index("--dungeons") + 1]
         args.remove(dg)
+    lvl = "off"
+    if "--leveling" in argv:
+        lvl = argv[argv.index("--leveling") + 1]
+        args.remove(lvl)
     seed = None
     if "--seed" in argv:
         seed = argv[argv.index("--seed") + 1]
         args.remove(seed)
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg)
+    out = build(src, ow, mk, seed, dg, lvl)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dg}, seed {seed}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dg}, leveling {lvl}, seed {seed}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

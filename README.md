@@ -11,7 +11,7 @@ Rules of the build:
 ## Now
 
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random]
-[--dungeons vanilla|own|all] [--seed N]`
+[--dungeons vanilla|own|all] [--leveling off|on] [--seed N]`
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
 the gatekeeper) says "CHOOSE WISELY" and offers two items, each equally likely from what Link can still get: candle,
@@ -52,6 +52,13 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
   level's enemies, items and drops are dealt over the layouts it gets: no enemy on a layout ZORA bars it from, the
   item on a square Link can reach (its level's spot), the triforce on a triforce room's layout when the level has
   one. The stairways keep their pairs, at whichever rooms get those layouts.
+
+`--leveling on` (the basics of Legend of Link's experience hearts): a kill gives XP, the enemy's value (5 an
+octorok, 9 a blue lynel, 15 a blue wizzrobe...) less Link's heart containers; a boss's value counts whole (15
+Aquamentus, 20 Manhandla, 30 Patra...). Every 50 XP is a heart container and a heart, up to 16 (then no more XP).
+The XP is saved with the file and shown under the rupees ("XP 37"). No lag: the status bar's digits are written
+only when the XP changes (and every 32nd frame), 15-30 CPU cycles a frame more than vanilla (a frame has ~29,780);
+a level-up's frame measured 17,414. The heart containers in the levels and caves are kept.
 
 `docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`).
 
