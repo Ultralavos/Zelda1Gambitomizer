@@ -13,7 +13,7 @@ Rules of the build:
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit]`
 
 - `gambit` (the default): the Gambit overworld's base. The second quest's overworld (H5 and A12 as the first
-  quest's), plus every first-quest entrance the second quest lacks: 114 screens with an entrance so far (92 from the two quests, plus the designed ones), 14 still without.
+  quest's), plus every first-quest entrance the second quest lacks: 115 screens with an entrance so far (92 from the two quests, plus the designed ones), 13 still without.
 - `2q`: the second quest's overworld in a first-quest file's tables. `1q`: the ROM unchanged.
 
 `docs/overworld.md` lists every screen (`python3 -m gambit.report ROM.nes`). Dungeons are not touched yet.
