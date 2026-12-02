@@ -25,6 +25,9 @@ In the game (no cost in play: everything runs as a level or room loads):
           file: the inventory's unused $067B bit 1).
   label   bank 5 $B02A (the level label) writes SHRINE-A..D into the tile buffer for a shrine.
   prize   gambit.deck's room routine: in a shrine's prize room, the prize (bank 1, through the fixed bank).
+  taken   (owner 2026-12-02) TakeItem (WRAM $7391) with the prize: Link leaves as with a triforce (the fanfare,
+          the hearts filled, out to the overworld; mode $12), holding the prize up (bank 5 $A850 holds the room's
+          item, the triforce's own in a level).
 The overworld: four of its potion shops (destination $1A) become the shrines."""
 import copy
 
@@ -50,6 +53,8 @@ LABEL_HOOK, LABEL_BYTES = 0xB02A, bytes.fromhex("adb16bf0eb")
 LETTER_TILES = (0x0A, 0x0B, 0x0C, 0x0D)
 WORD = (0x1C, 0x11, 0x1B, 0x12, 0x17, 0x0E)                  # SHRINE
 DASH = 0x62
+TAKE_SRC, TAKE_BYTES = 0x6C11, bytes.fromhex("aabda472")   # (file) bank 1's copy of WRAM's TakeItem: $7391
+HELD = 0xA850                           # bank 5: the triforce's exit: LDA #$1B / STA HeldItem
 
 
 def _rooms(level):
@@ -374,14 +379,24 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict) -> dict:
     p.label("p").abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
     p.label("pl").b(0x18, 0x69, 5 * BANDS, 0xA2, 0x01).abs(0x20, eng["pick"])
     p.b(0xA9, 0x20).abs(0xAE, N).br(0xF0, "pn").abs(0xAE, P).abs(0xBD, eng["code"])
-    p.label("pn").abs(0x8D, PRIZE).b(0x60)
+    p.label("pn").abs(0x8D, PRIZE).b(0xA9, 0x05).abs(0x4C, 0xFFAC)              # (bank 5 back, to the caller)
     assert space.alloc(rom, "bank1", p.bytes()) == p.org
-    tramp = 0xFF43
-    tr = bytes([0xA9, 0x01, 0x20, 0xAC, 0xFF, 0x20, p.org & 0xFF, p.org >> 8, 0xA9, 0x05, 0x4C, 0xAC, 0xFF])
-    R.expect(rom, R.off(7, tramp), b"\xFF" * len(tr), "the fixed bank's free room ($FF43)")
-    rom[R.off(7, tramp):R.off(7, tramp) + len(tr)] = tr
+    # the fixed bank's free runs (both ROMs): the prize's trampoline, and TakeItem's (WRAM $7391: TAX /
+    # LDA ItemIdToSlot,X) check: the prize taken -> out as the triforce (JSR $EBA3 / mode $12), Link holding it
+    tramp = 0xFAE4
+    tr = bytes([0xA9, 0x01, 0x20, 0xAC, 0xFF, 0x4C, p.org & 0xFF, p.org >> 8])
+    take = bytes([0xCD, PRIZE & 0xFF, PRIZE >> 8, 0xD0, 0x03, 0x20, 0x94, 0xED, 0xAA, 0xBD, 0xA4, 0x72, 0x60])
+    out2 = bytes([0x48, 0xA9, 0x00, 0x8D, PRIZE & 0xFF, PRIZE >> 8, 0x20, 0xA3, 0xEB, 0x4C, 0x2A, 0xEB])
+    out3 = bytes([0xA9, 0x12, 0x85, 0x12, 0x68, 0x60])
+    for at, code in ((tramp, tr), (0xFF42, take), (0xED94, out2), (0xEB2A, out3)):
+        R.expect(rom, R.off(7, at), b"\xFF" * len(code), f"the fixed bank's free room (${at:04X})")
+        rom[R.off(7, at):R.off(7, at) + len(code)] = code
+    R.expect(rom, TAKE_SRC, TAKE_BYTES, "TakeItem's slot lookup (its ROM copy)")
+    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, 0x42, 0xFF, 0xEA])
+    R.expect(rom, R.off(5, HELD), bytes.fromhex("a91b"), "the triforce's exit: the held item")
+    rom[R.off(5, HELD):R.off(5, HELD) + 2] = bytes([0xA5, 0xAB])                # (the room's item: the prize too)
     from .dungeons import EXIT_HOOK, EXIT_BYTES, exit_hook
     if rom[R.off(5, EXIT_HOOK):R.off(5, EXIT_HOOK) + 4] == EXIT_BYTES:
         exit_hook(rom)                  # (a shrine's way in can be anywhere)
     recs_at = [block_address(data) + a.labels[f"r{k}"] - org for k in range(len(recs))]
-    return dict(tramp=tramp, recs=recs_at, size=len(code) + len(e.bytes()) + len(p.bytes()) + len(tr))
+    return dict(tramp=tramp, recs=recs_at, size=len(code) + len(e.bytes()) + len(p.bytes()) + 39)

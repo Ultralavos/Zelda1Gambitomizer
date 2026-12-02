@@ -197,6 +197,7 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
         a.abs(0x20, roar)
     if shrine:                          # (gambit.shrines) in a shrine: its prize room's prize, else the table's
         from .shrines import SHRINE, PRIZE
+        a.b(0xA9, 0x00).abs(0x8D, PRIZE)                                       # (no prize in this room yet)
         a.abs(0xAD, SHRINE).br(0xF0, "nsh").abs(0xCC, 0x6BAE).br(0xF0, "prz").abs(0x4C, "plain")
         a.label("prz").b(0xA2, 0x0C).label("zs").b(0xB5, 0x00, 0x48, 0xCA).br(0x10, "zs")   # (PICK's zero page)
         a.abs(0x20, shrine["tramp"])
