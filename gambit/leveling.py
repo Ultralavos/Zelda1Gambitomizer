@@ -11,8 +11,8 @@ How:
              each 50 a heart container (TakeItem, $7370 in RAM: the jingle, the container and a heart); then the
              vanilla step.
   the digits World_ChangeRupees' LDA FrameCounter / LSR (bank 1 code run from RAM, bank 5 in) becomes JSR SHOW
-             (bank 5): on the odd frames (the game's status bar work is on the even ones) it writes "XP" and the
-             digits into the dynamic tile buffer when the XP changed since they were last written, or every 32nd
+             (bank 5): on the odd frames (the game's status bar work is on the even ones) it adds "XP" and the
+             digits to the end of the game's tile buffer ($0302, its length at $0301, $FF at the end) when the XP changed since they were last written, or every 32nd
              frame (a status bar redrawn by the game gets them back); carry comes back as the frame's low bit, as
              the LSR left it. An even frame costs 15 cycles more than vanilla, an odd one ~30 (a frame has ~29,780).
   the icon   "XP" in one tile: the common background patterns' $60 (blank; the markers use $31-$5F)."""
@@ -100,14 +100,17 @@ def show_code(org: int) -> Asm:
     a.abs(0xAD, XP).abs(0xCD, SHOWN).br(0xD0, "draw")
     a.b(0xA5, 0x15, 0x29, 0x3E).br(0xD0, "odd")                 # every 32nd odd frame anyway
     a.label("draw").abs(0xAD, XP).abs(0x8D, SHOWN)
-    a.b(0xA2, 0x04).label("hd").abs(0xBD, "head").abs(0x9D, 0x0302).b(0xCA).br(0x10, "hd")
-    a.b(0xA9, 0xFF).abs(0x8D, 0x0309)                           # the buffer's end
-    a.abs(0xAD, XP).b(0xA2, 0x00)
-    a.label("tens").b(0xC9, 0x0A).br(0x90, "ones").b(0xE9, 0x0A, 0xE8).br(0xD0, "tens")
-    a.label("ones").abs(0x8D, 0x0308).abs(0x8E, 0x0307)
+    # added to the end of the game's tile buffer ($0302 + its length at $0301; $FF ends it), as the game adds
+    # (X used, as before; Y kept: the caller's)
+    a.abs(0xAE, 0x0301)
+    for k, v in enumerate((0x20, 0x8B, 0x04, ICON_TILE, 0x24)):                # PPU $208B, 4 tiles: XP, a space
+        a.b(0xA9, v).abs(0x9D, 0x0302 + k)
+    a.b(0xA9, 0x00).abs(0x8D, TMP).abs(0xAD, XP)
+    a.label("tens").b(0xC9, 0x0A).br(0x90, "ones").b(0xE9, 0x0A).abs(0xEE, TMP).br(0xD0, "tens")
+    a.label("ones").abs(0x9D, 0x0308).abs(0xAD, TMP).abs(0x9D, 0x0307)       # the digits
+    a.b(0x8A, 0x18, 0x69, 0x07, 0xAA, 0xA9, 0xFF).abs(0x9D, 0x0302).abs(0x8E, 0x0301)   # the end, the length
     a.label("odd").b(0x38)                                      # odd frame: carry set, as vanilla
     a.label("ret").b(0x60)
-    a.label("head").b(0x20, 0x8B, 0x04, ICON_TILE, 0x24)        # PPU $208B, 4 tiles: the icon, a space, (digits)
     return a
 
 

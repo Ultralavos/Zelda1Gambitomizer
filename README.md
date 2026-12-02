@@ -78,7 +78,8 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
 `--leveling on` (the basics of Legend of Link's experience hearts): a kill gives XP, the enemy's value (5 an
 octorok, 9 a blue lynel, 15 a blue wizzrobe...) less Link's heart containers; a boss's value counts whole (15
 Aquamentus, 20 Manhandla, 30 Patra...). Every 50 XP is a heart container and a heart, up to 16 (then no more XP).
-The XP is saved with the file and shown under the rupees ("XP 37"). No lag: the status bar's digits are written
+The XP is saved with the file and shown under the rupees ("XP 37"), added to the end of the game's own tile
+buffer (0.067: it used to write at its start, over what the game had queued). No lag: the status bar's digits are written
 only when the XP changes (and every 32nd frame), 15-30 CPU cycles a frame more than vanilla (a frame has ~29,780);
 a level-up's frame measured 17,414. The heart containers in the levels and caves are kept.
 
