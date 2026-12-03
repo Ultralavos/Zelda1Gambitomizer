@@ -16,9 +16,10 @@ for k in range(20):
     for n in RL.CATALOG:
         assert 0.8 * RL.CATALOG[n][1] - 1 <= RL.price(random.Random(k), n) <= 1.2 * RL.CATALOG[n][1] + 1
 for n, pokes in RL.WRAM_POKES.items():  # (each poke's "without" is bank 1's own byte there: WRAM = bank 1 + $3870)
-    van = open(os.environ["GAMBIT_PRG0"], "rb").read()
-    for at, off, on in pokes:
-        assert van[R.off(1, at + 0x3870)] == off, (n, hex(at))
+    for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+        van = open(os.environ[var], "rb").read()
+        for at, off, on in pokes:
+            assert van[R.off(1, at + 0x3870)] == off, (var, n, hex(at))
 for n, rows in RL.PICTURES.items():
     assert n in RL.CATALOG and len(RL.picture(rows)) == 32
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
@@ -48,8 +49,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] == bytes([0xC9, RL.RELIC])
             # a bomb's door check goes through bank 5's check (Bombsmith); 
             b = out[fx(RL.BOMB_HOOK) + 1] | out[fx(RL.BOMB_HOOK) + 2] << 8
-            assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x20, 0xF6, 0xA3])
+            assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x8E, RL.TMPX & 0xFF, 0x01])
             assert out[R.off(4, RL.STATUE_HOOK)] == 0x20                # (Statue Jammer)
+            xh = 0x8000 + bytes(van[R.off(5, 0x8000):R.off(5, 0xBFFF)]).find(RL.XRAY_TAIL) + 5
+            assert out[R.off(5, xh)] == 0x4C                            # (X-ray Glasses)
             # the shops' start asks the gate first (gambit.offers)
             assert bytes([0xA2, RL.FN_RSHOP, 0x20, RL.GATE & 0xFF, RL.GATE >> 8]) in out[R.off(1, 0x8000):R.off(1, 0xBFFF)]
             assert R.apply_ips(van, R.make_ips(van, out)) == out

@@ -60,13 +60,51 @@ BUF_ROOM = 0x01                         # a draw's picture record goes in only w
 PAL, OFFER, LOADED = 0x0198, 0x019C, 0x01A0
 TMPK, TMPS, SAVY, CNT, TMPO = 0x01A4, 0x01A5, 0x01A6, 0x01A7, 0x01A8
 CURSH, VAL, MSK, TT, F1, F2, PEND, TMPX = 0x01A9, 0x01AA, 0x01AB, 0x01AC, 0x01AD, 0x01AE, 0x01AF, 0x01B0
+DT = 0x01B1                             # RAM: the new room's four door types (N, S, W, E; X-ray Glasses)
 # save (the inventory's unused bytes; gambit.ram)
 STATE = (0x0669, 0x066A, 0x0678, 0x0679, 0x067A)
 OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
-FN_BOMB, FN_JAM = 7, 8
+FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2 = 7, 8, 9, 10
+XRAY_TAIL = bytes.fromhex("a22b20e1b0e61360")  # bank 5: LDX #$2B / JSR $B0E1 / INC $13 / RTS (a room change's step
+                                        # after an attribute half; PRG0 $8CA4, PRG1 $8CAE): the hook at its INC
+
+
+def xray_hook(rom) -> int:
+    b = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
+    i = b.find(XRAY_TAIL)
+    assert i >= 0 and b.find(XRAY_TAIL, i + 1) < 0, "the room change's step"
+    return 0x8000 + i + 5
+DIRS = (0x08, 0x04, 0x02, 0x01)         # N, S, W, E (the room's door bits, $EE and its memory)
+WALK1, WALK2 = 2, 3
+# X-ray Glasses: a door side's attribute bytes in the level's room (nametable rows 8-29: attribute rows 2-7), as
+# (attribute index, its own value (a room change writes $AA over rows 2-7), its quadrants' mask): the side's 16x16 squares take palette 0 (the status bar's
+# grey) for a bomb hole not yet blown, 1 (its orange) for a walk-through wall
+XRAY_SIDES = {
+    0: [(2 * 8 + 3, 0xAA, 0xCC), (2 * 8 + 4, 0xAA, 0x33)],                    # N: cols 14-17, rows 8-11
+    1: [(6 * 8 + 3, 0xAA, 0xC0), (6 * 8 + 4, 0xAA, 0x30), (7 * 8 + 3, 0xAA, 0x0C), (7 * 8 + 4, 0xAA, 0x03)],  # S
+    2: [(4 * 8 + 0, 0xAA, 0xFF), (5 * 8 + 0, 0xAA, 0x0F)],                    # W: cols 0-3, rows 16-21
+    3: [(4 * 8 + 7, 0xAA, 0xFF), (5 * 8 + 7, 0xAA, 0x0F)],                    # E: cols 28-31
+}
+
+
+def xray_records(side, pal, nt_hi) -> bytes:
+    """The tile buffer records that color one door side (pal 0/1; 2: its own colors) in the nametable whose
+    attributes start at nt_hi:$C0."""
+    out, run = b"", []
+    cells = XRAY_SIDES[side]
+    k = 0
+    while k < len(cells):                           # (runs of neighbouring bytes as one record)
+        idx, own, mask = cells[k]
+        group = [cells[k]]
+        while k + len(group) < len(cells) and cells[k + len(group)][0] == idx + len(group):
+            group.append(cells[k + len(group)])
+        vals = [o if pal == 2 else (o & ~m & 0xFF) | ((pal * 0x55) & m) for _, o, m in group]
+        out += bytes([nt_hi, 0xC0 + idx, len(vals)] + vals)
+        k += len(group)
+    return out
 STATUE_HOOK = 0x86D2                    # bank 4, the statues: LDA #$55 / JSR $82AF (a fireball from one)
 STATUE_BYTES = bytes.fromhex("a95520af82")
 KEY_TABLE, KEY_VALUE = 0x72C8 + 0x19, 0x11      # WRAM: a small key's value (add, 1)
@@ -123,9 +161,10 @@ PICTURES = {
                   "222..222", "222..222", "22....22", "22222222", ".222222.", "..2222..", "........", "........"],
     # (2026-12-03) a statue crossed out
     "statue jammer": ['..111...', '.11111..', '.1.1.1..', '2111112.', '.21112..', '.12121..', '1112111.', '1121211.', '.21112..', '2111112.', '.11111..', '.11111..', '1111111.', '........', '........', '........'],
-    # (2026-12-03) +1 over a boomerang
-    "boomerang mastery": [".3...3..", "333.33..", ".3...3..", ".....3..", "....333.", "........", ".22222..", ".2...22.",
-                          ".2....2.", ".2......", ".2......", ".2......", "........", "........", "........", "........"],
+    # (owner 2026-12-03, his drawing) the glasses on end: two lenses
+    "x-ray glasses": ['..2.....', '...2....', '..222...', '.21312..', '.23132..', '.21312..', '..222...', '...2....', '...2....', '..222...', '.21312..', '.23132..', '.21312..', '..222...', '...2....', '..2.....'],
+    # (owner 2026-12-03, his drawing) +1 over a boomerang
+    "boomerang mastery": ['.2...2..', '222..2..', '.2...2..', '........', '.....22.', '....22..', '...22...', '...22...', '...22...', '...22...', '....22..', '.....22.', '........', '........', '........', '........'],
 }
 # name: (tier 1-3, base price, sprite palette, what Link needs before it is offered)
 CATALOG = {
@@ -134,6 +173,7 @@ CATALOG = {
     "bombsmith": (3, 200, 2, "bombs"),
     "statue jammer": (1, 40, 2, None),              # (Legend of Link's)
     "boomerang mastery": (2, 110, 2, "boomerang"),  # (Legend of Link's: either boomerang)
+    "x-ray glasses": (3, 200, 1, None),             # (Legend of Link's)
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
@@ -142,6 +182,7 @@ EFFECTS = {
     "bombsmith": "a bomb blast opens a locked door",
     "statue jammer": "the statues never fire",
     "boomerang mastery": "boomerang hits deal +1 damage (they hurt as well as stun)",
+    "x-ray glasses": "in levels and shrines, an unblown bomb wall shows grey and a walk-through wall orange",
 }
 
 
@@ -190,7 +231,7 @@ def box_record(r) -> bytes:
 def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -304,13 +345,80 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
         a.b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104)
         a.label("jm_x").abs(0xAC, SAVY)
     a.b(0x60)
+    # XRAY (a room change, gambit.relics' bank 5 check: the tile buffer holds the level's last attribute record for
+    # the new room; DT its doors' types): with X-ray Glasses, records after it coloring its special walls.
+    # XRAY2 (a bomb hole blown, argument = its side): its side's colors back, in both nametables.
+    xr = seed_relics.index("x-ray glasses") if "x-ray glasses" in seed_relics else None
+    a.label("xray")
+    a.label("xray2")
+    a.label("xr2y")
+    if xr is not None:
+        a.labels.pop("xray"); a.labels.pop("xray2"); a.labels.pop("xr2y")
+        a.label("xray").b(0xA5, 0x10).br(0xF0, "xr_q").abs(0xAD, BUF + 1).b(0xC9, 0xE8).br(0xD0, "xr_q")
+        a.abs(0xAD, BUF).b(0x29, 0xF7, 0xC9, 0x23).br(0xD0, "xr_q").abs(0x20, "xr_own").br(0xF0, "xr_go")
+        a.label("xr_q").b(0x60)
+        a.label("xr_go").abs(0x8C, SAVY).b(0xA6, 0xEC, 0xA0, 0x03)       # (the new room's doors: DT)
+        a.label("xr_dt").abs(0x20, "dtype").abs(0x99, DT).b(0x88).br(0x10, "xr_dt").b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
+        a.abs(0xAD, 0x6BAF).b(0x85, 0x00).abs(0xAD, 0x6BB0).b(0x85, 0x01).b(0xA4, 0xEC, 0xB1, 0x00).abs(0x8D, VAL)
+        a.b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00)
+        a.abs(0xAD, BUF).b(0x29, 0x08, 0x4A, 0x4A, 0x4A).abs(0x8D, F1)                  # the nametable: 0 $23, 1 $2B
+        a.b(0xA0, 0x03)
+        a.label("xr_s").abs(0x8C, TT).abs(0xB9, DT).b(0xC9, BOMB_HOLE).br(0xD0, "xr_w")
+        a.abs(0xB9, "xdir").abs(0x2D, VAL).br(0xD0, "xr_nx").b(0xA9, 0x00).br(0xF0, "xr_put")   # (blown: as it is)
+        a.label("xr_w").b(0xC9, WALK1).br(0xF0, "xr_o").b(0xC9, WALK2).br(0xD0, "xr_nx")
+        a.label("xr_o").b(0xA9, 0x01)
+        a.label("xr_put").abs(0xAE, F1).abs(0x20, "xr_app")
+        a.label("xr_nx").abs(0xAC, TT).b(0x88).br(0x10, "xr_s")
+        a.abs(0xAC, SAVY).b(0x60)
+        # (XRAY2: both nametables, the side's own colors)
+        a.label("xray2").b(0xBA).abs(0xBC, 0x0104)
+        a.label("xr2y").abs(0x8C, F2).abs(0x20, "xr_own").br(0xD0, "x2_x").abs(0xAC, F2).abs(0x8C, SAVY)
+        a.b(0xA9, 0x02, 0xA2, 0x00).abs(0x20, "xr_app").b(0xA9, 0x02, 0xA2, 0x01).abs(0x20, "xr_app")
+        a.abs(0xAC, SAVY)
+        a.label("x2_x").abs(0xAC, F2).b(0x60)
+        # xr_own: Z set when Link owns X-ray Glasses (Y lost)
+        a.label("xr_own").b(0xA0, xr).abs(0x20, "state").b(0xC9, OWNED).b(0x60)
+        # xr_app: Y = side, A = colors (0 grey, 1 orange, 2 its own), X = nametable (0 $23, 1 $2B): its records
+        # after what the tile buffer holds (Y kept)
+        a.label("xr_app").abs(0x8E, TMPS).b(0x0A).abs(0x0D, TMPS).abs(0x8D, TMPS)             # pal * 2 + nt
+        a.b(0x98, 0x0A, 0x18).abs(0x6D, TMPS).abs(0x8D, TMPS).b(0x98, 0x0A, 0x0A).abs(0x6D, TMPS).b(0xAA)  # + side * 6
+        a.abs(0xBD, "xlen").abs(0x8D, CNT).abs(0xBD, "xoff").abs(0x8D, TMPK)
+        a.b(0xA2, 0x00)                                              # the buffer's end
+        a.label("xr_e").abs(0xBD, BUF).b(0xC9, 0xFF).br(0xF0, "xr_end").abs(0xBD, BUF + 2).b(0x29, 0x40)
+        a.br(0xF0, "xr_n").b(0xE8, 0xE8, 0xE8, 0xE8).br(0xD0, "xr_e")
+        a.label("xr_n").abs(0xBD, BUF + 2).b(0x29, 0x3F, 0x18, 0x69, 0x03).abs(0x8D, TMPO).b(0x8A, 0x18)
+        a.abs(0x6D, TMPO).b(0xAA).br(0xD0, "xr_e")
+        a.label("xr_end").b(0x98, 0x48)
+        a.label("xr_c").abs(0xAC, TMPK).abs(0xB9, "xblob").abs(0x9D, BUF).b(0xE8).abs(0xEE, TMPK).abs(0xCE, CNT)
+        a.br(0xD0, "xr_c").b(0xA9, 0xFF).abs(0x9D, BUF).abs(0x8E, BUF - 1)
+        a.b(0x68, 0xA8, 0x60)
+        a.label("xdir").b(*DIRS)
+        blobs = [xray_records(side, pal, nt) for side in range(4) for pal in (0, 1, 2) for nt in (0x23, 0x2B)]
+        offs = [sum(len(b) for b in blobs[:k]) for k in range(len(blobs))]
+        a.label("xoff").b(*offs)
+        a.label("xlen").b(*[len(b) for b in blobs])
+        a.label("xblob").b(*b"".join(blobs))
+    else:
+        a.b(0x60)
     bs = seed_relics.index("bombsmith") if "bombsmith" in seed_relics else None
-    a.label("bomb")
+    # dtype: Y = side (0 N, 1 S, 2 W, 3 E), X = the room -> A = its door's type (bank 5's $A3F6; X kept)
+    a.label("dtype").b(0xC0, 0x02).br(0xB0, "dt_we").abs(0xBD, 0x687E).br(0x90, "dt_s")
+    a.label("dt_we").abs(0xBD, 0x68FE)
+    a.label("dt_s").abs(0x8D, VAL).b(0x98, 0x29, 0x01).br(0xD0, "dt_2").abs(0x4E, VAL).abs(0x4E, VAL).abs(0x4E, VAL)
+    a.label("dt_2").abs(0x4E, VAL).abs(0x4E, VAL).abs(0xAD, VAL).b(0x29, 0x07, 0x60)
+    # BOMB (a bomb's blast by the wall $02, gambit.relics' bank 5 check): the door's type back, a locked one as a
+    # bomb hole with Bombsmith (it opens, as a key would open it); a bomb hole: with X-ray Glasses its colors back
+    a.label("bomb").abs(0x8C, SAVY).b(0xA5, 0x02, 0xA0, 0x03)
+    a.label("bm_l").abs(0xD9, "xdir4").br(0xF0, "bm_g").b(0x88).br(0x10, "bm_l").b(0xA9, 0x08).br(0xD0, "bm_r")
+    a.label("bm_g").b(0xA6, 0xEB).abs(0x20, "dtype").b(0xC9, BOMB_HOLE).br(0xF0, "bm_h")
+    a.b(0xC9, LOCKED).br(0x90, "bm_r").b(0xC9, LOCKED2 + 1).br(0xB0, "bm_r")
     if bs is not None:
-        a.abs(0x8C, SAVY).b(0xA0, bs).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "bm_x")
-        a.b(0xBA, 0xA9, BOMB_HOLE).abs(0x9D, 0x0104)
-        a.label("bm_x").abs(0xAC, SAVY)
-    a.b(0x60)
+        a.abs(0x8D, VAL).b(0xA0, bs).abs(0x20, "state").b(0xC9, OWNED).br(0xF0, "bm_4").abs(0xAD, VAL).br(0xD0, "bm_r")
+        a.label("bm_4").b(0xA9, BOMB_HOLE)
+    a.br(0xD0, "bm_r")
+    a.label("bm_h").abs(0x20, "xr2y").b(0xA9, BOMB_HOLE)
+    a.label("bm_r").b(0xBA).abs(0x9D, 0x0104).abs(0xAC, SAVY).b(0x60)
+    a.label("xdir4").b(*DIRS)
     # the seed's tables
     prices = prices or [0] * NREL
     a.label("price").b(*[prices[i] if n else 0 for i, n in enumerate(seed_relics)])
@@ -459,9 +567,11 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
         return s
     def stubs2(org5):
         s = stubs(org5)
-        s.label("bmb").abs(0x20, DOOR_TYPE).b(0xC9, LOCKED).br(0x90, "bmb_x").b(0xC9, LOCKED2 + 1).br(0xB0, "bmb_x")
-        s.abs(0x8E, TMPX).b(0xA2, FN_BOMB).abs(0x20, GATE).abs(0xAE, TMPX)
-        s.label("bmb_x").b(0x60)
+        # (a bomb's blast by a wall: BOMB says the door's type, as bank 5's $A3F6 would, Bombsmith's and X-ray
+        # Glasses' changes made)
+        s.label("bmb").abs(0x8E, TMPX).b(0xA2, FN_BOMB).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
+        # (X-ray Glasses: a room change's step)
+        s.label("xs").b(0xE6, 0x13, 0xA2, FN_XRAY).abs(0x4C, GATE)
         return s
     s = _alloc5(rom, stubs2)
     j = Asm(space.next_free(rom, "bank4"))
@@ -471,6 +581,8 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
     assert space.alloc(rom, "bank4", j.bytes()) == j.org
     R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
     rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
+    xh = xray_hook(rom)
+    rom[R.off(5, xh):R.off(5, xh) + 3] = bytes([0x4C, s.labels["xs"] & 0xFF, s.labels["xs"] >> 8])
     R.expect(rom, R.off(7, BOMB_HOOK), bytes([0x20, DOOR_TYPE & 0xFF, DOOR_TYPE >> 8]), "the bomb's door check")
     rom[R.off(7, BOMB_HOOK) + 1:R.off(7, BOMB_HOOK) + 3] = bytes([s.labels["bmb"] & 0xFF, s.labels["bmb"] >> 8])
     R.expect(rom, R.off(5, ROW_HOOK), ROW_BYTES, "the submenu's blank row record")
