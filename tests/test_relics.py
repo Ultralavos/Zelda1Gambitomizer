@@ -42,6 +42,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # TakeItem's copy: JSR to the relic check (fixed bank), which goes on to the old check or the old bytes
             tk = out[RL.TAKE_SRC + 1] | out[RL.TAKE_SRC + 2] << 8
             assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] == bytes([0xC9, RL.RELIC])
+            # a bomb's door check goes through bank 5's check (Bombsmith); 
+            b = out[fx(RL.BOMB_HOOK) + 1] | out[fx(RL.BOMB_HOOK) + 2] << 8
+            assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x20, 0xF6, 0xA3])
             # the shops' start asks the gate first (gambit.offers)
             assert bytes([0xA2, RL.FN_RSHOP, 0x20, RL.GATE & 0xFF, RL.GATE >> 8]) in out[R.off(1, 0x8000):R.off(1, 0xBFFF)]
             assert R.apply_ips(van, R.make_ips(van, out)) == out

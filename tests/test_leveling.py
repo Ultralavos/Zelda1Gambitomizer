@@ -30,6 +30,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    or R.off(1, 0xB760) <= i < R.off(1, 0xBF50) or R.off(1, 0x8A07) <= i < R.off(1, 0x8A1B)   # (the wood shop: after the sword: bank 1's routines move)
                    or R.off(1, 0x8000) <= i < R.off(1, 0x804C)          # (the quotes' pointers, and the words
                    or any(R.off(b, lo) <= i < R.off(b, hi) for b, lo, hi in space.REGIONS.values() if b in (1, 5))   #  that move with them)
-                   or any(R.off(5, a) <= i < R.off(5, a) + 3 for a in (RL.ROW_HOOK, *RL.CLOSE_ENTRIES)))   # (gambit.relics' stubs move with them)
+                   or any(R.off(5, a) <= i < R.off(5, a) + 3 for a in (RL.ROW_HOOK, *RL.CLOSE_ENTRIES))
+                   or R.off(7, RL.BOMB_HOOK) <= i < R.off(7, RL.BOMB_HOOK) + 3)   # (gambit.relics' stubs move with them)
         assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]
     print(var, "ok")

@@ -30,7 +30,7 @@ MAP = {
     (0x0198, 4): ("relics", "PAL: the picture slots' palettes"),
     (0x019C, 4): ("relics", "OFFER: the relic offered in each picture slot"),
     (0x01A0, 4): ("relics", "LOADED: the relic each picture slot holds"),
-    (0x01A4, 12): ("relics", "TMPK, TMPS, SAVY, CNT, TMPO, CURSH, VAL, MSK, TT, F1, F2, PEND"),
+    (0x01A4, 13): ("relics", "TMPK, TMPS, SAVY, CNT, TMPO, CURSH, VAL, MSK, TT, F1, F2, PEND, TMPX"),
     (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),
     (0x0677, 1): ("leveling", "XP (saved)"),

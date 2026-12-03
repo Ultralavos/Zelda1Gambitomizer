@@ -59,12 +59,20 @@ BUF_ROOM = 0x01                         # a draw's picture record goes in only w
 # RAM (the stack page's unused bottom, gambit.ram)
 PAL, OFFER, LOADED = 0x0198, 0x019C, 0x01A0
 TMPK, TMPS, SAVY, CNT, TMPO = 0x01A4, 0x01A5, 0x01A6, 0x01A7, 0x01A8
-CURSH, VAL, MSK, TT, F1, F2, PEND = 0x01A9, 0x01AA, 0x01AB, 0x01AC, 0x01AD, 0x01AE, 0x01AF
+CURSH, VAL, MSK, TT, F1, F2, PEND, TMPX = 0x01A9, 0x01AA, 0x01AB, 0x01AC, 0x01AD, 0x01AE, 0x01AF, 0x01B0
 # save (the inventory's unused bytes; gambit.ram)
 STATE = (0x0669, 0x066A, 0x0678, 0x0679, 0x067A)
 OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
+BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
+FN_BOMB = 7
+KEY_TABLE, KEY_VALUE = 0x72C8 + 0x19, 0x11      # WRAM: a small key's value (add, 1)
+BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
+DOOR_TYPE = 0xA3F6
+BOMB_HOLE, LOCKED, LOCKED2 = 4, 5, 6
+SWORD_DAMAGE, SWORD_BASE = 0x7D26, (0x10, 0x20, 0x40)   # WRAM: the swords' damage (bank 1's copy: $B596)
+BOX_ROW0 = 14                           # the item screen's RELICS box: nametable rows 14-17, left of the B box
 BANKS = [b for b in range(R.BANKS - 1) if b != 7]
 FN_TOV, FN_PIC1, FN_SHOP, FN_TAKE, FN_RSHOP = 1, 2, 3, 4, 5
 WARE, GONE = 3, 1
@@ -141,11 +149,25 @@ def price(rng, name) -> int:
     return max(1, min(255, round(base * rng.uniform(0.8, 1.2))))
 
 
+# the RELICS box (nametable rows 14-17, left of the B box, the same frame; no label: "RELICS" would run into
+# INVENTORY above it and change color halfway): the pictures inside
+BOX = [(1, [0x69, 0x6A, 0x6A, 0x6A, 0x6B]),
+       (1, [0x6C] + [FIRST_TILE + 2 * k for k in range(3)] + [0x6C]),
+       (1, [0x6C] + [FIRST_TILE + 1 + 2 * k for k in range(3)] + [0x6C]),
+       (1, [0x6E, 0x6A, 0x6A, 0x6A, 0x6D])]
+
+
+def box_record(r) -> bytes:
+    col, tiles = BOX[r]
+    at = 0x2800 + 32 * (BOX_ROW0 + r) + col
+    return bytes([at >> 8, at & 0xFF, len(tiles)] + tiles)
+
+
 # ---- bank 8 --------------------------------------------------------------------------------------------------------
 def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -181,7 +203,7 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("w_l").abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "w_n")
     a.abs(0xAD, CNT).abs(0xCD, TMPK).br(0xF0, "w_f").abs(0xEE, CNT)
     a.label("w_n").b(0xC8, 0xC0, NREL).br(0xD0, "w_l")
-    a.b(0xA9, 0xFF).abs(0xAC, TMPK).b(0x60)
+    a.b(0xA9, BLANK).abs(0xAC, TMPK).b(0x60)
     a.label("w_f").b(0x98).abs(0xAC, TMPK).b(0x60)
     a.label("w_off").abs(0xB9, OFFER).b(0x60)
     a.label("w_keep").b(0xA9, 0xFE, 0x60)
@@ -197,7 +219,7 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.abs(0x99, LOADED).b(0xC9, 0xFF).br(0xF0, "n_n").b(0x18, 0x60)
     a.label("n_n").b(0x88).br(0x10, "next").b(0x38, 0x60)
     # tov: the screen is off: every slot as wanted, to the PPU ($00/$01 and Y kept). Bank 3's call: all unknown, no offers.
-    a.label("tov").b(0xBA).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
+    a.label("tov").abs(0x20, "sword").b(0xBA)          # (bank 1's copy into WRAM comes with a level's load).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
     a.b(0xA2, SLOTS - 1)
     a.label("t_u").b(0xA9, 0xFD).abs(0x9D, LOADED).b(0xA9, 0xFF).abs(0x9D, OFFER).b(0xCA).br(0x10, "t_u")
     a.abs(0x8D, CURSH).abs(0x8D, PEND).b(0x60)
@@ -212,9 +234,15 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("t_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAC, SAVY).b(0x60)
     # pic1: argument = where in the tile buffer (0: after what it holds): one slot not as wanted, as a record there
     a.label("pic1").b(0xBA).abs(0xBD, 0x0104).b(0xAA)
-    a.label("pic1x").b(0xE0, 0x00).br(0xD0, "p_go").b(0xA5, 0x14).br(0xD0, "p_no")   # ($14: another record this frame)
+    a.label("pic1x").b(0xE0, 0x00).br(0xD0, "p_box").b(0xA5, 0x14).br(0xD0, "p_no")   # ($14: another record this frame)
     a.abs(0xAE, BUF - 1).b(0xE0, BUF_ROOM).br(0x90, "p_go")
     a.label("p_no").b(0x60)             # (0: after what the buffer holds ($0301: its length), if there is room)
+    # (the submenu's row: the blank row just put in the buffer is a RELICS box row: the box's part of it after)
+    a.label("p_box").abs(0xAD, BUF).b(0x29, 0x03, 0x0A, 0x0A, 0x0A).abs(0x8D, TMPS)
+    a.abs(0xAD, BUF + 1).b(0x4A, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x0D, TMPS).b(0x38, 0xE9, BOX_ROW0, 0xC9, len(BOX))
+    a.br(0xB0, "p_go").b(0xA8).abs(0xB9, "boxoff1").abs(0x8D, TMPS).abs(0xB9, "boxoff").b(0xA8)
+    a.label("b_c").abs(0xB9, "boxrec").abs(0x9D, BUF).b(0xE8, 0xC8).abs(0xCC, TMPS).br(0xD0, "b_c")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_go").abs(0x8E, TMPO).b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48, 0xA0, SLOTS - 1)
     a.abs(0x20, "next").br(0xB0, "p_none")
     a.abs(0x20, "setptr").abs(0xAE, TMPO).br(0xD0, "p_rec").abs(0x8C, PEND)   # (a draw's: checked when it has gone)
@@ -227,6 +255,31 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
     _shop_take(a)
+    kh = seed_relics.index("key hoarder") if "key hoarder" in seed_relics else None
+    sm = seed_relics.index("sword mastery") if "sword mastery" in seed_relics else None
+    # SWORD (each TurnOffVideo: after bank 1's WRAM copy, which a level's load makes again; a relic taken): the WRAM
+    # tables the owned relics change: the swords' damage, +1 ($10) each with Sword Mastery
+    a.label("sword")
+    if kh is not None:                  # (Key Hoarder: a small key's amount in the item value table, WRAM, 1 -> 2)
+        a.abs(0x8C, SAVY).b(0xA0, kh).abs(0x20, "state").b(0xA0, KEY_VALUE).b(0xC9, OWNED).br(0xD0, "kv_s")
+        a.b(0xA0, KEY_VALUE + 1)
+        a.label("kv_s").abs(0x8C, KEY_TABLE).abs(0xAC, SAVY)
+    if sm is not None:
+        a.abs(0x8C, SAVY).b(0xA0, sm).abs(0x20, "state").b(0xA0, 0x00).b(0xC9, OWNED).br(0xD0, "sw_s").b(0xA0, 0x10)
+        a.label("sw_s").abs(0x8C, VAL).b(0xA2, 0x02)
+        a.label("sw_l").abs(0xBD, "swb").b(0x18).abs(0x6D, VAL).abs(0x9D, SWORD_DAMAGE).b(0xCA).br(0x10, "sw_l")
+        a.abs(0xAC, SAVY)
+    a.b(0x60)
+    a.label("swb").b(*SWORD_BASE)
+    # BOMB (a bomb's blast by a locked door, gambit.relics' bank 5 check): with Bombsmith, the door's type comes
+    # back as a bomb hole's (the blast opens it; the door opens as a key opens it: its type is still locked)
+    bs = seed_relics.index("bombsmith") if "bombsmith" in seed_relics else None
+    a.label("bomb")
+    if bs is not None:
+        a.abs(0x8C, SAVY).b(0xA0, bs).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "bm_x")
+        a.b(0xBA, 0xA9, BOMB_HOLE).abs(0x9D, 0x0104)
+        a.label("bm_x").abs(0xAC, SAVY)
+    a.b(0x60)
     # the seed's tables
     prices = prices or [0] * NREL
     a.label("price").b(*[prices[i] if n else 0 for i, n in enumerate(seed_relics)])
@@ -236,9 +289,14 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("tbit").b(1, 2, 4)
     a.label("vbit").b(*VISITED)
     a.label("rscr").b(*(list(shops) + [0xFF, 0xFF])[:2])
-    a.label("palt").b(*[(CATALOG[n][2] if n else 0) for n in seed_relics])
+    recs = [box_record(r) for r in range(len(BOX))]
+    offs = [sum(len(x) for x in recs[:k]) for k in range(len(recs) + 1)]
+    a.label("boxoff").b(offs[0])
+    a.label("boxoff1").b(*offs[1:])
+    a.label("boxrec").b(*b"".join(recs))
+    a.label("palt").b(*[(CATALOG[n][2] if n else 0) for n in seed_relics], 0)
     a.label("pics")
-    for n in seed_relics:
+    for n in list(seed_relics) + [None]:
         a.b(*(picture(PICTURES[n]) if n else bytes(32)))
     for f in set(names):
         a.labels[f + "_1"] = a.labels[f] - 1
@@ -318,7 +376,7 @@ def _shop_take(a: Asm) -> None:
     # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
     # tier's first ware is the other shop's)
     a.label("take").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xAA).abs(0x8C, SAVY)
-    a.abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_x").b(0xA8, 0xA9, OWNED).abs(0x20, "setst")
+    a.abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_x").b(0xA8, 0xA9, OWNED).abs(0x20, "setst").abs(0x20, "sword")
     a.abs(0xAD, CURSH).b(0xC9, 0x02).br(0xB0, "k_x")
     a.b(0xA2, TIERS - 1)
     a.label("k_l").abs(0x8E, TT).abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_n").b(0xA8).abs(0x20, "state")
@@ -364,7 +422,15 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
         s.label("row").b(0xA9, 0x04, 0xA2, FN_PIC1).abs(0x4C, GATE)
         s.label("close").b(0xA9, 0x00, 0xA2, FN_PIC1).abs(0x20, GATE).abs(0x4C, CLOSING)
         return s
-    s = _alloc5(rom, stubs)
+    def stubs2(org5):
+        s = stubs(org5)
+        s.label("bmb").abs(0x20, DOOR_TYPE).b(0xC9, LOCKED).br(0x90, "bmb_x").b(0xC9, LOCKED2 + 1).br(0xB0, "bmb_x")
+        s.abs(0x8E, TMPX).b(0xA2, FN_BOMB).abs(0x20, GATE).abs(0xAE, TMPX)
+        s.label("bmb_x").b(0x60)
+        return s
+    s = _alloc5(rom, stubs2)
+    R.expect(rom, R.off(7, BOMB_HOOK), bytes([0x20, DOOR_TYPE & 0xFF, DOOR_TYPE >> 8]), "the bomb's door check")
+    rom[R.off(7, BOMB_HOOK) + 1:R.off(7, BOMB_HOOK) + 3] = bytes([s.labels["bmb"] & 0xFF, s.labels["bmb"] >> 8])
     R.expect(rom, R.off(5, ROW_HOOK), ROW_BYTES, "the submenu's blank row record")
     rom[R.off(5, ROW_HOOK):R.off(5, ROW_HOOK) + 5] = bytes([0x20, s.labels["row"] & 0xFF, s.labels["row"] >> 8,
                                                             0xEA, 0xEA])
