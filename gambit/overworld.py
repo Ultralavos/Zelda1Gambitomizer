@@ -501,6 +501,10 @@ DESIGNED = {
 #        sword caves, the hint folk and the levels' old men as vanilla, and no dungeon deck. On, the second
 #        quest's three extra candle shops (A15, B6, H5; A13, F15 and G7 are the first quest's) become secrets:
 #        A15 and B6 100 rupees, H5 30 rupees
+#   Shrines (2026-12-03): each at a set screen, not dealt (the letter cave is shrine C):
+#            1q   A C8   B G5   C A15 (the letter's)   D D4
+#            2q   A C10  B G5   C B2 (the letter's)    D D4
+#        Gambit   A E16  B G5   C G6 (the letter's)    D E1
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
 #        (2026-12-01)
 RECORDER_MAX = 18
