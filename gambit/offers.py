@@ -263,6 +263,7 @@ def words(rows) -> bytes:
 
 
 def engine(org, ls, pr, tri=None, wood=None, secret=None):
+    from .relics import GATE, FN_RSHOP
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
     lower = [NAMES.index(i[3]) if i[3] else 0x1F for i in ITEMS]
@@ -338,7 +339,9 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None):
     a.label("tn").b(0xCA).br(0xD0, "tc").b(0x68, 0xAA)
     a.abs(0xAD, 0x0350).b(0xC9, TRI_TYPES[0]).br(0xF0, "t4").b(0xC0, tri[1][0], 0x60)
     a.label("t4").b(0xC0, tri[0][0], 0x60)
-    a.label("s_yes")
+    a.label("s_yes")                    # (gambit.relics: a relic shop's wares: A = 0, done; else the type to go on with)
+    a.b(0xA2, FN_RSHOP).abs(0x20, GATE).br(0xD0, "s_go").b(0x60)
+    a.label("s_go")
     a.b(0x38, 0xE9, SHOP_TYPES[0]).abs(0x8D, KIND)                           # kind 0-3
     a.b(0xAA).abs(0xBD, "qid").abs(0x8D, 0x0415)                             # its words
     a.abs(0x8C, SY)

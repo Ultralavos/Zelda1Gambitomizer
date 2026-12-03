@@ -25,6 +25,7 @@ else OFFER[k] (set where a relic is offered). LOADED[k] is what the slot holds n
             to the PPU. Bank 3's call (the level patterns are about to be loaded over them) marks all unknown, and a new area offers
             nothing yet (OFFER all $FF; the stack page isn't cleared at power on).
   rows      the submenu's opening rows (bank 5 $B27A: the blank row's record ends): one slot's record after it.
+  draw      a relic drawn whose slot isn't as wanted yet (the screen on: a cave's wares, a room's): that frame.
   closing   the submenu's closing frames ($E1 = 9; its step tables' $810F entry, OW and UW): one slot a frame when the buffer is free.
 Nothing of this runs in play's ordinary frames.
 
@@ -53,17 +54,26 @@ CLOSE_ENTRIES = (0x801F, 0x8036)        # bank 5: the submenu step tables' entry
 CLOSING = 0x810F
 SUBMENU = 0xE1                          # the submenu's step (0 closed, 1-7 opening, 8 open, 9 closing: seen in play)
 CLOSING_STEP = 9
-BUF = 0x0302                            # the tile buffer
+BUF = 0x0302                            # the tile buffer ($0301: its length so far)
+BUF_ROOM = 0x01                         # a draw's picture record goes in only when the buffer is empty (then checked)
 # RAM (the stack page's unused bottom, gambit.ram)
 PAL, OFFER, LOADED = 0x0198, 0x019C, 0x01A0
 TMPK, TMPS, SAVY, CNT, TMPO = 0x01A4, 0x01A5, 0x01A6, 0x01A7, 0x01A8
+CURSH, VAL, MSK, TT, F1, F2, PEND = 0x01A9, 0x01AA, 0x01AB, 0x01AC, 0x01AD, 0x01AE, 0x01AF
 # save (the inventory's unused bytes; gambit.ram)
 STATE = (0x0669, 0x066A, 0x0678, 0x0679, 0x067A)
 OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
 BANKS = [b for b in range(R.BANKS - 1) if b != 7]
-FN_TOV, FN_PIC1 = 1, 2
+FN_TOV, FN_PIC1, FN_SHOP, FN_TAKE, FN_RSHOP = 1, 2, 3, 4, 5
+WARE, GONE = 3, 1
+VISITED = (0x08, 0x10)                  # STATE[4]: shop 1, 2 has locked its wares
+TAKE_SRC, TAKE_BYTES = 0x6C11, bytes.fromhex("aabda472")   # (file) bank 1's copy of TakeItem's $7391: TAX / LDA $72A4,X
+SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUOTES[0]): YOU CAN ONLY BUY ONE.
+SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
+POTION_SHOP = 0x1A
+PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1)}   # (page $06 byte, at least)
 
 
 def block(bank: int) -> bytes:
@@ -132,16 +142,27 @@ def price(rng, name) -> int:
 
 
 # ---- bank 8 --------------------------------------------------------------------------------------------------------
-def routines(org: int, seed_relics) -> Asm:
+def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
     a.label("none").b(0x60)
     # draw: picture slot k = argument - RELIC; tile $57 + 2k, palette PAL[k]
-    a.label("draw").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xAA)
+    # (its picture not in place yet: one picture's record into the tile buffer, when it is free; the screen is on)
+    # (the last record a draw put there, PEND, once the buffer has gone out ($0302 $FF again): if what went out
+    # wasn't it (another record written over it that frame), its slot is unknown again)
+    a.label("draw").abs(0xAC, PEND).br(0x30, "d_ck").b(0xC0, SLOTS).br(0xB0, "d_ok").abs(0xAD, BUF).b(0xC9, 0xFF).br(0xD0, "d_ck")
+    a.abs(0xAD, BUF + 2).b(0xC9, 0x20).br(0xD0, "d_bad").b(0x98, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x69, PIC_PPU & 0xFF)
+    a.abs(0xCD, BUF + 1).br(0xF0, "d_ok")
+    a.label("d_bad").b(0xA9, 0xFD).abs(0x99, LOADED)
+    a.label("d_ok").b(0xA9, 0xFF).abs(0x8D, PEND)
+    a.label("d_ck").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xA8).abs(0x20, "want")
+    a.b(0xC9, 0xFE).br(0xF0, "d_go").abs(0xD9, LOADED).br(0xF0, "d_go").abs(0xAD, PEND).br(0x10, "d_go")
+    a.b(0xA2, 0x00).abs(0x20, "pic1x")
+    a.label("d_go").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xAA)
     a.abs(0xAD, TILE_ENTRY).b(0x48)
     a.b(0x8A, 0x0A, 0x69, FIRST_TILE + 1).abs(0x8D, TILE_ENTRY)
     a.abs(0xBD, PAL).b(0xA0, TILE_SLOT).abs(0x20, DRAW_TAIL)
@@ -178,7 +199,8 @@ def routines(org: int, seed_relics) -> Asm:
     # tov: the screen is off: every slot as wanted, to the PPU ($00/$01 and Y kept). Bank 3's call: all unknown, no offers.
     a.label("tov").b(0xBA).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
     a.b(0xA2, SLOTS - 1)
-    a.label("t_u").b(0xA9, 0xFD).abs(0x9D, LOADED).b(0xA9, 0xFF).abs(0x9D, OFFER).b(0xCA).br(0x10, "t_u").b(0x60)
+    a.label("t_u").b(0xA9, 0xFD).abs(0x9D, LOADED).b(0xA9, 0xFF).abs(0x9D, OFFER).b(0xCA).br(0x10, "t_u")
+    a.abs(0x8D, CURSH).abs(0x8D, PEND).b(0x60)
     a.label("t_go").abs(0x8C, SAVY).b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48, 0xA0, SLOTS - 1)
     a.label("t_l").abs(0x20, "next").br(0xB0, "t_end")
     a.abs(0x20, "setptr")
@@ -188,19 +210,32 @@ def routines(org: int, seed_relics) -> Asm:
     a.label("t_c").b(0xB1, 0x00).abs(0x8D, 0x2007).b(0xC8, 0xC0, 0x20).br(0xD0, "t_c")
     a.abs(0xAC, TMPK).b(0x88).br(0x10, "t_l")
     a.label("t_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAC, SAVY).b(0x60)
-    # pic1: argument = where in the tile buffer (0: only if it is empty): one slot not as wanted, as a record there
-    a.label("pic1").b(0xBA).abs(0xBD, 0x0104).b(0xAA).br(0xD0, "p_go").abs(0xAD, BUF).b(0xC9, 0xFF).br(0xF0, "p_go")
-    a.b(0x60)
+    # pic1: argument = where in the tile buffer (0: after what it holds): one slot not as wanted, as a record there
+    a.label("pic1").b(0xBA).abs(0xBD, 0x0104).b(0xAA)
+    a.label("pic1x").b(0xE0, 0x00).br(0xD0, "p_go").b(0xA5, 0x14).br(0xD0, "p_no")   # ($14: another record this frame)
+    a.abs(0xAE, BUF - 1).b(0xE0, BUF_ROOM).br(0x90, "p_go")
+    a.label("p_no").b(0x60)             # (0: after what the buffer holds ($0301: its length), if there is room)
     a.label("p_go").abs(0x8E, TMPO).b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48, 0xA0, SLOTS - 1)
     a.abs(0x20, "next").br(0xB0, "p_none")
-    a.abs(0x20, "setptr").abs(0xAE, TMPO)
+    a.abs(0x20, "setptr").abs(0xAE, TMPO).br(0xD0, "p_rec").abs(0x8C, PEND)   # (a draw's: checked when it has gone)
+    a.label("p_rec")
     a.b(0xA9, PIC_PPU >> 8).abs(0x9D, BUF).b(0x98, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, PIC_PPU & 0xFF)
     a.abs(0x9D, BUF + 1).b(0xA9, 0x20).abs(0x9D, BUF + 2).b(0xA0, 0x00)
     a.label("p_c").b(0xB1, 0x00).abs(0x9D, BUF + 3).b(0xE8, 0xC8, 0xC0, 0x20).br(0xD0, "p_c")
-    a.b(0xA9, 0xFF).abs(0x9D, BUF + 3).br(0xD0, "p_end")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 3).b(0x8A, 0x18, 0x69, 0x03).abs(0x8D, BUF - 1)
+    a.br(0xD0, "p_end")
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
+    _shop_take(a)
     # the seed's tables
+    prices = prices or [0] * NREL
+    a.label("price").b(*[prices[i] if n else 0 for i, n in enumerate(seed_relics)])
+    a.label("pa").b(*[PREREQ[CATALOG[n][3]][0] if n else 0x57 for n in seed_relics])
+    a.label("pm").b(*[PREREQ[CATALOG[n][3]][1] if n else 0xFF for n in seed_relics])
+    a.label("tfirst").b(*[PER_TIER * t for t in range(TIERS)])
+    a.label("tbit").b(1, 2, 4)
+    a.label("vbit").b(*VISITED)
+    a.label("rscr").b(*(list(shops) + [0xFF, 0xFF])[:2])
     a.label("palt").b(*[(CATALOG[n][2] if n else 0) for n in seed_relics])
     a.label("pics")
     for n in seed_relics:
@@ -210,7 +245,100 @@ def routines(org: int, seed_relics) -> Asm:
     return a
 
 
-def install(rom: bytearray, rng=None) -> dict:
+def _shop_take(a: Asm) -> None:
+    """Bank 8: the relic shops (SHOP) and a relic taken (TAKE)."""
+    S4 = STATE[4]
+    # setst: Y = relic, A = its new state (X lost, Y kept)
+    a.label("setst").abs(0x8D, VAL).b(0xA9, 0x03).abs(0x8D, MSK).b(0x98, 0x29, 0x03, 0xAA).br(0xF0, "st_go")
+    a.label("st_sh").abs(0x0E, VAL).abs(0x0E, VAL).abs(0x0E, MSK).abs(0x0E, MSK).b(0xCA).br(0xD0, "st_sh")
+    a.label("st_go").b(0x98, 0x4A, 0x4A, 0xAA, 0xE0, 0x02).br(0xB0, "st_hi")
+    a.abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, STATE[0]).abs(0x0D, VAL).abs(0x9D, STATE[0]).b(0x60)
+    a.label("st_hi").abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, STATE[2] - 2).abs(0x0D, VAL).abs(0x9D, STATE[2] - 2).b(0x60)
+    # preq: Y = relic -> C set: Link may have it (X lost)
+    a.label("preq").abs(0xB9, "pa").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm").b(0x60)
+    # mine: A = this shop's (CURSH) ware in tier TT, or $FF (X, Y lost)
+    a.label("mine").b(0xA9, 0xFF).abs(0x8D, F1).abs(0x8D, F2).abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8)
+    a.b(0xA9, PER_TIER).abs(0x8D, CNT)
+    a.label("m_l").abs(0x20, "state").b(0xC9, WARE).br(0xD0, "m_n").abs(0xAD, F1).b(0xC9, 0xFF).br(0xD0, "m_2")
+    a.abs(0x8C, F1).br(0xF0, "m_n")
+    a.label("m_2").abs(0x8C, F2)
+    a.label("m_n").b(0xC8).abs(0xCE, CNT).br(0xD0, "m_l")
+    a.abs(0xAE, TT).abs(0xAD, S4).abs(0x3D, "tbit").br(0xF0, "m_o").b(0xA9, 0x01)   # (the first's shop)
+    a.label("m_o").abs(0xCD, CURSH).br(0xF0, "m_f").abs(0xAD, F2).b(0x60)
+    a.label("m_f").abs(0xAD, F1).b(0x60)
+    # own: Y = the ware this shop (CURSH) just locked in tier TT: TT's bit = the shop of the tier's first ware
+    a.label("own").abs(0x8C, F1).b(0xA9, 0xFF).abs(0x8D, F2).abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8)
+    a.b(0xA9, PER_TIER).abs(0x8D, CNT)
+    a.label("o_l").abs(0xCC, F1).br(0xF0, "o_n").abs(0x20, "state").b(0xC9, WARE).br(0xD0, "o_n").abs(0x8C, F2)
+    a.label("o_n").b(0xC8).abs(0xCE, CNT).br(0xD0, "o_l")
+    a.abs(0xAD, CURSH).abs(0xAC, F2).b(0xC0, 0xFF).br(0xF0, "o_set")       # (no other: this shop's)
+    a.abs(0xAD, F1).abs(0xCD, F2).abs(0xAD, CURSH).br(0x90, "o_set").b(0x49, 0x01)   # (other first: its shop)
+    a.label("o_set").abs(0xAE, TT).abs(0x20, "tset").abs(0xAC, F1).b(0x60)
+    # tset: X = tier, A = shop (0/1): its bit in STATE[4]
+    a.label("tset").b(0xC9, 0x00).br(0xD0, "ts_1").abs(0xBD, "tbit").b(0x49, 0xFF).abs(0x2D, S4).abs(0x8D, S4).b(0x60)
+    a.label("ts_1").abs(0xBD, "tbit").abs(0x0D, S4).abs(0x8D, S4).b(0x60)
+    # SHOP: argument = the relic shop (0/1), TMPO = 3 * the cave: its wares (locked the first visit) and prices into
+    # the cave table, OFFER[0-2]; the argument back $FF instead when Link holds 3 relics (it is shop D then)
+    a.label("shop").b(0xBA).abs(0xBD, 0x0104).abs(0x8D, CURSH).abs(0x8C, SAVY)
+    a.b(0xA9, 0x00).abs(0x8D, CNT).b(0xA0, NREL - 1)
+    a.label("c_l").abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "c_n").abs(0xEE, CNT)
+    a.label("c_n").b(0x88).br(0x10, "c_l")
+    a.abs(0xAD, CNT).b(0xC9, 0x03).br(0x90, "c_ok")
+    a.b(0xA9, 0xFF).abs(0x8D, CURSH).b(0xBA).abs(0x9D, 0x0104).abs(0xAC, SAVY).b(0x60)
+    a.label("c_ok").abs(0xAE, CURSH).abs(0xBD, "vbit").abs(0x2D, S4).br(0xD0, "wares")
+    a.abs(0xBD, "vbit").abs(0x0D, S4).abs(0x8D, S4)
+    a.b(0xA9, 0x00).abs(0x8D, TT)
+    a.label("lk_t").abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8).b(0xA9, PER_TIER).abs(0x8D, TMPK)
+    a.label("lk_l").abs(0x20, "state").br(0xD0, "lk_n").abs(0x20, "preq").br(0x90, "lk_n")
+    a.b(0xA9, WARE).abs(0x20, "setst").abs(0x20, "own").abs(0x4C, "lk_d")
+    a.label("lk_n").b(0xC8).abs(0xCE, TMPK).br(0xD0, "lk_l")
+    a.label("lk_d").abs(0xEE, TT).abs(0xAD, TT).b(0xC9, TIERS).br(0xD0, "lk_t")
+    a.label("wares").b(0xA9, 0x00).abs(0x8D, TT)
+    a.label("w_t").abs(0x20, "mine").abs(0xAE, TT).abs(0x9D, OFFER)
+    a.b(0x8A, 0x18).abs(0x6D, TMPO).b(0xAA)
+    a.abs(0xAC, TT).abs(0xB9, OFFER).b(0xC9, 0xFF).br(0xF0, "w_none")
+    a.b(0xA8).abs(0xB9, "price").abs(0x9D, 0x6ABA)
+    a.abs(0xAD, TT).b(0x18, 0x69, RELIC).br(0xD0, "w_put")
+    a.label("w_none").b(0xA9, 0x00).abs(0x9D, 0x6ABA).b(0xA9, 0x3F)
+    a.label("w_put").abs(0x8D, VAL).abs(0xBD, 0x6A7E).b(0x29, 0xC0).abs(0x0D, VAL).abs(0x9D, 0x6A7E)
+    a.abs(0xEE, TT).abs(0xAD, TT).b(0xC9, TIERS).br(0xD0, "w_t")
+    a.b(0xA9, 0xFF).abs(0x8D, OFFER + 3)
+    a.b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104).abs(0xAC, SAVY).b(0x60)
+    # RSHOP (gambit.offers' SHOP, a shop's start; Y = the cave, kept): argument = the cave's type. On a relic
+    # shop's screen: its wares (SHOP) and shop A's words, and 0 back (done); else the type back (shop D's when
+    # Link holds 3 relics). CURSH: the relic shop, else $FF.
+    a.label("rshop").b(0xA5, 0xEB, 0xA2, 0x01)
+    a.label("r_l").abs(0xDD, "rscr").br(0xF0, "r_yes").b(0xCA).br(0x10, "r_l")
+    a.b(0xA9, 0xFF).abs(0x8D, CURSH).b(0x60)
+    a.label("r_yes").b(0x98).abs(0x8D, TMPO).b(0x0A, 0x18).abs(0x6D, TMPO).abs(0x8D, TMPO)
+    a.b(0x8A, 0x48, 0x48).abs(0x20, "shop").b(0x68, 0x68)          # (SHOP's argument where it looks: $0104 + S)
+    a.b(0xBA, 0xC9, 0xFF).br(0xF0, "r_d")
+    a.b(0xA9, 2 * SHOP_QUOTE).abs(0x8D, 0x0415).b(0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
+    a.label("r_d").b(0xA9, 0x7A).abs(0x9D, 0x0104).b(0x60)
+    # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
+    # tier's first ware is the other shop's)
+    a.label("take").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xAA).abs(0x8C, SAVY)
+    a.abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_x").b(0xA8, 0xA9, OWNED).abs(0x20, "setst")
+    a.abs(0xAD, CURSH).b(0xC9, 0x02).br(0xB0, "k_x")
+    a.b(0xA2, TIERS - 1)
+    a.label("k_l").abs(0x8E, TT).abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_n").b(0xA8).abs(0x20, "state")
+    a.b(0xC9, WARE).br(0xD0, "k_n").b(0xA9, GONE).abs(0x20, "setst")
+    a.label("k_n").abs(0xAE, TT).abs(0xAD, CURSH).b(0x49, 0x01).abs(0x20, "tset").b(0xCA).br(0x10, "k_l")
+    a.b(0xA9, 0xFF).abs(0x8D, CURSH)
+    a.label("k_x").abs(0xAC, SAVY).b(0x60)
+
+
+def place(rom: bytearray, quest: int, rng) -> list:
+    """Two of the potion shops left become the relic shops (shop A's cave). Their screens (fewer if fewer left)."""
+    from .overworld import B, ways_in
+    shops = [s for s in range(128) if rom[B + s] >> 2 == POTION_SHOP and ways_in(rom, s, quest, True)]
+    picks = sorted(rng.sample(shops, min(2, len(shops))))
+    for s in picks:
+        rom[B + s] = (rom[B + s] & 0x03) | (SHOP_DEST << 2)
+    return picks
+
+
+def install(rom: bytearray, rng=None, shops=()) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks."""
     import random
     from .shrines import _alloc5
@@ -223,7 +351,8 @@ def install(rom: bytearray, rng=None) -> dict:
         rom[o:o + len(blk)] = blk
     org = space.next_free(rom, "bank8")
     assert org == 0x8000, hex(org)
-    a = routines(org, seed_relics)
+    prices = [price(rng, n) if n else 0 for n in seed_relics]
+    a = routines(org, seed_relics, prices, shops)
     assert space.alloc(rom, "bank8", a.bytes()) == org
     R.expect(rom, R.off(7, DRAW_HOOK), DRAW_BYTES, "the item draw's start")
     rom[R.off(7, DRAW_HOOK):R.off(7, DRAW_HOOK) + 4] = bytes([0x4C, DRAW & 0xFF, DRAW >> 8, 0xEA])
@@ -242,4 +371,17 @@ def install(rom: bytearray, rng=None) -> dict:
     for e in CLOSE_ENTRIES:
         R.expect(rom, R.off(5, e), bytes([CLOSING & 0xFF, CLOSING >> 8]), "the submenu's closing step")
         rom[R.off(5, e):R.off(5, e) + 2] = bytes([s.labels["close"] & 0xFF, s.labels["close"] >> 8])
-    return dict(labels=a.labels, relics=seed_relics, size=len(a.bytes()))
+    # TakeItem ($7391, its copy in bank 1): a relic -> TAKE, and out of TakeItem (its first part has run: the
+    # sound, Link holding it up); else on as before (gambit.shrines' check first, when it is there)
+    old = bytes(rom[TAKE_SRC:TAKE_SRC + 4])
+    t = Asm(space.next_free(rom, "fixed"))
+    t.b(0xC9, RELIC).br(0xB0, "rel")
+    if old == bytes([0x20, 0x42, 0xFF, 0xEA]):
+        t.abs(0x4C, 0xFF42)
+    else:
+        assert old == TAKE_BYTES, old.hex()
+        t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
+    t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
+    tk = space.alloc(rom, "fixed", t.bytes())
+    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, tk & 0xFF, tk >> 8, 0xEA])
+    return dict(labels=a.labels, relics=seed_relics, prices=prices, size=len(a.bytes()))

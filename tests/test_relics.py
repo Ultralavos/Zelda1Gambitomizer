@@ -39,5 +39,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             c = R.off(5, stub(RL.CLOSE_ENTRIES[0]))
             assert out[c + 7:c + 10] == bytes([0x4C, RL.CLOSING & 0xFF, RL.CLOSING >> 8])
             assert out[R.off(8, 0x8000)] == 0xBD                # the dispatcher: LDA hi,X
+            # TakeItem's copy: JSR to the relic check (fixed bank), which goes on to the old check or the old bytes
+            tk = out[RL.TAKE_SRC + 1] | out[RL.TAKE_SRC + 2] << 8
+            assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] == bytes([0xC9, RL.RELIC])
+            # the shops' start asks the gate first (gambit.offers)
+            assert bytes([0xA2, RL.FN_RSHOP, 0x20, RL.GATE & 0xFF, RL.GATE >> 8]) in out[R.off(1, 0x8000):R.off(1, 0xBFFF)]
             assert R.apply_ips(van, R.make_ips(van, out)) == out
     print(var, "ok")
