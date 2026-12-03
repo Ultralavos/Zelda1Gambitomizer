@@ -15,8 +15,8 @@ Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from 
     its init sends those colors (palette 3 is the bosses': a boss room sends its own; no room has both); the walls
     are the background's palettes, untouched.
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
-Blue Aquamentus (LoL's): Aquamentus ($3D) from level 11 (12 containers' worth):
-  - 8 health (vanilla 6), drawn blue (sprite palette 3, its own, sent as the level's sprite palette 1), XP: + 5;
+Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
+  - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
     Link's bombs do (type $29, unused in the game: lit clouds, the blast sound, 4 to Link within 24 px, the magic
     shield no help; it hurts nothing else).
@@ -61,6 +61,7 @@ BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
 BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
 AQUA_AT, AQUA_HP, AQUA_XP, BOMB_DMG = 11, 0x80, 5, 0x04
+AQUA_COLORS = (0x00, 0x10, 0x30)        # (owner 2026-12-03) bone gray: shade, body, highlight (its bombs stay red)
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)    # the other three clouds' offsets (two sets, + 6)
 CLOUD_X = (0xF9, 0x0E, 0x07, 0, 0, 0, 0x07, 0xF3, 0xF9)
 
@@ -113,7 +114,7 @@ def init_code(org, rom) -> Asm:
     a.abs(0x4C, "out")
     a.label("aq").abs(0x20, "lvl").b(0xC9, AQUA_AT).br(0x90, "aq_n")
     a.b(0xA9, AQUA_HP).abs(0x9D, 0x0485)
-    _colors(a, (PAL1, PAL1 + 1, PAL1 + 2), "aq")
+    _colors(a, AQUA_COLORS, "aq")
     a.abs(0x4C, "out")
     a.label("aq_n")
     a.label("out").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
@@ -134,7 +135,7 @@ def init_code(org, rom) -> Asm:
     a.b(0xA5, 0x0E, 0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
     a.label("f_n").b(0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
-    # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): a blue Aquamentus' own
+    # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
     a.label("aim").b(0xA9, 0x10, 0x95, 0xAC, 0x95, 0x28).b(0xA0, 0x0B)
