@@ -117,6 +117,9 @@ WRAM_POKES = {
     "sword mastery": [(0x7D26, 0x10, 0x20), (0x7D27, 0x20, 0x30), (0x7D28, 0x40, 0x50),   # the swing (table)
                       (0x7CBA, 0x40, 0x50), (0x7CC3, 0x20, 0x30), (0x7CC9, 0x10, 0x20)],  # the beam (LDY #s)
     "boomerang mastery": [(0x7C0F, 0x00, 0x10)],                                          # LDA #0 / STA $07
+    "unlimited blue candle": [(0x715E, 0x01, 0xFF)],     # (bank 1 $A9CE) the candle's once-a-screen test: CMP #1
+    "bow mastery": [(0x7D79, 0x20, 0x30)],               # (bank 1 $B5E9) an arrow's LDA #$20 (silver: ASL)
+    "shield breaker": [(0x7DAE, 0x0B, 0xFF), (0x7DB2, 0x0C, 0xFF)],   # (bank 1 $B61E, $B622) the sword's Darknut checks
 }
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
 DOOR_TYPE = 0xA3F6
@@ -131,7 +134,8 @@ TAKE_SRC, TAKE_BYTES = 0x6C11, bytes.fromhex("aabda472")   # (file) bank 1's cop
 SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUOTES[0]): YOU CAN ONLY BUY ONE.
 SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
 POTION_SHOP = 0x1A
-PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1), "boomerang": (0x74, 1)}   # (page $06 byte, at least)
+PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1), "boomerang": (0x74, 1), "candle": (0x5B, 1),
+          "bow": (0x5A, 1)}   # (page $06 byte, at least)
 PREREQ2 = {"boomerang": (0x75, 1)}      # (or this one)
 
 
@@ -166,6 +170,15 @@ PICTURES = {
                       "1..1...1", "1.1....1", ".1....1.", "..1111..", "........", "........", "........", "........"],
     # (owner 2026-12-03, his drawing) the glasses on end: two lenses
     "x-ray glasses": ['..2.....', '...2....', '..222...', '.21312..', '.23132..', '.21312..', '..222...', '...2....', '...2....', '..222...', '.21312..', '.23132..', '.21312..', '..222...', '...2....', '..2.....'],
+    # (2026-12-03) an infinity sign over a candle
+    "unlimited blue candle": [".22.22..", "2..2..2.", ".22.22..", "........", "...3....", "..323...", "..333...", "...1....",
+                              "..222...", "..222...", "..222...", "..222...", "..222...", ".22222..", "........", "........"],
+    # (2026-12-03) +1 over a bow
+    "bow mastery": [".3...3..", "333.33..", ".3...3..", ".....3..", "....333.", "..22....", ".2..1...", "2...1...",
+                    "2...1...", "2...1...", "2...1...", ".2..1...", "..22....", "........", "........", "........"],
+    # (2026-12-03) a cracked shield
+    "shield breaker": ["........", ".222222.", ".223322.", ".223.22.", ".22.322.", ".2233.2.", ".223.32.", ".2.3322.",
+                       ".223322.", "..2332..", "...22...", "........", "........", "........", "........", "........"],
     # (owner 2026-12-03, his drawing) +1 over a boomerang
     "boomerang mastery": ['.2...2..', '222..2..', '.2...2..', '........', '.....22.', '....22..', '...22...', '...22...', '...22...', '...22...', '....22..', '.....22.', '........', '........', '........', '........'],
 }
@@ -177,6 +190,9 @@ CATALOG = {
     "statue jammer": (1, 40, 2, None),              # (Legend of Link's)
     "boomerang mastery": (2, 110, 1, "boomerang"),  # (Legend of Link's: either boomerang)
     "x-ray glasses": (3, 200, 1, None),             # (Legend of Link's)
+    "unlimited blue candle": (1, 60, 1, "candle"),  # (Legend of Link's)
+    "bow mastery": (2, 120, 2, "bow"),              # (Legend of Link's)
+    "shield breaker": (3, 180, 1, "sword"),         # (Legend of Link's)
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
@@ -186,6 +202,9 @@ EFFECTS = {
     "statue jammer": "the statues never fire",
     "boomerang mastery": "boomerang hits deal +1 damage (they hurt as well as stun)",
     "x-ray glasses": "in levels and shrines, an unblown bomb wall shows grey and a walk-through wall orange",
+    "unlimited blue candle": "the blue candle burns as often as Link likes, not once a screen",
+    "bow mastery": "arrows hit harder: wood 3, silver 6 (were 2 and 4)",
+    "shield breaker": "the sword strikes Darknuts from the front",
 }
 
 
