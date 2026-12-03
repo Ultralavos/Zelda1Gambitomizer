@@ -35,7 +35,8 @@ How (no cost in play: the deal runs once per spot, as its room or screen loads):
   rooms  the room's item load (bank 5 $B849: LDA $6A7E,Y / AND #$1F / CMP #$03 / BNE / DEC $BF) becomes JSR ROOM:
          a spot's item, else the table's as before
   coast  bank 5 $B889 (LDA #$1A / STA $AB: the overworld's item, kept for screen $5F) becomes JSR COAST
-  Armos  bank 4 $8CF4 (LDA #$14 / STA $AB) becomes JSR (fixed bank) ARMOS: bank 5 in, the deal, bank 4 back"""
+  Armos  bank 4 $8CF4 (LDA #$14 / STA $AB) becomes JSR ARMOS_GATE ($BFC0, banks 4 and 5): bank 5 in, the
+         deal, bank 4 back"""
 import random
 
 from . import rom as R, space
@@ -70,6 +71,7 @@ ROOM_BYTES = bytes.fromhex("b97e6a291fc903d002c6bf")
 COAST_BYTES, ARMOS_BYTES = bytes.fromhex("a91a85ab"), bytes.fromhex("a91485ab")
 ARMOS_TABLE = 0x8CB2                # bank 4: the Armos screens; entry 0 holds the item
 SWITCH = 0xFFAC
+ARMOS_GATE = 0xBFC0                 # banks 4 and 5: the Armos deal's way into bank 5 (14 bytes)
 ITEM_STATE = 0x7314                 # (RAM) the room's item taken? (Z clear: taken)
 # RAM scratch (the stack page: gambit.offers $0160-$0163, gambit.oldman $0170, gambit.leveling $0174-$0175)
 SPOT, FOFF, CODE, SKIP, TX, ROOMY, AV = 0x0180, 0x0181, 0x0182, 0x0183, 0x0184, 0x0185, 0x0186   # AV: 14 bytes
@@ -269,9 +271,16 @@ def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q", shrine=N
         bytes([0x20, L["room"] & 0xFF, L["room"] >> 8]) + b"\xEA" * (len(ROOM_BYTES) - 3))
     R.expect(rom, R.off(5, COAST_HOOK), COAST_BYTES, "the overworld's item")
     rom[R.off(5, COAST_HOOK):R.off(5, COAST_HOOK) + 4] = bytes([0x20, L["coast"] & 0xFF, L["coast"] >> 8, 0xEA])
-    t = Asm(space.next_free(rom, "fixed"))
+    # (2026-12-03) the way into bank 5 sits at the same address in banks 4 and 5 (no fixed bank room): bank 4 runs
+    # LDA #5 / JSR SWITCH, bank 5 JSR ARMOS5 / LDA #4 / JSR SWITCH, bank 4 the RTS
+    t = Asm(ARMOS_GATE)
     t.b(0xA9, 0x05).abs(0x20, SWITCH).abs(0x20, L["armos5"]).b(0xA9, 0x04).abs(0x20, SWITCH).b(0x60)
-    tr = space.alloc(rom, "fixed", t.bytes())
+    tb = t.bytes()
+    for bank, lo, hi in ((4, 0, 5), (4, 13, 14), (5, 5, 13)):
+        o = R.off(bank, ARMOS_GATE)
+        R.expect(rom, o + lo, b"\xFF" * (hi - lo), f"bank {bank}'s room after its reset stub")
+        rom[o + lo:o + hi] = tb[lo:hi]
+    tr = ARMOS_GATE
     R.expect(rom, R.off(4, ARMOS_HOOK), ARMOS_BYTES, "the Armos item")
     rom[R.off(4, ARMOS_HOOK):R.off(4, ARMOS_HOOK) + 4] = bytes([0x20, tr & 0xFF, tr >> 8, 0xEA])
     return dict(deck=d, spots=level_spots + [(0, COAST_SCREEN, COAST), (0, armos, 0)], l9=l9,

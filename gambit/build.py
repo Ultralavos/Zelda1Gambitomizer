@@ -99,6 +99,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         LV.room_hook(out, xp=False, prize=shrines)
     from . import letter
     letter.apply(out, bribe=shrines)    # (the letter is used up; with Shrines, Level 9's guard takes it)
+    from . import relics
+    relics.install(out, random.Random(f"relics {seed}"))     # (the gate into banks 8-14; the seed's relics)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)

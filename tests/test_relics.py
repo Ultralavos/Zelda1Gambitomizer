@@ -1,0 +1,43 @@
+"""python3 tests/test_relics.py : needs the clean ROMs, GAMBIT_PRG0 and GAMBIT_PRG1 (paths). Relics (gambit.relics):
+the gate in every switchable bank, bank 8's dispatcher, the hooks (item draw, TurnOffVideo, the submenu's rows and
+closing); the pictures' tiles kept from the markers; the seed's relics, 5 a tier at most."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from gambit import relics as RL, markers as M, rom as R
+from gambit.build import build
+
+assert max(M.FREE_TILES) < RL.FIRST_TILE
+import random
+for k in range(20):
+    seed = RL.pick(random.Random(k))
+    assert len(seed) == RL.NREL
+    for i, n in enumerate(seed):
+        assert n is None or RL.CATALOG[n][0] == i // RL.PER_TIER + 1
+    for n in RL.CATALOG:
+        assert 0.8 * RL.CATALOG[n][1] - 1 <= RL.price(random.Random(k), n) <= 1.2 * RL.CATALOG[n][1] + 1
+for n, rows in RL.PICTURES.items():
+    assert n in RL.CATALOG and len(RL.picture(rows)) == 32
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    for ow, kw in (("gambit", {}), ("1q", dict(shrines=True, leveling="on", markers="on")),
+                   ("chaos", dict(shrines=True, items=True, enemies=True, dungeons="all", dungeonset="shapes"))):
+        for seed in range(2):
+            out = build(van, ow, kw.get("markers", "none"), seed, **{k: v for k, v in kw.items() if k != "markers"})
+            for b in RL.BANKS:
+                blk = RL.block(b)
+                assert out[R.off(b, RL.DRAW):R.off(b, RL.DRAW) + len(blk)] == blk, (ow, seed, b)
+                assert out[R.off(b, RL.GATE) + 2] == b
+            # the gate in bank 8: JSR DISPATCH ($8000)
+            assert out[R.off(8, RL.GATE + 9):R.off(8, RL.GATE + 12)] == bytes([0x20, 0x00, 0x80])
+            fx = lambda a: 16 + 15 * 0x4000 + a - 0xC000        # (the fixed bank, last)
+            assert out[fx(RL.DRAW_HOOK):fx(RL.DRAW_HOOK) + 4] == bytes([0x4C, RL.DRAW & 0xFF, RL.DRAW >> 8, 0xEA])
+            assert out[fx(RL.TOV_HOOK):fx(RL.TOV_HOOK) + 8] == bytes([0xA9, 0, 0x8D, 1, 0x20, 0x4C, RL.TOV & 0xFF,
+                                                                      RL.TOV >> 8])
+            assert out[R.off(5, RL.ROW_HOOK)] == 0x20
+            stub = lambda e: out[R.off(5, e)] | out[R.off(5, e) + 1] << 8
+            assert stub(RL.CLOSE_ENTRIES[0]) == stub(RL.CLOSE_ENTRIES[1]) != RL.CLOSING
+            c = R.off(5, stub(RL.CLOSE_ENTRIES[0]))
+            assert out[c + 7:c + 10] == bytes([0x4C, RL.CLOSING & 0xFF, RL.CLOSING >> 8])
+            assert out[R.off(8, 0x8000)] == 0xBD                # the dispatcher: LDA hi,X
+            assert R.apply_ips(van, R.make_ips(van, out)) == out
+    print(var, "ok")

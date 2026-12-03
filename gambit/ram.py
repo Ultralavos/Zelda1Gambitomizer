@@ -5,7 +5,8 @@ names against it and that no two overlap).
   the stack page's unused bottom ($0160-$01BF): the game's stack stays above $01C0 in play (checked 2026-12-02: in
     play only $010E-$010F below it change, the game's own). The reset doesn't clear the stack page ($0300-$07FE
     only): a byte read before it is first written can hold anything.
-  page $06's unused inventory bytes (saved with the file): $0677 XP, $067B the file's flags ($067C is
+  page $06's unused inventory bytes (saved with the file, cleared for a new one): $0669-$066A and $0678-$067A
+    gambit.relics' state, $0677 XP, $067B the file's flags ($067C is
     the game's own most bombs)
   save RAM $7F00-$7FFE: the item deck and the shrines' room memory (full)
 Zero page $00-$0C is the game's scratch, free while a routine of ours runs (not kept across frames)."""
@@ -26,6 +27,12 @@ MAP = {
     (0x0195, 1): ("enemies", "PALF: the frame enemy colors were last queued"),
     (0x0196, 1): ("enemies", "LVT: the level enemies see, its sum"),
     (0x0197, 1): ("enemies", "BRN: Darkernuts in the room (each red Darknut's init)"),
+    (0x0198, 4): ("relics", "PAL: the picture slots' palettes"),
+    (0x019C, 4): ("relics", "OFFER: the relic offered in each picture slot"),
+    (0x01A0, 4): ("relics", "LOADED: the relic each picture slot holds"),
+    (0x01A4, 5): ("relics", "TMPK, TMPS, SAVY, CNT, TMPO"),
+    (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
+    (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),
     (0x0677, 1): ("leveling", "XP (saved)"),
     (0x067B, 1): ("deck/shrines/letter/secret/player", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops "
                   "open, 3 LAVOS's items given, 7 ON (gambit.secret: the four prizes taken)"),
