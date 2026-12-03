@@ -82,12 +82,13 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import deck
     deck.apply(out, bytes(src), seed,   # (every option: the item deck; after the dungeon shuffle; leveling off: 9
                0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
+    en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN
-        EN.apply(out)
+        en = EN.apply(out)
     if leveling == "on":
         from . import leveling as LV
-        LV.apply(out, enemies)
+        LV.apply(out, en)
     from . import letter
     letter.apply(out)                   # (always: the letter is used up; Level 9's guard takes it)
     from . import player as P

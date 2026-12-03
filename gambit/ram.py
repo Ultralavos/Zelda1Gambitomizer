@@ -3,7 +3,8 @@ keeps in RAM is listed here with its owner; nothing is used that isn't (tests/te
 names against it and that no two overlap).
 
   the stack page's unused bottom ($0160-$01BF): the game's stack stays above $01C0 in play (checked 2026-12-02: in
-    play only $010E-$010F below it change, the game's own)
+    play only $010E-$010F below it change, the game's own). The reset doesn't clear the stack page ($0300-$07FE
+    only): a byte read before it is first written can hold anything.
   page $06's unused inventory bytes (saved with the file): $0677 XP, $067B the file's flags, $067C
   save RAM $7F00-$7FFE: the item deck and the shrines' room memory (full)
 Zero page $00-$0C is the game's scratch, free while a routine of ours runs (not kept across frames)."""
@@ -22,6 +23,8 @@ MAP = {
     (0x0180, 20): ("deck", "SPOT, FOFF, CODE, SKIP, TX, ROOMY, AV (14)"),
     (0x0194, 1): ("deck", "CI: the card the deal is at"),
     (0x0195, 1): ("enemies", "PALF: the frame enemy colors were last queued"),
+    (0x0196, 1): ("enemies", "LVT: the level enemies see, its sum"),
+    (0x0197, 3): ("enemies", "AQR, AQL, AQV: the blue Aquamentus' room, level | $80 ($FF: none), check byte"),
     (0x0677, 1): ("leveling", "XP (saved)"),
     (0x067B, 1): ("deck/shrines/letter", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops open"),
     (0x067C, 1): ("secret", "ON: the four prizes taken"),
