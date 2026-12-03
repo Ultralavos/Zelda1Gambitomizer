@@ -68,7 +68,11 @@ OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
-FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4 = 7, 8, 9, 10, 11
+FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4, FN_FIRE = 7, 8, 9, 10, 11, 12
+FIRE_HOOK = 0xB588                      # bank 1 (WRAM $7D18): a bomb's or flame's hit: JSR $7C16 (the damage, $07)
+FIRE_BYTES = bytes.fromhex("20167cbdb2042509")   # / LDA $04B2,X / AND $09 (the weapon checks run with bank 4 in)
+UNDEAD = (0x21, 0x22, 0x2A, 0x30, 0x16)  # (owner 2026-12-03) Ghini, Stalfos, Gibdo, Pols Voice
+CANDLE = 0x065B
 ROOM4_HOOK = 0x87C2                     # bank 5: mode 4's last step (STA $13) / STA $051F / RTS: a room shown at once
 XRAY_TAIL = bytes.fromhex("a22b20e1b0e61360")  # bank 5: LDX #$2B / JSR $B0E1 / INC $13 / RTS (a room change's step
                                         # after an attribute half; PRG0 $8CA4, PRG1 $8CAE): the hook at its INC
@@ -123,6 +127,10 @@ WRAM_POKES = {
     "bow mastery": [(0x7D79, 0x20, 0x40), (0x7D7D, 0xC0, 0x88), (0x7D7E, 0x01, 0xF0), (0x7D7F, 0xF0, 0x02),
                     (0x7D80, 0x01, 0x09), (0x7D81, 0x0A, 0x20)],
     "shield breaker": [(0x7DAE, 0x0B, 0xFF), (0x7DB2, 0x0C, 0xFF)],   # (bank 1 $B61E, $B622) the sword's Darknut checks
+    "wand emblem": [(0x7CB1, 0x20, 0x30)],               # (bank 1 $B521) the wand's shot: LDY #$20
+    # (the fixed bank's beam test, $F860: LDA $0529 / BNE: a beam, else full hearts only; the game only clears $0529,
+    # the status bar's heart drawing ($A73E, WRAM $6ECE: STA $0529, as BIT with the relic) among it)
+    "sword beams": [(0x6ECE, 0x8D, 0x2C), (0x0529, 0x00, 0x01)],
 }
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
 DOOR_TYPE = 0xA3F6
@@ -138,7 +146,7 @@ SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUO
 SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
 POTION_SHOP = 0x1A
 PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1), "boomerang": (0x74, 1), "candle": (0x5B, 1),
-          "bow": (0x5A, 1)}   # (page $06 byte, at least)
+          "bow": (0x5A, 1), "wand": (0x5F, 1)}   # (page $06 byte, at least)
 PREREQ2 = {"boomerang": (0x75, 1)}      # (or this one)
 
 
@@ -182,6 +190,15 @@ PICTURES = {
     # (owner 2026-12-03, his pick) a split shield
     "shield breaker": ["........", ".222.22.", ".222.22.", ".233.32.", ".232.22.", ".222..2.", ".22.2.2.", ".22.222.",
                        ".22.222.", "..2.22..", "...2.2..", "........", "........", "........", "........", "........"],
+    # (2026-12-03) a flame with a cross
+    "holy fire": ["...2....", "..222...", "..232...", ".22322..", ".23332..", "2223222.", "2223222.", ".22222..",
+                  "..222...", "........", "...1....", "..111...", "...1....", "...1....", "........", "........"],
+    # (2026-12-03) +1 over a wand
+    "wand emblem": [".3...3..", "333.33..", ".3...3..", ".....3..", "....333.", "...3....", "..323...", "...2....",
+                    "...2....", "...2....", "...2....", "...2....", "...1....", "..111...", "........", "........"],
+    # (2026-12-03) a sword with its beam
+    "sword beams": ["...3....", "..3.3...", ".3.3.3..", "3.323.3.", "..323...", "..323...", "..323...", "..323...",
+                    "..323...", ".11111..", "...2....", "...2....", "..111...", "........", "........", "........"],
     # (owner 2026-12-03, his drawing) +1 over a boomerang
     "boomerang mastery": ['.2...2..', '222..2..', '.2...2..', '........', '.....22.', '....22..', '...22...', '...22...', '...22...', '...22...', '....22..', '.....22.', '........', '........', '........', '........'],
 }
@@ -196,6 +213,9 @@ CATALOG = {
     "unlimited blue candle": (1, 60, 1, "candle"),  # (Legend of Link's)
     "bow mastery": (2, 120, 2, "bow"),              # (Legend of Link's)
     "shield breaker": (3, 180, 1, "sword"),         # (Legend of Link's)
+    "holy fire": (1, 60, 2, "candle"),              # (Legend of Link's, owner's take: the undead)
+    "wand emblem": (2, 125, 1, "wand"),
+    "sword beams": (3, 220, 1, "sword"),            # (Legend of Link's)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -208,6 +228,9 @@ NAMES = {
     "bombsmith": "Stone of Bombsmithing",
     "x-ray glasses": "Glasses of True Sight",
     "shield breaker": "Stone of the Broken Shield",
+    "holy fire": "Symbol of Holy Fire",
+    "wand emblem": "Beam Emblem",
+    "sword beams": "Stone of Ghoma",
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
@@ -220,6 +243,9 @@ EFFECTS = {
     "unlimited blue candle": "the blue candle burns as often as Link likes, not once a screen",
     "bow mastery": "arrows deal +2: wood 4, silver 6 (were 2 and 4)",
     "shield breaker": "the sword strikes Darknuts from the front",
+    "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice)",
+    "wand emblem": "the wand's shot deals +1",
+    "sword beams": "the sword shoots its beam at any health",
 }
 
 
@@ -268,7 +294,7 @@ def box_record(r) -> bytes:
 def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -472,6 +498,19 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
         a.label("xblob").b(*b"".join(blobs))
     else:
         a.b(0x60)
+    # FIRE (a bomb's or a flame's hit, before the damage; argument = the monster's slot X): a flame ($09 $20) deals 2
+    # ($07 $20) with the red candle (owner 2026-12-03, always); the undead don't resist it ($09 0), and with Holy Fire
+    # take twice that.
+    hf = seed_relics.index("holy fire") if "holy fire" in seed_relics else None
+    a.label("fire").abs(0x8C, SAVY).b(0xBA).abs(0xBC, 0x0104).b(0xA5, 0x09, 0xC9, 0x20).br(0xD0, "fi_ok")
+    a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0x90, "fi_u").b(0xA9, 0x20, 0x85, 0x07)
+    a.label("fi_u").abs(0xB9, 0x034F).b(0xA2, len(UNDEAD) - 1)
+    a.label("fi_l").abs(0xDD, "undead").br(0xF0, "fi_h").b(0xCA).br(0x10, "fi_l").br(0x30, "fi_ok")
+    a.label("fi_h").b(0xA9, 0x00, 0x85, 0x09)
+    if hf is not None:
+        a.b(0xA0, hf).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "fi_ok").b(0x06, 0x07)
+    a.label("fi_ok").abs(0xAC, SAVY).b(0x60)
+    a.label("undead").b(*UNDEAD)
     bs = seed_relics.index("bombsmith") if "bombsmith" in seed_relics else None
     # dtype: Y = side (0 N, 1 S, 2 W, 3 E), X = the room -> A = its door's type (bank 5's $A3F6; X kept)
     a.label("dtype").b(0xC0, 0x02).br(0xB0, "dt_we").abs(0xBD, 0x687E).br(0x90, "dt_s")
@@ -651,7 +690,12 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
     j.label("jam").abs(0x8E, TMPX).b(0xA9, 0x55, 0xA2, FN_JAM).abs(0x20, GATE).abs(0xAE, TMPX)
     j.b(0xC9, 0x55).br(0xD0, "jm_o").abs(0x4C, 0x82AF)
     j.label("jm_o").b(0x60)
+    j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)
+    j.b(0xA4, 0x00).abs(0x4C, 0x7C16)                                   # (Y: the weapon, kept in $00)
     assert space.alloc(rom, "bank4", j.bytes()) == j.org
+    R.expect(rom, R.off(1, FIRE_HOOK), FIRE_BYTES, "a bomb's or a flame's hit")
+    f = j.labels["fire"]
+    rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, f & 0xFF, f >> 8])
     R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
     rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(5, ROOM4_HOOK), bytes.fromhex("8d1f0560"), "mode 4's last step")

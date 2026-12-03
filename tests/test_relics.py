@@ -19,7 +19,8 @@ for n, pokes in RL.WRAM_POKES.items():  # (each poke's "without" is bank 1's own
     for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         van = open(os.environ[var], "rb").read()
         for at, off, on in pokes:
-            assert van[R.off(1, at + 0x3870)] == off, (var, n, hex(at))
+            if at >= 0x6000:                # (WRAM: bank 1's copy)
+                assert van[R.off(1, at + 0x3870)] == off, (var, n, hex(at))
 assert set(RL.NAMES) == set(RL.CATALOG) == set(RL.PICTURES) == set(RL.EFFECTS)
 for n, rows in RL.PICTURES.items():
     assert n in RL.CATALOG and len(RL.picture(rows)) == 32
@@ -52,6 +53,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             b = out[fx(RL.BOMB_HOOK) + 1] | out[fx(RL.BOMB_HOOK) + 2] << 8
             assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x8E, RL.TMPX & 0xFF, 0x01])
             assert out[R.off(4, RL.STATUE_HOOK)] == 0x20                # (Statue Jammer)
+            assert out[R.off(1, RL.FIRE_HOOK)] == 0x20 and out[R.off(1, RL.FIRE_HOOK) + 3:R.off(1, RL.FIRE_HOOK) + 8] \
+                == RL.FIRE_BYTES[3:]                                    # (the red candle, Holy Fire)
             xh = 0x8000 + bytes(van[R.off(5, 0x8000):R.off(5, 0xBFFF)]).find(RL.XRAY_TAIL) + 5
             assert out[R.off(5, xh)] == 0x4C                            # (X-ray Glasses)
             # the shops' start asks the gate first (gambit.offers)
