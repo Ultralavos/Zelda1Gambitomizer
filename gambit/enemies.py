@@ -7,8 +7,9 @@ The level enemies see (LVL, 0-15): Link's heart containers - 1, + 1 for the whit
 Brown Darknut (LoL's): every red Darknut ($0B) from level 8 (9 containers' worth):
   - 10 health (red: 4), the red Darknut's speed, 2 on touch (red: 1, blue: 2), XP: the blue's + 2
     (gambit.leveling);
-  - (owner 2026-12-02) each time it turns it stops and throws a sword, as the second quest's Stalfos do (their
-    pause: $30 frames standing, the sword (type $57) at $10); one sword in the room at a time (lag);
+  - (owner 2026-12-02) when it turns to face Link (lined up with him: the walkers' own turn) it stops and throws a
+    sword, as the second quest's Stalfos do (their pause: $30 frames standing, the sword (type $57) at $10); one
+    sword in the room at a time, at most 2 stopping (lag);
   - drawn brown: the red Darknut's six frames ($64-$69, its own) use sprite palette 3, sent as dark brown $17, tan
     $27 and Link's tunic color (palette 3 is the bosses': a boss room sends its own; no room has both).
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
@@ -23,10 +24,11 @@ How (bank 4, besides the hooks' own bytes):
            Darknut ([$00] = $0B) the health, the damage table's entry (WRAM $7A4A + type), its frames' palettes (WRAM
            $76DF + frame) and the colors (the tile buffer, once a frame: PALF); for Aquamentus the health and the
            colors;
-  turns    the Darknut's walk (bank 4 $9B4D: JSR $806E, both Darknuts' update) becomes JSR WALK: with browns in
-           the room (BRN, set by each red Darknut's init) a brown one's direction before and after: turned, the
-           pause starts ($0451,X = $30); while it runs, the Stalfos' own pause and throw (bank 4 $939A, $01 = the
-           speed). Otherwise straight on to the walk: 9 cycles a Darknut a frame;
+  turns    the walkers' turn to face Link (bank 4 $80F5: STY $98,X / LDA $18,X; only as one turns) becomes JSR FACE:
+           a brown one (BRN: set by each red Darknut's init) starts the pause ($0451,X = $30);
+  pause    the Darknut's walk (bank 4 $9B4D: JSR $806E, both Darknuts' update) becomes JSR WALK: a pausing one runs
+           the Stalfos' own pause and throw (bank 4 $939A, $01 = the speed) after its walk; else straight on to the
+           walk (9 cycles a Darknut a frame);
   shots    UpdateFireball's aim (bank 4 $83C5, the end of its state 0: once a shot) becomes JMP AIM: with a blue
            Aquamentus' own shot (within 32 px of it; the statues' stay fireballs) becomes type $29 in state $10, a
            flying bomb; an ordinary fireball's every frame is the game's own, untouched;
@@ -40,6 +42,8 @@ INIT_AT, INIT_BYTES = 0xFD67, bytes.fromhex("9d8504")      # bank 7: InitObject'
 WALK_AT, WALK_BYTES = 0x9B4D, bytes.fromhex("206e80")     # bank 4: the Darknuts' update: JSR the walk
 WALK, PAUSE, RED_SPEED = 0x806E, 0x939A, 0x20            # bank 4: the walk; the Stalfos' pause and throw
 SWORD_SHOT = 0x57                       # the thrown sword's type
+FACE_AT, FACE_BYTES = 0x80F5, bytes.fromhex("9498b518")    # bank 4: the walkers' turn to face Link
+MAX_PAUSING = 2
 AIM_AT, AIM_BYTES = 0x83C5, bytes.fromhex("a91095ac952860")  # bank 4: UpdateFireball's aim, its end (once a shot)
 UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table (after its JSR TableJump)
 DMG, PALT = 0x7A4A, 0x76DF              # WRAM: damage by type; each sprite frame's palette (bit 7: the flip)
@@ -111,15 +115,21 @@ def init_code(org, rom) -> Asm:
     a.abs(0x4C, "out")
     a.label("aq_n")
     a.label("out").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
-    # WALK (the Darknuts' update, A = $80, X the Darknut): a brown one stops and throws as it turns
-    a.label("walk").abs(0xAC, BRN).br(0xD0, "w_b").abs(0x4C, WALK)
-    a.label("w_b").abs(0xBC, 0x034F).b(0xC0, RED).br(0xF0, "w_r").abs(0x4C, WALK)
-    a.label("w_r").b(0xB5, 0x98, 0x48, 0xA9, 0x80).abs(0x20, WALK).b(0x68, 0xD5, 0x98).br(0xF0, "w_p")
-    a.b(0xA0, 0x0B)                                                               # turned: no sword out,
-    a.label("w_s").abs(0xB9, 0x034F).b(0xC9, SWORD_SHOT).br(0xF0, "w_p").b(0x88).br(0xD0, "w_s")   # the pause
-    a.b(0xA9, 0x30).abs(0x9D, 0x0451)
-    a.label("w_p").abs(0xBD, 0x0451).br(0xF0, "w_x").b(0xA9, RED_SPEED, 0x85, 0x01).abs(0x4C, PAUSE)
-    a.label("w_x").b(0x60)
+    # WALK (the Darknuts' update, A = $80, X the Darknut; Y free): a pausing one (a brown one only) the Stalfos'
+    # pause after its walk; else straight on (9 cycles a Darknut a frame)
+    a.label("walk").abs(0xBC, 0x0451).br(0xD0, "w_p").abs(0x4C, WALK)
+    a.label("w_p").abs(0x20, WALK).b(0xA9, RED_SPEED, 0x85, 0x01).abs(0x4C, PAUSE)
+    # FACE (the walkers' turn to face Link, lined up with him: STY ObjDir,X / LDA $18,X; any walker, only then):
+    # a brown Darknut stops to throw - no sword out, at most 2 pausing
+    a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, RED).br(0xD0, "f_r").abs(0xAD, BRN).br(0xF0, "f_r")
+    a.abs(0xBD, 0x0451).br(0xD0, "f_r")                                           # (pausing already)
+    a.b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("f_l").abs(0xB9, 0x034F).b(0xC9, SWORD_SHOT).br(0xF0, "f_n").b(0xC9, RED).br(0xD0, "f_c")
+    a.abs(0xB9, 0x0451).br(0xF0, "f_c").b(0xE6, 0x0E)
+    a.label("f_c").b(0x88).br(0xD0, "f_l")
+    a.b(0xA5, 0x0E, 0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
+    a.label("f_n").b(0x68, 0xA8)
+    a.label("f_r").b(0xB5, 0x18, 0x60)
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): a blue Aquamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
@@ -193,6 +203,8 @@ def apply(rom: bytearray) -> dict:
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, L["init"] & 0xFF, L["init"] >> 8])
     R.expect(rom, R.off(4, WALK_AT), WALK_BYTES, "the Darknuts' walk")
     rom[R.off(4, WALK_AT):R.off(4, WALK_AT) + 3] = bytes([0x20, L["walk"] & 0xFF, L["walk"] >> 8])
+    R.expect(rom, R.off(4, FACE_AT), FACE_BYTES, "the walkers' turn to face Link")
+    rom[R.off(4, FACE_AT):R.off(4, FACE_AT) + 4] = bytes([0x20, L["face"] & 0xFF, L["face"] >> 8, 0xEA])
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "the Stalfos' pause")
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
