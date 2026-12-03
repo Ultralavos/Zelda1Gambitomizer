@@ -89,7 +89,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         en = EN.apply(out)
     if leveling == "on":
         from . import leveling as LV
-        LV.apply(out, en)
+        LV.apply(out, en, prize=shrines)
+    elif shrines:
+        from . import leveling as LV
+        LV.room_hook(out, xp=False, prize=True)
     from . import letter
     letter.apply(out)                   # (always: the letter is used up; Level 9's guard takes it)
     from . import player as P

@@ -553,10 +553,11 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
     men's cells before the shuffle: {level: cell}, None for the first quest's own). items: (the shrines' plan or
     None, a Random): Shuffle Dungeon Items (gambit.items), after the rooms."""
     assert mode in MODES, mode
-    if mode == "vanilla" and dset == "1q" and items is None:
-        return {}, None
     if dset == "shapes":
         return _shapes(src, out, mode, rng, items)
+    if mode == "vanilla" and dset == "1q" and items is None:
+        _sounds(src, out)
+        return {}, None
     for attempt in range(20):           # (a deal that can't reach every room: the whole set again)
         world = parse(src)
         prepare(world, dset)
@@ -571,9 +572,8 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
         except RuntimeError:
             if attempt == 19:
                 raise
-    if mode != "vanilla":
-        from . import roar
-        roar.set_levels(world)
+    from . import roar
+    roar.set_levels(world)              # (every set: roars only in Level 9 and the shrines)
     if items is not None:
         from . import items as IT
         IT.shuffle(world, items[0], items[1])
@@ -581,6 +581,23 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
     global LAST
     LAST = world                        # (tests)
     return moved, men
+
+
+def _sounds(src: bytes, out: bytearray) -> None:
+    """The vanilla first quest, untouched but its rooms' boss sounds (gambit.roar.set_levels): only the level blocks'
+    bytes that change are written."""
+    from zora.rom.serialize.levels import encode_level_block
+    from . import roar
+    world = parse(src)
+    roar.set_levels(world)
+    code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
+    for slot, block in zip(slots("1q"), world.blocks):
+        enc = encode_level_block(block, code)
+        at = block_address(slot)
+        for i, v in enumerate(enc):
+            if out[at + i] != v:
+                assert (out[at + i] ^ v) & ~0x60 == 0, f"level block {slot}: byte {i} (only the sounds change)"
+                out[at + i] = v
 
 
 def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
@@ -598,7 +615,7 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
             continue
         both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}
         from . import roar
-        roar.set_levels(world)
+        roar.set_levels(world, dark=False)
         if items is not None:
             from . import items as IT
             IT.shuffle(world, items[0], items[1])

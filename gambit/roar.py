@@ -2,9 +2,9 @@
 
 The game's own boss sound: a dungeon room's sound (LevelBlockAttrsE bits 6-5) plays when Link comes in while the
 level's boss (its level information's boss room) lives (bank 5 $9328, CheckBossSoundEffectUW, once per room).
-  rooms   in a shuffled dungeon set the sounds move with their rooms' items, so they are set again: none, but the
-          rooms next to each level's boss room (Level 9: Ganon's) get its boss's sound; a shrine's guardian's
-          neighbours get its (gambit.shrines).
+  rooms   (owner 2026-12-02) roars only for the guardians: none in levels 1-8 (any dungeon set, vanilla too), the
+          rooms next to Ganon's in Level 9 roar his; a shrine's guardian's neighbours its (gambit.shrines). (The
+          sounds share their rooms' item bytes: set again after every shuffle.)
   -ROAR-  (for players who can't hear it) while a room roars, the status bar's -LIFE- reads -ROAR-: as a dungeon
           room's item is set up (gambit.deck's room routine, once per room) the game's own test is made again and
           ROAR (or LIFE back) goes into the tile buffer. A level's status bar is drawn from its template (-LIFE-) as
@@ -31,8 +31,9 @@ def sound_of(enemy):
     return BossSound(0)
 
 
-def set_levels(world) -> None:
-    """Every level: no sounds but next to its boss room."""
+def set_levels(world, dark: bool = True) -> None:
+    """Every level: no sounds but next to Level 9's boss room (Ganon's). dark False: no dark rooms either (Random
+    Shapes, owner 2026-12-02)."""
     from zora.model.enums import BossSound, Side
     from zora.model.room_grid import neighbor
     for level in world.levels:
@@ -40,6 +41,10 @@ def set_levels(world) -> None:
         for r in rooms.values():
             if r.item_info.boss_sound != BossSound.NONE:
                 r.item_info = replace(r.item_info, boss_sound=BossSound.NONE)
+            if not dark and r.item_info.is_dark:
+                r.item_info = replace(r.item_info, is_dark=False)
+        if level.level_num != 9:
+            continue
         boss = rooms.get(level.boss_room)
         if boss is None:
             continue

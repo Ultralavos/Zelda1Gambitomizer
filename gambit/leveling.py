@@ -15,7 +15,10 @@ How (no cost on an ordinary frame: the digits are written only when they change 
              bar again without them).
   writing    "XP", a space and the two digits added to the end of the game's tile buffer ($0302, its length at
              $0301, $FF at the end), as the game adds; X kept.
-  the icon   "XP" in one tile: the common background patterns' $60 (blank; the markers use $31-$5F)."""
+  the icon   "XP" in one tile: the common background patterns' $5F (blank in both ROMs, never drawn; the markers
+             use $31-$5E; not $60: the overworld scroll's sprite 0 (8x16, tile $61) draws $60-$61 from the background
+             patterns, and an icon there showed over the key and moved the status bar's split up, hiding its
+             bottom)."""
 from . import rom as R, space
 from .asm import Asm
 
@@ -29,7 +32,7 @@ KILL_BYTES = bytes.fromhex("bd4f03c911f003ee4f03")
 ROOM_HOOK = 0xB83A                      # bank 5: a room's / screen's item setup
 ROOM_BYTES = bytes.fromhex("a90085bf")
 HEARTS = 0x066F                         # HeartValues: containers - 1 in the high nibble
-ICON_TILE = 0x60
+ICON_TILE = 0x5F
 HUD_COLUMN = bytes.fromhex("206b84f724f961ff")   # the template's record: PPU $206B, 4 tiles down (PRG0 / PRG1 differ)
 COMMON_BG = 0x878F                      # (file) CommonBackgroundPatterns tile 0
 TABLE_SIZE = 0x4B
@@ -121,12 +124,26 @@ def draw(a: Asm) -> None:
     a.b(0x68, 0xAA)
 
 
-def room_code(org: int) -> Asm:
+def room_code(org: int, xp: bool = True, prize: bool = False) -> Asm:
     a = Asm(org)
     a.b(0xA9, 0x00, 0x85, 0xBF)                                 # the vanilla step
-    draw(a)
+    if prize:                                                   # (gambit.shrines: no prize here until gambit.deck's
+        from .shrines import PRIZE, NO_PRIZE                    #  room routine, just after, says so)
+        a.b(0xA9, NO_PRIZE).abs(0x8D, PRIZE)
+    if xp:
+        draw(a)
     a.b(0x60)
     return a
+
+
+def room_hook(rom: bytearray, xp: bool = True, prize: bool = False) -> None:
+    """Bank 5 $B83A (every room and screen loaded, before its item) -> JSR ROOM: the XP digits drawn (leveling), the
+    shrine prize forgotten (shrines: else a prize seen and left stays in RAM, and any later heart container Link
+    takes, a level's or leveling's own, ends the visit as a triforce)."""
+    from .shrines import _alloc5
+    room = _alloc5(rom, lambda org: room_code(org, xp, prize)).org      # (bank 5's first region with room)
+    R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "a room's item setup")
+    rom[R.off(5, ROOM_HOOK):R.off(5, ROOM_HOOK) + 4] = bytes([0x20, room & 0xFF, room >> 8, 0xEA])
 
 
 def _icon() -> bytes:
@@ -139,18 +156,15 @@ def _icon() -> bytes:
     return bytes(lo + hi)
 
 
-def apply(rom: bytearray, enemies=None) -> None:
+def apply(rom: bytearray, enemies=None, prize: bool = False) -> None:
     def put(region, make):
         a = make(space.next_free(rom, region))
         assert space.alloc(rom, region, a.bytes()) == a.org
         return a.org
     kill = put("bank4", lambda org: kill_code(org, enemies))
-    from .shrines import _alloc5
-    room = _alloc5(rom, room_code).org      # (bank 5's first region with room)
+    room_hook(rom, True, prize)
     R.expect(rom, R.off(7, KILL_HOOK), KILL_BYTES, "the death routine's kill count")
     rom[R.off(7, KILL_HOOK):R.off(7, KILL_HOOK) + 10] = bytes([0x20, kill & 0xFF, kill >> 8]) + b"\xEA" * 7
-    R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "a room's item setup")
-    rom[R.off(5, ROOM_HOOK):R.off(5, ROOM_HOOK) + 4] = bytes([0x20, room & 0xFF, room >> 8, 0xEA])
     # the status bar's template (bank 6: column 11 drawn down: the rupee, a blank, the key, the bomb icons): the icon
     # in the blank, so it comes back with the others when a level, cave or screen is drawn
     at = rom.find(HUD_COLUMN)

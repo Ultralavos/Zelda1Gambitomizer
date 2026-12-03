@@ -33,6 +33,7 @@ In the game (no cost in play: everything runs as a level or room loads):
           item, the triforce's own in a level).
 The overworld: four of its potion shops (destination $1A) become the shrines."""
 import copy
+from dataclasses import replace
 
 from . import rom as R, space
 from .asm import Asm
@@ -42,6 +43,7 @@ from .dungeons import (E, N, OPEN, S, SOLID, SHUTTER, W, Enemy, Item, RoomAction
 DESTS = (0x0A, 0x0B, 0x0C, 0x0D)
 POTION_SHOP = 0x1A
 SHRINE, PRIZE = 0x0166, 0x0167          # RAM (the stack page's unused bottom)
+NO_PRIZE = 0xFF                         # PRIZE's "none": no item's code (0 is the bombs': a bomb pack taken was the prize)
 FLAGS_BASE, CELLS = 0x7F45, 62          # each file's shrine room memory (save RAM, after gambit.deck's $7F00-$7F44)
 NEWFILE_BIT = 0x02                      # gambit.deck.FLAG ($067B) bit 1: this file's shrine memory is cleared
 GUARDS = (Enemy.AQUAMENTUS, Enemy.SINGLE_DODONGO, Enemy.TRIPLE_DODONGO, Enemy.MANHANDLA, Enemy.GLEEOK_1,
@@ -99,9 +101,15 @@ def plan(world, dset: str, rng):
             break
     for attempt in range(60):
         try:
-            return _plan(levels, picks, counts, rng)
+            out, block = _plan(levels, picks, counts, rng)
         except RuntimeError:
             counts = [max(12, c - 1) for c in counts]
+            continue
+        if dset == "shapes":            # (owner 2026-12-02: Random Shapes, no dark rooms)
+            for sh in out:
+                for r in sh["rooms"].values():
+                    r.item_info = replace(r.item_info, is_dark=False)
+        return out, block
     raise RuntimeError("shrines: no plan")
 
 
@@ -448,7 +456,7 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
     tramp = 0xFAE4
     tr = bytes([0xA9, 0x01, 0x20, 0xAC, 0xFF, 0x4C, p.org & 0xFF, p.org >> 8])
     take = bytes([0xCD, PRIZE & 0xFF, PRIZE >> 8, 0xD0, 0x03, 0x20, 0x94, 0xED, 0xAA, 0xBD, 0xA4, 0x72, 0x60])
-    out2 = bytes([0x48, 0xA9, 0x00, 0x8D, PRIZE & 0xFF, PRIZE >> 8, 0x20, 0xA3, 0xEB, 0x4C, 0x2A, 0xEB])
+    out2 = bytes([0x48, 0xA9, NO_PRIZE, 0x8D, PRIZE & 0xFF, PRIZE >> 8, 0x20, 0xA3, 0xEB, 0x4C, 0x2A, 0xEB])
     out3 = bytes([0xA9, 0x12, 0x85, 0x12, 0x68, 0x60])
     for at, code in ((tramp, tr), (0xFF42, take), (0xED94, out2), (0xEB2A, out3)):
         R.expect(rom, R.off(7, at), b"\xFF" * len(code), f"the fixed bank's free room (${at:04X})")
