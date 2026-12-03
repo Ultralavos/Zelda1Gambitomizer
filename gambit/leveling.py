@@ -78,7 +78,7 @@ def kill_code(org: int, enemies=None) -> Asm:
     a.label("known").b(0xA8)                                    # TAY
     a.abs(0xAD, HEARTS).b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")   # sixteen containers: no XP
     a.label("val").abs(0xB9, "table").br(0xF0, "orig")          # LDA table,Y: nothing
-    if enemies:                                                 # (gambit.enemies: a brown Darknut's, a blue
+    if enemies:                                                 # (gambit.enemies: a Darkernut's, a blue
         from . import enemies as EN                             #  Aquamentus' own, by the level enemies see)
         a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
         a.abs(0x20, enemies["lvl"]).b(0xC9, EN.AQUA_AT).br(0x90, "e_t")

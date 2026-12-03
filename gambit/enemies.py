@@ -4,14 +4,14 @@ frame: an enemy changes as it is made (InitObject), never in a routine that runs
 The level enemies see (LVL, 0-15): Link's heart containers - 1, + 1 for the white sword, + 2 for the magical sword
 (the wood sword adds nothing), + 1 for the blue ring, + 2 for the red ring (owner 2026-12-02); 15 at most.
 
-Brown Darknut (LoL's): every red Darknut ($0B) from level 8 (9 containers' worth):
+Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from level 8 (9 containers' worth):
   - 10 health (red: 4), the red Darknut's speed, 2 on touch (red: 1, blue: 2), XP: the blue's + 2
     (gambit.leveling);
   - (owner 2026-12-02) when it turns to face Link (lined up with him: the walkers' own turn) it stops and throws a
     sword, as the second quest's Stalfos do (their pause: $30 frames standing, the sword (type $57) at $10); one
     sword in the room at a time, at most 2 stopping, and only with 3 monsters or fewer in the room (lag);
   - drawn in the overworld's blue Moblin's colors (owner 2026-12-02: black $0F, blue $1C, red $16; LoL's were
-    dark brown, tan and Link's tunic): the red Darknut's six frames ($64-$69, its own) use sprite palette 3, which
+    dark brown, tan and Link's tunic, its name the Brown Darknut): the red Darknut's six frames ($64-$69, its own) use sprite palette 3, which
     its init sends those colors (palette 3 is the bosses': a boss room sends its own; no room has both); the walls
     are the background's palettes, untouched.
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
@@ -27,7 +27,7 @@ How (bank 4, besides the hooks' own bytes):
            $76DF + frame) and the colors (the tile buffer, once a frame: PALF); for Aquamentus the health and the
            colors;
   turns    the walkers' turn to face Link (bank 4 $80F5: STY $98,X / LDA $18,X; only as one turns) becomes JSR FACE:
-           a brown one (BRN: set by each red Darknut's init) starts the pause ($0451,X = $30);
+           a Darkernut (BRN: set by each red Darknut's init) starts the pause ($0451,X = $30);
   pause    the Darknut's walk (bank 4 $9B4D: JSR $806E, both Darknuts' update) becomes JSR WALK: a pausing one runs
            the Stalfos' own pause and throw (bank 4 $939A, $01 = the speed) after its walk; else straight on to the
            walk (9 cycles a Darknut a frame);
@@ -117,12 +117,12 @@ def init_code(org, rom) -> Asm:
     a.abs(0x4C, "out")
     a.label("aq_n")
     a.label("out").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
-    # WALK (the Darknuts' update, A = $80, X the Darknut; Y free): a pausing one (a brown one only) the Stalfos'
+    # WALK (the Darknuts' update, A = $80, X the Darknut; Y free): a pausing one (a Darkernut only) the Stalfos'
     # pause after its walk; else straight on (9 cycles a Darknut a frame)
     a.label("walk").abs(0xBC, 0x0451).br(0xD0, "w_p").abs(0x4C, WALK)
     a.label("w_p").abs(0x20, WALK).b(0xA9, RED_SPEED, 0x85, 0x01).abs(0x4C, PAUSE)
     # FACE (the walkers' turn to face Link, lined up with him: STY ObjDir,X / LDA $18,X; any walker, only then):
-    # a brown Darknut stops to throw - no sword out, at most 2 pausing
+    # a Darkernut stops to throw - no sword out, at most 2 pausing
     a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, RED).br(0xD0, "f_r").abs(0xAD, BRN).br(0xF0, "f_r")
     a.abs(0xBD, 0x0451).br(0xD0, "f_r")                                           # (pausing already)
     a.b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E).abs(0x8D, LVT).b(0xA0, 0x0B)       # ($0E: pausing; LVT: monsters)

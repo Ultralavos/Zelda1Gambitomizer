@@ -64,7 +64,8 @@ playerBoxes.forEach((b) => b.addEventListener("change", () => {
 // the flags: one letter per game option (its choice's place in the list), after the format letter "G". New options
 // go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;
 // missing letters are the defaults.
-const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start"];
+const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
+                  "enemies"];
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const FLAGS_KEY = "gambitomizer-flags";
 function flagsOf() { return "G" + FLAG_IDS.map((id) => DIGITS[$(id).selectedIndex]).join(""); }
@@ -118,7 +119,7 @@ $("build").addEventListener("click", () => {
                        dungeons: $("dungeons").value, leveling: $("leveling").value,
                        woodsword: $("woodsword").value === "on", start: $("start").value,
                        dungeonset: $("dungeonset").value, shrines: $("shrines").value === "on",
-                       items: $("items").value === "on",
+                       items: $("items").value === "on", enemies: $("enemies").value === "on",
                        player: player() });
 });
 
