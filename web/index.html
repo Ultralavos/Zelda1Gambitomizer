@@ -24,12 +24,12 @@
            background: var(--accent); color: #1a1500; }
   button:disabled { opacity: .4; cursor: default; }
   button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); }
-  #status { margin: 12px 0 0; color: var(--muted); min-height: 1.5em; }
+  #status { margin: 12px 0 0; color: var(--muted); min-height: 1.5em; overflow-wrap: anywhere; }
   .bad { color: var(--bad) !important; } .good { color: var(--good); }
   #log { font: 13px ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; margin: 12px 0 0; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   .row.nowrap { flex-wrap: nowrap; } .row.nowrap input { min-width: 0; font-family: ui-monospace, monospace; letter-spacing: .08em; }
-  .tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
   .tab { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 6px 14px; font-weight: 600; }
   .tab[aria-selected=true] { background: var(--accent); color: #1a1500; border-color: var(--accent); }
   label.check { display: flex; grid-template-columns: none; align-items: flex-start; gap: 10px; }
@@ -50,21 +50,48 @@
   </section>
 
   <section>
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tab-game" aria-selected="true" data-panel="panel-game">Game</button>
-      <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
-    </div>
-    <div id="panel-game" role="tabpanel">
+    <h2>Seed and flags</h2>
+    <label>Seed
+      <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off"></label>
     <label>Flags
       <div class="row nowrap"><input type="text" id="flags" autocomplete="off" spellcheck="false" aria-describedby="flags-hint">
         <button id="copy-flags" class="secondary" type="button">Copy</button></div></label>
-    <p id="flags-hint" class="hint">These letters are the options below. Paste someone's flags here to use their options; share yours with Copy. The seed is separate, and the Player options never change the flags.</p>
+    <p id="flags-hint" class="hint">These letters are the options in the first two tabs. Paste someone's flags here to use their options; share yours with Copy. The seed is separate, and the Player options never change the flags. Random: the seed picks.</p>
+  </section>
+
+  <section>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-world" aria-selected="true" data-panel="panel-world">Overworld / Dungeons</button>
+      <button class="tab" role="tab" id="tab-mech" aria-selected="false" data-panel="panel-mech">Game Mechanics</button>
+      <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
+    </div>
+    <div id="panel-world" role="tabpanel">
     <label>Overworld
       <select id="overworld">
         <option value="gambit" selected>Gambit</option>
         <option value="1q">1st Quest</option>
         <option value="2q">2nd Quest</option>
         <option value="chaos">Chaos</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>Dungeon Quest
+      <select id="dungeonset">
+        <option value="1q" selected>1st Quest</option>
+        <option value="2q">2nd Quest</option>
+        <option value="shapes">Random Shapes</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>Dungeon Room Shuffle
+      <select id="dungeons">
+        <option value="vanilla" selected>Vanilla</option>
+        <option value="own">Own Dungeon</option>
+        <option value="all">All Dungeons</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>Shuffle Dungeon Items
+      <select id="items">
+        <option value="off" selected>Off</option>
+        <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
     <label>Markers
@@ -74,54 +101,49 @@
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Dungeons
-      <select id="dungeonset">
-        <option value="1q" selected>1st Quest</option>
-        <option value="2q">2nd Quest</option>
-        <option value="shapes">Random Shapes</option>
-      </select></label>
-    <label>Shrines
-      <select id="shrines">
-        <option value="off" selected>Off</option>
-        <option value="on">On</option>
-      </select></label>
-    <label>Shuffle Dungeon Items
-      <select id="items">
-        <option value="off" selected>Off</option>
-        <option value="on">On</option>
-      </select></label>
-    <label>New Enemies
-      <select id="enemies">
-        <option value="off" selected>Off</option>
-        <option value="on">On</option>
-      </select></label>
-    <label>Dungeon Room Shuffle
-      <select id="dungeons">
-        <option value="vanilla" selected>Vanilla</option>
-        <option value="own">Own Dungeon</option>
-        <option value="all">All Dungeons</option>
-      </select></label>
-    <label>Leveling
-      <select id="leveling">
-        <option value="off" selected>Off</option>
-        <option value="on">On</option>
-      </select></label>
-    <label>Wood Sword Shuffle
-      <select id="woodsword">
-        <option value="off" selected>Off</option>
-        <option value="on">On</option>
-      </select></label>
     <label>Start Screen
       <select id="start">
         <option value="normal" selected>Normal</option>
         <option value="easy">Easy</option>
         <option value="full">Full</option>
         <option value="wood">Wood Sword Screen</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>Wood Sword Shuffle
+      <select id="woodsword">
+        <option value="off" selected>Off</option>
+        <option value="on">On</option>
+        <option value="random">Random</option>
+      </select></label>
+    <p class="hint">Wood Sword Shuffle: the wood sword cave goes to a random cave that is open from the start (Armos stairs included) and that Link can walk to; that cave's contents go to H8. Start Screen: Easy picks one of 51 start screens, Full one of 90, Wood Sword Screen starts at the wood sword cave. A new start screen has no enemies, and Link can always walk from it to the wood sword cave.</p>
+    </div>
+    <div id="panel-mech" role="tabpanel" hidden>
+    <label>Leveling
+      <select id="leveling">
+        <option value="off" selected>Off</option>
+        <option value="on">On</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>Shrines
+      <select id="shrines">
+        <option value="off" selected>Off</option>
+        <option value="on">On</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>New Enemies
+      <select id="enemies">
+        <option value="off" selected>Off</option>
+        <option value="on">On</option>
+        <option value="random">Random</option>
+      </select></label>
+    <label>Relics
+      <select id="relics">
+        <option value="on" selected>On</option>
+        <option value="off">Off</option>
+        <option value="random">Random</option>
       </select></label>
     <p class="hint">New Enemies: some enemies grow stronger as Link does (his heart containers, plus 1 for the white sword, 2 for the magical sword, 1 for the blue ring, 2 for the red ring): at 9 the red Darknuts become Darkernuts (tougher, in black, blue and red, and they stop and throw swords in rooms of 3 monsters or fewer); at 12 Aquamentus turns bone gray (Bombamentus) and its shots are red bombs.</p>
-    <p class="hint">Wood Sword Shuffle: the wood sword cave goes to a random cave that is open from the start (Armos stairs included) and that Link can walk to; that cave's contents go to H8. Start Screen: Easy picks one of 51 start screens, Full one of 90, Wood Sword Screen starts at the wood sword cave. A new start screen has no enemies, and Link can always walk from it to the wood sword cave.</p>
-    <label>Seed
-      <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off"></label>
+    <p class="hint">Relics: two potion shops become relic shops, one relic from each tier; Link holds three at most. Off: no relic shops, and the book gives the wand its fire again.</p>
     <p class="hint">Every build has the item deck, the Choose Wisely old men, the level-based shops, the seed's prices and secret amounts, and fast text.</p>
     </div>
     <div id="panel-player" role="tabpanel" hidden>

@@ -11,7 +11,11 @@ Rules of the build:
 ## Now
 
 `python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random] [--markers none|have|on|random]
-[--dungeons vanilla|own|all] [--leveling off|on] [--seed N]`
+[--dungeons vanilla|own|all] [--leveling off|on] [--relics on|off|random] [--seed N]` (see `gambit/build.py` for the
+rest). Every option but the overworld and the markers also takes `random`: the seed draws it, apart from the game's
+other draws. The page (`web/`): the seed and the flags on top; tabs Overworld / Dungeons, Game Mechanics (leveling,
+shrines, new enemies, relics) and Player. Relics off: no relic shops, and the book gives the wand its fire again (the
+red candle's 2 and the undead's fire stay).
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
 the gatekeeper) says "CHOOSE WISELY" and offers two items; Link takes one, the other vanishes (none left: a red potion).

@@ -65,7 +65,7 @@ playerBoxes.forEach((b) => b.addEventListener("change", () => {
 // go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;
 // missing letters are the defaults.
 const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
-                  "enemies"];
+                  "enemies", "relics"];
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const FLAGS_KEY = "gambitomizer-flags";
 function flagsOf() { return "G" + FLAG_IDS.map((id) => DIGITS[$(id).selectedIndex]).join(""); }
@@ -117,9 +117,9 @@ $("build").addEventListener("click", () => {
   worker.postMessage({ type: "build", rom: rom.slice().buffer, seed,
                        overworld: $("overworld").value, markers: $("markers").value,
                        dungeons: $("dungeons").value, leveling: $("leveling").value,
-                       woodsword: $("woodsword").value === "on", start: $("start").value,
-                       dungeonset: $("dungeonset").value, shrines: $("shrines").value === "on",
-                       items: $("items").value === "on", enemies: $("enemies").value === "on",
+                       woodsword: $("woodsword").value, start: $("start").value,
+                       dungeonset: $("dungeonset").value, shrines: $("shrines").value,
+                       items: $("items").value, enemies: $("enemies").value, relics: $("relics").value,
                        player: player() });
 });
 

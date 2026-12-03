@@ -64,4 +64,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # the shops' start asks the gate first (gambit.offers)
             assert bytes([0xA2, RL.FN_RSHOP, 0x20, RL.GATE & 0xFF, RL.GATE >> 8]) in out[R.off(1, 0x8000):R.off(1, 0xBFFF)]
             assert R.apply_ips(van, R.make_ips(van, out)) == out
+    # Relics off: the gate and the flames' hook only; the book's fire, the submenu and the relic shops as vanilla
+    off = build(van, "1q", "none", 3, relics="off")
+    fx = lambda a: 16 + 15 * 0x4000 + a - 0xC000
+    for h in (RL.BOOM_HOOK, RL.ROD_PAL_HOOK, RL.ROD_SHOT_HOOK, RL.DRAW_HOOK, RL.TOV_HOOK):
+        assert off[fx(h):fx(h) + 4] == van[16 + 7 * 0x4000 + h - 0xC000:16 + 7 * 0x4000 + h - 0xC000 + 4], hex(h)
+    assert off[R.off(5, RL.ROW_HOOK)] == van[R.off(5, RL.ROW_HOOK)] and off[R.off(1, RL.FIRE_HOOK)] == 0x20
+    assert off[R.off(4, RL.BUBBLE_HIT)] == van[R.off(4, RL.BUBBLE_HIT)]
     print(var, "ok")

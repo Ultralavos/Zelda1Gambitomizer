@@ -1,6 +1,8 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
-    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--enemies] [--seed N]
+    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--enemies]
+    [--relics on|off|random] [--seed N]
+    (every option but --overworld and --markers also takes random: --leveling random, --shrines random, ...)
     [--noflash] [--ctrl1] [--selectswap]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
@@ -15,7 +17,22 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
-          enemies: bool = False) -> bytes:
+          enemies: bool = False, relics="on") -> bytes:
+    """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
+    the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
+    import random
+    opt = random.Random(f"gambitomizer options {seed}")
+
+    def pick(v, choices):
+        return opt.choice(choices) if v == "random" else v
+
+    def onoff(v):
+        return pick({True: "on", False: "off"}.get(v, v), ("off", "on")) == "on"
+    dungeonset = pick(dungeonset, ("1q", "2q", "shapes"))
+    dungeons = pick(dungeons, ("vanilla", "own", "all"))
+    leveling = pick(leveling, ("off", "on"))
+    start = pick(start, ("normal", "easy", "full", "wood"))
+    woodsword, shrines, items, enemies, relics = (onoff(v) for v in (woodsword, shrines, items, enemies, relics))
     from . import markers as M
     R.version(src)
     from . import space
@@ -60,8 +77,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         if spot:
             spot["sale"] = sr.choice(SC.SALES)
         secret = dict(spot=spot, hint=hint)
-    from . import relics
-    relic_shops = relics.place(out, quest, random.Random(f"gambitomizer {seed} relic shops"))   # (two potion shops)
+    from . import relics as RL
+    relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (two potion shops)
     overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
     overworld.fix_recorder(out, quest)  # (the whirlwind to the levels where the deal put them)
     extra = []
@@ -101,7 +118,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         LV.room_hook(out, xp=False, prize=shrines)
     from . import letter
     letter.apply(out, bribe=shrines)    # (the letter is used up; with Shrines, Level 9's guard takes it)
-    relics.install(out, random.Random(f"relics {seed}"), relic_shops)     # (the gate into banks 8-14; the seed's relics)
+    RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics)   # (the gate into banks 8-14; the seed's relics)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
@@ -130,10 +147,19 @@ def main(argv):
     if "--start" in argv:
         st = argv[argv.index("--start") + 1]
         args.remove(st)
-    ws = "--woodsword" in argv
-    shr = "--shrines" in argv
-    itm = "--items" in argv
-    enm = "--enemies" in argv
+    def opt3(name):                     # --name (on), --name random, or off
+        if "--" + name not in argv:
+            return False
+        i = argv.index("--" + name)
+        if i + 1 < len(argv) and argv[i + 1] == "random":
+            args.remove("random")
+            return "random"
+        return True
+    ws, shr, itm, enm = (opt3(n) for n in ("woodsword", "shrines", "items", "enemies"))
+    rel = "on"
+    if "--relics" in argv:
+        rel = argv[argv.index("--relics") + 1]
+        args.remove(rel)
     dset = "1q"
     if "--dungeonset" in argv:
         dset = argv[argv.index("--dungeonset") + 1]
@@ -145,12 +171,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, relics {rel}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

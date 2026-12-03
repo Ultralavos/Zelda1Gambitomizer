@@ -20,6 +20,10 @@ src = open({os.environ["GAMBIT_PRG0"]!r}, "rb").read()
 for k, ow in enumerate(("gambit", "1q", "2q", "chaos")):
     build(src, ow, "have", k, "all", "on", ("selectswap",), woodsword=True, start="wood", dungeonset=("1q", "2q",
           "shapes", "2q")[k], shrines=True, items=True, enemies=True)
+build(src, "1q", "random", 7, "random", "random", (), woodsword="random", start="random", dungeonset="random",
+      shrines="random", items="random", enemies="random", relics="random")   # (the page's Random choices)
+build(src, "gambit", "none", 8, "vanilla", "off", (), woodsword="off", start="normal", dungeonset="1q",
+      shrines="off", items="off", enemies="off", relics="off")
 import zora
 assert all(p.startswith({g!r}) for p in zora.__path__), zora.__path__
 print("ok")

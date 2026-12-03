@@ -716,12 +716,14 @@ def place(rom: bytearray, quest: int, rng) -> list:
     return picks
 
 
-def install(rom: bytearray, rng=None, shops=()) -> dict:
-    """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks."""
+def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
+    """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
+    False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
+    relic shops (gambit.build places none), no relics' hooks: the book's fire, the submenu, the take as vanilla."""
     import random
     from .shrines import _alloc5
     rng = rng or random.Random(0)
-    seed_relics = pick(rng)
+    seed_relics = pick(rng) if enabled else [None] * NREL
     for b in BANKS:
         o = R.off(b, DRAW)
         blk = block(b)
@@ -732,6 +734,14 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
     prices = [price(rng, n) if n else 0 for n in seed_relics]
     a = routines(org, seed_relics, prices, shops)
     assert space.alloc(rom, "bank8", a.bytes()) == org
+    if not enabled:
+        j = Asm(space.next_free(rom, "bank4"))
+        j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)
+        j.b(0xA4, 0x00).abs(0x4C, 0x7C16)
+        assert space.alloc(rom, "bank4", j.bytes()) == j.org
+        R.expect(rom, R.off(1, FIRE_HOOK), FIRE_BYTES, "a bomb's or a flame's hit")
+        rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, j.org & 0xFF, j.org >> 8])
+        return dict(labels=a.labels, relics=seed_relics, prices=prices, size=len(a.bytes()))
     R.expect(rom, R.off(7, DRAW_HOOK), DRAW_BYTES, "the item draw's start")
     rom[R.off(7, DRAW_HOOK):R.off(7, DRAW_HOOK) + 4] = bytes([0x4C, DRAW & 0xFF, DRAW >> 8, 0xEA])
     R.expect(rom, R.off(7, TOV_HOOK), TOV_BYTES, "TurnOffVideo")
