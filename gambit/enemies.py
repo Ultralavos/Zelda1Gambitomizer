@@ -5,8 +5,10 @@ The level enemies see (LVL, 0-15): Link's heart containers - 1, + 1 for the whit
 (the wood sword adds nothing), + 1 for the blue ring, + 2 for the red ring (owner 2026-12-02); 15 at most.
 
 Brown Darknut (LoL's): every red Darknut ($0B) from level 8 (9 containers' worth):
-  - 10 health (red: 4), the blue Darknut's speed step up ($30; red $20, blue $28), 2 on touch (red: 1, blue: 2),
-    XP: the blue's + 2 (gambit.leveling);
+  - 10 health (red: 4), the red Darknut's speed, 2 on touch (red: 1, blue: 2), XP: the blue's + 2
+    (gambit.leveling);
+  - (owner 2026-12-02) each time it turns it stops and throws a sword, as the second quest's Stalfos do (their
+    pause: $30 frames standing, the sword (type $57) at $10); one sword in the room at a time (lag);
   - drawn brown: the red Darknut's six frames ($64-$69, its own) use sprite palette 3, sent as dark brown $17, tan
     $27 and Link's tunic color (palette 3 is the bosses': a boss room sends its own; no room has both).
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
@@ -21,8 +23,10 @@ How (bank 4, besides the hooks' own bytes):
            Darknut ([$00] = $0B) the health, the damage table's entry (WRAM $7A4A + type), its frames' palettes (WRAM
            $76DF + frame) and the colors (the tile buffer, once a frame: PALF); for Aquamentus the health and the
            colors;
-  speed    the Darknut's first update (bank 4 $9B25: LDA #$20 / LDY type / CPY #$0B / BEQ / LDA #$28 / STA $03BC,X)
-           becomes JSR SPEED: red $20 or $30 (brown), blue $28 - once per Darknut;
+  turns    the Darknut's walk (bank 4 $9B4D: JSR $806E, both Darknuts' update) becomes JSR WALK: with browns in
+           the room (BRN, set by each red Darknut's init) a brown one's direction before and after: turned, the
+           pause starts ($0451,X = $30); while it runs, the Stalfos' own pause and throw (bank 4 $939A, $01 = the
+           speed). Otherwise straight on to the walk: 9 cycles a Darknut a frame;
   shots    UpdateFireball's aim (bank 4 $83C5, the end of its state 0: once a shot) becomes JMP AIM: with a blue
            Aquamentus' own shot (within 32 px of it; the statues' stay fireballs) becomes type $29 in state $10, a
            flying bomb; an ordinary fireball's every frame is the game's own, untouched;
@@ -33,8 +37,9 @@ from .asm import Asm
 
 HEARTS, SWORD, RING = 0x066F, 0x0657, 0x0662
 INIT_AT, INIT_BYTES = 0xFD67, bytes.fromhex("9d8504")      # bank 7: InitObject's STA ObjHP,X
-SPEED_AT = 0x9B25                       # bank 4: the Darknut's first update
-SPEED_BYTES = bytes.fromhex("a920bc4f03c00bf002a9289dbc03")
+WALK_AT, WALK_BYTES = 0x9B4D, bytes.fromhex("206e80")     # bank 4: the Darknuts' update: JSR the walk
+WALK, PAUSE, RED_SPEED = 0x806E, 0x939A, 0x20            # bank 4: the walk; the Stalfos' pause and throw
+SWORD_SHOT = 0x57                       # the thrown sword's type
 AIM_AT, AIM_BYTES = 0x83C5, bytes.fromhex("a91095ac952860")  # bank 4: UpdateFireball's aim, its end (once a shot)
 UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table (after its JSR TableJump)
 DMG, PALT = 0x7A4A, 0x76DF              # WRAM: damage by type; each sprite frame's palette (bit 7: the flip)
@@ -43,10 +48,10 @@ LEVEL = 0x6B7E                          # WRAM: the level information (its palet
 TUNIC = LEVEL + 3 + 16 + 1              # sprite palette 0's color 1: Link's tunic
 PAL1 = LEVEL + 3 + 20 + 1               # sprite palette 1's colors
 BUF = 0x0301                            # the tile buffer's length; its data from $0302
-PALF, LVT = 0x0195, 0x0196             # gambit.ram
+PALF, LVT, BRN = 0x0195, 0x0196, 0x0197   # gambit.ram
 WRITE_ITEM_SPRITES, CHECK_COLLISIONS = 0x7915, 0x79D0  # WRAM
 RED, BLUE, AQUA, BOMB = 0x0B, 0x0C, 0x3D, 0x29
-BROWN_AT, BROWN_HP, BROWN_SPEED, BROWN_DMG = 8, 0xA0, 0x30, 2
+BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
 BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x17, 0x27)             # dark brown, tan; then Link's tunic
 AQUA_AT, AQUA_HP, AQUA_XP, BOMB_DMG = 11, 0x80, 5, 0x04
@@ -90,12 +95,14 @@ def init_code(org, rom) -> Asm:
     a.label("go").b(0x48, 0x8A, 0x48, 0x98, 0x48)
     a.b(0xA5, 0x00, 0xC9, AQUA).br(0xF0, "aq")
     a.abs(0x20, "lvl").b(0xC9, BROWN_AT).br(0x90, "red")
+    a.b(0xA9, 0x01).abs(0x8D, BRN)
     a.b(0xA9, BROWN_HP).abs(0x9D, 0x0485)
     a.b(0xA9, BROWN_DMG).abs(0x8D, DMG + RED).b(0xA2, n - 1)
     a.label("pb").abs(0xBD, PALT + first).b(0x09, 0x03).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pb")
     _colors(a, BROWN_COLORS + (TUNIC,), "dk")
     a.abs(0x4C, "out")
-    a.label("red").b(0xA9, red_dmg).abs(0x8D, DMG + RED).b(0xA2, n - 1)
+    a.label("red").b(0xA9, 0x00).abs(0x8D, BRN)
+    a.b(0xA9, red_dmg).abs(0x8D, DMG + RED).b(0xA2, n - 1)
     a.label("pr").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, red_pal).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pr")
     a.abs(0x4C, "out")
     a.label("aq").abs(0x20, "lvl").b(0xC9, AQUA_AT).br(0x90, "aq_n")
@@ -104,10 +111,15 @@ def init_code(org, rom) -> Asm:
     a.abs(0x4C, "out")
     a.label("aq_n")
     a.label("out").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
-    # SPEED (the Darknut's first update; X the object): red $20 / brown $30, blue $28
-    a.label("speed").b(0xA9, 0x28).abs(0xBC, 0x034F).b(0xC0, RED).br(0xD0, "sp")
-    a.abs(0x20, "lvl").b(0xC9, BROWN_AT, 0xA9, 0x20).br(0x90, "sp").b(0xA9, BROWN_SPEED)
-    a.label("sp").abs(0x9D, 0x03BC).b(0x60)
+    # WALK (the Darknuts' update, A = $80, X the Darknut): a brown one stops and throws as it turns
+    a.label("walk").abs(0xAC, BRN).br(0xD0, "w_b").abs(0x4C, WALK)
+    a.label("w_b").abs(0xBC, 0x034F).b(0xC0, RED).br(0xF0, "w_r").abs(0x4C, WALK)
+    a.label("w_r").b(0xB5, 0x98, 0x48, 0xA9, 0x80).abs(0x20, WALK).b(0x68, 0xD5, 0x98).br(0xF0, "w_p")
+    a.b(0xA0, 0x0B)                                                               # turned: no sword out,
+    a.label("w_s").abs(0xB9, 0x034F).b(0xC9, SWORD_SHOT).br(0xF0, "w_p").b(0x88).br(0xD0, "w_s")   # the pause
+    a.b(0xA9, 0x30).abs(0x9D, 0x0451)
+    a.label("w_p").abs(0xBD, 0x0451).br(0xF0, "w_x").b(0xA9, RED_SPEED, 0x85, 0x01).abs(0x4C, PAUSE)
+    a.label("w_x").b(0x60)
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): a blue Aquamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
@@ -179,9 +191,9 @@ def apply(rom: bytearray) -> dict:
     L = a.labels
     R.expect(rom, R.off(7, INIT_AT), INIT_BYTES, "InitObject's STA ObjHP,X")
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, L["init"] & 0xFF, L["init"] >> 8])
-    R.expect(rom, R.off(4, SPEED_AT), SPEED_BYTES, "the Darknut's first update")
-    rom[R.off(4, SPEED_AT):R.off(4, SPEED_AT) + len(SPEED_BYTES)] = (
-        bytes([0x20, L["speed"] & 0xFF, L["speed"] >> 8]) + b"\xEA" * (len(SPEED_BYTES) - 3))
+    R.expect(rom, R.off(4, WALK_AT), WALK_BYTES, "the Darknuts' walk")
+    rom[R.off(4, WALK_AT):R.off(4, WALK_AT) + 3] = bytes([0x20, L["walk"] & 0xFF, L["walk"] >> 8])
+    R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "the Stalfos' pause")
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
     t = R.off(7, UPDATE_TABLE) + 2 * BOMB

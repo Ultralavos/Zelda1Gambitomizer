@@ -12,6 +12,6 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         off = build(van, "gambit", "none", 2, **kw)
         on = build(van, "gambit", "none", 2, enemies=True, **kw)
         assert on[R.off(7, EN.INIT_AT)] == 0x20 and off[R.off(7, EN.INIT_AT):R.off(7, EN.INIT_AT) + 3] == EN.INIT_BYTES
-        assert on[R.off(4, EN.SPEED_AT)] == 0x20 and off[R.off(4, EN.SPEED_AT)] == 0xA9
+        assert on[R.off(4, EN.WALK_AT)] == 0x20 and off[R.off(4, EN.WALK_AT):R.off(4, EN.WALK_AT) + 3] == EN.WALK_BYTES
         assert R.apply_ips(van, R.make_ips(van, on)) == on
     print(var, "ok")
