@@ -262,7 +262,7 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
-def engine(org, ls, pr, tri=None, wood=None, secret=None):
+def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     from .relics import GATE, FN_RSHOP
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
@@ -319,6 +319,10 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None):
         a.b(0xA0, WOOD_KEEPER - 0x6A, 0x60)                                      # (Y kept: the cave, shop A's)
         a.label("nw")
     a.abs(0xAD, 0x0350)
+    if not gambit:                      # (Gambitomize off: the shops as vanilla; a relic shop or the book old man)
+        a.b(0xC9, SHOP_TYPES[0]).br(0x90, "v_no").b(0xC9, SHOP_TYPES[-1] + 1).br(0xB0, "v_no")
+        a.b(0xA2, FN_RSHOP).abs(0x4C, GATE)
+        a.label("v_no").b(0x60)
     a.b(0xC9, TRI_TYPES[0]).br(0xF0, "tri").b(0xC9, TRI_TYPES[1]).br(0xF0, "tri")
     a.b(0xC9, SHOP_TYPES[0]).br(0x90, "s_no")
     a.b(0xC9, SHOP_TYPES[-1] + 1).br(0x90, "s_yes")
@@ -538,15 +542,19 @@ def wood_prices(seed):
     return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
 
 
-def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None) -> dict:
+def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None, gambit: bool = True) -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
-    shrines, their prize lines are kind 5 (lines 70-83)."""
+    shrines, their prize lines are kind 5 (lines 70-83). gambit False (Gambitomize off, owner 2026-12-03): the shops,
+    the sword caves, the hint folk and the secret amounts as vanilla; the engine only for the shrines' prizes, the
+    smuggler and the relic shops."""
     ls, pr = lines(seed), prices(seed)
+    if not gambit:
+        wood = "off"
     if shrines:
         ls.append(shrine_lines(seed))
     b1 = lambda x: R.off(1, x)
     # the quotes: the four shops' words over the old ones
-    for q, w in zip(SHOP_QUOTES, WORDS):
+    for q, w in (zip(SHOP_QUOTES, WORDS) if gambit else ()):
         p = rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
         end = p
         while rom[b1(end)] & 0xC0 != 0xC0:
@@ -557,7 +565,7 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     # the triforce caves' words (the two quotes pointed at them, in bank 1's room)
     tri = triforce_caves(seed)
     old = {q: rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8 for q in TRI_QUOTES}
-    for q, (count, _, _) in zip(TRI_QUOTES, tri):
+    for q, (count, _, _) in (zip(TRI_QUOTES, tri) if gambit else ()):
         t = words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
         if q == TRI_QUOTES[1]:          # (in spare quote $1A's old room: no one says it; gambit.secret moves $1A)
             at = spare(rom, 0x1A, t)
@@ -582,7 +590,7 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
         _secret(sx, secret, lib.labels)
         assert space.alloc(rom, "bank1d", sx.bytes()) == sx.org
         secret = dict(secret, labels=dict(sx.labels, **lib.labels))
-    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret)
+    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret, gambit)
     code = a.bytes()
     # the data's address in the reader's ADC #lo / ADC #hi
     d = a.labels["data"]
@@ -595,7 +603,8 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     rom[b1(QUOTE_STORE):b1(QUOTE_STORE) + 3] = bytes([0x20, s & 0xFF, s >> 8])
     R.expect(rom, b1(HEART_TEST), HEART_BYTES, "the sword caves' heart test")
     tr = a.labels["trireq"]
-    rom[b1(HEART_TEST):b1(HEART_TEST) + len(HEART_BYTES)] = (                # JSR TRI / BCS take / RTS
+    if gambit:
+        rom[b1(HEART_TEST):b1(HEART_TEST) + len(HEART_BYTES)] = (                # JSR TRI / BCS take / RTS
         bytes([0x20, tr & 0xFF, tr >> 8, 0xB0, 0x890F - (HEART_TEST + 5), 0x60]) + b"\xEA" * (len(HEART_BYTES) - 6))
     if secret and secret["spot"] and secret["spot"]["sale"]:
         R.expect(rom, b1(CAVE_TAKE), bytes([0x20, 0x70, 0x73]), "the cave's take (JSR TakeItem)")
@@ -606,10 +615,11 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
         w = a.labels["wchk"]
         rom[b1(TAKE_TEST_LDA):b1(TAKE_TEST_LDA) + 3] = bytes([0x20, w & 0xFF, w >> 8])
     R.expect(rom, b1(TAKE_TEST), b"\xC9\x7B", "InitCave's take test")
-    rom[b1(TAKE_TEST) + 1] = SHOP_TYPES[0]
-    tri_hints(rom, tri)
+    am = secrets(seed) if gambit else {}
+    if gambit:
+        rom[b1(TAKE_TEST) + 1] = SHOP_TYPES[0]
+        tri_hints(rom, tri)
     # the secret caves' amounts
-    am = secrets(seed)
     for c, v in am.items():
         o = CAVE_PRICES + 3 * c + 1
         assert rom[o] in (10, 30, 100), (hex(c), rom[o])

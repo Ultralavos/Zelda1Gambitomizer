@@ -93,7 +93,9 @@ def apply(rom: bytearray, bribe: bool = True) -> dict:
     for q in (0x01, 0x07):              # the two quotes' old rooms: free ($01's words moved, gambit.offers; $07's
         lo, hi = space.REGIONS[f"q{q:02x}"][1:]   #  is the letter's, below)
         p = rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
-        assert q == 0x07 or p != lo, hex(q)
+        if q == 0x01 and p == lo:       # (Gambitomize off: the sword caves say it still)
+            space.close(rom, "q01")
+            continue
         R.expect(rom, b1(hi - 1), bytes([rom[b1(hi - 1)] | 0xC0]), f"quote ${q:02X}'s room")
         rom[b1(lo):b1(hi)] = b"\xFF" * (hi - lo)
     texts = {"guard words": words(GUARD_WORDS), "letter words": words(LETTER_WORDS)}

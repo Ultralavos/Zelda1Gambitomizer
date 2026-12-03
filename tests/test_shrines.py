@@ -45,8 +45,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 assert D._reach(tr, {}, e) == cells and D._back(tr, {}, e)
         for ow in ("gambit", "1q", "2q", "chaos"):
             q = 2 if ow == "2q" else 1
-            plain = build(van, ow, seed=4, dungeonset=dset)
-            out = build(van, ow, seed=4, dungeonset=dset, shrines=True)
+            plain = build(van, ow, seed=4, dungeonset=dset, relics="off")     # (relics off: their potion shops
+            out = build(van, ow, seed=4, dungeonset=dset, shrines=True, relics="off")   #  out of the count)
             assert R.apply_ips(van, R.make_ips(van, out)) == out
             dest = lambda rom: [rom[O.B + s] >> 2 for s in range(128) if O.ways_in(rom, s, q, True)]
             assert sorted(d for d in dest(out) if d in SR.DESTS) == list(SR.DESTS)

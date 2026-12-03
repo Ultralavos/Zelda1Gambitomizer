@@ -16,6 +16,11 @@ rest). Every option but the overworld and the markers also takes `random`: the s
 other draws. The page (`web/`): the seed and the flags on top; tabs Overworld / Dungeons, Game Mechanics (leveling,
 shrines, new enemies, relics) and Player. Relics off: no relic shops, and the book gives the wand its fire again (the
 red candle's 2 and the undead's fire stay).
+Gambitomize (on / off / random, `--gambitomize`; owner 2026-12-03): off, the shops, the sword caves, the hint folk and
+the levels' old men are the game's own, and there is no item deck (relic shops and shrines work either way). On, the
+second quest overworld's three extra candle shops (A15, B6: large secret; H5: medium) are secrets.
+The book old man (relics on; a third potion shop): "BRING ME A BOOK AT LEVEL N" (N 8-12); at that level with the
+book, one relic of each tier not seen yet at half price; Link may then hold 4, and the book turns blue.
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
 the gatekeeper) says "CHOOSE WISELY" and offers two items; Link takes one, the other vanishes (none left: a red potion).

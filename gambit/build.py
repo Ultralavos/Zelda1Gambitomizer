@@ -1,7 +1,7 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
     [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--enemies]
-    [--relics on|off|random] [--seed N]
+    [--relics on|off|random] [--gambitomize on|off|random] [--seed N]
     (every option but --overworld and --markers also takes random: --leveling random, --shrines random, ...)
     [--noflash] [--ctrl1] [--selectswap]
 
@@ -17,7 +17,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
-          enemies: bool = False, relics="on") -> bytes:
+          enemies: bool = False, relics="on", gambitomize="on") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -32,7 +32,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     dungeons = pick(dungeons, ("vanilla", "own", "all"))
     leveling = pick(leveling, ("off", "on"))
     start = pick(start, ("normal", "easy", "full", "wood"))
-    woodsword, shrines, items, enemies, relics = (onoff(v) for v in (woodsword, shrines, items, enemies, relics))
+    woodsword, shrines, items, enemies, relics, gambitomize = (
+        onoff(v) for v in (woodsword, shrines, items, enemies, relics, gambitomize))
     from . import markers as M
     R.version(src)
     from . import space
@@ -55,6 +56,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         assert ow == "1q", ow
         overworld.check(out)
         overworld.brown_and_candles(out)
+    if gambitomize and ow == "2q":      # (owner 2026-12-03) the second quest's three extra candle shops: secrets
+        for n, d in overworld.Q2_CANDLE_SECRETS.items():
+            s = overworld.screen(n)
+            assert out[overworld.B + s] >> 2 == 0x1E, n
+            out[overworld.B + s] = d << 2 | out[overworld.B + s] & 3
     if deal:                            # (owner 2026-12-03: always; deal=False, the designed placements, tests only)
         overworld.shuffle_armos(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} armos"))
     if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
@@ -94,9 +100,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it)
-    eng = offers.apply(out, seed, shrines,   # (every option: the shops, prices, secret amounts; old men's items;
-                       "hearts" if leveling == "on" else "taken", secret)   #  the wood sword cave's shop)
-    oldman.apply(out, moved, eng["labels"], men)
+    eng = offers.apply(out, seed, shrines,   # (Gambitomize: the shops, prices, secret amounts; old men's items;
+                       "hearts" if leveling == "on" else "taken", secret, gambitomize)   #  the wood sword cave's shop)
+    if gambitomize:                     # (off: the levels' old men as vanilla)
+        oldman.apply(out, moved, eng["labels"], men)
     shrine = None
     if shrines:
         SR.roars(plan)
@@ -104,8 +111,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import roar
     roar_chk = roar.apply(out)          # (always: -ROAR- on the status bar)
     from . import deck
-    deck.apply(out, bytes(src), seed,   # (every option: the item deck; after the dungeon shuffle; leveling off: 9
-               0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
+    if gambitomize:                     # (off: no item deck)
+        deck.apply(out, bytes(src), seed,   # (the item deck; after the dungeon shuffle; leveling off: 9
+                   0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN
@@ -160,6 +168,10 @@ def main(argv):
     if "--relics" in argv:
         rel = argv[argv.index("--relics") + 1]
         args.remove(rel)
+    gz = "on"
+    if "--gambitomize" in argv:
+        gz = argv[argv.index("--gambitomize") + 1]
+        args.remove(gz)
     dset = "1q"
     if "--dungeonset" in argv:
         dset = argv[argv.index("--dungeonset") + 1]
@@ -171,12 +183,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel, gambitomize=gz)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, relics {rel}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, relics {rel}, gambitomize {gz}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

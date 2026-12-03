@@ -410,6 +410,9 @@ GAMBIT_SWAP = {
     "D12": "C12",                       # ... and one of the second quest's
 }
 GAMBIT_FIRST = ("C8", "H12", "G12", "E8", "E3")      # (the first quest's only)
+# (owner 2026-12-03, Gambitomize on) the second quest's three candle shops the first quest hasn't: secrets ($22 the
+# large, 100 in the vanilla game; $21 the medium, 30)
+Q2_CANDLE_SECRETS = {"A15": 0x22, "B6": 0x22, "H5": 0x21}
 CANDLE_Q = "C9 E12 F7 G12 E8 F4 G13".split()          # Gambit's bushes from the quests
 BOMB_Q = "B9 A3 C8 H12".split()                     # ... bomb walls from one quest
 RECORDER_Q = "E3 C12".split()                       # ... recorder screens
@@ -497,10 +500,6 @@ DESIGNED = {
     "E1": ("grave", 6, 5, 0x11),        # (2026-12-02) "F7 push and remove the ghini spawn from that one"
 }
 # Decided, not built yet (owner):
-#   Gambitomize (on / off / random, under the seed and flags; 2026-12-03): off, every shop, the white and magic
-#        sword caves, the hint folk and the levels' old men as vanilla, and no dungeon deck. On, the second
-#        quest's three extra candle shops (A15, B6, H5; A13, F15 and G7 are the first quest's) become secrets:
-#        A15 and B6 100 rupees, H5 30 rupees
 #   Shrines (2026-12-03): each at a set screen, not dealt (the letter cave is shrine C):
 #            1q   A C8   B G5   C A15 (the letter's)   D D4
 #            2q   A C10  B G5   C B2 (the letter's)    D D4

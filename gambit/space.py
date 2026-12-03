@@ -39,6 +39,22 @@ def reset(rom) -> None:
         del _next[k]
 
 
+def close(rom, region: str) -> None:
+    """The region holds nothing more (its room is in use)."""
+    _next[(id(rom), region)] = REGIONS[region][2]
+
+
+def best_fit(rom: bytearray, regions, blobs: dict) -> dict:
+    """Each blob (name: bytes) into the smallest room of the regions that holds it, largest first: {name: address}."""
+    out = {}
+    for name, data in sorted(blobs.items(), key=lambda kv: -len(kv[1])):
+        fit = [r for r in regions if next_free(rom, r) + len(data) <= REGIONS[r][2]]
+        assert fit, f"no room for {name} ({len(data)} bytes)"
+        r = min(fit, key=lambda r: REGIONS[r][2] - next_free(rom, r))
+        out[name] = alloc(rom, r, data)
+    return out
+
+
 def next_free(rom, region: str) -> int:
     """Where the region's next alloc will go."""
     return _next.get((id(rom), region), REGIONS[region][1])
