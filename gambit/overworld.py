@@ -507,7 +507,7 @@ DESIGNED = {
 #        Gambit   A E16  B G5   C G6 (the letter's)    D E1
 #        Shrines on: the letter isn't dealt by the deck (no Level 9 bribe). Gambitomize on: no letter at all;
 #        Gambitomize off: the letter is a shrine prize only, 1 in 100 when the prize table is rolled
-#        Shrines and Gambitomize on: the potion shops left over become hint shops (once the hint list is made)
+#        Shrines and Gambitomize on: the potion shops left over become free hint caves (once the hint list is made)
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
 #        (2026-12-01)
 RECORDER_MAX = 18
