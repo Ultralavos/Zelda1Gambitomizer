@@ -172,7 +172,7 @@ CATALOG = {
     "sword mastery": (2, 125, 1, "sword"),
     "bombsmith": (3, 200, 2, "bombs"),
     "statue jammer": (1, 40, 2, None),              # (Legend of Link's)
-    "boomerang mastery": (2, 110, 2, "boomerang"),  # (Legend of Link's: either boomerang)
+    "boomerang mastery": (2, 110, 1, "boomerang"),  # (Legend of Link's: either boomerang)
     "x-ray glasses": (3, 200, 1, None),             # (Legend of Link's)
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
