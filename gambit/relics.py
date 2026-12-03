@@ -229,8 +229,8 @@ NAMES = {
     "x-ray glasses": "Glasses of True Sight",
     "shield breaker": "Stone of the Broken Shield",
     "holy fire": "Symbol of Holy Fire",
-    "wand emblem": "Beam Emblem",
-    "sword beams": "Stone of Ghoma",
+    "wand emblem": "Stone of Ghoma",
+    "sword beams": "Beam Emblem",
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
