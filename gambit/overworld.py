@@ -505,7 +505,8 @@ DESIGNED = {
 #            1q   A C8   B G5   C A15 (the letter's)   D D4
 #            2q   A C10  B G5   C B2 (the letter's)    D D4
 #        Gambit   A E16  B G5   C G6 (the letter's)    D E1
-#        No letter with Shrines on (not dealt by the deck; so no Level 9 bribe)
+#        Shrines on: the letter isn't dealt by the deck (no Level 9 bribe). Gambitomize on: no letter at all;
+#        Gambitomize off: the letter is a shrine prize only, 1 in 100 when the prize table is rolled
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
 #        (2026-12-01)
 RECORDER_MAX = 18
