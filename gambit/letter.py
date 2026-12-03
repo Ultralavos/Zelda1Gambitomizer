@@ -33,11 +33,12 @@ GUARD_WORDS = ["USUALLY I'M GONE. MOST", "WAIT TO COME HERE WITH", "8 TRIFORCE P
 LETTER_WORDS = ["AN OLD WOMAN CAME BY", "EARLIER, BUT I WOULDN'T", "LET HER IN."]   # (rows: 62 bytes)
 
 
-def gchk(org):
+def gchk(org, bribe: bool = True):
     a = Asm(org)
     a.label("gchk").abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "r")
     a.b(0xA4, 0xEB).abs(0xB9, L9_FLAGS).b(0x29, 0x10).br(0xD0, "go")
-    a.abs(0xAD, LETTER).br(0xF0, "no").b(0xA9, 2 * LETTER_QUOTE).abs(0x8D, 0x0415)
+    if bribe:
+        a.abs(0xAD, LETTER).br(0xF0, "no").b(0xA9, 2 * LETTER_QUOTE).abs(0x8D, 0x0415)
     a.label("no").b(0xA9, 0x01, 0x60)                                  # (Z clear: he stays)
     a.label("go").b(0xA9, 0x00)                                         # (Z set: he goes)
     a.label("r").b(0x60)
@@ -84,7 +85,9 @@ def _place(rom, sizes: dict) -> dict:
     return out
 
 
-def apply(rom: bytearray) -> dict:
+def apply(rom: bytearray, bribe: bool = True) -> dict:
+    """bribe (owner 2026-12-03: the Shrines option): the guard takes the letter and his words change for it; off,
+    he goes only with 8 pieces (no letter words, no bribe)."""
     from .offers import QUOTES, words
     b1 = lambda x: R.off(1, x)
     for q in (0x01, 0x07):              # the two quotes' old rooms: free ($01's words moved, gambit.offers; $07's
@@ -95,10 +98,10 @@ def apply(rom: bytearray) -> dict:
         rom[b1(lo):b1(hi)] = b"\xFF" * (hi - lo)
     texts = {"guard words": words(GUARD_WORDS), "letter words": words(LETTER_WORDS)}
     sizes = {k: len(v) for k, v in texts.items()}
-    sizes.update(gchk=len(gchk(0).bytes()), show=len(show(0).bytes()))
+    sizes.update(gchk=len(gchk(0, bribe).bytes()), show=len(show(0).bytes()))
     at = _place(rom, sizes)
     a = lambda k: at[k][1]
-    code = {"gchk": gchk(a("gchk")), "show": show(a("show"))}
+    code = {"gchk": gchk(a("gchk"), bribe), "show": show(a("show"))}
     blobs = dict(texts, **{k: c.bytes() for k, c in code.items()})
     for k in sorted(blobs, key=lambda k: a(k)):
         assert space.alloc(rom, at[k][0], blobs[k]) == a(k), k
@@ -110,6 +113,8 @@ def apply(rom: bytearray) -> dict:
                            (SHOW, SHOW_BYTES, jsr(a("show")))):
         R.expect(rom, b1(addr), old, f"bank 1 ${addr:04X}")
         rom[b1(addr):b1(addr) + len(old)] = new
+    if not bribe:
+        return {k: a(k) for k in at}
     b5 = R.off(5, 0x8000)
     hit = rom.find(USE_B, b5, b5 + 0x4000)
     assert hit > 0 and rom.find(USE_B, hit + 1, b5 + 0x4000) < 0, "Link's B: JSR UseItem"

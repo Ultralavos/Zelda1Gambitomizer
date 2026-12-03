@@ -19,8 +19,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             for at, n in ((LT.GUARD_CHECK, 5), (LT.SHOW, 3)):
                 assert out[b1(at)] == 0x20, hex(at)
             assert out[b1(LT.OPEN_TEST):b1(LT.OPEN_TEST) + 7] == bytes([0xAD, 0x7B, 0x06, 0x29, 0x04, 0xD0, 0x24])
-            ub = van.find(LT.USE_B) + len(LT.USE_B) - 1
-            assert out[ub] == 0x20 and out[ub + 1:ub + 3] != van[ub + 1:ub + 3]
+            ub = van.find(LT.USE_B) + len(LT.USE_B) - 1      # (the bribe: with Shrines only, owner 2026-12-03)
+            assert (out[ub + 1:ub + 3] != van[ub + 1:ub + 3]) == bool(kw.get("shrines")), (ow, seed)
             # the grave's old quote is the letter's: the grave old man says a triforce hint
             assert out[b1(OF.CAVE_QUOTES) + 0x19 - 0x10] & 0x3F == 2 * 0x16
             assert R.apply_ips(van, R.make_ips(van, out)) == out
