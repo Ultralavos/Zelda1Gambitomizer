@@ -600,6 +600,18 @@ def deal_entrances(rom: bytearray, quest: int, rng) -> None:
 
 
 WOOD_SWORD = 0x10
+ANY_ROAD = 0x14
+ANY_ROAD_SCREENS = 0x19344              # (file) the overworld's level information + $34: the four Any road screens
+
+
+def fix_any_roads(rom: bytearray, quest: int) -> list:
+    """(2026-12-02) The overworld's table of the Any road screens, from where the caves are now. Taking a stair in
+    an Any road, the game looks for its screen in the table (with no end): a cave dealt off the table froze it.
+    Returns the screens."""
+    roads = [s for s in range(128) if rom[B + s] >> 2 == ANY_ROAD and ways_in(rom, s, quest, True)]
+    assert len(roads) == 4, [name(s) for s in roads]
+    rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(roads)
+    return roads
 
 
 def open_from_start(rom: bytes, s: int, quest: int) -> bool:

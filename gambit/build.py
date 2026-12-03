@@ -58,6 +58,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         if spot:
             spot["sale"] = sr.choice(SC.SALES)
         secret = dict(spot=spot, hint=hint)
+    overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
     extra = []
     if secret and secret["spot"]:
         sp = secret["spot"]
