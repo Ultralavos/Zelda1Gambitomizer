@@ -20,6 +20,7 @@ for n, pokes in RL.WRAM_POKES.items():  # (each poke's "without" is bank 1's own
         van = open(os.environ[var], "rb").read()
         for at, off, on in pokes:
             assert van[R.off(1, at + 0x3870)] == off, (var, n, hex(at))
+assert set(RL.NAMES) == set(RL.CATALOG) == set(RL.PICTURES) == set(RL.EFFECTS)
 for n, rows in RL.PICTURES.items():
     assert n in RL.CATALOG and len(RL.picture(rows)) == 32
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):

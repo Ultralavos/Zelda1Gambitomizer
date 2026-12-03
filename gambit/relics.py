@@ -197,6 +197,18 @@ CATALOG = {
     "bow mastery": (2, 120, 2, "bow"),              # (Legend of Link's)
     "shield breaker": (3, 180, 1, "sword"),         # (Legend of Link's)
 }
+# (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
+NAMES = {
+    "key hoarder": "Key Duplicator",
+    "statue jammer": "Anti-Statue Charm",
+    "unlimited blue candle": "Blue Candle Charger",
+    "sword mastery": "Sword Emblem",
+    "boomerang mastery": "Boomerang Emblem",
+    "bow mastery": "Bow Emblem",
+    "bombsmith": "Stone of Bombsmithing",
+    "x-ray glasses": "Glasses of True Sight",
+    "shield breaker": "Stone of the Broken Shield",
+}
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
     "key hoarder": "each small key Link picks up counts as two",
