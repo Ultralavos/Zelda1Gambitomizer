@@ -9,7 +9,7 @@ Brown Darknut (LoL's): every red Darknut ($0B) from level 8 (9 containers' worth
     (gambit.leveling);
   - (owner 2026-12-02) when it turns to face Link (lined up with him: the walkers' own turn) it stops and throws a
     sword, as the second quest's Stalfos do (their pause: $30 frames standing, the sword (type $57) at $10); one
-    sword in the room at a time, at most 2 stopping (lag);
+    sword in the room at a time, at most 2 stopping, and only with 3 monsters or fewer in the room (lag);
   - drawn brown: the red Darknut's six frames ($64-$69, its own) use sprite palette 3, sent as dark brown $17, tan
     $27 and Link's tunic color (palette 3 is the bosses': a boss room sends its own; no room has both).
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
@@ -44,6 +44,7 @@ WALK, PAUSE, RED_SPEED = 0x806E, 0x939A, 0x20            # bank 4: the walk; the
 SWORD_SHOT = 0x57                       # the thrown sword's type
 FACE_AT, FACE_BYTES = 0x80F5, bytes.fromhex("9498b518")    # bank 4: the walkers' turn to face Link
 MAX_PAUSING = 2
+MAX_MONSTERS, MONSTERS = 3, 0x50        # (owner 2026-12-02) throws only with 3 monsters or fewer (types below $50)
 AIM_AT, AIM_BYTES = 0x83C5, bytes.fromhex("a91095ac952860")  # bank 4: UpdateFireball's aim, its end (once a shot)
 UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table (after its JSR TableJump)
 DMG, PALT = 0x7A4A, 0x76DF              # WRAM: damage by type; each sprite frame's palette (bit 7: the flip)
@@ -123,10 +124,12 @@ def init_code(org, rom) -> Asm:
     # a brown Darknut stops to throw - no sword out, at most 2 pausing
     a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, RED).br(0xD0, "f_r").abs(0xAD, BRN).br(0xF0, "f_r")
     a.abs(0xBD, 0x0451).br(0xD0, "f_r")                                           # (pausing already)
-    a.b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
-    a.label("f_l").abs(0xB9, 0x034F).b(0xC9, SWORD_SHOT).br(0xF0, "f_n").b(0xC9, RED).br(0xD0, "f_c")
-    a.abs(0xB9, 0x0451).br(0xF0, "f_c").b(0xE6, 0x0E)
+    a.b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E).abs(0x8D, LVT).b(0xA0, 0x0B)       # ($0E: pausing; LVT: monsters)
+    a.label("f_l").abs(0xB9, 0x034F).br(0xF0, "f_c").b(0xC9, SWORD_SHOT).br(0xF0, "f_n")
+    a.b(0xC9, MONSTERS).br(0xB0, "f_c").abs(0xEE, LVT)
+    a.b(0xC9, RED).br(0xD0, "f_c").abs(0xB9, 0x0451).br(0xF0, "f_c").b(0xE6, 0x0E)
     a.label("f_c").b(0x88).br(0xD0, "f_l")
+    a.abs(0xAD, LVT).b(0xC9, MAX_MONSTERS + 1).br(0xB0, "f_n")                    # a crowded room: no
     a.b(0xA5, 0x0E, 0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
     a.label("f_n").b(0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
