@@ -24,6 +24,31 @@ def off(bank: int, cpu: int) -> int:
     return HEADER + bank * BANK_SIZE + cpu - base
 
 
+BANKS = 16                              # (owner 2026-12-03) the built game: 256 KB of PRG (MMC1, as SNROM's largest)
+NEW_BANKS = range(8, 15)                # banks 8-14: new code and data, empty but for the reset stub
+STUB = 0xBF50                           # every switchable bank's reset stub and bank switch ($BF50-$BFFF), as banks 0-6
+
+
+def expand(rom: bytes) -> bytearray:
+    """The 128 KB ROM grown to 256 KB for the build: banks 0-7 where they were (so every offset stays: off(7, x) is
+    the fixed bank's), banks 8-14 new (all $FF but the stub), bank 15 the fixed bank again (finish() copies the
+    built bank 7 there: the game's fixed bank is the last). The header says 16 banks."""
+    assert len(rom) == HEADER + 8 * BANK_SIZE, len(rom)
+    out = bytearray(rom) + bytearray(b"\xFF" * (8 * BANK_SIZE))
+    out[4] = BANKS
+    stub = rom[off(0, STUB):off(0, 0xBFFF) + 1]
+    for b in NEW_BANKS:
+        out[off(b, STUB):off(b, STUB) + len(stub)] = stub
+    return out
+
+
+def finish(out: bytearray) -> bytearray:
+    """Bank 15 (the fixed bank the game runs) := the built bank 7 (kept at 7 as well: a copy nothing maps)."""
+    if len(out) == HEADER + BANKS * BANK_SIZE:
+        out[HEADER + 15 * BANK_SIZE:HEADER + 16 * BANK_SIZE] = out[HEADER + 7 * BANK_SIZE:HEADER + 8 * BANK_SIZE]
+    return out
+
+
 def expect(rom: bytes, at: int, want: bytes, what: str) -> None:
     got = bytes(rom[at:at + len(want)])
     if got != bytes(want):
@@ -31,19 +56,36 @@ def expect(rom: bytes, at: int, want: bytes, what: str) -> None:
 
 
 def make_ips(src: bytes, dst: bytes) -> bytes:
-    assert len(src) == len(dst)
+    """The patch from src to dst (dst may be longer: its rest is written past src's end, every byte, runs of a
+    byte as IPS's RLE records)."""
+    n0, n = len(src), len(dst)
+    assert n0 <= n
     out = bytearray(b"PATCH")
-    i, n = 0, len(dst)
-    while i < n:
+    i = 0
+    while i < n0:
         if src[i] == dst[i]:
             i += 1
             continue
         if i == 0x454F46:               # ("EOF" as an offset ends a patch: start one byte earlier)
             i -= 1
         j = i
-        while j < n and j - i < 0xFFFF and (src[j] != dst[j] or (j + 1 < n and src[j + 1] != dst[j + 1])):
+        while j < n0 and j - i < 0xFFFF and (src[j] != dst[j] or (j + 1 < n0 and src[j + 1] != dst[j + 1])):
             j += 1
         out += i.to_bytes(3, "big") + (j - i).to_bytes(2, "big") + dst[i:j]
+        i = j
+    i = n0
+    while i < n:                        # (the grown part)
+        j = i
+        while j < n and dst[j] == dst[i] and j - i < 0xFFFF:
+            j += 1
+        if j - i >= 16:
+            out += i.to_bytes(3, "big") + b"\0\0" + (j - i).to_bytes(2, "big") + dst[i:i + 1]
+        else:
+            j = i
+            while j < n and j - i < 0xFFFF and not (j + 16 <= n and len(set(dst[j:j + 16])) == 1):
+                j += 1
+            j = max(j, i + 1)
+            out += i.to_bytes(3, "big") + (j - i).to_bytes(2, "big") + dst[i:j]
         i = j
     return bytes(out + b"EOF")
 

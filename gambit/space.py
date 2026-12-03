@@ -27,7 +27,8 @@ REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF50), "bank5b
            "bank1d": (1, 0xA423, 0xA500), "bank1e": (1, 0xBFC0, 0xBFFA),
            "q01": (1, 0x8077, 0x80A1), "q07": (1, 0x8152, 0x8179), "bank3": (3, 0xAC00, 0xBF50),
            "bank5c": (5, 0xBFC0, 0xBFFA), "bank5d": (5, 0x935C, 0x9400),
-           "bank5e": (5, 0x859D, 0x8600)}
+           "bank5e": (5, 0x859D, 0x8600),
+           **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)}}     # (the 256 KB build's new banks, gambit.rom)
 _next = {}
 
 

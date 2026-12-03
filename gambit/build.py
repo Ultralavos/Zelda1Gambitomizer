@@ -19,7 +19,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import markers as M
     R.version(src)
     from . import space
-    out = bytearray(src)
+    out = R.expand(src)                 # (256 KB: banks 8-14 new; gambit.rom)
     space.reset(out)
     import random
     rng = random.Random(f"gambitomizer {seed}")
@@ -102,7 +102,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
-    return bytes(out)
+    return bytes(R.finish(out))
 
 
 def main(argv):
