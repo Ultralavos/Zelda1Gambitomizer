@@ -10,8 +10,10 @@ Brown Darknut (LoL's): every red Darknut ($0B) from level 8 (9 containers' worth
   - (owner 2026-12-02) when it turns to face Link (lined up with him: the walkers' own turn) it stops and throws a
     sword, as the second quest's Stalfos do (their pause: $30 frames standing, the sword (type $57) at $10); one
     sword in the room at a time, at most 2 stopping, and only with 3 monsters or fewer in the room (lag);
-  - drawn brown: the red Darknut's six frames ($64-$69, its own) use sprite palette 3, sent as dark brown $17, tan
-    $27 and Link's tunic color (palette 3 is the bosses': a boss room sends its own; no room has both).
+  - drawn in the overworld's blue Moblin's colors (owner 2026-12-02: black $0F, blue $1C, red $16; LoL's were
+    dark brown, tan and Link's tunic): the red Darknut's six frames ($64-$69, its own) use sprite palette 3, which
+    its init sends those colors (palette 3 is the bosses': a boss room sends its own; no room has both); the walls
+    are the background's palettes, untouched.
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
 Blue Aquamentus (LoL's): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn blue (sprite palette 3, its own, sent as the level's sprite palette 1), XP: + 5;
@@ -50,7 +52,6 @@ UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table (after it
 DMG, PALT = 0x7A4A, 0x76DF              # WRAM: damage by type; each sprite frame's palette (bit 7: the flip)
 FRAMES = 0x7594                         # WRAM: each type's first frame at + type + 1
 LEVEL = 0x6B7E                          # WRAM: the level information (its palettes from + 3)
-TUNIC = LEVEL + 3 + 16 + 1              # sprite palette 0's color 1: Link's tunic
 PAL1 = LEVEL + 3 + 20 + 1               # sprite palette 1's colors
 BUF = 0x0301                            # the tile buffer's length; its data from $0302
 PALF, LVT, BRN = 0x0195, 0x0196, 0x0197   # gambit.ram
@@ -58,7 +59,7 @@ WRITE_ITEM_SPRITES, CHECK_COLLISIONS = 0x7915, 0x79D0  # WRAM
 RED, BLUE, AQUA, BOMB = 0x0B, 0x0C, 0x3D, 0x29
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
 BROWN_XP = 2                            # (on the blue Darknut's)
-BROWN_COLORS = (0x17, 0x27)             # dark brown, tan; then Link's tunic
+BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
 AQUA_AT, AQUA_HP, AQUA_XP, BOMB_DMG = 11, 0x80, 5, 0x04
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)    # the other three clouds' offsets (two sets, + 6)
 CLOUD_X = (0xF9, 0x0E, 0x07, 0, 0, 0, 0x07, 0xF3, 0xF9)
@@ -104,7 +105,7 @@ def init_code(org, rom) -> Asm:
     a.b(0xA9, BROWN_HP).abs(0x9D, 0x0485)
     a.b(0xA9, BROWN_DMG).abs(0x8D, DMG + RED).b(0xA2, n - 1)
     a.label("pb").abs(0xBD, PALT + first).b(0x09, 0x03).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pb")
-    _colors(a, BROWN_COLORS + (TUNIC,), "dk")
+    _colors(a, BROWN_COLORS, "dk")
     a.abs(0x4C, "out")
     a.label("red").b(0xA9, 0x00).abs(0x8D, BRN)
     a.b(0xA9, red_dmg).abs(0x8D, DMG + RED).b(0xA2, n - 1)
