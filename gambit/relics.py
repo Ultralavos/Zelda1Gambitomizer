@@ -118,7 +118,10 @@ WRAM_POKES = {
                       (0x7CBA, 0x40, 0x50), (0x7CC3, 0x20, 0x30), (0x7CC9, 0x10, 0x20)],  # the beam (LDY #s)
     "boomerang mastery": [(0x7C0F, 0x00, 0x10)],                                          # LDA #0 / STA $07
     "unlimited blue candle": [(0x715E, 0x01, 0xFF)],     # (bank 1 $A9CE) the candle's once-a-screen test: CMP #1
-    "bow mastery": [(0x7D79, 0x20, 0x30)],               # (bank 1 $B5E9) an arrow's LDA #$20 (silver: ASL)
+    # (owner 2026-12-03: +2) an arrow: LDA #$20 / LDY $0659 / CPY #1 / BEQ +1 / ASL (bank 1 $B5E8) becomes
+    # LDA #$40 / LDY $0659 / DEY / BEQ +2 / ORA #$20: wood $40, silver $60
+    "bow mastery": [(0x7D79, 0x20, 0x40), (0x7D7D, 0xC0, 0x88), (0x7D7E, 0x01, 0xF0), (0x7D7F, 0xF0, 0x02),
+                    (0x7D80, 0x01, 0x09), (0x7D81, 0x0A, 0x20)],
     "shield breaker": [(0x7DAE, 0x0B, 0xFF), (0x7DB2, 0x0C, 0xFF)],   # (bank 1 $B61E, $B622) the sword's Darknut checks
 }
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
@@ -173,8 +176,8 @@ PICTURES = {
     # (2026-12-03) an infinity sign over a candle
     "unlimited blue candle": [".22.22..", "2..2..2.", ".22.22..", "........", "...3....", "..323...", "..333...", "...1....",
                               "..222...", "..222...", "..222...", "..222...", "..222...", ".22222..", "........", "........"],
-    # (2026-12-03) +1 over a bow
-    "bow mastery": [".3...3..", "333.33..", ".3...3..", ".....3..", "....333.", "..22....", ".2..1...", "2...1...",
+    # (owner 2026-12-03) +2 over a bow
+    "bow mastery": [".3..333.", "333...3.", ".3..333.", "....3...", "....333.", "..22....", ".2..1...", "2...1...",
                     "2...1...", "2...1...", "2...1...", ".2..1...", "..22....", "........", "........", "........"],
     # (2026-12-03) a cracked shield
     "shield breaker": ["........", ".222222.", ".223322.", ".223.22.", ".22.322.", ".2233.2.", ".223.32.", ".2.3322.",
@@ -203,7 +206,7 @@ EFFECTS = {
     "boomerang mastery": "boomerang hits deal +1 damage (they hurt as well as stun)",
     "x-ray glasses": "in levels and shrines, an unblown bomb wall shows grey and a walk-through wall orange",
     "unlimited blue candle": "the blue candle burns as often as Link likes, not once a screen",
-    "bow mastery": "arrows hit harder: wood 3, silver 6 (were 2 and 4)",
+    "bow mastery": "arrows deal +2: wood 4, silver 6 (were 2 and 4)",
     "shield breaker": "the sword strikes Darknuts from the front",
 }
 
