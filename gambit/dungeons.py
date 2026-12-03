@@ -557,13 +557,20 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
         return {}, None
     if dset == "shapes":
         return _shapes(src, out, mode, rng, items)
-    world = parse(src)
-    prepare(world, dset)
-    men = old_men(world, rng) if dset == "2q" else None
-    moved = {}
-    if mode != "vanilla":
-        shutters = mix(world, rng) if mode == "all" else {}
-        moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q") for lv in range(1, 10)}
+    for attempt in range(20):           # (a deal that can't reach every room: the whole set again)
+        world = parse(src)
+        prepare(world, dset)
+        men = old_men(world, rng) if dset == "2q" else None
+        moved = {}
+        if mode == "vanilla":
+            break
+        try:
+            shutters = mix(world, rng) if mode == "all" else {}
+            moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q") for lv in range(1, 10)}
+            break
+        except RuntimeError:
+            if attempt == 19:
+                raise
     if mode != "vanilla":
         from . import roar
         roar.set_levels(world)

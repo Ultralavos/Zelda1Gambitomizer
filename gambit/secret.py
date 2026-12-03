@@ -104,9 +104,12 @@ def choose(out: bytes, src: bytes, ow: str, quest: int, rng):
     return dict(screen=s, col=c, row=r, icon=icon, base=base)
 
 
-def build(out: bytearray, spot: dict) -> dict:
-    """The secret version's layout and table values; returns the spot with on = (A, B, D, F)."""
+def build(out: bytearray, spot: dict):
+    """The secret version's layout and table values; returns the spot with on = (A, B, D, F), or None when the
+    overworld has no layout left for it (Chaos with every new layout taken: no cave this seed)."""
     from . import columns
+    if not columns.free_layouts(out):
+        return None
     s, c, r, icon = spot["screen"], spot["col"], spot["row"], spot["icon"]
     lay = out[O.D + s] & 0x7F
     codes = list(out[O.LAYOUTS + 16 * lay:O.LAYOUTS + 16 * lay + 16])

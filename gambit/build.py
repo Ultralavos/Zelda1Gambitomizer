@@ -54,7 +54,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         hint = SC.place_hint(out, quest, sr)
         spot = SC.choose(out, bytes(src), ow, quest, sr) if sr.random() < SC.CHANCE else None
         if spot:
-            SC.build(out, spot)
+            spot = SC.build(out, spot)  # (None: no layout left for it)
+        if spot:
             spot["sale"] = sr.choice(SC.SALES)
         secret = dict(spot=spot, hint=hint)
     extra = []

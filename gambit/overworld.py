@@ -655,7 +655,8 @@ START_COLUMN = 15                       # Link's X $78: his left foot's tile
 def _zora():
     import os
     import sys
-    z = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "zora")
+    z = os.environ.get("ZORA_PATH", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__)))), "zora"))   # (the page's: /g/zora, as gambit.dungeons)
     if z not in sys.path:
         sys.path.insert(0, z)
     from zora.rom.vanilla_overworld import walkability

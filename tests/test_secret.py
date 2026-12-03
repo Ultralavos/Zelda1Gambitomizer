@@ -9,7 +9,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     got = []
     orig_b, orig_h = SC.build, SC.place_hint
-    SC.build = lambda o, s: (got.append(("spot", s)), orig_b(o, s))[1]
+    SC.build = lambda o, s: (lambda r: (r and got.append(("spot", r)), r)[1])(orig_b(o, s))
     SC.place_hint = lambda r, q, g: (lambda h: (got.append(("hint", h)), h)[1])(orig_h(r, q, g))
     spots = 0
     for ow in ("1q", "2q", "gambit", "chaos"):

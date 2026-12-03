@@ -1,0 +1,29 @@
+"""python3 tests/test_web.py : needs GAMBIT_PRG0 and ZORA (the ZORA checkout's path, default ../zora). The build as
+the page runs it: gambit/ and ZORA's zora/ unpacked side by side under one folder (/g, /g/zora/zora), only that
+folder on the path and ZORA_PATH set (web/worker.js), every option on."""
+import os, shutil, subprocess, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ZORA = os.environ.get("ZORA", os.path.join(os.path.dirname(ROOT), "zora"))
+with tempfile.TemporaryDirectory() as g:
+    shutil.copytree(os.path.join(ROOT, "gambit"), os.path.join(g, "gambit"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(os.path.join(ZORA, "zora"), os.path.join(g, "zora", "zora"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    code = f"""
+import os, sys
+os.environ["ZORA_PATH"] = {os.path.join(g, "zora")!r}
+sys.path = [{g!r}] + [p for p in sys.path if p not in ("", ".") and "site-packages" in p or p.endswith(".zip")
+                      or "lib/python" in p]
+from gambit.build import build
+src = open({os.environ["GAMBIT_PRG0"]!r}, "rb").read()
+for k, ow in enumerate(("gambit", "1q", "2q", "chaos")):
+    build(src, ow, "have", k, "all", "on", ("selectswap",), woodsword=True, start="wood", dungeonset=("1q", "2q",
+          "shapes", "2q")[k], shrines=True, items=True, enemies=True)
+import zora
+assert all(p.startswith({g!r}) for p in zora.__path__), zora.__path__
+print("ok")
+"""
+    r = subprocess.run([sys.executable, "-I", "-c", code], cwd=g, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip().endswith("ok"), r.stderr[-2000:]
+print("web layout ok")

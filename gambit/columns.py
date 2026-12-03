@@ -79,6 +79,13 @@ def _move(rom: bytearray, h: int) -> None:
 NEW_LAYOUTS = (124, 125, 126)
 
 
+def free_layouts(rom) -> int:
+    """How many more layouts new_layout can make (heap 0 moved first, as new_layout does)."""
+    _move(rom, 0)
+    used = {rom[O.D + s] & 0x7F for s in range(128)}
+    return sum(1 for x in NEW_LAYOUTS if x not in used and rom[O.LAYOUTS + 16 * x] == 0xFF)
+
+
 def new_layout(rom: bytearray, codes) -> int:
     """A layout of its own (16 column codes) for a screen whose layout others share."""
     assert len(codes) == 16
