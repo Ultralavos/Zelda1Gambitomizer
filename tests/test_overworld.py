@@ -27,10 +27,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     assert (n1, n2, ng) == (72, 79, 75), (n1, n2, ng)
     for s in range(128):                # the gambit screens, and only they, have a way in
         assert bool(O.ways_in(g, s, 1, True)) == (O.GAMBIT in fl[s]), O.name(s)
-    for s in O.NO_SECRET:
-        assert not O.ways_in(g, s, 1, True), O.name(s)
-    for s in O.FIRST_QUEST_SCREENS:     # the first quest's screens
-        assert all(g[t + s] == van[t + s] for t in (O.A, O.C, O.D, O.F)) and g[O.B + s] & 3 == van[O.B + s] & 3, \
+    for s in O.NO_SECRET:               # (E3: the first quest's lake in Gambit, owner 2026-12-03)
+        assert not O.ways_in(g, s, 1, True) or O.name(s) in O.GAMBIT_SWAP.values(), O.name(s)
+    for s in list(O.FIRST_QUEST_SCREENS) + [O.screen(n) for n in O.GAMBIT_FIRST]:     # the first quest's screens
+        assert all(g[t + s] == van[t + s] for t in (O.A, O.C, O.D)) and g[O.B + s] & 3 == van[O.B + s] & 3 and \
+            g[O.F + s] & 0x3F == van[O.F + s] & 0x3F, \
             O.name(s)                   # (B's destination: DUNGEONS may change it)
     q2full = O.second_quest(van)        # every other gambit screen's layout is one a quest has
     for s in range(128):
@@ -38,7 +39,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             continue
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
-    placed = [n for ns in O.CAVES.values() for n in ns]
+    sw = lambda n: O.GAMBIT_SWAP.get(n, n)                  # (the Gambit quest's cards in the left-out ones' places)
+    placed = [sw(n) for ns in O.CAVES.values() for n in ns]
     assert len(placed) == len(set(placed)), "a screen placed twice"
     fl = O.flags(van)
     from gambit import relics as RL     # (two potion shops are the relic shops: shop A's cave)
@@ -47,7 +49,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         ds = (dest, both[dest]) if dest in both else (dest,)
         assert sorted(O.name(s) for s in range(128) if g[O.B + s] >> 2 in ds and
                       (dest != O.PLACEHOLDER or O.name(s) in placed)) == \
-            sorted(n for d in ds for n in O.CAVES[d]), hex(dest)
+            sorted(sw(n) for d in ds for n in O.CAVES[d]), hex(dest)
     assert len(placed) + len(O.DUNGEONS) == 75, "every gambit screen placed"
     for s in range(128):                # the unplaced gambit screens: the placeholder
         if O.GAMBIT in fl[s] and O.name(s) not in placed and O.name(s) not in O.DUNGEONS.values():
@@ -56,7 +58,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert [O.name(s) for s in range(128) if g[O.B + s] >> 2 == level] == [n], level
     for s in range(128):                # flagged 1q / 2q exactly where the quests have a way in
         assert (O.Q1 in fl[s]) == bool(O.ways_in(van, s, 1)) and (O.Q2 in fl[s]) == bool(O.ways_in(q2, s, 2)), O.name(s)
-    assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == set(O.DESIGNED) | set(O.OPEN) | set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED)
+    assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == (set(O.DESIGNED) - set(O.GAMBIT_SWAP)) | set(O.OPEN) | \
+        set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED) | set(O.GAMBIT_SWAP.values())
     from gambit import markers as M      # markers: none changes nothing more; have / on mark the 46 item secrets
     assert build(van, "gambit", "none", deal=False) == g
     for mode in ("have", "on"):

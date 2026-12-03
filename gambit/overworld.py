@@ -147,9 +147,10 @@ def flags(van: bytes) -> dict:
             f.add(Q2)
         if name(s) in DESIGNED:
             assert not f, (name(s), "designed on a screen with a quest's entrance")
-            f.add(GAMBIT)
+            if name(s) not in GAMBIT_SWAP:
+                f.add(GAMBIT)
         if name(s) in OPEN or name(s) in BRACELET or name(s) in RECORDER or name(s) in BOMB or \
-                name(s) in REWORKED:  # (owner 2026-12-02) the open and bracelet screens: Gambit's too
+                name(s) in REWORKED or name(s) in GAMBIT_SWAP.values():  # (the open and bracelet screens: Gambit's too)
             f.add(GAMBIT)
         out[s] = frozenset(f)
     return out
@@ -202,11 +203,12 @@ def gambit_plan(van: bytes) -> dict:
     dest = {n: level for level, n in DUNGEONS.items()}
     for d, ns in CAVES.items():
         for n in ns:
-            dest[n] = d
-    return {"first_quest": set(FIRST_QUEST_SCREENS), "designed": dict(DESIGNED), "reworked": dict(REWORKED),
+            dest[GAMBIT_SWAP.get(n, n)] = d
+    return {"first_quest": set(FIRST_QUEST_SCREENS) | {screen(n) for n in GAMBIT_FIRST},
+            "designed": {n: d for n, d in DESIGNED.items() if n not in GAMBIT_SWAP}, "reworked": dict(REWORKED),
             "drawn": drawn, "dest": dest, "no_zora": list(NO_ZORA),
-            "recorder": [s for s in RECORDER_SCREENS if s not in (E3, D13) and name(s) in drawn] +
-                        [screen(n) for n, d in DESIGNED.items() if d[0] == "recorder"]}
+            "recorder": [s for s in RECORDER_SCREENS if s != D13 and name(s) in drawn] +
+                        [screen(n) for n, d in DESIGNED.items() if d[0] == "recorder" and n not in GAMBIT_SWAP]}
 
 
 ANY_ROADS = "B14 C4 E10 H10".split()
@@ -341,8 +343,12 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None) -> Non
         assert "bracelet" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no rock to push")
     for n in BOMB:
         assert "bomb" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no bomb wall")
-    for n in RECORDER:
+    for n in RECORDER + RECORDER_Q:
         assert "recorder" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "not a recorder screen")
+    for n in BOMB_Q:
+        assert "bomb" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no bomb wall")
+    for n in CANDLE_Q:
+        assert "candle" in ways_in(rom, screen(n), 1, recorder_all=True), (n, "no bush to burn")
 
 
 def paint(rom: bytearray, s: int, squares, shared: bool = False) -> None:
@@ -390,6 +396,23 @@ BRACELET = "A10 B2 B12 B14 C4 E10 H10".split()
 RECORDER = "D11 F9".split()
 # ... and bomb screens from both quests (owner 2026-12-02)
 BOMB = "A2 B1 B5 C14".split()
+
+# (owner 2026-12-03) The Gambit quest's cards: designed ones it leaves out (they stay in the library: Chaos draws
+# them) and the quests' cards it takes in their places (each takes the left-out one's cave), never a level, a
+# take-any or the white or magic sword's cave. The quests' cards keep their quest's tables (1q: first_quest).
+GAMBIT_SWAP = {
+    "B8": "B9", "D3": "A3",             # bomb walls: two the second quest only has
+    "D7": "C8", "H15": "H12",           # ... two the first quest only has
+    "D2": "C9", "F11": "E12", "F8": "F7",   # bushes: three both quests have
+    "F13": "G12", "F10": "E8",          # ... two the first quest only has
+    "F5": "F4", "G10": "G13",           # ... two the second quest only has
+    "F6": "E3",                         # recorder: the first quest's lake (Level 7's there)
+    "D12": "C12",                       # ... and one of the second quest's
+}
+GAMBIT_FIRST = ("C8", "H12", "G12", "E8", "E3")      # (the first quest's only)
+CANDLE_Q = "C9 E12 F7 G12 E8 F4 G13".split()          # Gambit's bushes from the quests
+BOMB_Q = "B9 A3 C8 H12".split()                     # ... bomb walls from one quest
+RECORDER_Q = "E3 C12".split()                       # ... recorder screens
 
 # Recorder screens whose stair comes up in water without draining it (owner)
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
