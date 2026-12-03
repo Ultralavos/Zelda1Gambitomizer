@@ -203,3 +203,24 @@ def apply(rom: bytearray, enemies=None, prize: bool = False) -> None:
     t = COMMON_BG + 16 * ICON_TILE
     assert not any(rom[t:t + 16]), "the XP icon's tile is not blank"
     rom[t:t + 16] = _icon()
+
+
+def hearts_to_potions(rom: bytearray, src: bytes, dset: str = "1q") -> int:
+    """(owner 2026-12-03) Leveling on, Gambitomize off (no item deck): the levels' heart containers and the coast's
+    are blue potions (leveling gives the containers). After the dungeon shuffle. Returns how many."""
+    from . import dungeons as D, deck as DK
+    world = D.LAST if dset == "shapes" else D.parse(src)
+    if dset != "shapes":
+        D.prepare(world, dset)
+    n = 0
+    for lv in world.levels:
+        base = D.block_address(D.slots(dset)[0 if lv.level_num <= 6 else 1]) + 4 * 0x80
+        for c in lv.room_nums:
+            if rom[base + c] & 0x1F == DK.HEART_CONTAINER:
+                rom[base + c] = rom[base + c] & 0xE0 | DK.BLUE_POTION
+                n += 1
+    at = R.off(5, DK.COAST_HOOK)
+    R.expect(rom, at, DK.COAST_BYTES, "the coast's heart container")
+    rom[at + 1] = DK.BLUE_POTION
+    return n + 1
+

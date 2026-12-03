@@ -39,4 +39,12 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    or R.off(5, RL.xray_hook(van)) <= i < R.off(5, RL.xray_hook(van)) + 3
                    or R.off(5, RL.ROOM4_HOOK) <= i < R.off(5, RL.ROOM4_HOOK) + 3)   # (gambit.relics' stubs move with them)
         assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]
+    # (owner 2026-12-03) leveling on, Gambitomize off: no heart container in a level or at the coast: blue potions
+    from gambit import deck as DK, dungeons as D
+    for dset in ("1q", "2q"):
+        out = build(van, "1q", "none", 2, "own", "on", dungeonset=dset, gambitomize="off")
+        for slot in D.slots(dset)[:2]:
+            items = out[D.block_address(slot) + 0x200:D.block_address(slot) + 0x280]
+            assert not any(x & 0x1F == DK.HEART_CONTAINER for x in items), dset
+        assert out[R.off(5, DK.COAST_HOOK) + 1] == DK.BLUE_POTION
     print(var, "ok")
