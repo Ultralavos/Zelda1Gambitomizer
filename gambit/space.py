@@ -17,6 +17,7 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
   bank 3 $AC00-$BF4F (4944 bytes)   after the boss pattern blocks ("bank3": gambit.shrines' boss-set getter)
   bank 5 $BFC0-$BFF9 (58 bytes)     after the bank's reset stub, before the vectors ("bank5c": the LAVOS test start)
   bank 5 $935C-$93FF (164 bytes)    $FF fill (PRG0 from $9352) ("bank5d": more of bank 5's)
+  bank 5 $859D-$85FF (99 bytes)     $FF fill after an RTS ("bank5e": more of bank 5's)
   bank 1 $8077-$80A0, $8152-$8178   quotes $01's and $07's old words ("q01", "q07": gambit.letter frees them;
                                     not free in a clean ROM)"""
 from . import rom as R
@@ -25,7 +26,8 @@ REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF50), "bank5b
            "bank1b": (1, 0x9EC4, 0xA000), "bank1c": (1, 0x8CAE, 0x8D00),
            "bank1d": (1, 0xA423, 0xA500), "bank1e": (1, 0xBFC0, 0xBFFA),
            "q01": (1, 0x8077, 0x80A1), "q07": (1, 0x8152, 0x8179), "bank3": (3, 0xAC00, 0xBF50),
-           "bank5c": (5, 0xBFC0, 0xBFFA), "bank5d": (5, 0x935C, 0x9400)}
+           "bank5c": (5, 0xBFC0, 0xBFFA), "bank5d": (5, 0x935C, 0x9400),
+           "bank5e": (5, 0x859D, 0x8600)}
 _next = {}
 
 

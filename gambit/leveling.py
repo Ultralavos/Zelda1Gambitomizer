@@ -145,10 +145,12 @@ def lavos_code(org: int) -> Asm:
     return a
 
 
-def room_code(org: int, xp: bool = True, prize: bool = False, lavos=None) -> Asm:
-    """lavos: lavos_code's address (bank 5), or None."""
+def room_code(org: int, xp: bool = True, prize: bool = False, lavos=None, unmark=None) -> Asm:
+    """lavos: lavos_code's address (bank 5), or None; unmark: gambit.markers' UNMARK (X, Y kept), or None."""
     a = Asm(org)
     a.b(0xA9, 0x00, 0x85, 0xBF)                                 # the vanilla step
+    if unmark:
+        a.b(0x8A, 0x48, 0x98, 0x48).abs(0x20, unmark).b(0x68, 0xA8, 0x68, 0xAA)
     if lavos:
         a.abs(0x20, lavos)
     if prize:                                                   # (gambit.shrines: no prize here until gambit.deck's
@@ -168,7 +170,8 @@ def room_hook(rom: bytearray, xp: bool = True, prize: bool = False, lavos: bool 
     tr = None
     if lavos:
         tr = _alloc5(rom, lavos_code).org
-    room = _alloc5(rom, lambda org: room_code(org, xp, prize, tr)).org      # (bank 5's first region with room)
+    from .markers import UNMARK
+    room = _alloc5(rom, lambda org: room_code(org, xp, prize, tr, UNMARK.get(id(rom)))).org      # (bank 5's first region with room)
     R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "a room's item setup")
     rom[R.off(5, ROOM_HOOK):R.off(5, ROOM_HOOK) + 4] = bytes([0x20, room & 0xFF, room >> 8, 0xEA])
 

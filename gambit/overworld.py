@@ -607,11 +607,85 @@ ANY_ROAD_SCREENS = 0x19344              # (file) the overworld's level informati
 def fix_any_roads(rom: bytearray, quest: int) -> list:
     """(2026-12-02) The overworld's table of the Any road screens, from where the caves are now. Taking a stair in
     an Any road, the game looks for its screen in the table (with no end): a cave dealt off the table froze it.
-    Returns the screens."""
-    roads = [s for s in range(128) if rom[B + s] >> 2 == ANY_ROAD and ways_in(rom, s, quest, True)]
-    assert len(roads) == 4, [name(s) for s in roads]
-    rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(roads)
-    return roads
+    Then each one's stairs (any_road_stairs); an Any road whose stairs have no spot on its screen changes places
+    with a plain cave behind a door (a shop, a secret, door repair, the money game). Returns the screens."""
+    def roads():
+        return [s for s in range(128) if rom[B + s] >> 2 == ANY_ROAD and ways_in(rom, s, quest, True)]
+    def stairs(s):
+        w = set(ways_in(rom, s, quest, True))
+        return bool(w & {"candle", "recorder"}) and not w & {"bomb", "open", "waterfall", "armos", "grave", "bracelet"}
+    for _ in range(8):
+        rs = roads()
+        assert len(rs) == 4, [name(s) for s in rs]
+        used = {rom[F + s] >> 4 & 3 for s in range(128) if (s in rs or rom[B + s] >> 2) and
+                set(ways_in(rom, s, quest, True)) & {"grave", "bracelet"}} | {rom[F + COAST] >> 4 & 3}
+        plans, bad = {}, None
+        for s in rs:
+            if stairs(s):
+                p = any_road_stairs(rom, s, used, "candle" in ways_in(rom, s, quest, True))
+                if p is None:
+                    bad = s
+                    break
+                plans[s] = p
+                used.add(p[0])
+        if bad is None:
+            break
+        doors = [t for t in range(128) if rom[B + t] >> 2 in PLAIN_CAVES and
+                 set(ways_in(rom, t, quest, True)) & {"bomb", "open"}]
+        assert doors, "Any roads: no cave to change places with"
+        t = doors[0]
+        rom[B + bad], rom[B + t] = rom[B + bad] & 3 | rom[B + t] & 0xFC, rom[B + t] & 3 | rom[B + bad] & 0xFC
+    else:
+        raise AssertionError("Any roads: no stairs")
+    rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(rs)
+    for s, (k, val, ex, er) in plans.items():
+        rom[STAIR_SPOTS + k] = val
+        rom[F + s] = rom[F + s] & 0xCF | k << 4
+        if ex is not None:
+            rom[A + s] = ex << 4 | rom[A + s] & 0x0F
+            rom[F + s] = rom[F + s] & 0xF8 | (er - 1)
+    return rs
+
+
+COAST = 0x5F                            # the coast's heart container: its place is a stair spot too
+PLAIN_CAVES = (0x16, 0x17, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x23)
+
+
+def any_road_stairs(rom: bytes, s: int, used: set, bush: bool = True):
+    """(owner 2026-12-02) Coming out of an Any road on a screen whose way in is stairs (a bush, the recorder; a push's
+    stairs have their spot already), the game draws the stairs at one of the overworld's four stair spots
+    (LevelInfo $29-$2C, the screen's table F bits 4-5), not at the secret's square: on the quests' own Any road
+    screens they are the same; dealt elsewhere, the stairs came up in water (E7, E9). The screen's spot: one on its
+    secret's square; else a spot no push, the coast or another Any road needs, moved there; else the nearest spot on
+    plain ground (Link coming out beside it). Returns (spot, its value, Link's exit column and row or None), None:
+    no spot."""
+    L = layout(rom, s)
+    vals = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
+    spots = [(v >> 4, (v & 0x0F) - 4) for v in vals]
+    secret = [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_TREE] if bush else []
+    sc, sr = secret[0] if secret else (6, 5)            # (the recorder's stairs' square: its lake stays till played)
+    def beside(c, r):
+        for dc, dr in ((-1, 0), (1, 0), (0, 1), (0, -1)):
+            x, y = c + dc, r + dr
+            if 0 <= x < 16 and 1 <= y <= 8 and L[x][y] == 0x0E:
+                return x, y
+        return None
+    ground = [(c, r) for c in range(16) for r in range(1, 9) if L[c][r] == 0x0E and beside(c, r)]
+    near = lambda p: abs(p[0] - sc) + abs(p[1] - sr)
+    k = next((k for k, p in enumerate(spots) if p in secret), None)
+    if k is not None:
+        return k, vals[k], None, None
+    free = [k for k in range(4) if k not in used]
+    if free and secret:
+        return free[0], sc << 4 | (sr + 4), None, None
+    if free and ground:
+        c, r = min(ground, key=near)
+        return (free[0], c << 4 | (r + 4)) + beside(c, r)
+    good = [k for k, p in enumerate(spots) if p in ground]
+    if not good:
+        return None
+    k = min(good, key=lambda k: near(spots[k]))
+    return (k, vals[k]) + beside(*spots[k])
 
 
 def open_from_start(rom: bytes, s: int, quest: int) -> bool:

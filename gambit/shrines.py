@@ -332,7 +332,7 @@ def place(rom: bytearray, quest: int, rng) -> dict:
 
 
 def _alloc5(rom, a_make):
-    for reg in ("bank5c", "bank5d", "bank5", "columns", "bank5b"):   # (bank5b last: gambit.deck takes most of it later)
+    for reg in ("bank5c", "bank5d", "bank5e", "bank5", "columns", "bank5b"):   # (bank5b last: gambit.deck takes most of it later)
         org = space.next_free(rom, reg)
         a = a_make(org)
         bank, lo, hi = space.REGIONS[reg]

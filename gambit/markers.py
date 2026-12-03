@@ -100,6 +100,7 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
     """marks: [(screen, column, row, icon, base square)]. extra: [(screen, column, row, icon, base square, address,
     least)]: drawn whatever the mode, once the byte at address (page $06) is at least least (gambit.secret's spot).
     Returns {screen: icon} drawn (none: {})."""
+    UNMARK.pop(id(rom), None)
     if mode == "none":
         marks = []
         if not extra:
@@ -119,7 +120,7 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
         tiles[(icon, base)] = ts
     n = len(marks)
     idx = bytearray([0xFF] * 128)
-    cols = [bytearray(n) for _ in range(10)]          # item, min, ptr lo, ptr hi, expected, t0-t3
+    cols = [bytearray(n) for _ in range(13)]          # item, min, ptr lo, ptr hi, expected, t0-t3, base 1-3
     for i, (s, c, r, icon, sq) in enumerate(sorted(marks)):
         assert idx[s] == 0xFF, s
         idx[s] = i
@@ -130,7 +131,7 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
         p = PLAY + 44 * c + 2 * r
         base = quad(rom, sq)
         for k, v in enumerate((addr & 0xFF, least, p & 0xFF, p >> 8, base[0],
-                               *tiles[(icon, base)])):
+                               *tiles[(icon, base)], *base[1:])):
             cols[k][i] = v
     data = bytes(idx) + b"".join(bytes(c) for c in cols)
     tab = space.alloc(rom, "columns", data)
@@ -152,7 +153,25 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
     assert at == a.org
     R.expect(rom, R.off(5, LAYOUT_END), b"\xB0\x34\x4C\x2E\xAA", "the layout loop's end")
     rom[R.off(5, LAYOUT_END):R.off(5, LAYOUT_END) + 5] = bytes([0x4C, at & 0xFF, at >> 8, 0xEA, 0xEA])
+    # UNMARK (owner 2026-12-02: a marked bush or rock stays solid): once the screen is drawn (the room hook, mode 5,
+    # gambit.leveling.room_hook) its square's plain tiles go back into PlayAreaTiles, which Link's moves test (the
+    # first unwalkable tile, $89: the marker's tiles are below it); the screen keeps showing the marker
+    u = Asm(space.next_free(rom, "columns"))
+    u.b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "x").b(0xA5, 0x10).br(0xD0, "x")
+    u.b(0xA4, 0xEB).abs(0xB9, tab).b(0xC9, 0xFF).br(0xF0, "x").b(0xAA)
+    u.b(0xA5, 0x0C, 0x48, 0xA5, 0x0D, 0x48)
+    u.abs(0xBD, col(2)).b(0x85, 0x0C).abs(0xBD, col(3)).b(0x85, 0x0D)
+    u.b(0xA0, 0x00, 0xB1, 0x0C).abs(0xDD, col(5)).br(0xD0, "p")      # (the marker there)
+    u.abs(0xBD, col(4)).b(0x91, 0x0C, 0xC8).abs(0xBD, col(10)).b(0x91, 0x0C)
+    u.b(0xA0, 22).abs(0xBD, col(11)).b(0x91, 0x0C, 0xC8).abs(0xBD, col(12)).b(0x91, 0x0C)
+    u.label("p").b(0x68, 0x85, 0x0D, 0x68, 0x85, 0x0C)
+    u.label("x").b(0x60)
+    assert space.alloc(rom, "columns", u.bytes()) == u.org
+    UNMARK[id(rom)] = u.org
     return {s: icon for s, _, _, icon, _ in marks}
+
+
+UNMARK = {}                             # (id of the ROM: UNMARK's address, for gambit.leveling.room_hook)
 
 
 def _w(a):
