@@ -508,6 +508,7 @@ DESIGNED = {
 #        Shrines on: the letter isn't dealt by the deck (no Level 9 bribe). Gambitomize on: no letter at all;
 #        Gambitomize off: the letter is a shrine prize only, 1 in 100 when the prize table is rolled
 #        Shrines and Gambitomize on: the potion shops left over become free hint caves (once the hint list is made)
+#   Relics on (2026-12-03): the relic shops take 2 potion shops the shrines don't, the book old man's cave a third
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
 #        (2026-12-01)
 RECORDER_MAX = 18
