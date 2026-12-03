@@ -60,7 +60,7 @@ def prepare(world, dset: str):
     return (2, 3)
 
 
-CHOICE_MEN = (Enemy.BOMB_UPGRADER, Enemy.MUGGER)
+CHOICE_MEN = (Enemy.MUGGER,)          # (and each level's choice old man, gambit.oldman: a door behind them may be)
 ELDERS = (Enemy.ELDER, Enemy.ELDER_2, Enemy.ELDER_3, Enemy.ELDER_4, Enemy.ELDER_5, Enemy.ELDER_6)
 
 
@@ -260,7 +260,7 @@ def _bomb_repair(trial, links, e, walls, fixed, rooms, most=3) -> bool:
 
 
 def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, pools: dict = None,
-        anywhere: bool = True) -> dict:
+        anywhere: bool = True, choice: int = None) -> dict:
     """Shuffle one level's rooms over its own cells. Returns {old cell: new cell}. shutters: {cell: sides} for the
     push-block door rooms whose shutters are not their cell's (the All Dungeons mix)."""
     level = world.levels[level_num - 1]
@@ -339,8 +339,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                 rt = cards[new[c]]["layout_info"].room_type
                 forced = [E] if rt == RoomType.NARROW_STAIR_ROOM else ([N, E, W] if new[c] == zelda0 else [])
                 if (rooms[new[c]].is_person and rooms[new[c]].enemy not in CHOICE_MEN and new[c] != gate0
-                        and N not in forced):       # (owner 2026-12-02: no door behind an old man; the men
-                    forced = forced + [N]           #  with choices may have one, as the bait Goriya)
+                        and new[c] != choice and N not in forced):  # (owner 2026-12-03: no door behind an old
+                    forced = forced + [N]           #  man; the muggers and Gambit's choice old men may have one)
                 for side in forced:
                     n = neighbor(c, side)
                     if ((c, side) in fixed and walls[c][side] != SOLID) or \
@@ -639,7 +639,9 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
             break
         try:
             shutters = mix(world, rng) if mode == "all" else {}
-            moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q") for lv in range(1, 10)}
+            ch = men or _choice_rooms()
+            moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q", choice=ch.get(lv))
+                     for lv in range(1, 10)}
             break
         except RuntimeError:
             if attempt == 19:
@@ -653,6 +655,12 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
     global LAST
     LAST = world                        # (tests)
     return moved, men
+
+
+def _choice_rooms() -> dict:
+    """The first quest's choice old men's cells (gambit.oldman.ROOMS)."""
+    from .oldman import ROOMS, room_num
+    return {lv: room_num(n) for lv, n in ROOMS.items()}
 
 
 def _sounds(src: bytes, out: bytearray) -> None:
@@ -682,7 +690,9 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
         reloc, pools = SH.make(world, rng)
         try:
             shutters = mix(world, rng) if mode == "all" else {}
-            moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True) for lv in range(1, 10)}
+            ch = _choice_rooms()
+            moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True,
+                             choice=reloc[lv].get(ch.get(lv))) for lv in range(1, 10)}
         except RuntimeError:
             continue
         both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}
