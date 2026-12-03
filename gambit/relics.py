@@ -61,13 +61,15 @@ PAL, OFFER, LOADED = 0x0198, 0x019C, 0x01A0
 TMPK, TMPS, SAVY, CNT, TMPO = 0x01A4, 0x01A5, 0x01A6, 0x01A7, 0x01A8
 CURSH, VAL, MSK, TT, F1, F2, PEND, TMPX = 0x01A9, 0x01AA, 0x01AB, 0x01AC, 0x01AD, 0x01AE, 0x01AF, 0x01B0
 DT = 0x01B1                             # RAM: the new room's four door types (N, S, W, E; X-ray Glasses)
+XM = 0x01B5                             # RAM: X-ray Glasses' writes: 0 straight to the PPU, else the tile buffer
 # save (the inventory's unused bytes; gambit.ram)
 STATE = (0x0669, 0x066A, 0x0678, 0x0679, 0x067A)
 OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
-FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2 = 7, 8, 9, 10
+FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4 = 7, 8, 9, 10, 11
+ROOM4_HOOK = 0x87C2                     # bank 5: mode 4's last step (STA $13) / STA $051F / RTS: a room shown at once
 XRAY_TAIL = bytes.fromhex("a22b20e1b0e61360")  # bank 5: LDX #$2B / JSR $B0E1 / INC $13 / RTS (a room change's step
                                         # after an attribute half; PRG0 $8CA4, PRG1 $8CAE): the hook at its INC
 
@@ -232,7 +234,7 @@ def box_record(r) -> bytes:
 def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -284,7 +286,8 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.abs(0x99, LOADED).b(0xC9, 0xFF).br(0xF0, "n_n").b(0x18, 0x60)
     a.label("n_n").b(0x88).br(0x10, "next").b(0x38, 0x60)
     # tov: the screen is off: every slot as wanted, to the PPU ($00/$01 and Y kept). Bank 3's call: all unknown, no offers.
-    a.label("tov").abs(0x20, "sword").b(0xBA)          # (bank 1's copy into WRAM comes with a level's load).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
+    # (first the WRAM pokes: bank 1's copy into WRAM comes again with a level's load)
+    a.label("tov").abs(0x20, "sword").b(0xBA).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
     a.b(0xA2, SLOTS - 1)
     a.label("t_u").b(0xA9, 0xFD).abs(0x9D, LOADED).b(0xA9, 0xFF).abs(0x9D, OFFER).b(0xCA).br(0x10, "t_u")
     a.abs(0x8D, CURSH).abs(0x8D, PEND).b(0x60)
@@ -296,7 +299,7 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.abs(0x8D, 0x2006).abs(0x8C, TMPK).b(0xA0, 0x00)
     a.label("t_c").b(0xB1, 0x00).abs(0x8D, 0x2007).b(0xC8, 0xC0, 0x20).br(0xD0, "t_c")
     a.abs(0xAC, TMPK).b(0x88).br(0x10, "t_l")
-    a.label("t_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAC, SAVY).b(0x60)
+    a.label("t_end").abs(0x20, "xrload").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAC, SAVY).b(0x60)
     # pic1: argument = where in the tile buffer (0: after what it holds): one slot not as wanted, as a record there
     a.label("pic1").b(0xBA).abs(0xBD, 0x0104).b(0xAA)
     a.label("pic1x").b(0xE0, 0x00).br(0xD0, "p_box").b(0xA5, 0x14).br(0xD0, "p_no")   # ($14: another record this frame)
@@ -353,8 +356,10 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("xray")
     a.label("xray2")
     a.label("xr2y")
+    a.label("xrload")
+    a.label("xray4")
     if xr is not None:
-        a.labels.pop("xray"); a.labels.pop("xray2"); a.labels.pop("xr2y")
+        a.labels.pop("xray"); a.labels.pop("xray2"); a.labels.pop("xr2y"); a.labels.pop("xrload"); a.labels.pop("xray4")
         a.label("xray").b(0xA5, 0x10).br(0xF0, "xr_q").abs(0xAD, BUF + 1).b(0xC9, 0xE8).br(0xD0, "xr_q")
         a.abs(0xAD, BUF).b(0x29, 0xF7, 0xC9, 0x23).br(0xD0, "xr_q").abs(0x20, "xr_own").br(0xF0, "xr_go")
         a.label("xr_q").b(0x60)
@@ -371,6 +376,40 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
         a.label("xr_put").abs(0xAE, F1).abs(0x20, "xr_app")
         a.label("xr_nx").abs(0xAC, TT).b(0x88).br(0x10, "xr_s")
         a.abs(0xAC, SAVY).b(0x60)
+        # (XRLOAD: TurnOffVideo in a level's load (mode 3: a level starts; 4: a room shown at once, as out of a
+        # cellar): the room's ($EB) special walls colored straight in the nametable $FF shows; Y lost)
+        a.label("xrload").b(0xA5, 0x10).br(0xF0, "xl_q").b(0xA5, 0x12, 0xC9, 0x03).br(0xD0, "xl_q")
+        a.b(0xA9, 0x00).abs(0x8D, XM)
+        a.label("xl_m").abs(0x20, "xr_own").br(0xF0, "xl_go")
+        a.label("xl_q").b(0x60)
+        a.label("xl_go").b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
+        a.abs(0xAD, 0x6BAF).b(0x85, 0x00).abs(0xAD, 0x6BB0).b(0x85, 0x01).b(0xA4, 0xEB, 0xB1, 0x00).abs(0x8D, VAL)
+        a.b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00)
+        a.b(0xA5, 0xFF, 0x29, 0x02, 0x4A).abs(0x8D, F1)                                 # the nametable: 0 $23, 1 $2B
+        a.b(0xA6, 0xEB, 0xA0, 0x03)
+        a.label("xl_s").abs(0x8C, TT).abs(0x20, "dtype").b(0xC9, BOMB_HOLE).br(0xD0, "xl_w")
+        a.abs(0xB9, "xdir").abs(0x2D, VAL).br(0xD0, "xl_nx").b(0xA9, 0x00).br(0xF0, "xl_put")
+        a.label("xl_w").b(0xC9, WALK1).br(0xF0, "xl_o").b(0xC9, WALK2).br(0xD0, "xl_nx")
+        a.label("xl_o").b(0xA9, 0x01)
+        a.label("xl_put").abs(0x8E, F2).abs(0xAE, F1).abs(0x2C, XM).br(0x30, "xl_b").abs(0x20, "xr_ppu")
+        a.abs(0x4C, "xl_pd")
+        a.label("xl_b").abs(0x20, "xr_app")
+        a.label("xl_pd").abs(0xAE, F2)
+        a.label("xl_nx").abs(0xAC, TT).b(0x88).br(0x10, "xl_s").b(0x60)
+        # (XRAY4: mode 4's room shown at once (as out of a cellar): the same, through the tile buffer)
+        a.label("xray4").b(0xA5, 0x10).br(0xF0, "xl_q").b(0xA9, 0x80).abs(0x8D, XM).abs(0x4C, "xl_m")
+        # xr_ppu: as xr_app, straight to the PPU (the screen off)
+        a.label("xr_ppu").abs(0x20, "xr_idx")
+        a.b(0xA5, 0xFF, 0x29, 0x7A).abs(0x8D, 0x2000)
+        a.label("xp_r").abs(0xAD, 0x2002).abs(0xAC, TMPK).abs(0xB9, "xblob").abs(0x8D, 0x2006)
+        a.b(0xC8).abs(0xB9, "xblob").abs(0x8D, 0x2006).b(0xC8).abs(0xB9, "xblob").abs(0x8D, TMPO).b(0xC8)
+        a.abs(0xAD, CNT).b(0x38, 0xE9, 0x03).abs(0xED, TMPO).abs(0x8D, CNT)
+        a.label("xp_d").abs(0xB9, "xblob").abs(0x8D, 0x2007).b(0xC8).abs(0xCE, TMPO).br(0xD0, "xp_d")
+        a.abs(0x8C, TMPK).abs(0xAD, CNT).br(0xD0, "xp_r").abs(0xAC, TT).b(0x60)
+        # xr_idx: Y = side, A = colors, X = nametable -> TMPK = its records' start in xblob, CNT their length
+        a.label("xr_idx").abs(0x8E, TMPS).b(0x0A).abs(0x0D, TMPS).abs(0x8D, TMPS)
+        a.b(0x98, 0x0A, 0x18).abs(0x6D, TMPS).abs(0x8D, TMPS).b(0x98, 0x0A, 0x0A).abs(0x6D, TMPS).b(0xAA)
+        a.abs(0xBD, "xlen").abs(0x8D, CNT).abs(0xBD, "xoff").abs(0x8D, TMPK).b(0x60)
         # (XRAY2: both nametables, the side's own colors)
         a.label("xray2").b(0xBA).abs(0xBC, 0x0104)
         a.label("xr2y").abs(0x8C, F2).abs(0x20, "xr_own").br(0xD0, "x2_x").abs(0xAC, F2).abs(0x8C, SAVY)
@@ -381,9 +420,7 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
         a.label("xr_own").b(0xA0, xr).abs(0x20, "state").b(0xC9, OWNED).b(0x60)
         # xr_app: Y = side, A = colors (0 grey, 1 orange, 2 its own), X = nametable (0 $23, 1 $2B): its records
         # after what the tile buffer holds (Y kept)
-        a.label("xr_app").abs(0x8E, TMPS).b(0x0A).abs(0x0D, TMPS).abs(0x8D, TMPS)             # pal * 2 + nt
-        a.b(0x98, 0x0A, 0x18).abs(0x6D, TMPS).abs(0x8D, TMPS).b(0x98, 0x0A, 0x0A).abs(0x6D, TMPS).b(0xAA)  # + side * 6
-        a.abs(0xBD, "xlen").abs(0x8D, CNT).abs(0xBD, "xoff").abs(0x8D, TMPK)
+        a.label("xr_app").abs(0x20, "xr_idx")                                                  # (side*6+pal*2+nt)
         a.b(0xA2, 0x00)                                              # the buffer's end
         a.label("xr_e").abs(0xBD, BUF).b(0xC9, 0xFF).br(0xF0, "xr_end").abs(0xBD, BUF + 2).b(0x29, 0x40)
         a.br(0xF0, "xr_n").b(0xE8, 0xE8, 0xE8, 0xE8).br(0xD0, "xr_e")
@@ -405,8 +442,8 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     # dtype: Y = side (0 N, 1 S, 2 W, 3 E), X = the room -> A = its door's type (bank 5's $A3F6; X kept)
     a.label("dtype").b(0xC0, 0x02).br(0xB0, "dt_we").abs(0xBD, 0x687E).br(0x90, "dt_s")
     a.label("dt_we").abs(0xBD, 0x68FE)
-    a.label("dt_s").abs(0x8D, VAL).b(0x98, 0x29, 0x01).br(0xD0, "dt_2").abs(0x4E, VAL).abs(0x4E, VAL).abs(0x4E, VAL)
-    a.label("dt_2").abs(0x4E, VAL).abs(0x4E, VAL).abs(0xAD, VAL).b(0x29, 0x07, 0x60)
+    a.label("dt_s").abs(0x8D, MSK).b(0x98, 0x29, 0x01).br(0xD0, "dt_2").abs(0x4E, MSK).abs(0x4E, MSK).abs(0x4E, MSK)
+    a.label("dt_2").abs(0x4E, MSK).abs(0x4E, MSK).abs(0xAD, MSK).b(0x29, 0x07, 0x60)
     # BOMB (a bomb's blast by the wall $02, gambit.relics' bank 5 check): the door's type back, a locked one as a
     # bomb hole with Bombsmith (it opens, as a key would open it); a bomb hole: with X-ray Glasses its colors back
     a.label("bomb").abs(0x8C, SAVY).b(0xA5, 0x02, 0xA0, 0x03)
@@ -573,6 +610,7 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
         s.label("bmb").abs(0x8E, TMPX).b(0xA2, FN_BOMB).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
         # (X-ray Glasses: a room change's step)
         s.label("xs").b(0xE6, 0x13, 0xA2, FN_XRAY).abs(0x4C, GATE)
+        s.label("x4").abs(0x8D, 0x051F).abs(0x8E, TMPX).b(0xA2, FN_XRAY4).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
         return s
     s = _alloc5(rom, stubs2)
     j = Asm(space.next_free(rom, "bank4"))
@@ -582,6 +620,8 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
     assert space.alloc(rom, "bank4", j.bytes()) == j.org
     R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
     rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
+    R.expect(rom, R.off(5, ROOM4_HOOK), bytes.fromhex("8d1f0560"), "mode 4's last step")
+    rom[R.off(5, ROOM4_HOOK):R.off(5, ROOM4_HOOK) + 3] = bytes([0x4C, s.labels["x4"] & 0xFF, s.labels["x4"] >> 8])
     xh = xray_hook(rom)
     rom[R.off(5, xh):R.off(5, xh) + 3] = bytes([0x4C, s.labels["xs"] & 0xFF, s.labels["xs"] >> 8])
     R.expect(rom, R.off(7, BOMB_HOOK), bytes([0x20, DOOR_TYPE & 0xFF, DOOR_TYPE >> 8]), "the bomb's door check")
