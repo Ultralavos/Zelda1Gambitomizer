@@ -38,6 +38,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         assert ow == "1q", ow
         overworld.check(out)
         overworld.brown_and_candles(out)
+    if deal:                            # (owner 2026-12-03: always; deal=False, the designed placements, tests only)
+        overworld.shuffle_armos(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} armos"))
     if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
         overworld.deal_entrances(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} entrances"))
     quest = 2 if ow == "2q" else 1

@@ -693,6 +693,37 @@ def open_from_start(rom: bytes, s: int, quest: int) -> bool:
     return bool(set(ways_in(rom, s, quest)) & {"open", "armos", "waterfall"})
 
 
+ARMOS_HOME = 0x24                       # C5: the item's Armos in both quests
+ARMOS_SWAPS = (0, 2, 4, 5, 6)           # ZORA's OW-CAVE-05: the table places the item may go to (C5, B13, D5, D14,
+                                        #  E15; not A12 or C3, whose caves have an open door too)
+
+
+def shuffle_armos(rom: bytearray, quest: int, rng) -> tuple:
+    """(owner 2026-12-03: ZORA's Shuffle Armos, B13, always) The item under the secret Armos moves: the table's entry
+    0 (bank 4 $8CB2: seven screens, then their Xs; entry 0 hides the item) changes places with one of ARMOS_SWAPS,
+    each of the two at a random Armos of its screen. The item's new screen's stairs (its cave) move to C5 (owner
+    2026-12-01: "C5 ... gets a stair under an Armos when the Armos spots are changed"), which comes out as ZORA's
+    does (exit X 4, row 3, in both quests). Before the deal, so the deal deals C5's cave too. Returns (the item's
+    screen, its X)."""
+    arm = list(rom[ARMOS_SCREENS:ARMOS_SCREENS + 14])
+    assert arm[0] == ARMOS_HOME, hex(arm[0])
+    cols = lambda s: [c for c in range(16) if layout(rom, s)[c][4] == SQ_ARMOS]     # (the game's: Y $80, row 4)
+    ok = [k for k in ARMOS_SWAPS if cols(arm[k])]
+    k = ok[rng.randrange(len(ok))]
+    arm[0], arm[k] = arm[k], arm[0]
+    arm[7], arm[7 + k] = arm[7 + k], arm[7]
+    for i in {0, k}:
+        arm[7 + i] = rng.choice(cols(arm[i])) << 4
+    rom[ARMOS_SCREENS:ARMOS_SCREENS + 14] = bytes(arm)
+    a = arm[0]
+    if a != ARMOS_HOME:                 # (A's cave to C5; A keeps none)
+        rom[B + ARMOS_HOME] = rom[B + ARMOS_HOME] & 0x03 | rom[B + a] & 0xFC
+        rom[B + a] &= 0x03
+        rom[A + ARMOS_HOME] = 0x40 | rom[A + ARMOS_HOME] & 0x0F
+        rom[F + ARMOS_HOME] = 0x03      # (both quests, stair spot 0, no monsters from the sides, row 3)
+    return a, arm[7]
+
+
 def shuffle_wood_sword(rom: bytearray, quest: int, rng) -> int:
     """(owner 2026-12-02, as Legend of Link's) Wood sword shuffle: the wood sword cave changes places with a random
     entrance that is open from the start (Armos stairs included) and that Link walks to from H8 (no ladder or raft);

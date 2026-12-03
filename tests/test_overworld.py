@@ -77,7 +77,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         for seed in range(3):
             d = build(van, ow, "none", seed)
             got = [s for s in range(128) if O.ways_in(d, s, q, True)]
-            assert got == [s for s in range(128) if O.ways_in(base, s, q, True)]
+            item = d[O.ARMOS_SCREENS]           # (the Armos shuffle: the item's screen's cave moved to C5)
+            was = {s for s in range(128) if O.ways_in(base, s, q, True)}
+            assert set(got) == (was if item == O.ARMOS_HOME else was - {item} | {O.ARMOS_HOME}), (ow, seed)
+            assert (item == O.ARMOS_HOME) == (O.ARMOS_HOME not in got)
             assert Counter(d[O.B + s] >> 2 for s in got) == want and d[O.B + O.screen("H8")] >> 2 == 0x10
             seen.add(tuple(d[O.B + s] >> 2 for s in got))
         assert len(seen) == 3, ow
