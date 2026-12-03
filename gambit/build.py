@@ -1,6 +1,6 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
-    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--seed N]
+    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--enemies] [--seed N]
     [--noflash] [--ctrl1] [--selectswap]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
@@ -14,7 +14,8 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
-          start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False) -> bytes:
+          start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
+          enemies: bool = False) -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -81,9 +82,12 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import deck
     deck.apply(out, bytes(src), seed,   # (every option: the item deck; after the dungeon shuffle; leveling off: 9
                0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
+    if enemies:                         # (the New Enemies option: gambit.enemies)
+        from . import enemies as EN
+        EN.apply(out)
     if leveling == "on":
         from . import leveling as LV
-        LV.apply(out)
+        LV.apply(out, enemies)
     from . import letter
     letter.apply(out)                   # (always: the letter is used up; Level 9's guard takes it)
     from . import player as P
@@ -117,6 +121,7 @@ def main(argv):
     ws = "--woodsword" in argv
     shr = "--shrines" in argv
     itm = "--items" in argv
+    enm = "--enemies" in argv
     dset = "1q"
     if "--dungeonset" in argv:
         dset = argv[argv.index("--dungeonset") + 1]
@@ -128,12 +133,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

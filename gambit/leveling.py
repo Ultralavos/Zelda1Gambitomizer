@@ -70,13 +70,20 @@ ICON = ("........",
         "........")
 
 
-def kill_code(org: int) -> Asm:
+def kill_code(org: int, enemies: bool = False) -> Asm:
+    """enemies: gambit.enemies' (the brown Darknut's XP: the blue's + 2)."""
     a = Asm(org)
     a.b(0x98, 0x48)                                             # TYA / PHA
     a.abs(0xBD, 0x034F).b(0xC9, TABLE_SIZE).br(0x90, "known").abs(0x4C, "orig")
     a.label("known").b(0xA8)                                    # TAY
     a.abs(0xAD, HEARTS).b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")   # sixteen containers: no XP
     a.label("val").abs(0xB9, "table").br(0xF0, "orig")          # LDA table,Y: nothing
+    if enemies:                                                 # (a brown Darknut: its own)
+        from . import enemies as EN
+        a.b(0xC0, EN.RED).br(0xD0, "nb").abs(0xAD, HEARTS).b(0xC9, EN.BROWN_AT).br(0x90, "nr")
+        a.b(0xA9, VALUES[EN.BLUE] + EN.BROWN_XP).br(0xD0, "calc")
+        a.label("nr").abs(0xB9, "table")
+        a.label("nb")
     a.br(0x10, "calc")                                          # not a boss
     a.b(0x29, 0x7F).br(0x10, "add")                             # a boss: flat
     a.label("calc").abs(0x8D, TMP).abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)   # n = containers - 1
@@ -129,12 +136,12 @@ def _icon() -> bytes:
     return bytes(lo + hi)
 
 
-def apply(rom: bytearray) -> None:
+def apply(rom: bytearray, enemies: bool = False) -> None:
     def put(region, make):
         a = make(space.next_free(rom, region))
         assert space.alloc(rom, region, a.bytes()) == a.org
         return a.org
-    kill = put("bank4", kill_code)
+    kill = put("bank4", lambda org: kill_code(org, enemies))
     from .shrines import _alloc5
     room = _alloc5(rom, room_code).org      # (bank 5's first region with room)
     R.expect(rom, R.off(7, KILL_HOOK), KILL_BYTES, "the death routine's kill count")

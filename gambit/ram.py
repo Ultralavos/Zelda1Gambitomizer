@@ -1,0 +1,39 @@
+"""The build's one map of the RAM it uses (owner 2026-12-02: before the new enemies). Every byte the build's code
+keeps in RAM is listed here with its owner; nothing is used that isn't (tests/test_ram.py checks the modules' own
+names against it and that no two overlap).
+
+  the stack page's unused bottom ($0160-$01BF): the game's stack stays above $01C0 in play (checked 2026-12-02: in
+    play only $010E-$010F below it change, the game's own)
+  page $06's unused inventory bytes (saved with the file): $0677 XP, $067B the file's flags, $067C
+  save RAM $7F00-$7FFE: the item deck and the shrines' room memory (full)
+Zero page $00-$0C is the game's scratch, free while a routine of ours runs (not kept across frames)."""
+
+MAP = {
+    # (address, size): (owner, what)
+    (0x0160, 3): ("offers", "P: the shop's picks"),
+    (0x0163, 1): ("offers", "KIND: the shop's kind"),
+    (0x0164, 1): ("offers", "WOOD: this cave is the wood shop"),
+    (0x0166, 1): ("shrines", "SHRINE: 1-4 in a shrine"),
+    (0x0167, 1): ("shrines", "PRIZE: the prize room's item"),
+    (0x0168, 1): ("roar", "ROARF: ROAR is up"),
+    (0x0169, 1): ("secret", "SALE_N: the pieces this visit sells"),
+    (0x0170, 1): ("oldman", "SAVE_X"),
+    (0x0174, 2): ("leveling", "TMP"),
+    (0x0180, 20): ("deck", "SPOT, FOFF, CODE, SKIP, TX, ROOMY, AV (14)"),
+    (0x0194, 1): ("deck", "CI: the card the deal is at"),
+    (0x0195, 1): ("enemies", "PALF: the frame enemy colors were last queued"),
+    (0x0677, 1): ("leveling", "XP (saved)"),
+    (0x067B, 1): ("deck/shrines/letter", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops open"),
+    (0x067C, 1): ("secret", "ON: the four prizes taken"),
+    (0x7F00, 69): ("deck", "23 bytes a file (save RAM)"),
+    (0x7F45, 186): ("shrines", "62 bytes a file (save RAM)"),
+}
+
+
+def check() -> None:
+    spans = sorted((a, a + n, who) for (a, n), (who, _) in MAP.items())
+    for (a0, e0, w0), (a1, e1, w1) in zip(spans, spans[1:]):
+        assert e0 <= a1, f"RAM ${a0:04X} ({w0}) overlaps ${a1:04X} ({w1})"
+
+
+check()

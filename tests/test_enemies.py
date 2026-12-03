@@ -1,0 +1,17 @@
+"""python3 tests/test_enemies.py : needs the clean ROMs, GAMBIT_PRG0 and GAMBIT_PRG1 (paths). New Enemies
+(gambit.enemies) and the RAM map (gambit.ram)."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from gambit import enemies as EN, ram, rom as R
+from gambit.build import build
+
+ram.check()
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    for kw in (dict(), dict(leveling="on"), dict(leveling="on", shrines=True, dungeons="all", dungeonset="shapes")):
+        off = build(van, "gambit", "none", 2, **kw)
+        on = build(van, "gambit", "none", 2, enemies=True, **kw)
+        assert on[R.off(7, EN.INIT_AT)] == 0x20 and off[R.off(7, EN.INIT_AT):R.off(7, EN.INIT_AT) + 3] == EN.INIT_BYTES
+        assert on[R.off(4, EN.SPEED_AT)] == 0x20 and off[R.off(4, EN.SPEED_AT)] == 0xA9
+        assert R.apply_ips(van, R.make_ips(van, on)) == on
+    print(var, "ok")
