@@ -1,6 +1,6 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
-    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--seed N]
+    [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--seed N]
     [--noflash] [--ctrl1] [--selectswap]
 
 Takes a clean PRG0 or PRG1 ROM and writes the patch for that ROM."""
@@ -14,7 +14,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
-          start: str = "normal", dungeonset: str = "1q", shrines: bool = False) -> bytes:
+          start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False) -> bytes:
     from . import markers as M
     R.version(src)
     from . import space
@@ -64,13 +64,16 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     assert start in overworld.STARTS, start
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
     from . import dungeons as DG, oldman, offers
-    moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset)
+    plan = None
+    if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
+        plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
+    it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
+    moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it)
     eng = offers.apply(out, seed, shrines,   # (every option: the shops, prices, secret amounts; old men's items;
                        "hearts" if leveling == "on" else "taken", secret)   #  the wood sword cave's shop)
     oldman.apply(out, moved, eng["labels"], men)
     shrine = None
     if shrines:
-        plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
         SR.roars(plan)
         shrine = SR.apply(out, plan, grid, dungeonset, eng["labels"], secret["spot"])
     from . import roar
@@ -113,6 +116,7 @@ def main(argv):
         args.remove(st)
     ws = "--woodsword" in argv
     shr = "--shrines" in argv
+    itm = "--items" in argv
     dset = "1q"
     if "--dungeonset" in argv:
         dset = argv[argv.index("--dungeonset") + 1]
@@ -124,12 +128,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

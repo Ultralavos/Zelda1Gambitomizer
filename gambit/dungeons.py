@@ -548,14 +548,15 @@ def _back(rooms, links, entrance) -> bool:
     return all(entrance in _reach(rooms, links, c, None) for c in rooms)
 
 
-def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q") -> tuple:
+def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=None) -> tuple:
     """Apply the set and the mode to out (levels parsed from src). Returns ({level: {old cell: new cell}}, the old
-    men's cells before the shuffle: {level: cell}, None for the first quest's own)."""
+    men's cells before the shuffle: {level: cell}, None for the first quest's own). items: (the shrines' plan or
+    None, a Random): Shuffle Dungeon Items (gambit.items), after the rooms."""
     assert mode in MODES, mode
-    if mode == "vanilla" and dset == "1q":
+    if mode == "vanilla" and dset == "1q" and items is None:
         return {}, None
     if dset == "shapes":
-        return _shapes(src, out, mode, rng)
+        return _shapes(src, out, mode, rng, items)
     world = parse(src)
     prepare(world, dset)
     men = old_men(world, rng) if dset == "2q" else None
@@ -566,13 +567,16 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q") -> tup
     if mode != "vanilla":
         from . import roar
         roar.set_levels(world)
+    if items is not None:
+        from . import items as IT
+        IT.shuffle(world, items[0], items[1])
     write(out, world, dset)
     global LAST
     LAST = world                        # (tests)
     return moved, men
 
 
-def _shapes(src: bytes, out: bytearray, mode: str, rng) -> tuple:
+def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
     """Random Shapes (gambit.shapes), then the room shuffle's own rules over the shapes (All Dungeons: the mix
     first). Returns as shuffle: the moves from the first quest's cells, and the old men's first-quest cells."""
     from . import shapes as SH
@@ -588,6 +592,9 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng) -> tuple:
         both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}
         from . import roar
         roar.set_levels(world)
+        if items is not None:
+            from . import items as IT
+            IT.shuffle(world, items[0], items[1])
         write(out, world, "shapes")
         global LAST
         LAST = world

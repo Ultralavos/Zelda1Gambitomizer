@@ -74,6 +74,7 @@ $("build").addEventListener("click", () => {
                        dungeons: $("dungeons").value, leveling: $("leveling").value,
                        woodsword: $("woodsword").value === "on", start: $("start").value,
                        dungeonset: $("dungeonset").value, shrines: $("shrines").value === "on",
+                       items: $("items").value === "on",
                        player: player() });
 });
 
