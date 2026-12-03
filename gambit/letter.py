@@ -115,8 +115,7 @@ def apply(rom: bytearray) -> dict:
     assert hit > 0 and rom.find(USE_B, hit + 1, b5 + 0x4000) < 0, "Link's B: JSR UseItem"
     j = hit + len(USE_B) - 1
     use_item = rom[j + 1] | rom[j + 2] << 8
-    ub = useb(space.next_free(rom, "columns"), use_item)        # (bank 5's big run: the others are near full)
-    u = space.alloc(rom, "columns", ub.bytes())
-    assert u == ub.org
+    from .shrines import _alloc5
+    u = _alloc5(rom, lambda org: useb(org, use_item)).org      # (bank 5's first region with room)
     rom[j:j + 3] = jsr(u)
     return dict({k: a(k) for k in at}, useb=u)

@@ -59,10 +59,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
             spot["sale"] = sr.choice(SC.SALES)
         secret = dict(spot=spot, hint=hint)
     overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
+    overworld.fix_recorder(out, quest)  # (the whirlwind to the levels where the deal put them)
     extra = []
     if secret and secret["spot"]:
         sp = secret["spot"]
-        extra = [(sp["screen"], sp["col"], sp["row"], sp["icon"], sp["base"], SC.ON, 1)]
+        extra = [(sp["screen"], sp["col"], sp["row"], sp["icon"], sp["base"], SC.ON, SC.ON_BIT)]
     M.apply(out, overworld.marks(out, quest if ow in ("1q", "2q") else 0), mode, extra)   # (the markers, after)
     assert start in overworld.STARTS, start
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
@@ -91,9 +92,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out, en, prize=shrines)
-    elif shrines:
+    else:                               # (the room hook: the shrine prize forgotten; LAVOS's test items)
         from . import leveling as LV
-        LV.room_hook(out, xp=False, prize=True)
+        LV.room_hook(out, xp=False, prize=shrines)
     from . import letter
     letter.apply(out)                   # (always: the letter is used up; Level 9's guard takes it)
     from . import player as P

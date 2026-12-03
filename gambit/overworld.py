@@ -638,6 +638,56 @@ def shuffle_wood_sword(rom: bytearray, quest: int, rng) -> int:
     return t
 
 
+RECORDER_PREV = 0x6020                  # (file) bank 1 $A010: per level 1-8, the screen the whirlwind scrolls in from
+RECORDER_Y = 0x6129                     # (file) bank 1 $A119: per level 1-8, the Y it sets Link down at (X $80)
+RECORDER_COLUMN = 16                    # X $80: his left foot's tile
+
+
+def _secret_nodes(rom: bytes, w: dict, s: int) -> set:
+    """The (screen, region)s beside the screen's entrance square, whatever opens it (a bomb wall, a bush, a rock, a
+    grave, an open door, an Armos)."""
+    rg = w["regions"][s]
+    out = set(entrance_nodes(rom, w, s))
+    for c, squares in enumerate(layout(rom, s)):
+        for r, sq in enumerate(squares):
+            if sq in (SQ_BOMB, SQ_TREE, SQ_ROCK, SQ_GRAVE):
+                for dr in range(2 * r - 1, 2 * r + 4):
+                    for dc in range(2 * c - 2, 2 * c + 3):
+                        if (dr, dc) in rg.positions:
+                            out.add((s, rg.positions[(dr, dc)]))
+    return out
+
+
+def fix_recorder(rom: bytearray, quest: int, w: dict = None) -> dict:
+    """(2026-12-02) The recorder's whirlwind takes Link to levels 1-8 where the deal put them: it scrolls in from the
+    screen before (screen - 1) and sets him down at X $80, Y = 16 * row + 13: the game's row if he can stand there
+    and walk to the entrance (or, when the model has no way to it, off the screen), else the nearest such row.
+    Returns {level: (screen, row)}."""
+    w = w or walk(rom)
+    out = {}
+    for lv in range(1, 9):
+        at = [s for s in range(128) if rom[B + s] >> 2 == lv and ways_in(rom, s, quest, True)]
+        assert len(at) == 1, (lv, [name(s) for s in at])
+        s = at[0]
+        rg = w["regions"][s]
+        target = _secret_nodes(rom, w, s)
+        leaves = {r for side in rg.edges.values() for r in side.values() if r is not None}
+        want = (rom[RECORDER_Y + lv - 1] - 13) // 16
+        def ok(row, need_target):
+            r = rg.positions.get((2 * (row - 3) + 1, RECORDER_COLUMN))
+            if r is None:
+                return False
+            return bool(reach(w, (s, r)) & target) if need_target else r in leaves
+        rows = sorted(range(3, 14), key=lambda r: (abs(r - want), r))
+        row = next((r for r in rows if ok(r, True)), None) if target else None
+        if row is None:
+            row = next((r for r in rows if ok(r, False)), want)
+        rom[RECORDER_PREV + lv - 1] = (s - 1) & 0xFF
+        rom[RECORDER_Y + lv - 1] = (16 * row + 13) & 0xFF
+        out[lv] = (s, row)
+    return out
+
+
 def wood_sword_screen(rom: bytes, quest: int) -> int:
     return next(s for s in range(128) if rom[B + s] >> 2 == WOOD_SWORD and ways_in(rom, s, quest, True))
 

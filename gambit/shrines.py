@@ -332,7 +332,7 @@ def place(rom: bytearray, quest: int, rng) -> dict:
 
 
 def _alloc5(rom, a_make):
-    for reg in ("bank5", "columns", "bank5b"):        # (bank5b last: gambit.deck takes most of it later)
+    for reg in ("bank5c", "bank5d", "bank5", "columns", "bank5b"):   # (bank5b last: gambit.deck takes most of it later)
         org = space.next_free(rom, reg)
         a = a_make(org)
         bank, lo, hi = space.REGIONS[reg]
@@ -362,16 +362,16 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
     a.label("bv").abs(0x4C, BLOCK_LOAD)
     a.label("ow")
     if spot:                            # (gambit.secret) the four prizes: the spot's secret version, its marker on
-        from .secret import ON
+        from .secret import ON, ON_BIT
         a.abs(0x20, BLOCK_LOAD)
         for k, sh in enumerate(shrines):
             a.b(0xA4, 0x16).abs(0xB9, "soff").b(0x18, 0x69, sh["prize"], 0xA8)
             a.abs(0xB9, FLAGS_BASE).b(0x29, 0x10).br(0xF0, "o_off")
-        a.b(0xA9, 0x01).abs(0x8D, ON).b(0xA2, spot["screen"])
+        a.abs(0xAD, ON).b(0x09, ON_BIT).abs(0x8D, ON).b(0xA2, spot["screen"])
         for at, v in zip((0x687E, 0x68FE, 0x69FE, 0x6AFE), spot["on"]):           # tables A, B, D, F
             a.b(0xA9, v).abs(0x9D, at)
         a.b(0x60)
-        a.label("o_off").b(0xA9, 0x00).abs(0x8D, ON).b(0x60)
+        a.label("o_off").abs(0xAD, ON).b(0x29, 0xFF ^ ON_BIT).abs(0x8D, ON).b(0x60)
     else:
         a.abs(0x4C, BLOCK_LOAD)
     a.label("inf").abs(0x20, INFO_LOAD).b(0xA5, 0x10).br(0xF0, "i_x").abs(0xAD, SHRINE).br(0xD0, "is")

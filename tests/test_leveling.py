@@ -13,7 +13,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         k = R.off(7, L.KILL_HOOK)
         assert on[k] == 0x20 and 0x8000 <= on[k + 1] | on[k + 2] << 8 < 0xC000
         s = R.off(5, L.ROOM_HOOK)
-        assert on[s] == 0x20 and (0xB8A0 <= on[s + 1] | on[s + 2] << 8 < 0xBF50 or 0xAC2A <= on[s + 1] | on[s + 2] << 8 < 0xB000)
+        from gambit import space as SP
+        tgt = on[s + 1] | on[s + 2] << 8
+        assert on[s] == 0x20 and any(lo <= tgt < hi for b, lo, hi in SP.REGIONS.values() if b == 5)
         t = L.COMMON_BG + 16 * L.ICON_TILE
         assert any(on[t:t + 16]) and not any(off[t:t + 16])     # the icon; the markers never use its tile
         hud = on.find(L.HUD_COLUMN[:4]) + 4                         # (the XP icon in the status bar's template)
@@ -27,6 +29,6 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xB8A0) <= i < R.off(5, 0xBF50)   # (bank 5's regions)
                    or R.off(1, 0xB760) <= i < R.off(1, 0xBF50) or R.off(1, 0x8A07) <= i < R.off(1, 0x8A1B)   # (the wood shop: after the sword: bank 1's routines move)
                    or R.off(1, 0x8000) <= i < R.off(1, 0x804C)          # (the quotes' pointers, and the words
-                   or any(R.off(1, lo) <= i < R.off(1, hi) for b, lo, hi in space.REGIONS.values() if b == 1))   #  that move with them)
+                   or any(R.off(b, lo) <= i < R.off(b, hi) for b, lo, hi in space.REGIONS.values() if b in (1, 5)))   #  that move with them)
         assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]
     print(var, "ok")

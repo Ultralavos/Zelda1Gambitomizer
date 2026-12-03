@@ -5,7 +5,9 @@ push) on another overworld: Gambit's for the quests' overworlds, the quests' for
 shows the plain look here. The build keeps the screen as it is and adds its secret version as a layout of its own
 (the secret's square painted in). Once Link has all four shrine prizes, the overworld's load (gambit.shrines' bank 6
 wrapper) puts that version in: the screen's layout, its way in (destination: the take-any cave, $11), where Link
-comes out, and $067C = 1, which shows the spot's marker (gambit.markers, with Markers off too).
+comes out, and the file's flags ($067B) bit 7 (ON), which shows the spot's marker (gambit.markers, with Markers
+off too: the byte at least $80). (Until 0.093 ON was $067C: the game's own most bombs, set to 0 or 1 at each
+overworld load.)
 
 The cave: the take-any old man: "A TURNCOAT DODONGO NAMED DONGO HELPED ME SMUGGLE THESE." Take one of three: silver
 arrows, red ring, magic key; each one Link has gives way to the next of bow, then a red potion. The seed's triforce
@@ -23,7 +25,8 @@ CHANCE = 1 / 3
 SALES = (0, 1, 2, 3)
 SALE_PRICE = 50
 TAKE_ANY, HINT_DEST = 0x11, 0x15
-ON = 0x067C                             # 1 once the four prizes are taken (the marker's "item")
+ON, ON_BIT = 0x067B, 0x80              # the file's flags' bit 7 once the four prizes are taken (the marker's "item": the
+                                        #  byte at least $80; set again at each overworld load)
 SALE_N = 0x0169                         # RAM: the pieces this visit sells
 DONGO = ["A TURNCOAT DODONGO NAMED", "DONGO HELPED ME SMUGGLE", "THESE."]
 VACATION = ["THE OLD SMUGGLER IS", "ON VACATION."]

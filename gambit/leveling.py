@@ -124,9 +124,33 @@ def draw(a: Asm) -> None:
     a.b(0x68, 0xAA)
 
 
-def room_code(org: int, xp: bool = True, prize: bool = False) -> Asm:
+LAVOS_NAME = (0x15, 0x0A, 0x1F, 0x18, 0x1C, 0x24)          # "LAVOS " (the file's name: $0638)
+LAVOS_BIT = 0x08                                            # the file's flags ($067B) bit 3: LAVOS's items given
+LAVOS_ITEMS = ((0x0657, 3), (0x0658, 8), (0x065B, 2), (0x065C, 1), (0x0660, 1), (0x0665, 1))
+# (owner 2026-12-02, for testing, temporary) a file named LAVOS starts with the magical sword, 8 bombs, the red
+# candle, the recorder, the raft and the power bracelet (given at its first room or screen load; once a file)
+
+
+def lavos_code(org: int) -> Asm:
+    """(bank 5) LAVOS's items, once a file (X kept)."""
+    a = Asm(org)
+    a.abs(0xAD, 0x067B).b(0x29, LAVOS_BIT).br(0xD0, "x")
+    a.abs(0xAD, 0x067B).b(0x09, LAVOS_BIT).abs(0x8D, 0x067B).b(0x8A, 0x48, 0xA2, len(LAVOS_NAME) - 1)
+    a.label("l").abs(0xBD, 0x0638).abs(0xDD, "n").br(0xD0, "p").b(0xCA).br(0x10, "l")
+    for at, v in LAVOS_ITEMS:
+        a.b(0xA9, v).abs(0x8D, at)
+    a.label("p").b(0x68, 0xAA)
+    a.label("x").b(0x60)
+    a.label("n").b(*LAVOS_NAME)
+    return a
+
+
+def room_code(org: int, xp: bool = True, prize: bool = False, lavos=None) -> Asm:
+    """lavos: lavos_code's address (bank 5), or None."""
     a = Asm(org)
     a.b(0xA9, 0x00, 0x85, 0xBF)                                 # the vanilla step
+    if lavos:
+        a.abs(0x20, lavos)
     if prize:                                                   # (gambit.shrines: no prize here until gambit.deck's
         from .shrines import PRIZE, NO_PRIZE                    #  room routine, just after, says so)
         a.b(0xA9, NO_PRIZE).abs(0x8D, PRIZE)
@@ -136,12 +160,15 @@ def room_code(org: int, xp: bool = True, prize: bool = False) -> Asm:
     return a
 
 
-def room_hook(rom: bytearray, xp: bool = True, prize: bool = False) -> None:
+def room_hook(rom: bytearray, xp: bool = True, prize: bool = False, lavos: bool = True) -> None:
     """Bank 5 $B83A (every room and screen loaded, before its item) -> JSR ROOM: the XP digits drawn (leveling), the
     shrine prize forgotten (shrines: else a prize seen and left stays in RAM, and any later heart container Link
-    takes, a level's or leveling's own, ends the visit as a triforce)."""
+    takes, a level's or leveling's own, ends the visit as a triforce), LAVOS's items."""
     from .shrines import _alloc5
-    room = _alloc5(rom, lambda org: room_code(org, xp, prize)).org      # (bank 5's first region with room)
+    tr = None
+    if lavos:
+        tr = _alloc5(rom, lavos_code).org
+    room = _alloc5(rom, lambda org: room_code(org, xp, prize, tr)).org      # (bank 5's first region with room)
     R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "a room's item setup")
     rom[R.off(5, ROOM_HOOK):R.off(5, ROOM_HOOK) + 4] = bytes([0x20, room & 0xFF, room >> 8, 0xEA])
 
