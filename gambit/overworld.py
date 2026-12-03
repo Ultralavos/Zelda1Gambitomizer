@@ -497,6 +497,10 @@ DESIGNED = {
     "E1": ("grave", 6, 5, 0x11),        # (2026-12-02) "F7 push and remove the ghini spawn from that one"
 }
 # Decided, not built yet (owner):
+#   Gambitomize (on / off / random, under the seed and flags; 2026-12-03): off, every shop, the white and magic
+#        sword caves, the hint folk and the levels' old men as vanilla, and no dungeon deck. On, the second
+#        quest's three extra candle shops (A15, B6, H5; A13, F15 and G7 are the first quest's) become secrets:
+#        A15 and B6 100 rupees, H5 30 rupees
 #   C5   keeps the power bracelet's Armos, and gets a stair under an Armos when the Armos spots are changed
 #        (2026-12-01)
 RECORDER_MAX = 18
