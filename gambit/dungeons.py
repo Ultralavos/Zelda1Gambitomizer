@@ -60,6 +60,7 @@ def prepare(world, dset: str):
     return (2, 3)
 
 
+CHOICE_MEN = (Enemy.BOMB_UPGRADER, Enemy.MUGGER)
 ELDERS = (Enemy.ELDER, Enemy.ELDER_2, Enemy.ELDER_3, Enemy.ELDER_4, Enemy.ELDER_5, Enemy.ELDER_6)
 
 
@@ -337,8 +338,9 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
             for c in cells:                         # forced solid sides
                 rt = cards[new[c]]["layout_info"].room_type
                 forced = [E] if rt == RoomType.NARROW_STAIR_ROOM else ([N, E, W] if new[c] == zelda0 else [])
-                if rooms[new[c]].is_person and new[c] != gate0 and N not in forced:
-                    forced = forced + [N]           # (owner 2026-12-02: no door behind an old man)
+                if (rooms[new[c]].is_person and rooms[new[c]].enemy not in CHOICE_MEN and new[c] != gate0
+                        and N not in forced):       # (owner 2026-12-02: no door behind an old man; the men
+                    forced = forced + [N]           #  with choices may have one, as the bait Goriya)
                 for side in forced:
                     n = neighbor(c, side)
                     if ((c, side) in fixed and walls[c][side] != SOLID) or \
