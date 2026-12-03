@@ -55,6 +55,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert out[R.off(4, RL.STATUE_HOOK)] == 0x20                # (Statue Jammer)
             assert out[R.off(1, RL.FIRE_HOOK)] == 0x20 and out[R.off(1, RL.FIRE_HOOK) + 3:R.off(1, RL.FIRE_HOOK) + 8] \
                 == RL.FIRE_BYTES[3:]                                    # (the red candle, Holy Fire)
+            assert out[R.off(4, RL.BUBBLE_HIT)] == 0x20                 # (Skull Ring)
+            assert out[fx(RL.ROD_PAL_HOOK)] == 0x4C and out[fx(RL.ROD_SHOT_HOOK)] == 0x20   # (Divining Rod)
+            assert out[fx(RL.BOOM_HOOK):fx(RL.BOOM_HOOK) + 5] == bytes([0xA2, RL.FN_BOOM, 0x20, RL.GATE & 0xFF,
+                                                                        RL.GATE >> 8])   # (Boomstick; no book fire)
             xh = 0x8000 + bytes(van[R.off(5, 0x8000):R.off(5, 0xBFFF)]).find(RL.XRAY_TAIL) + 5
             assert out[R.off(5, xh)] == 0x4C                            # (X-ray Glasses)
             # the shops' start asks the gate first (gambit.offers)

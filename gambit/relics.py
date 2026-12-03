@@ -68,7 +68,14 @@ OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
-FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4, FN_FIRE = 7, 8, 9, 10, 11, 12
+FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4, FN_FIRE, FN_BOOM = 7, 8, 9, 10, 11, 12, 13
+SKULL, RODPAL = 0x01B6, 0x01B7          # RAM (WRAM_POKES): Skull Ring owned 1; the wand's palette bit (0: the rod)
+BUBBLE_HIT, BUBBLE_BYTES = 0x845F, bytes.fromhex("a506f0")   # bank 4 UpdateBubble: LDA $06 / BEQ exit / LDA $034F,X
+ROD_PAL_HOOK, ROD_PAL_BYTES = 0xF7E6, bytes.fromhex("09014cf2f7")   # (fixed, bank 5 in) the wand in the hand: ORA #1
+ROD_SHOT_HOOK, ROD_SHOT_BYTES = 0xF816, bytes.fromhex("e012d040")   # (fixed, bank 5 in) the wand's stab: the shot
+BOOM_HOOK, BOOM_BYTES = 0xF3D9, bytes.fromhex("ad6106f035")   # (fixed) the shot blocked: LDA $0661 / BEQ (the book's fire)
+EXCLUSIVE = ("divining rod", "boomstick")
+SHOT_DONE = 0xF411                      # (fixed) LDX #$0E / JMP: the shot ends
 FIRE_HOOK = 0xB588                      # bank 1 (WRAM $7D18): a bomb's or flame's hit: JSR $7C16 (the damage, $07)
 FIRE_BYTES = bytes.fromhex("20167cbdb2042509")   # / LDA $04B2,X / AND $09 (the weapon checks run with bank 4 in)
 UNDEAD = (0x21, 0x22, 0x2A, 0x30, 0x16)  # (owner 2026-12-03) Ghini, Stalfos, Gibdo, Pols Voice
@@ -130,6 +137,9 @@ WRAM_POKES = {
     # (the fixed bank's beam test, $F860: LDA $0529 / BNE: a beam, else full hearts only; the game only clears $0529,
     # the status bar's heart drawing ($A73E, WRAM $6ECE: STA $0529, as BIT with the relic) among it)
     "sword beams": [(0x6ECE, 0x8D, 0x2C), (0x0529, 0x00, 0x01)],
+    "skull ring": [(SKULL, 0x00, 0x01)],
+    # (the stab, WRAM $7D6D: LDA #$20 / STA $07, $10 with the rod; the wand in the hand in Link's colors)
+    "divining rod": [(0x7D6D, 0x20, 0x10), (RODPAL, 0x01, 0x00)],
 }
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
 DOOR_TYPE = 0xA3F6
@@ -199,6 +209,15 @@ PICTURES = {
     # (owner 2026-12-03, his pick) a sword whose tip bursts
     "sword beams": ["3..3..3.", ".3.3.3..", "..333...", "3333333.", "..333...", ".3.2.3..", "3..2..3.", "...2....",
                     "...2....", "..121...", ".11111..", "...1....", "..111...", "........", "........", "........"],
+    # (owner 2026-12-03, his pick) a skull over a ring
+    "skull ring": ["..3333..", ".333333.", ".3.33.3.", ".3.33.3.", ".333333.", "..3..3..", "..2222..", ".2....2.",
+                   "2......2", "2......2", "2......2", ".2....2.", "..2222..", "........", "........", "........"],
+    # (owner 2026-12-03, his pick) a dowsing fork over a mound
+    "divining rod": ["1.....1.", "2.....2.", "2.....2.", ".2...2..", "..2.2...", "...2....", "...2....", "...2....",
+                     "...2....", "........", "...1....", "..111...", ".11111..", "........", "........", "........"],
+    # (owner 2026-12-03, his pick) the wand's round top in a burst
+    "boomstick": ["3..3..3.", ".3.3.3..", "3.111.3.", ".12221..", ".12111..", "3.111.3.", ".3.2.3..", "...2....",
+                  "...2....", "...2....", "...2....", "...2....", "...2....", "........", "........", "........"],
     # (owner 2026-12-03, his drawing) +1 over a boomerang
     "boomerang mastery": ['.2...2..', '222..2..', '.2...2..', '........', '.....22.', '....22..', '...22...', '...22...', '...22...', '...22...', '....22..', '.....22.', '........', '........', '........', '........'],
 }
@@ -210,6 +229,9 @@ CATALOG = {
     "statue jammer": (1, 40, 2, None),              # (Legend of Link's)
     "boomerang mastery": (2, 110, 1, "boomerang"),  # (Legend of Link's: either boomerang)
     "x-ray glasses": (3, 200, 1, None),             # (Legend of Link's)
+    "skull ring": (1, 50, 1, None),                 # (Legend of Link's)
+    "divining rod": (2, 100, 2, "wand"),            # (Legend of Link's; never with Boomstick)
+    "boomstick": (3, 200, 1, "wand"),               # (Legend of Link's; never with the Divining Rod)
     "unlimited blue candle": (1, 60, 1, "candle"),  # (Legend of Link's)
     "bow mastery": (2, 120, 2, "bow"),              # (Legend of Link's)
     "shield breaker": (3, 180, 1, "sword"),         # (Legend of Link's)
@@ -231,6 +253,9 @@ NAMES = {
     "holy fire": "Symbol of Holy Fire",
     "stone of ghoma": "Stone of Ghoma",
     "sword beams": "Beam Emblem",
+    "skull ring": "Skull Ring",
+    "divining rod": "Divining Rod",
+    "boomstick": "Boomstick",
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
@@ -246,6 +271,9 @@ EFFECTS = {
     "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice)",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
     "sword beams": "the sword shoots its beam at any health",
+    "skull ring": "bubbles can't touch Link",
+    "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
+    "boomstick": "the wand's shot ends in a bomb's blast (walls, monsters)",
 }
 
 
@@ -294,7 +322,7 @@ def box_record(r) -> bytes:
 def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -382,7 +410,7 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.br(0xD0, "p_end")
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
-    _shop_take(a)
+    _shop_take(a, seed_relics)
     # SWORD (each TurnOffVideo: after bank 1's WRAM copy, which a level's load makes again; a relic taken): the WRAM
     # tables the owned relics change: the swords' damage, +1 ($10) each with Sword Mastery
     a.label("sword")
@@ -518,6 +546,20 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
         a.b(0xBA, 0xA9, 0xFE).abs(0x9D, 0x0104)
     a.label("fi_ok").abs(0xAC, SAVY).b(0x60)
     a.label("undead").b(*UNDEAD)
+    # BOOM (the wand's shot blocked, a wall or a monster; the fixed bank's LDX #FN / JSR GATE in place of the book's
+    # check): with Boomstick a bomb (slot $10 or $11, if one is free) at the shot, blowing next frame, and every
+    # monster's invincibility cleared (the blast lands right after the shot's hit). The book makes no fire (owner
+    # 2026-12-03): the caller's return becomes the shot's end ($F411).
+    bk = seed_relics.index("boomstick") if "boomstick" in seed_relics else None
+    a.label("boom").abs(0x8C, SAVY)
+    if bk is not None:
+        a.b(0xA0, bk).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "bo_x")
+        a.b(0xA0, 0x10).abs(0xB9, 0x00AC).br(0xF0, "bo_put").b(0xC8).abs(0xB9, 0x00AC).br(0xD0, "bo_inv")
+        a.label("bo_put").b(0xA9, 0x12).abs(0x99, 0x00AC).b(0xA9, 0x00).abs(0x99, 0x0028)
+        a.b(0xA5, 0x70 + 0x0E).abs(0x99, 0x0070).b(0xA5, 0x84 + 0x0E).abs(0x99, 0x0084)
+        a.label("bo_inv").b(0xA9, 0x00, 0xA0, 0x0B).label("bo_v").abs(0x99, 0x04F0).b(0x88).br(0xD0, "bo_v")
+    a.label("bo_x").b(0xBA, 0xA9, (SHOT_DONE - 1) & 0xFF).abs(0x9D, 0x0105).b(0xA9, (SHOT_DONE - 1) >> 8)
+    a.abs(0x9D, 0x0106).abs(0xAC, SAVY).b(0x60)
     bs = seed_relics.index("bombsmith") if "bombsmith" in seed_relics else None
     # dtype: Y = side (0 N, 1 S, 2 W, 3 E), X = the room -> A = its door's type (bank 5's $A3F6; X kept)
     a.label("dtype").b(0xC0, 0x02).br(0xB0, "dt_we").abs(0xBD, 0x687E).br(0x90, "dt_s")
@@ -562,7 +604,7 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     return a
 
 
-def _shop_take(a: Asm) -> None:
+def _shop_take(a: Asm, seed_relics=()) -> None:
     """Bank 8: the relic shops (SHOP) and a relic taken (TAKE)."""
     S4 = STATE[4]
     # setst: Y = relic, A = its new state (X lost, Y kept)
@@ -574,7 +616,16 @@ def _shop_take(a: Asm) -> None:
     # preq: Y = relic -> C set: Link may have it (X lost)
     a.label("preq").abs(0xB9, "pa").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm").br(0xB0, "pq_x")
     a.abs(0xB9, "pa2").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm2")
-    a.label("pq_x").b(0x60)
+    a.label("pq_x")
+    pair = [seed_relics.index(n) for n in EXCLUSIVE if n in seed_relics]
+    if len(pair) == 2:                                      # (never both: not while Link owns the other)
+        a.br(0x90, "pq_r").b(0xC0, pair[0]).br(0xD0, "pq_b").b(0xA9, pair[1]).br(0xD0, "pq_c")
+        a.label("pq_b").b(0xC0, pair[1]).br(0xD0, "pq_ok").b(0xA9, pair[0])
+        a.label("pq_c").b(0xAA, 0x98, 0x48, 0x8A, 0xA8).abs(0x20, "state").b(0xAA, 0x68, 0xA8, 0xE0, OWNED)
+        a.br(0xF0, "pq_no")
+        a.label("pq_ok").b(0x38, 0x60)
+        a.label("pq_no").b(0x18)
+    a.label("pq_r").b(0x60)
     # mine: A = this shop's (CURSH) ware in tier TT, or $FF (X, Y lost)
     a.label("mine").b(0xA9, 0xFF).abs(0x8D, F1).abs(0x8D, F2).abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8)
     a.b(0xA9, PER_TIER).abs(0x8D, CNT)
@@ -638,6 +689,14 @@ def _shop_take(a: Asm) -> None:
     # tier's first ware is the other shop's)
     a.label("take").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xAA).abs(0x8C, SAVY)
     a.abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_x").b(0xA8, 0xA9, OWNED).abs(0x20, "setst").abs(0x20, "sword")
+    pair = [seed_relics.index(n) for n in EXCLUSIVE if n in seed_relics]
+    if len(pair) == 2:                                      # (one of the pair taken: the other gone for good)
+        for me, other in (pair, pair[::-1]):
+            a.b(0xC0, me).br(0xD0, f"k_e{me}").b(0x98, 0x48, 0xA0, other, 0xA9, GONE).abs(0x20, "setst")
+            a.b(0x68, 0xA8).label(f"k_e{me}")
+    if "divining rod" in seed_relics:                       # (the Divining Rod: every level's compass)
+        a.b(0xC0, seed_relics.index("divining rod")).br(0xD0, "k_c").b(0xA9, 0xFF).abs(0x8D, 0x0667)
+        a.label("k_c")
     a.abs(0xAD, CURSH).b(0xC9, 0x02).br(0xB0, "k_x")
     a.b(0xA2, TIERS - 1)
     a.label("k_l").abs(0x8E, TT).abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_n").b(0xA8).abs(0x20, "state")
@@ -692,7 +751,16 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
         s.label("xs").b(0xE6, 0x13, 0xA2, FN_XRAY).abs(0x4C, GATE)
         s.label("x4").abs(0x8D, 0x051F).abs(0x8E, TMPX).b(0xA2, FN_XRAY4).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
         return s
+    def rodstubs(org5):
+        # (the Divining Rod: the wand in the hand, its palette bit RODPAL; its stab makes no shot)
+        s = Asm(org5)
+        s.label("rpal").abs(0x0D, RODPAL).abs(0x4C, 0xF7F2)
+        s.label("rshot").b(0xE0, 0x12).br(0xF0, "rs_w").b(0x68, 0x68).abs(0x4C, 0xF85A)
+        s.label("rs_w").abs(0xAD, RODPAL).br(0xD0, "rs_go").b(0x68, 0x68)
+        s.label("rs_go").b(0x60)
+        return s
     s = _alloc5(rom, stubs2)
+    rs = _alloc5(rom, rodstubs)
     j = Asm(space.next_free(rom, "bank4"))
     j.label("jam").abs(0x8E, TMPX).b(0xA9, 0x55, 0xA2, FN_JAM).abs(0x20, GATE).abs(0xAE, TMPX)
     j.b(0xC9, 0x55).br(0xD0, "jm_o").abs(0x4C, 0x82AF)
@@ -700,10 +768,25 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
     j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)
     j.b(0xA4, 0x00, 0xC9, 0xFE).br(0xF0, "fi_g").abs(0x4C, 0x7C16)      # (Y: the weapon, kept in $00)
     j.label("fi_g").b(0xA9, 0x02).abs(0x8D, 0x0601).abs(0x20, 0x7C54).abs(0x4C, 0x800D)   # (bank 4's $A466)
+    # (Skull Ring: a bubble's touch; Z set: none)
+    j.label("bubble").abs(0xAD, SKULL).br(0xD0, "bu_no").b(0xA5, 0x06).br(0xF0, "bu_r").abs(0xBD, 0x034F).b(0x60)
+    j.label("bu_no").b(0xA9, 0x00)
+    j.label("bu_r").b(0x60)
     assert space.alloc(rom, "bank4", j.bytes()) == j.org
     R.expect(rom, R.off(1, FIRE_HOOK), FIRE_BYTES, "a bomb's or a flame's hit")
     f = j.labels["fire"]
     rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, f & 0xFF, f >> 8])
+    bb = R.off(4, BUBBLE_HIT)
+    R.expect(rom, bb, BUBBLE_BYTES, "a bubble's touch")
+    R.expect(rom, bb + 4, bytes([0xBD, 0x4F, 0x03]), "a bubble's touch")
+    exit_ = BUBBLE_HIT + 4 + rom[bb + 3]
+    bu = j.labels["bubble"]
+    rom[bb:bb + 7] = bytes([0x20, bu & 0xFF, bu >> 8, 0xF0, (exit_ - (BUBBLE_HIT + 5)) & 0xFF, 0xEA, 0xEA])
+    for at, old, new in ((ROD_PAL_HOOK, ROD_PAL_BYTES, bytes([0x4C, rs.labels["rpal"] & 0xFF, rs.labels["rpal"] >> 8, 0xEA, 0xEA])),
+                         (ROD_SHOT_HOOK, ROD_SHOT_BYTES, bytes([0x20, rs.labels["rshot"] & 0xFF, rs.labels["rshot"] >> 8, 0xEA])),
+                         (BOOM_HOOK, BOOM_BYTES, bytes([0xA2, FN_BOOM, 0x20, GATE & 0xFF, GATE >> 8]))):
+        R.expect(rom, R.off(7, at), old, "the wand (Divining Rod, Boomstick)")
+        rom[R.off(7, at):R.off(7, at) + len(new)] = new
     R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
     rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(5, ROOM4_HOOK), bytes.fromhex("8d1f0560"), "mode 4's last step")
