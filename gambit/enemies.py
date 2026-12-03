@@ -19,14 +19,15 @@ Blue Aquamentus (LoL's): Aquamentus ($3D) from level 11 (12 containers' worth):
 How (bank 4, besides the hooks' own bytes):
   init     InitObject's STA ObjHP,X (bank 7 $FD67, bank 4 in) becomes JSR INIT: the health stored, then for a red
            Darknut ([$00] = $0B) the health, the damage table's entry (WRAM $7A4A + type), its frames' palettes (WRAM
-           $76DF + frame) and the colors (the tile buffer, once a frame: PALF); for Aquamentus the health, its room
-           (AQR / AQL / AQV: the blue one's room, level | $80 ($FF none) and a check byte) and the colors;
+           $76DF + frame) and the colors (the tile buffer, once a frame: PALF); for Aquamentus the health and the
+           colors;
   speed    the Darknut's first update (bank 4 $9B25: LDA #$20 / LDY type / CPY #$0B / BEQ / LDA #$28 / STA $03BC,X)
            becomes JSR SPEED: red $20 or $30 (brown), blue $28 - once per Darknut;
-  shots    UpdateFireball's Link check (bank 4 $83FC: JSR $8371) and its leaving the room ($83D7: JMP $FEB1) go
-           through FB / EDGE: in the blue Aquamentus' room (its room and level: two compares a fireball a frame
-           anywhere else) the bomb; else as the game;
-  bombs    type $29 in UpdateObject's table (bank 7 $FBB4): BOMB; its damage (WRAM $7A4A + $29) 4."""
+  shots    UpdateFireball's aim (bank 4 $83C5, the end of its state 0: once a shot) becomes JMP AIM: with a blue
+           Aquamentus' own shot (within 32 px of it; the statues' stay fireballs) becomes type $29 in state $10, a
+           flying bomb; an ordinary fireball's every frame is the game's own, untouched;
+  bombs    type $29 in UpdateObject's table (bank 7 $FBB4): BOMB (state $10: FLY, UpdateFireball's moves, then
+           the blast or the bomb drawn; 0-3: the blast); its damage (WRAM $7A4A + $29) 4."""
 from . import rom as R, space
 from .asm import Asm
 
@@ -34,8 +35,7 @@ HEARTS, SWORD, RING = 0x066F, 0x0657, 0x0662
 INIT_AT, INIT_BYTES = 0xFD67, bytes.fromhex("9d8504")      # bank 7: InitObject's STA ObjHP,X
 SPEED_AT = 0x9B25                       # bank 4: the Darknut's first update
 SPEED_BYTES = bytes.fromhex("a920bc4f03c00bf002a9289dbc03")
-FB_AT, FB_BYTES = 0x83FC, bytes.fromhex("207183")          # bank 4: UpdateFireball's JSR (Link check)
-EDGE_AT, EDGE_BYTES = 0x83D7, bytes.fromhex("4cb1fe")      # bank 4: its JMP (gone)
+AIM_AT, AIM_BYTES = 0x83C5, bytes.fromhex("a91095ac952860")  # bank 4: UpdateFireball's aim, its end (once a shot)
 UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table (after its JSR TableJump)
 DMG, PALT = 0x7A4A, 0x76DF              # WRAM: damage by type; each sprite frame's palette (bit 7: the flip)
 FRAMES = 0x7594                         # WRAM: each type's first frame at + type + 1
@@ -43,7 +43,7 @@ LEVEL = 0x6B7E                          # WRAM: the level information (its palet
 TUNIC = LEVEL + 3 + 16 + 1              # sprite palette 0's color 1: Link's tunic
 PAL1 = LEVEL + 3 + 20 + 1               # sprite palette 1's colors
 BUF = 0x0301                            # the tile buffer's length; its data from $0302
-PALF, LVT, AQR, AQL, AQV = 0x0195, 0x0196, 0x0197, 0x0198, 0x0199   # gambit.ram
+PALF, LVT = 0x0195, 0x0196             # gambit.ram
 WRITE_ITEM_SPRITES, CHECK_COLLISIONS = 0x7915, 0x79D0  # WRAM
 RED, BLUE, AQUA, BOMB = 0x0B, 0x0C, 0x3D, 0x29
 BROWN_AT, BROWN_HP, BROWN_SPEED, BROWN_DMG = 8, 0xA0, 0x30, 2
@@ -100,40 +100,45 @@ def init_code(org, rom) -> Asm:
     a.abs(0x4C, "out")
     a.label("aq").abs(0x20, "lvl").b(0xC9, AQUA_AT).br(0x90, "aq_n")
     a.b(0xA9, AQUA_HP).abs(0x9D, 0x0485)
-    a.b(0xA5, 0xEB).abs(0x8D, AQR).b(0x49, 0x5A).abs(0x8D, AQV).b(0xA5, 0x10, 0x09, 0x80).abs(0x8D, AQL)
     _colors(a, (PAL1, PAL1 + 1, PAL1 + 2), "aq")
     a.abs(0x4C, "out")
-    a.label("aq_n").b(0xA9, 0xFF).abs(0x8D, AQL)
+    a.label("aq_n")
     a.label("out").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
     # SPEED (the Darknut's first update; X the object): red $20 / brown $30, blue $28
     a.label("speed").b(0xA9, 0x28).abs(0xBC, 0x034F).b(0xC0, RED).br(0xD0, "sp")
     a.abs(0x20, "lvl").b(0xC9, BROWN_AT, 0xA9, 0x20).br(0x90, "sp").b(0xA9, BROWN_SPEED)
     a.label("sp").abs(0x9D, 0x03BC).b(0x60)
-    # FB (UpdateFireball's Link check; X the fireball): in the blue Aquamentus' room, the bomb; else the game's
-    a.label("fb").b(0xA5, 0x10, 0x09, 0x80).abs(0xCD, AQL).br(0xD0, "fb_v").abs(0x20, "here").br(0xF0, "fb_b")
-    a.label("fb_v").abs(0x4C, 0x8371)
-    # HERE (the level matched): Z set when the room is the blue Aquamentus' (its check byte too: the stack page
-    # isn't cleared at power-on)
-    a.label("here").b(0xA5, 0xEB).abs(0xCD, AQR).br(0xD0, "h_x").b(0x49, 0x5A).abs(0xCD, AQV)
-    a.label("h_x").b(0x60)
+    # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): a blue Aquamentus' own
+    # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
+    # BOMB moves it as UpdateFireball does)
+    a.label("aim").b(0xA9, 0x10, 0x95, 0xAC, 0x95, 0x28).b(0xA0, 0x0B)
+    a.label("am_l").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xF0, "am_a").b(0x88).br(0xD0, "am_l").b(0x60)
+    a.label("am_a").b(0xB5, 0x70, 0x38).abs(0xF9, 0x0070).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")   # its own
+    a.b(0xB5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")             # shot (32 px)
+    a.abs(0x20, "lvl").b(0xC9, AQUA_AT).br(0x90, "am_r")
+    a.b(0xA9, BOMB).abs(0x9D, 0x034F).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no weapon checks)
+    a.label("am_r").b(0x60)
+    # FLY (type $29, state $10: the shot): UpdateFireball's moves ($83CC-$83F9), then out of the room or at Link
+    # (12 px) a blast, else drawn as a bomb
+    a.label("fly").b(0xB5, 0x28).br(0xD0, "fb_b")
+    a.b(0xB5, 0x98).abs(0x20, 0x6FB6).br(0xD0, "fl_m").abs(0x4C, "boom")
+    a.label("fl_m").abs(0xBD, 0x0412).b(0x85, 0x0F).abs(0xBD, 0x041F).abs(0xBC, 0x0451).abs(0x20, 0x8407)
+    a.abs(0x9D, 0x0451)
+    a.abs(0xBD, 0x0437).b(0x85, 0x0F).abs(0xBD, 0x0444).abs(0xBC, 0x045E).abs(0x20, 0x8407).abs(0x9D, 0x045E)
     a.label("fb_b").b(0xA9, 0x00).abs(0x9D, 0x0394)                               # (as $8371 does)
     a.b(0xB5, 0x70, 0xC9, 0x1C).br(0x90, "fb_x").b(0xC9, 0xDC).br(0xB0, "fb_x")      # out of the room: blast
     a.b(0xB5, 0x84, 0xC9, 0x58).br(0x90, "fb_x").b(0xC9, 0xCC).br(0xB0, "fb_x")
     a.b(0xA5, 0x70, 0x18, 0x69, 0x04, 0x38, 0xF5, 0x70).abs(0x20, "abs").b(0xC9, 0x0C).br(0xB0, "fb_d")
     a.b(0xA5, 0x84, 0x38, 0xF5, 0x84).abs(0x20, "abs").b(0xC9, 0x0C).br(0xB0, "fb_d")
-    a.label("fb_x").abs(0x20, "boom").br(0xF0, "fb_r")
-    a.label("fb_d").b(0xB5, 0x70, 0x85, 0x00, 0xB5, 0x84, 0x85, 0x01, 0xA9, 0x00).abs(0x20, "draw")
-    a.label("fb_r").b(0x68, 0x68, 0x60)                                          # (the fireball's update: done)
-    # EDGE (UpdateFireball: gone): in the blue Aquamentus' room, a blast where it is; else as the game
-    a.label("edge").b(0xA5, 0x10, 0x09, 0x80).abs(0xCD, AQL).br(0xD0, "ed_v").abs(0x20, "here").br(0xD0, "ed_v")
-    a.abs(0x4C, "boom")
-    a.label("ed_v").abs(0x4C, 0xFEB1)
+    a.label("fb_x").abs(0x4C, "boom")
+    a.label("fb_d").b(0xB5, 0x70, 0x85, 0x00, 0xB5, 0x84, 0x85, 0x01, 0xA9, 0x00).abs(0x4C, "draw")
     # BOOM: the object X becomes a red bomb, blasting (Z set)
     a.label("boom").b(0xA9, BOMB).abs(0x9D, 0x034F).b(0xA9, 0x02, 0x95, 0xAC, 0xA9, 0x10, 0x95, 0x28)
     a.b(0xA9, 0xFF).abs(0x9D, 0x04B2).b(0x95, 0x98).b(0xA9, 0x10).abs(0x8D, 0x0603)
     a.abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF).b(0xA9, 0x00, 0x60)        # (no weapon checks)
     # BOMB (type $29's update, X): 0 set up, 1 lit, 2 big cloud (the blast), 3 small clouds, then gone
-    a.label("bomb").b(0xB5, 0xAC).br(0xD0, "b_1")
+    a.label("bomb").b(0xB5, 0xAC, 0xC9, 0x10).br(0x90, "b_0").abs(0x4C, "fly")
+    a.label("b_0").b(0xB5, 0xAC).br(0xD0, "b_1")
     a.b(0xA9, 0xFF).abs(0x9D, 0x04B2).b(0xA9, 0x30, 0x95, 0x28, 0xF6, 0xAC)
     a.abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)
     a.label("b_1").b(0xB5, 0x28).br(0xD0, "b_draw")
@@ -177,10 +182,8 @@ def apply(rom: bytearray) -> dict:
     R.expect(rom, R.off(4, SPEED_AT), SPEED_BYTES, "the Darknut's first update")
     rom[R.off(4, SPEED_AT):R.off(4, SPEED_AT) + len(SPEED_BYTES)] = (
         bytes([0x20, L["speed"] & 0xFF, L["speed"] >> 8]) + b"\xEA" * (len(SPEED_BYTES) - 3))
-    for at, old, new in ((FB_AT, FB_BYTES, bytes([0x20, L["fb"] & 0xFF, L["fb"] >> 8])),
-                         (EDGE_AT, EDGE_BYTES, bytes([0x4C, L["edge"] & 0xFF, L["edge"] >> 8]))):
-        R.expect(rom, R.off(4, at), old, f"UpdateFireball ${at:04X}")
-        rom[R.off(4, at):R.off(4, at) + 3] = new
+    R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
+    rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
     t = R.off(7, UPDATE_TABLE) + 2 * BOMB
     assert rom[t:t + 2] == rom[R.off(7, UPDATE_TABLE):R.off(7, UPDATE_TABLE) + 2], "type $29: DoNothing"
     rom[t:t + 2] = bytes([L["bomb"] & 0xFF, L["bomb"] >> 8])

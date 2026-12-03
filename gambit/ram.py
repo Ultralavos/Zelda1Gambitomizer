@@ -24,7 +24,6 @@ MAP = {
     (0x0194, 1): ("deck", "CI: the card the deal is at"),
     (0x0195, 1): ("enemies", "PALF: the frame enemy colors were last queued"),
     (0x0196, 1): ("enemies", "LVT: the level enemies see, its sum"),
-    (0x0197, 3): ("enemies", "AQR, AQL, AQV: the blue Aquamentus' room, level | $80 ($FF: none), check byte"),
     (0x0677, 1): ("leveling", "XP (saved)"),
     (0x067B, 1): ("deck/shrines/letter", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops open"),
     (0x067C, 1): ("secret", "ON: the four prizes taken"),
