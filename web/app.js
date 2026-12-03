@@ -61,6 +61,50 @@ playerBoxes.forEach((b) => b.addEventListener("change", () => {
   try { localStorage.setItem(PLAYER_KEY, JSON.stringify(player())); } catch (e) { /* not remembered */ }
 }));
 
+// the flags: one letter per game option (its choice's place in the list), after the format letter "G". New options
+// go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;
+// missing letters are the defaults.
+const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start"];
+const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const FLAGS_KEY = "gambitomizer-flags";
+function flagsOf() { return "G" + FLAG_IDS.map((id) => DIGITS[$(id).selectedIndex]).join(""); }
+function applyFlags(text) {
+  const f = text.trim().toUpperCase();
+  if (!f.startsWith("G")) return false;
+  const picks = FLAG_IDS.map((id, i) => {
+    const c = f[i + 1];
+    return c === undefined ? 0 : DIGITS.indexOf(c);
+  });
+  if (f.length > FLAG_IDS.length + 1 || picks.some((k, i) => k < 0 || k >= $(FLAG_IDS[i]).options.length)) return false;
+  picks.forEach((k, i) => { $(FLAG_IDS[i]).selectedIndex = k; });
+  return true;
+}
+function showFlags() {
+  $("flags").value = flagsOf();
+  $("flags").classList.remove("bad");
+  try { localStorage.setItem(FLAGS_KEY, $("flags").value); } catch (e) { /* not remembered */ }
+}
+FLAG_IDS.forEach((id) => $(id).addEventListener("change", showFlags));
+$("flags").addEventListener("input", () => {
+  const ok = applyFlags($("flags").value);
+  $("flags").classList.toggle("bad", !ok);
+  if (ok) { try { localStorage.setItem(FLAGS_KEY, flagsOf()); } catch (e) { /* not remembered */ } }
+});
+$("flags").addEventListener("change", () => { if (applyFlags($("flags").value)) showFlags(); });
+$("copy-flags").addEventListener("click", async () => {
+  showFlags();
+  try { await navigator.clipboard.writeText($("flags").value); $("copy-flags").textContent = "Copied"; }
+  catch (e) { $("flags").select(); $("copy-flags").textContent = "Select + copy"; }
+  setTimeout(() => { $("copy-flags").textContent = "Copy"; }, 1500);
+});
+{
+  const fromLink = new URLSearchParams(location.hash.slice(1)).get("flags");
+  let saved = null;
+  try { saved = localStorage.getItem(FLAGS_KEY); } catch (e) { /* none */ }
+  if (!(fromLink && applyFlags(fromLink)) && saved) applyFlags(saved);
+  showFlags();
+}
+
 let last = null;
 $("build").addEventListener("click", () => {
   if (!rom) return;
