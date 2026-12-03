@@ -23,14 +23,23 @@ BARRED_TYPES = (RoomType.TURNSTILE_ROOM, RoomType.CIRCLE_WALL, RoomType.SINGLE_B
                 RoomType.ZELDA_ROOM, RoomType.GANON_ROOM)
 
 
-def _eligible(rooms: dict, entrance) -> list:
+def _eligible(rooms: dict, entrance, table=None) -> list:
+    from .dungeons import spot_for
     return [c for c, r in sorted(rooms.items()) if c != entrance and not r.is_person
+            and (table is None or spot_for(r.layout_code, table, r.item_position) is not None)
             and r.room_type not in BARRED_TYPES and r.room_action not in (RoomAction.BLOCK_STAIRS,
                                                                           RoomAction.MONEY_OR_LIFE)]
 
 
-def _set(r, item) -> None:
+TABLES = {}                             # (id of a room dict: its level's item positions)
+
+
+def _set(r, item, table=None) -> None:
     r.item_info = replace(r.item_info, item=item)
+    if table is not None and item != Item.NOTHING:      # (owner 2026-12-02) on a square the layout holds an item on
+        from .dungeons import spot_for
+        from zora.model.enums import ItemPosition
+        r.item_position = ItemPosition(spot_for(r.layout_code, table, r.item_position))
 
 
 def _pass(places, pool, rng) -> None:
@@ -41,7 +50,7 @@ def _pass(places, pool, rng) -> None:
         if not pool:
             return
         if rooms[c].item_info.item == Item.NOTHING and rng.random() < 0.5:
-            _set(rooms[c], pool.pop(rng.randrange(len(pool))))
+            _set(rooms[c], pool.pop(rng.randrange(len(pool))), TABLES.get(id(rooms)))
 
 
 def shuffle(world, shrines, rng) -> dict:
@@ -51,13 +60,16 @@ def shuffle(world, shrines, rng) -> dict:
     for level in sorted(world.levels, key=lambda lv: lv.level_num):
         rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
         areas.append((rooms, level.entrance_room, level))
+        TABLES[id(rooms)] = level.item_position_table
     for sh in shrines or ():
         areas.append((sh["rooms"], sh["entrance"], None))
+        TABLES[id(sh["rooms"])] = sh["item_positions"]
     left = []
     every = []
     for rooms, entrance, level in areas:
         movers, pool = [], []
-        ok = _eligible(rooms, entrance)
+        table = TABLES[id(rooms)]
+        ok = _eligible(rooms, entrance, table)
         shrine = level is None
         for c, r in sorted(rooms.items()):
             it = r.item_info.item
@@ -73,7 +85,7 @@ def shuffle(world, shrines, rng) -> dict:
         rng.shuffle(free)
         assert len(free) >= len(movers), (level.level_num if level else "shrine", movers)
         for it, c in zip(movers, free):
-            _set(rooms[c], it)
+            _set(rooms[c], it, table)
         _pass([(rooms, c) for c in ok], pool, rng)
         left += pool
         every += [(rooms, c) for c in ok]
@@ -85,4 +97,5 @@ def shuffle(world, shrines, rng) -> dict:
         for r in rooms.values():
             if r.item_info.item == Item.NOTHING and r.room_action == RoomAction.ALL_DEAD_ITEM:
                 r.secret_info = replace(r.secret_info, trigger=RoomAction.NONE)
+    TABLES.clear()
     return {"left": left}

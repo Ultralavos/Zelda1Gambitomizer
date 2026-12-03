@@ -104,11 +104,72 @@ def block_address(slot: int) -> int:
     return LEVEL_1_6_DATA_ADDRESS + 0x300 * slot
 
 
+WALK = set(".:_")                       # (zora.generate.item_spots.FLOORS: floor, sand, black)
+
+
+def _walk(layout: int, spot: int) -> bool:
+    from zora.generate.item_spots import square_at
+    return square_at(layout, spot) in WALK
+
+
+def spot_for(layout: int, table: list, now: int):
+    """(owner 2026-12-02: a rule per room layout for where items stand) A room's item position: its own if it is one
+    of the layout's drop squares (zora.generate.drop_squares: floor Link reaches from every door the layout takes),
+    else the first of the level's four that is; else one not on a block, statue or stairs (item_spots); None: none."""
+    from zora.generate.item_spots import is_item_spot
+    sq = drop_squares(layout)
+    if table[now] in sq:
+        return now
+    k = next((k for k in range(4) if table[k] in sq), None)
+    if k is not None:
+        return k
+    if is_item_spot(layout, table[now]):
+        return now
+    return next((k for k in range(4) if is_item_spot(layout, table[k])), None)
+
+
+def exit_for(layouts, x: int, y: int) -> tuple:
+    """(owner 2026-12-02) Where Link comes up out of stairs into their rooms (one place for both a transport's
+    rooms): the stairs' own if it is floor in each (not a block, statue, the stairs or water), else the nearest such
+    square."""
+    ok = lambda xx, yy: all(_walk(lay, xx << 4 | (yy + 1)) for lay in layouts)    # (Link at X * 16, Y * 16 + $0D
+    if ok(x, y):                                                                    #  (bank 5 $8F0A): his feet in
+        return x, y                                                                 #  the square below Y's)
+    cand = [(xx, yy) for xx in range(0x2, 0xE) for yy in range(0x5, 0xC) if ok(xx, yy)]
+    assert cand, ("stairs: no square to come up on", [hex(v) for v in layouts])
+    return min(cand, key=lambda p: (abs(p[0] - x) + abs(p[1] - y), p))
+
+
+def fix_spots(world) -> list:
+    """Every level room's item on a square that holds one, every stairway's way out on floor. Returns the rooms
+    whose item has nowhere to stand (none expected)."""
+    bad = []
+    for level in world.levels:
+        rooms = {r.room_num: r for r in level.rooms}
+        table = level.item_position_table
+        for c in level.room_nums:
+            r = rooms.get(c)
+            if r is None or r.item_info.item == Item.NOTHING:
+                continue
+            k = spot_for(r.layout_code, table, r.item_position)
+            if k is None:
+                bad.append((level.level_num, c))
+            elif k != r.item_position:
+                r.item_position = ItemPosition(k)
+        for st in level.staircase_rooms:
+            ends = [st.return_dest] if st.room_type == RoomType.ITEM_STAIRCASE else [st.left_exit, st.right_exit]
+            lays = [rooms[e].layout_code for e in ends if e is not None and e in rooms]
+            if lays:
+                st.exit_x, st.exit_y = exit_for(lays, st.exit_x, st.exit_y)
+    return bad
+
+
 def write(out: bytearray, world, dset: str = "1q") -> None:
     """The set's two level blocks (in their own slots), the levels' block pointers and the nine levels' information
     blocks; with 2Q, the monsters' quest tests take the second quest's way."""
     from zora.rom.layout import LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
+    fix_spots(world)
     code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
     for slot, block in zip(slots(dset), world.blocks):
         enc = encode_level_block(block, code)
@@ -276,6 +337,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
             for c in cells:                         # forced solid sides
                 rt = cards[new[c]]["layout_info"].room_type
                 forced = [E] if rt == RoomType.NARROW_STAIR_ROOM else ([N, E, W] if new[c] == zelda0 else [])
+                if rooms[new[c]].is_person and new[c] != gate0 and N not in forced:
+                    forced = forced + [N]           # (owner 2026-12-02: no door behind an old man)
                 for side in forced:
                     n = neighbor(c, side)
                     if ((c, side) in fixed and walls[c][side] != SOLID) or \
@@ -332,6 +395,13 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                 for side in Side:
                     if walls[c][side] == SHUTTER and side not in carried.get(new[c], {}):
                         walls[c][side] = OPEN
+            if gate0 is not None:                   # (owner 2026-12-02) Level 9's guard: shutters past him (his
+                g = where[gate0]                    #  bribe or 8 pieces open them), the way in below him open
+                for side in (N, E, W):
+                    n = neighbor(g, side)
+                    if walls[g][side] != SOLID and n in rooms:
+                        walls[g][side] = SHUTTER
+                        walls[n][side.opposite] = OPEN
             if clash:
                 continue                            # a carried door against a forced wall
             if any(walls[c][sd] != SOLID and neighbor(c, sd) not in rooms and not (c == e and sd == S)
