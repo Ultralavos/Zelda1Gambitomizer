@@ -66,8 +66,18 @@ OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
-FN_BOMB = 7
+FN_BOMB, FN_JAM = 7, 8
+STATUE_HOOK = 0x86D2                    # bank 4, the statues: LDA #$55 / JSR $82AF (a fireball from one)
+STATUE_BYTES = bytes.fromhex("a95520af82")
 KEY_TABLE, KEY_VALUE = 0x72C8 + 0x19, 0x11      # WRAM: a small key's value (add, 1)
+# The relics that change WRAM's copy of bank 1 (tables, and operands of its weapon code): (address, without, with).
+# Set at each TurnOffVideo (bank 1's copy is made again as a level loads) and when a relic is taken.
+WRAM_POKES = {
+    "key hoarder": [(KEY_TABLE, KEY_VALUE, KEY_VALUE + 1)],
+    "sword mastery": [(0x7D26, 0x10, 0x20), (0x7D27, 0x20, 0x30), (0x7D28, 0x40, 0x50),   # the swing (table)
+                      (0x7CBA, 0x40, 0x50), (0x7CC3, 0x20, 0x30), (0x7CC9, 0x10, 0x20)],  # the beam (LDY #s)
+    "boomerang mastery": [(0x7C0F, 0x00, 0x10)],                                          # LDA #0 / STA $07
+}
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
 DOOR_TYPE = 0xA3F6
 BOMB_HOLE, LOCKED, LOCKED2 = 4, 5, 6
@@ -81,7 +91,8 @@ TAKE_SRC, TAKE_BYTES = 0x6C11, bytes.fromhex("aabda472")   # (file) bank 1's cop
 SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUOTES[0]): YOU CAN ONLY BUY ONE.
 SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
 POTION_SHOP = 0x1A
-PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1)}   # (page $06 byte, at least)
+PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1), "boomerang": (0x74, 1)}   # (page $06 byte, at least)
+PREREQ2 = {"boomerang": (0x75, 1)}      # (or this one)
 
 
 def block(bank: int) -> bytes:
@@ -110,18 +121,27 @@ PICTURES = {
     # (owner 2026-12-03) a bomb with a keyhole
     "bombsmith": ["......3.", ".....1..", "....1...", "...11...", ".222222.", "22222222", "222..222", "22....22",
                   "222..222", "222..222", "22....22", "22222222", ".222222.", "..2222..", "........", "........"],
+    # (2026-12-03) a statue crossed out
+    "statue jammer": ['..111...', '.11111..', '.1.1.1..', '2111112.', '.21112..', '.12121..', '1112111.', '1121211.', '.21112..', '2111112.', '.11111..', '.11111..', '1111111.', '........', '........', '........'],
+    # (2026-12-03) +1 over a boomerang
+    "boomerang mastery": [".3...3..", "333.33..", ".3...3..", ".....3..", "....333.", "........", ".22222..", ".2...22.",
+                          ".2....2.", ".2......", ".2......", ".2......", "........", "........", "........", "........"],
 }
 # name: (tier 1-3, base price, sprite palette, what Link needs before it is offered)
 CATALOG = {
     "key hoarder": (1, 50, 2, None),
     "sword mastery": (2, 125, 1, "sword"),
     "bombsmith": (3, 200, 2, "bombs"),
+    "statue jammer": (1, 40, 2, None),              # (Legend of Link's)
+    "boomerang mastery": (2, 110, 2, "boomerang"),  # (Legend of Link's: either boomerang)
 }
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
     "key hoarder": "each small key Link picks up counts as two",
     "sword mastery": "sword hits deal +1 damage",
     "bombsmith": "a bomb blast opens a locked door",
+    "statue jammer": "the statues never fire",
+    "boomerang mastery": "boomerang hits deal +1 damage (they hurt as well as stun)",
 }
 
 
@@ -170,7 +190,7 @@ def box_record(r) -> bytes:
 def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", **{RELIC + k: "draw" for k in range(SLOTS)}}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -258,24 +278,32 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
     _shop_take(a)
-    kh = seed_relics.index("key hoarder") if "key hoarder" in seed_relics else None
-    sm = seed_relics.index("sword mastery") if "sword mastery" in seed_relics else None
     # SWORD (each TurnOffVideo: after bank 1's WRAM copy, which a level's load makes again; a relic taken): the WRAM
     # tables the owned relics change: the swords' damage, +1 ($10) each with Sword Mastery
     a.label("sword")
-    if kh is not None:                  # (Key Hoarder: a small key's amount in the item value table, WRAM, 1 -> 2)
-        a.abs(0x8C, SAVY).b(0xA0, kh).abs(0x20, "state").b(0xA0, KEY_VALUE).b(0xC9, OWNED).br(0xD0, "kv_s")
-        a.b(0xA0, KEY_VALUE + 1)
-        a.label("kv_s").abs(0x8C, KEY_TABLE).abs(0xAC, SAVY)
-    if sm is not None:
-        a.abs(0x8C, SAVY).b(0xA0, sm).abs(0x20, "state").b(0xA0, 0x00).b(0xC9, OWNED).br(0xD0, "sw_s").b(0xA0, 0x10)
-        a.label("sw_s").abs(0x8C, VAL).b(0xA2, 0x02)
-        a.label("sw_l").abs(0xBD, "swb").b(0x18).abs(0x6D, VAL).abs(0x9D, SWORD_DAMAGE).b(0xCA).br(0x10, "sw_l")
-        a.abs(0xAC, SAVY)
-    a.b(0x60)
-    a.label("swb").b(*SWORD_BASE)
+    a.abs(0x8C, SAVY)
+    for name, pokes in WRAM_POKES.items():
+        if name not in seed_relics:
+            continue
+        a.b(0xA0, seed_relics.index(name)).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, f"wp_off_{name}")
+        for at, off, on in pokes:
+            a.b(0xA9, on).abs(0x8D, at)
+        a.abs(0x4C, f"wp_x_{name}")
+        a.label(f"wp_off_{name}")
+        for at, off, on in pokes:
+            a.b(0xA9, off).abs(0x8D, at)
+        a.label(f"wp_x_{name}")
+    a.abs(0xAC, SAVY).b(0x60)
     # BOMB (a bomb's blast by a locked door, gambit.relics' bank 5 check): with Bombsmith, the door's type comes
     # back as a bomb hole's (the blast opens it; the door opens as a key opens it: its type is still locked)
+    # JAM (a statue about to fire, bank 4's check): with Statue Jammer, the argument back 0: it doesn't
+    sj = seed_relics.index("statue jammer") if "statue jammer" in seed_relics else None
+    a.label("jam")
+    if sj is not None:
+        a.abs(0x8C, SAVY).b(0xA0, sj).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "jm_x")
+        a.b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104)
+        a.label("jm_x").abs(0xAC, SAVY)
+    a.b(0x60)
     bs = seed_relics.index("bombsmith") if "bombsmith" in seed_relics else None
     a.label("bomb")
     if bs is not None:
@@ -288,6 +316,8 @@ def routines(org: int, seed_relics, prices=None, shops=()) -> Asm:
     a.label("price").b(*[prices[i] if n else 0 for i, n in enumerate(seed_relics)])
     a.label("pa").b(*[PREREQ[CATALOG[n][3]][0] if n else 0x57 for n in seed_relics])
     a.label("pm").b(*[PREREQ[CATALOG[n][3]][1] if n else 0xFF for n in seed_relics])
+    a.label("pa2").b(*[PREREQ2.get(CATALOG[n][3], (0x57, 0xFF))[0] if n else 0x57 for n in seed_relics])
+    a.label("pm2").b(*[PREREQ2.get(CATALOG[n][3], (0x57, 0xFF))[1] if n else 0xFF for n in seed_relics])
     a.label("tfirst").b(*[PER_TIER * t for t in range(TIERS)])
     a.label("tbit").b(1, 2, 4)
     a.label("vbit").b(*VISITED)
@@ -316,7 +346,9 @@ def _shop_take(a: Asm) -> None:
     a.abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, STATE[0]).abs(0x0D, VAL).abs(0x9D, STATE[0]).b(0x60)
     a.label("st_hi").abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, STATE[2] - 2).abs(0x0D, VAL).abs(0x9D, STATE[2] - 2).b(0x60)
     # preq: Y = relic -> C set: Link may have it (X lost)
-    a.label("preq").abs(0xB9, "pa").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm").b(0x60)
+    a.label("preq").abs(0xB9, "pa").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm").br(0xB0, "pq_x")
+    a.abs(0xB9, "pa2").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm2")
+    a.label("pq_x").b(0x60)
     # mine: A = this shop's (CURSH) ware in tier TT, or $FF (X, Y lost)
     a.label("mine").b(0xA9, 0xFF).abs(0x8D, F1).abs(0x8D, F2).abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8)
     a.b(0xA9, PER_TIER).abs(0x8D, CNT)
@@ -432,6 +464,13 @@ def install(rom: bytearray, rng=None, shops=()) -> dict:
         s.label("bmb_x").b(0x60)
         return s
     s = _alloc5(rom, stubs2)
+    j = Asm(space.next_free(rom, "bank4"))
+    j.label("jam").abs(0x8E, TMPX).b(0xA9, 0x55, 0xA2, FN_JAM).abs(0x20, GATE).abs(0xAE, TMPX)
+    j.b(0xC9, 0x55).br(0xD0, "jm_o").abs(0x4C, 0x82AF)
+    j.label("jm_o").b(0x60)
+    assert space.alloc(rom, "bank4", j.bytes()) == j.org
+    R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
+    rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(7, BOMB_HOOK), bytes([0x20, DOOR_TYPE & 0xFF, DOOR_TYPE >> 8]), "the bomb's door check")
     rom[R.off(7, BOMB_HOOK) + 1:R.off(7, BOMB_HOOK) + 3] = bytes([s.labels["bmb"] & 0xFF, s.labels["bmb"] >> 8])
     R.expect(rom, R.off(5, ROW_HOOK), ROW_BYTES, "the submenu's blank row record")
