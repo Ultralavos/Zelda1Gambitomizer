@@ -6,7 +6,8 @@ for every enemy (or boss) kind, drawn by the seed.
 
 Health: each kind's offset (-k..k) moves its health in the monsters' health table (bank 7 $FB4E, a nibble a type:
 even types the high one; $10 a point, 0-15 points) and every health gambit.enemies / enemies2 give its leveled form.
-Never the Dodongos (bombs, not health, beat them) nor Ganon (owner 2026-12-04).
+Never the Dodongos (bombs, not health, beat them) nor Ganon (owner 2026-12-04). The slow and fast Octoroks roll
+apart (owner 2026-12-04).
 Levels: each New Enemies kind's offset (-k..k) moves the level it changes at (the level enemies see: LVL 0-15 =
 Link's level - 1; kept to Lv3-16). The bosses with levels: Aquamentus (Ganon's guards and his fight never move).
 Normal: every byte as before. Nothing runs in play: the values are the build's."""
@@ -18,8 +19,8 @@ HP_MODES, LV_MODES = ("normal", "2", "4"), ("normal", "1", "2")
 HP_TABLE = 0xFB4E                       # bank 7: InitObject's LDA $FB4E,Y (type / 2)
 
 ENEMY_HP = {"lynel_blue": (0x01,), "lynel_red": (0x02,), "moblin_blue": (0x03,), "moblin_red": (0x04,),
-            "goriya_blue": (0x05,), "goriya_red": (0x06,), "octorok_red": (0x07, 0x08),
-            "octorok_blue": (0x09, 0x0A), "darknut_red": (0x0B,), "darknut_blue": (0x0C,),
+            "goriya_blue": (0x05,), "goriya_red": (0x06,), "octorok_slow": (0x07,), "octorok_fast": (0x08,),
+            "octorok_blue_slow": (0x09,), "octorok_blue_fast": (0x0A,), "darknut_red": (0x0B,), "darknut_blue": (0x0C,),
             "tektite_blue": (0x0D,), "tektite_red": (0x0E,), "leever_blue": (0x0F,), "leever_red": (0x10,),
             "zora": (0x11,), "vire": (0x12,), "zol": (0x13,), "gel": (0x14, 0x15), "pols": (0x16,),
             "likelike": (0x17,), "peahat": (0x1A,), "keese_blue": (0x1B,), "keese_red": (0x1C,),
@@ -29,7 +30,7 @@ ENEMY_HP = {"lynel_blue": (0x01,), "lynel_red": (0x02,), "moblin_blue": (0x03,),
 BOSS_HP = {"gohma_blue": (0x33,), "gohma_red": (0x34,), "digdogger_3": (0x38,), "digdogger_1": (0x39,),
            "digdogger_mini": (0x18,), "manhandla": (0x3C,), "aquamentus": (0x3D,), "gleeok": (0x42, 0x43, 0x44, 0x45),
            "gleeok_head": (0x46,), "patra": (0x47, 0x48), "patra_eye": (0x26,)}   # (no Dodongos $31 $32, no Ganon $3E)
-ENEMY_LV = ("ropes_stalfos", "octorok", "gibdo", "wizzrobe", "darknut", "moblin", "goriya", "keese", "zol")
+ENEMY_LV = ("ropes_stalfos", "octorok_slow", "octorok_fast", "gibdo", "wizzrobe", "darknut", "moblin", "goriya", "keese", "zol")
 BOSS_LV = ("aquamentus",)
 
 CUR = {"hp": {}, "lv": {}}              # the build's offsets: type -> health points, kind -> levels
