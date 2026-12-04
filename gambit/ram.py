@@ -38,6 +38,7 @@ MAP = {
     (0x01BA, 1): ("enemies", "GIBF: the Gibdos are orange (1) or grey (2) (set by their init)"),
     (0x01BB, 1): ("enemies", "LKF: the Like Likes are sword-eaters (set by their init)"),
     (0x01BC, 1): ("enemies", "WIZF: the red Wizzrobes are Bombers (set by their init)"),
+    (0x01BE, 2): ("enemies2", "MSTAMP, MBAR: the frame the Moblins were counted; no new charge"),
     (0x01BD, 1): ("enemies2", "DODF: the Dodongos are blue (set by their init)"),
     (0x01B6, 2): ("relics", "SKULL, RODPAL: Skull Ring owned; the wand's palette bit (0 with the Divining Rod)"),
     (0x0120, 1): ("enemies2", "ESLOT: the object InitObject is making"),

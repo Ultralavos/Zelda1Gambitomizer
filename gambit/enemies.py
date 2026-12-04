@@ -367,8 +367,23 @@ def init_code(org, rom) -> Asm:
     a.b(0xA9, GIB_CHARGE + 1).abs(0x9D, 0x03BC).br(0xD0, "f_r")
     # (a leveled red Moblin charges: its direction in E2.MDIR, gambit.enemies2's MOB)
     from . import enemies2 as E2
-    a.label("f_m").b(0xC9, E2.RED_MOBLIN).br(0xD0, "f_r").abs(0xAD, E2.RMOB).br(0xF0, "f_r").b(0x98).abs(0x9D, E2.MDIR)
-    a.br(0xD0, "f_r")
+    # (owner 2026-12-04, lag: in a dungeon with E2.MOB_CROWD Moblins or more, E2.MOB_CAP charge at once - on the overworld
+    # held charges meant more arrows, more lag (tested 2026-12-04); counted at most once in 8 frames, E2.MSTAMP; a
+    # charge started is counted again; one charging turns freely)
+    a.label("f_m").b(0xC9, E2.RED_MOBLIN).br(0xD0, "f_r").abs(0xAD, E2.RMOB).br(0xF0, "f_r")
+    a.abs(0xBD, E2.MDIR).b(0x29, 0x0F).br(0xD0, "f_go").b(0xA5, 0x10).br(0xF0, "f_go")   # (dungeons only: $10)
+    a.b(0xA5, 0x15, 0x29, 0xF8).abs(0xCD, E2.MSTAMP).br(0xF0, "f_k").abs(0x8D, E2.MSTAMP)
+    a.b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E).abs(0x8D, LVT).b(0xA0, 0x0B)       # ($0E: Moblins; LVT: charging)
+    a.label("f_ml").abs(0xB9, 0x034F).b(0xC9, E2.RED_MOBLIN).br(0xF0, "f_mr").b(0xC9, E2.RED_MOBLIN - 1)
+    a.br(0xD0, "f_mc").br(0xF0, "f_mb")
+    a.label("f_mr").abs(0xB9, E2.MDIR).b(0x29, 0x0F).br(0xF0, "f_mb").abs(0xEE, LVT)
+    a.label("f_mb").b(0xE6, 0x0E)
+    a.label("f_mc").b(0x88).br(0xD0, "f_ml")
+    a.b(0xA0, 0x00, 0xA5, 0x0E, 0xC9, E2.MOB_CROWD).br(0x90, "f_ms").abs(0xAD, LVT).b(0xC9, E2.MOB_CAP)
+    a.br(0x90, "f_ms").b(0xC8)
+    a.label("f_ms").abs(0x8C, E2.MBAR).b(0x68, 0xA8)
+    a.label("f_k").abs(0xAD, E2.MBAR).br(0xD0, "f_r").abs(0xCE, E2.MSTAMP)
+    a.label("f_go").b(0x98).abs(0x9D, E2.MDIR).br(0xD0, "f_r")
     # GIB (the Gibdo's update, X): an orange one walks at GIB_WALK; charging (FACE), at GIB_CHARGE until it turns
     a.label("gib").abs(0xAD, GIBF).br(0xD0, "gi_o").b(0xA9, 0x80).abs(0x20, WALK).abs(0x4C, GIB_AT_UPD + 5)
     a.label("gi_o").b(0xB5, 0x98, 0x48).abs(0xBD, 0x03BC).b(0xC9, 0x20).br(0xD0, "gi_w")
