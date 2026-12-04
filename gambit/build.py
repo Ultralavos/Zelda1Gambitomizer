@@ -2,7 +2,7 @@
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
     [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--enemies]
     [--relics on|off|random] [--gambitomize on|off|random] [--majors off|items|intra|full|random]
-    [--candles on|off|random] [--seed N]
+    [--candles on|off|random] [--ehp|--bhp normal|2|4|random] [--elv|--blv normal|1|2|random] [--seed N]
     (every option but --overworld and --markers also takes random: --leveling random, --shrines random, ...)
     [--noflash] [--ctrl1] [--selectswap]
 
@@ -18,7 +18,8 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
-          enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off") -> bytes:
+          enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
+          ehp="normal", elv="normal", bhp="normal", blv="normal") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -39,6 +40,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     majors = pick(majors, MJ.MODES[1:]) if not gambitomize else "off"   # (owner 2026-12-03: Gambitomize off only)
     candles = onoff(candles)            # (owner 2026-12-03: Blue/Red Candle Changes)
     mix = onoff(mix)                    # (owner 2026-12-03: Enemy Mix)
+    from . import scaling as HL         # (owner 2026-12-04: enemy / boss health and levels)
+    ehp, bhp = (pick(v, HL.HP_MODES) for v in (ehp, bhp))
+    elv, blv = (pick(v, HL.LV_MODES) for v in (elv, blv))
+    HL.configure(seed, ehp, elv, bhp, blv)
     from . import markers as M
     R.version(src)
     from . import space
@@ -129,6 +134,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
         from . import mix as MX
         MX.apply(out, bytes(src), seed, push)
+    HL.apply_table(out)                 # (the health table, after the mix; the leveled forms' as they are made)
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN
@@ -212,7 +218,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel, gambitomize=gz, majors=mj, candles=cd)
+    sc = {}
+    for k in ("ehp", "elv", "bhp", "blv"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses')
+        if "--" + k in argv:
+            sc[k] = argv[argv.index("--" + k) + 1]
+            args.remove(sc[k])
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel, gambitomize=gz, majors=mj, candles=cd, **sc)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)

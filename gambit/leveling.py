@@ -19,6 +19,7 @@ How (no cost on an ordinary frame: the digits are written only when they change 
              use $31-$5E; not $60: the overworld scroll's sprite 0 (8x16, tile $61) draws $60-$61 from the background
              patterns, and an icon there showed over the key and moved the status bar's split up, hiding its
              bottom)."""
+from . import scaling as SC
 from . import rom as R, space
 from .asm import Asm
 
@@ -96,9 +97,9 @@ def kill_code(org: int, enemies=None) -> Asm:
         a.label("e_k").abs(0xAD, E2.KEESEF).br(0xF0, "e_t").b(0xA9, E2.KEESE_XP).br(0xD0, "e_n")
         a.label("e_3")
         a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
-        a.abs(0x20, enemies["lvl"]).b(0xC9, EN.AQUA_AT).br(0x90, "e_t")
+        a.abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("aquamentus", EN.AQUA_AT)).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")
-        a.label("e_dk").abs(0x20, enemies["lvl"]).b(0xC9, EN.BROWN_AT).br(0x90, "e_t")
+        a.label("e_dk").abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("darknut", EN.BROWN_AT)).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.BLUE] + EN.BROWN_XP).br(0xD0, "e_n")
         a.label("e_hd").abs(0xAD, EN.HARD).br(0xF0, "e_t").b(0xA9, EN.HARD_XP).br(0xD0, "e_n")   # (second quest's)
         a.label("e_oc").abs(0xAD, EN.ROK).br(0xF0, "e_t").b(0xA9, EN.OCT_XP).br(0xD0, "e_n")
