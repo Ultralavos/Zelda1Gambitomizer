@@ -237,20 +237,23 @@ def chaos_plan(van: bytes, rng) -> dict:
     """(Owner 2026-12-02) Chaos: 75 screens. A12 a coin flip (the first quest's open door, or the second's fairy
     fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
     stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 a coin flip
-    between its versions (the first quest's open door / the second's recorder lake); G8: Gambit's boulder, always. H5: the first quest's, as Gambit. The Gambit caves' counts dealt at
+    between its versions (the first quest's open door / the second's recorder lake); G8: Gambit's boulder, always. H5 a coin flip
+    too (owner 2026-12-03: the first quest's open cave / the second's candle bush). The Gambit caves' counts dealt at
     random over them, but the wood sword at H8."""
     q2 = second_quest(van)
     ways = {s: set(ways_in(van, s, 1)) | set(ways_in(q2, s, 2)) for s in range(128)}
     fixed = set(ANY_ROADS) | {WATERFALL_SCREEN}
     fixed |= {name(s) for s in range(128) if ways[s] & {"open", "armos", "waterfall"}}
     fixed.discard("A12")
-    first = {H5}
+    first = set()
     if rng.random() < 0.5:
         fixed.add("A12")
         first.add(A12)
     d13_first = rng.random() < 0.5
     if d13_first:
         first.add(D13)
+    if rng.random() < 0.5:                         # (owner 2026-12-03) H5: either quest's
+        first.add(H5)
     pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"},
                   key=screen)
     rng.shuffle(pool)
