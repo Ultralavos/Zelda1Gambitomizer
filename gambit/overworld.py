@@ -174,7 +174,7 @@ def palette_at(rom, s: int, col: int, row: int) -> int:
 
 
 def marks(rom, quest: int = 0) -> list:
-    """The secrets that need an item: (screen, column, row, icon, the square's plain look). quest 0: the Gambit
+    """The secrets to mark: (screen, column, row, icon, the square's plain look); a grave that pushes needs no item. quest 0: the Gambit
     overworld; 1 / 2: a quest's. A green bush needs the red candle (the candle rule, when it is in)."""
     out = []
     rule = candles_on(rom)
@@ -183,7 +183,8 @@ def marks(rom, quest: int = 0) -> list:
         if not w:
             continue
         L = layout(rom, s)
-        for k, sq, icon in (("bomb", SQ_BOMB, "bomb"), ("candle", SQ_TREE, None), ("bracelet", SQ_ROCK, "bracelet")):
+        for k, sq, icon in (("bomb", SQ_BOMB, "bomb"), ("candle", SQ_TREE, None), ("bracelet", SQ_ROCK, "bracelet"),
+                            ("grave", SQ_GRAVE, "grave")):   # (owner 2026-12-04: the grave that pushes, no item)
             if k in w:
                 for c in range(16):
                     for r in range(11):

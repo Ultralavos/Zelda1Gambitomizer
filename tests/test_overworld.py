@@ -60,13 +60,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert (O.Q1 in fl[s]) == bool(O.ways_in(van, s, 1)) and (O.Q2 in fl[s]) == bool(O.ways_in(q2, s, 2)), O.name(s)
     assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == (set(O.DESIGNED) - set(O.GAMBIT_SWAP)) | set(O.OPEN) | \
         set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED) | set(O.GAMBIT_SWAP.values())
-    from gambit import markers as M      # markers: none changes nothing more; have / on mark the 46 item secrets
+    from gambit import markers as M      # markers: none changes nothing more; have / on mark the 46 item secrets and the grave that pushes
     assert build(van, "gambit", "none", deal=False) == g
     for mode in ("have", "on"):
         gm = build(van, "gambit", mode, deal=False)
-        assert len(O.marks(gm)) == 46 and O.marks(gm) == O.marks(g)
+        assert len(O.marks(gm)) == 47 and O.marks(gm) == O.marks(g)
     assert M.pick("random", 1) in M.MODES
-    for ow, q, n in (("1q", 1, 43), ("2q", 2, 52)):     # the quests' overworlds: their own item secrets marked
+    for ow, q, n in (("1q", 1, 44), ("2q", 2, 53)):     # the quests' overworlds: their own item secrets marked
         assert build(van, ow, "none", deal=False) == (q1 if ow == "1q" else q2)
         assert len(O.marks(build(van, ow, "on", deal=False), q)) == n
     from collections import Counter     # Chaos: 75 screens, the Gambit caves' counts, the wood sword at H8; a seed

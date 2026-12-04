@@ -7,7 +7,8 @@
 
 What needs what: a bomb wall bombs; a burnable bush the red candle if green (palette 2), else the blue (either
 candle burns it: gambit.overworld.candle_rule); a push rock the power bracelet; a recorder screen the recorder (its
-marker on the stair's square, column 7 row F). Graves and Armos need nothing: no marker.
+marker on the stair's square, column 7 row F). A grave that pushes (owner 2026-12-04): the bracelet's icon, with
+no item needed - "have" marks it from the start, as "on". Armos: no marker.
 
 How (background tiles, no cost a frame): the art is the square's own four tiles with the item's sprite (8x16) laid
 over its middle with a black outline, in the screen's palette there; the tiles go in the common background
@@ -36,8 +37,13 @@ ICONS = {
     "bracelet": (0x4E, {1: 3, 2: 2, 3: 0}),
     "recorder": (0x24, {1: 2, 2: 3, 3: 0}),
 }
+ICONS["grave"] = ICONS["bracelet"]      # (a grave that pushes: the bracelet's picture)
+# where the icon's 8 columns sit in the square (x 0-15): the middle, but the recorder's (3 pixels wide, columns 3-5)
+# 2 pixels right, so it and its outline lie in the square's right tiles alone: its left tiles stay the square's own
+# (owner 2026-12-04: room for the grave's marker - 4 tiles a combo but the recorder's 2)
+AT = {"recorder": 6}
 NEED = {"bomb": (BOMBS, 1), "red candle": (CANDLE, 2), "blue candle": (CANDLE, 1), "bracelet": (BRACELET, 1),
-        "recorder": (RECORDER, 1)}
+        "recorder": (RECORDER, 1), "grave": (BRACELET, 0)}
 
 
 def _tile(rom, o):
@@ -71,16 +77,17 @@ def art(rom, base, icon):
     t, cmap = ICONS[icon]
     ic = _tile(rom, SPR + 16 * t) + _tile(rom, SPR + 16 * (t + 1))
     mask = [[ic[y][x] != 0 for x in range(8)] for y in range(16)]
+    at = AT.get(icon, 4)
     for y in range(16):                 # the outline: around the icon, inside the square
         for x in range(-1, 9):
             near = any(0 <= y + dy < 16 and 0 <= x + dx < 8 and mask[y + dy][x + dx]
                        for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)))
-            if near and not (0 <= x < 8 and mask[y][x]) and 0 <= x + 4 < 16:
-                px[y][x + 4] = 0
+            if near and not (0 <= x < 8 and mask[y][x]) and 0 <= x + at < 16:
+                px[y][x + at] = 0
     for y in range(16):
         for x in range(8):
             if mask[y][x]:
-                px[y][x + 4] = cmap[ic[y][x]]
+                px[y][x + at] = cmap[ic[y][x]]
     return px
 
 
@@ -110,13 +117,18 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
         marks = [m for m in marks if m[0] != s] + [(s, c, r, icon, sq)]
         need[s] = (addr, least)
     combos = sorted({(icon, quad(rom, sq)) for _, _, _, icon, sq in marks})
-    assert 4 * len(combos) <= len(FREE_TILES), "marker tiles: no room"
-    tiles = {}
-    for i, (icon, base) in enumerate(combos):
-        ts = [FREE_TILES[4 * i + k] for k in range(4)]
-        for t, data in zip(ts, _split(art(rom, base, icon))):
+    tiles, free = {}, list(FREE_TILES)
+    for icon, base in combos:           # (a tile the art leaves as the square's own: that tile, no new one)
+        ts = []
+        for t0, data in zip(base, _split(art(rom, base, icon))):
+            if data == _bytes(_bg(rom, t0)):
+                ts.append(t0)
+                continue
+            assert free, "marker tiles: no room"
+            t = free.pop(0)
             assert not any(rom[COMMON_BG + 16 * t:COMMON_BG + 16 * t + 16]), hex(t)
             rom[COMMON_BG + 16 * t:COMMON_BG + 16 * t + 16] = data
+            ts.append(t)
         tiles[(icon, base)] = ts
     n = len(marks)
     idx = bytearray([0xFF] * 128)
