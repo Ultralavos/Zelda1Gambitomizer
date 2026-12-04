@@ -33,6 +33,10 @@ Grey Gibdos (owner 2026-12-03): whenever Link has the red ring (any level) every
   blasts where it stood (enemies in range hurt as by Link's bombs: 4, the immune not), the red ring becomes the
   blue (the tunic sent alone: the game's own sends every palette and steps the mode), and it is gone: the room's
   kill count as a death's, no XP, no drop.
+Sword-eater Like Likes (owner 2026-12-03): whenever Link has the magical sword (any level): the Darkernut's colors
+  exactly, a walk of $30 (the game's $20); holding Link, on the frame a Like Like eats the magic shield (its $60th)
+  it explodes as a grey Gibdo does instead (its touch the blast's 4, Link let go) and the magical sword becomes the
+  white; the shield is kept. Hook: the shield's eating (bank 4 $9D34, once a hold).
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -106,6 +110,14 @@ RING_TUNIC, RING_TUNIC_BYTES = 0x7492, bytes.fromhex("a616ac6206b92573bc0eea9904
 # the game's tunic by the ring (its JMP $EA2B sends every palette and steps the mode: not called; its steps here)
 TUNICS, SLOT_OFF, SAVE_TUNIC, LINK_PAL = 0x7325, 0xEA0E, 0x6804, 0x6B92   # by the ring; save slot; saved; in use
 LINK_BOMBS = (0x10, 0x11)               # Link's bombs' object slots ($AC: $12 lit, $28 its fuse)
+# (owner 2026-12-03) Sword-eater Like Likes: whenever Link has the magical sword (any level), the Darkernut's
+# colors exactly, a faster walk; holding Link, at the moment a Like Like eats the magic shield (the game's $60th
+# frame) it explodes as a grey Gibdo does instead (its touch the blast's 4, Link's own bomb where it stood, gone:
+# the kill count, no XP, no drop) and the magical sword becomes the white; the shield is kept. Without the
+# magical sword by then (one already eaten), it eats the shield as the game's.
+LIKE, LKF = 0x17, 0x01BB
+LIKE_SPEED = 0x30                       # (owner: 50% faster; the game's $20)
+EAT_AT, EAT_BYTES = 0x9D34, bytes.fromhex("a9008d7606")    # bank 4: the Like Like's $60th frame: the shield eaten
 GIB_AT_UPD, GIB_BYTES = 0x9B36, bytes.fromhex("a980206e80")   # bank 4: the Gibdo's update: LDA #$80 / JSR the walk
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")  # a shot's end
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
@@ -150,6 +162,11 @@ def init_code(org, rom) -> Asm:
     assert _wram(rom, FRAMES + GIBDO + 2) == gfr + 1, "one Gibdo frame"
     gpal = _wram(rom, PALT + gfr) & 0x03
     gdmg = _wram(rom, DMG + GIBDO)
+    lfirst = _wram(rom, FRAMES + LIKE + 1)
+    ln = _wram(rom, FRAMES + LIKE + 2) - lfirst
+    assert ln == 4, ln
+    lpal = _wram(rom, PALT + lfirst) & 0x03
+    ldmg = _wram(rom, DMG + LIKE)
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
     a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
@@ -164,7 +181,16 @@ def init_code(org, rom) -> Asm:
     a.label("i_hd").abs(0x4C, "hd")
     a.label("i_1").b(0xC9, OCT_SLOW).br(0xF0, "i_oc").b(0xC9, OCT_FAST).br(0xD0, "i_2")
     a.label("i_oc").abs(0x4C, "oc")
-    a.label("i_2").b(0xC9, GIBDO).br(0xF0, "gb").b(0x60)
+    a.label("i_2").b(0xC9, GIBDO).br(0xF0, "gb").b(0xC9, LIKE).br(0xF0, "lk").b(0x60)
+    # (a Like Like: LKF, its speed, its frames' palettes and colors by the sword)
+    a.label("lk").abs(0xAD, SWORD).b(0xC9, 0x03).br(0xD0, "lk_n")
+    a.b(0xA9, 0x01).abs(0x8D, LKF).b(0xA9, LIKE_SPEED).abs(0x9D, 0x03BC).b(0x8A, 0x48).b(0xA2, ln - 1)
+    a.label("lp").abs(0xBD, PALT + lfirst).b(0x09, 0x03).abs(0x9D, PALT + lfirst).b(0xCA).br(0x10, "lp")
+    _colors(a, BROWN_COLORS, "lk")
+    a.b(0x68, 0xAA, 0x60)
+    a.label("lk_n").b(0xA9, 0x00).abs(0x8D, LKF).b(0x8A, 0x48).b(0xA2, ln - 1)
+    a.label("lq").abs(0xBD, PALT + lfirst).b(0x29, 0xFC, 0x09, lpal).abs(0x9D, PALT + lfirst).b(0xCA).br(0x10, "lq")
+    a.b(0x68, 0xAA, 0x60)
     # (a Gibdo: GIBF, its health and its frame's palette by the level)
     a.label("gb").abs(0xAD, RING).b(0xC9, 0x02).br(0xD0, "gb_o")
     a.b(0xA9, GIB_HP).abs(0x9D, 0x0485).b(0xA9, GIB_GREY).abs(0x8D, GIBF)
@@ -248,10 +274,19 @@ def init_code(org, rom) -> Asm:
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
     a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4).b(0xA9, 0xFF).abs(0x9D, BUF + 5).b(0x8A, 0x18, 0x69, 0x04).abs(0x8D, BUF)
     a.b(0x68, 0xAA)
-    a.b(0xA0, LINK_BOMBS[0]).abs(0xB9, 0x00AC).br(0xF0, "gx_b").b(0xA0, LINK_BOMBS[1])
+    # EXPLODE (X the enemy): one of Link's bombs lit to blast where it stands; the kill count; gone
+    a.label("explode").b(0xA0, LINK_BOMBS[0]).abs(0xB9, 0x00AC).br(0xF0, "gx_b").b(0xA0, LINK_BOMBS[1])
     a.label("gx_b").b(0xB5, 0x70).abs(0x99, 0x0070).b(0xB5, 0x84).abs(0x99, 0x0084)
     a.b(0xA9, 0x12).abs(0x99, 0x00AC).b(0xA9, 0x01).abs(0x99, 0x0028)
     a.abs(0xEE, 0x034F).abs(0x4C, 0xFEB1)                                         # (the kill count; gone)
+    # EAT (the Like Like's $60th frame holding Link, X): a sword-eater with the magical sword still Link's
+    # explodes: Link let go (as the game's), its touch the blast's, the white sword; else the shield eaten
+    a.label("eat").abs(0xAD, LKF).br(0xF0, "ea_s").abs(0xAD, SWORD).b(0xC9, 0x03).br(0xF0, "ea_x")
+    a.label("ea_s").b(0xA9, 0x00).abs(0x8D, 0x0676).b(0x60)
+    a.label("ea_x").b(0x68, 0x68, 0xA9, 0x00).abs(0x8D, 0x0512).abs(0x20, 0x828A)
+    a.b(0xA9, 0x02).abs(0x8D, SWORD)
+    a.b(0xA9, BOMB_DMG).abs(0x8D, DMG + LIKE).abs(0x20, CHECK_COLLISIONS).b(0xA9, ldmg).abs(0x8D, DMG + LIKE)
+    a.abs(0x4C, "explode")
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
@@ -355,6 +390,9 @@ def apply(rom: bytearray) -> dict:
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
     R.expect(rom, R.off(4, GIB_AT_UPD), GIB_BYTES, "the Gibdo's walk")
     R.expect(rom, R.off(1, RING_TUNIC + 0x3870), RING_TUNIC_BYTES, "the tunic by the ring")
+    R.expect(rom, R.off(4, EAT_AT), EAT_BYTES, "the Like Like's eating")
+    R.expect(rom, R.off(4, 0x828A), bytes.fromhex("a9f88d40028d4402"), "the Like Like's letting go")
+    rom[R.off(4, EAT_AT):R.off(4, EAT_AT) + 5] = bytes([0x20, L["eat"] & 0xFF, L["eat"] >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(7, 0xEA2B), bytes.fromhex("a616bc0eeab904688d926b"), "the tunic sent")
     rom[R.off(4, GIB_AT_UPD):R.off(4, GIB_AT_UPD) + 3] = bytes([0x4C, L["gib"] & 0xFF, L["gib"] >> 8])
     R.expect(rom, R.off(4, SHOT_AT), SHOT_BYTES, "the walkers' shot")
