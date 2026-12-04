@@ -83,6 +83,17 @@ ZOL_AT, ZOL_HP, GEL_HP = 7, 0x40, 0x20
 GEL_TIME, ZOL_REGEN = 240, 15
 SPLIT_AT, SPLIT_BYTES = 0x8520, bytes.fromhex("a90099ac00")    # bank 4: the split's new Gel: state 0
 ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
+# (owner 2026-12-04, LoL's blue Dodongo) from level 9 (10 containers' worth; Boss Levels moves it): blue (palette 1),
+# a red bomb (gambit.enemies' WBOMB; DOD_BOMBS out at a time: 2 lagged with 3 Dodongos and Link's sword) each time it turns; Link's bombs still stun it and it still eats
+# them (two kill it), its own never stun it (the stun checks Link's bomb slot only); stunned, the sword can't hurt
+# it, only the wand's stab (slot $12 at $30 and up: the rod) can. Hooks (bank 4, only Dodongos'): its state update
+# ($98A9's JSR $98BD: DSTATE), its stunned hit check ($99A0: LDY #$0D / JMP $7D29, the sword's: DHIT), its draw's
+# palette ($9A84, $9AF0: JSR $9AFB: DPAL).
+DODONGOS, DOD_AT, DODF, DOD_BOMBS = (0x31, 0x32), 9, 0x01BD, 1
+DSTATE_AT, DSTATE = 0x98A9, 0x98BD
+DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
+DPAL_AT, LEVEL_PAL = (0x9A84, 0x9AF0), 0x9AFB
+SWORD_HIT, ROD_HIT, ROD_SLOT = 0x7D29, 0x7D5F, 0x12
 ATTR = 0xFAEF                           # bank 7: each type's attribute ($04BF)
 
 
@@ -135,7 +146,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool) -> Asm:
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
     a.label("i_0").b(0xA5, 0x00)
     for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
-                   (GEL, "gel"), (GEL2, "gel")):
+                   (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
@@ -171,6 +182,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool) -> Asm:
     a.label("gel").b(0xA9, 0x00).abs(0x9D, ZMARK).abs(0x20, "lvl").b(0xC9, SC.lv("zol", ZOL_AT)).br(0x90, "ge_n")
     a.b(0xA9, SC.hp(GEL, GEL_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ZOLF).b(0x60)
     a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
+    # (a Dodongo: DODF, blue at DOD_AT)
+    a.label("dod").abs(0x20, "lvl").b(0xC9, SC.lv("dodongo", DOD_AT), 0xA9, 0x00, 0x2A).abs(0x8D, DODF).b(0x60)
     # BROWN: the Darkernut's colors to sprite palette 3 (once a frame; X kept)
     a.label("brown").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "br_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
     for k, v in enumerate((0x3F, 0x1D, 0x03) + BROWN_COLORS):
@@ -340,7 +353,25 @@ def blobs(L: dict) -> dict:
         a.label("d_w").abs(0x4C, L["wdeath"])
         return a
 
-    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol}
+    def dod(org):
+        from . import enemies as EN
+        a = Asm(org)
+        # DSTATE (its state update, X): the game's; a blue one that turned drops a red bomb
+        a.label("dstate").b(0xB5, 0x98, 0x48).abs(0x20, DSTATE).b(0x68).abs(0xAC, DODF).br(0xF0, "ds_r")
+        a.b(0xD5, 0x98).br(0xF0, "ds_r").b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)       # (DOD_BOMBS out at most: lag)
+        a.label("ds_l").abs(0xB9, 0x034F).b(0xC9, EN.BOMB).br(0xD0, "ds_n").b(0xE6, 0x0E)
+        a.label("ds_n").b(0x88).br(0xD0, "ds_l").b(0xA5, 0x0E, 0xC9, DOD_BOMBS).br(0xB0, "ds_r").abs(0x4C, L["wbomb"])
+        a.label("ds_r").b(0x60)
+        # DHIT (stunned, X): the sword's check; a blue one's the wand's stab only
+        a.label("dhit").abs(0xAD, DODF).br(0xD0, "dh_b").b(0xA0, 0x0D).abs(0x4C, SWORD_HIT)
+        a.label("dh_b").b(0xA5, 0xAC + ROD_SLOT, 0xC9, 0x30).br(0x90, "dh_r").b(0xA0, ROD_SLOT).abs(0x4C, ROD_HIT)
+        a.label("dh_r").b(0x60)
+        # DPAL (its draw's palette): the level's; a blue one's palette 1
+        a.label("dpal").abs(0x20, LEVEL_PAL).abs(0xAD, DODF).br(0xF0, "dp_r").b(0xA9, 0x01, 0x85, 0x04, 0x85, 0x05)
+        a.label("dp_r").b(0x60)
+        return a
+
+    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod}
 
 
 def common_stubs(org: int) -> Asm:
@@ -384,6 +415,14 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
         o = R.off(7, UPDATE_TABLE) + 2 * t
         assert rom[o] | rom[o + 1] << 8 == old, (hex(t), hex(rom[o] | rom[o + 1] << 8))
         rom[o:o + 2] = bytes([out[lab] & 0xFF, out[lab] >> 8])
+    # the Dodongos (blue: DSTATE, DHIT, DPAL)
+    R.expect(rom, R.off(4, DSTATE_AT), bytes([0x20, DSTATE & 0xFF, DSTATE >> 8]), "the Dodongo's state update")
+    rom[R.off(4, DSTATE_AT):R.off(4, DSTATE_AT) + 3] = J(0x20, "dstate")
+    R.expect(rom, R.off(4, DHIT_AT), DHIT_BYTES, "the stunned Dodongo's sword check")
+    rom[R.off(4, DHIT_AT):R.off(4, DHIT_AT) + 5] = J(0x4C, "dhit") + b"\xEA\xEA"
+    for at in DPAL_AT:
+        R.expect(rom, R.off(4, at), bytes([0x20, LEVEL_PAL & 0xFF, LEVEL_PAL >> 8]), "the Dodongo's palette")
+        rom[R.off(4, at):R.off(4, at) + 3] = J(0x20, "dpal")
     # the death's kill count: DEATH before gambit.enemies' WDEATH (gambit.leveling's call: the caller's dict)
     k = R.off(4, L["kdeath"])
     if rom[k:k + 3] == bytes([0x20, L["wdeath"] & 0xFF, L["wdeath"] >> 8]):

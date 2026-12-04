@@ -372,6 +372,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Octoroks, Red Moblins, Gibdos, Zols</td></tr>
 <tr><td>9</td><td>Red Darknuts</td></tr>
+<tr><td>10</td><td>Dodongos</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus</td></tr>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
 <tr><td>16</td><td>Ganon</td></tr>
@@ -391,6 +392,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),
+    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10")]),
     ("Ganon", ["ganon"], [("ganon_up", "Lv16")]),
 ]
 
