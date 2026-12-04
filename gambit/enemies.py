@@ -15,6 +15,8 @@ Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from 
     its init sends those colors (palette 3 is the bosses': a boss room sends its own; no room has both); the walls
     are the background's palettes, untouched.
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
+Ropes and Stalfos (owner 2026-12-03, LoL's): from level 5 (6 containers' worth) the second quest's: the Rope's 4
+  health and flashing colors, the Stalfos' thrown swords; XP 8 (gambit.leveling).
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -57,6 +59,13 @@ BUF = 0x0301                            # the tile buffer's length; its data fro
 PALF, LVT, BRN = 0x0195, 0x0196, 0x0197   # gambit.ram
 WRITE_ITEM_SPRITES, CHECK_COLLISIONS = 0x7915, 0x79D0  # WRAM
 RED, BLUE, AQUA, BOMB = 0x0B, 0x0C, 0x3D, 0x29
+# (owner 2026-12-03, LoL's) Ropes and Stalfos from level 5 (6 containers' worth): the second quest's (the Rope's 4
+# health and flashing colors, the Stalfos' thrown swords). The game's three quest checks for them (bank 4: LDY $16 /
+# LDA $062D,Y / BEQ) read HARD instead (LDA HARD / BEQ, the old BEQ left after it: never more cycles than the
+# game's), set by each Rope's and Stalfos' init: the quest's, or 1 at the level. XP: HARD_XP.
+ROPE, STALFOS, HARD = 0x28, 0x2A, 0x01B8
+HARD_AT, HARD_XP = 5, 8
+HARD_CHECKS = (0x92C7, 0x9348, 0x9388)  # bank 4: the Rope's health, the Rope's colors, the Stalfos' throw
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
 BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
@@ -98,7 +107,12 @@ def init_code(org, rom) -> Asm:
     a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
     a.label("l1").b(0x60)
     # INIT (InitObject's health store; X the object, [00] its type)
-    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "go").b(0xC9, AQUA).br(0xF0, "go").b(0x60)
+    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "go").b(0xC9, AQUA).br(0xF0, "go")
+    a.b(0xC9, ROPE).br(0xF0, "hd").b(0xC9, STALFOS).br(0xF0, "hd").b(0x60)
+    # (a Rope or a Stalfos: HARD, the quest's or 1 at the level)
+    a.label("hd").b(0x98, 0x48, 0xA4, 0x16).abs(0xB9, 0x062D).br(0xD0, "hd_s")
+    a.abs(0x20, "lvl").b(0xC9, HARD_AT, 0xA9, 0x00, 0x2A)
+    a.label("hd_s").abs(0x8D, HARD).b(0x68, 0xA8, 0x60)
     a.label("go").b(0x48, 0x8A, 0x48, 0x98, 0x48)
     a.b(0xA5, 0x00, 0xC9, AQUA).br(0xF0, "aq")
     a.abs(0x20, "lvl").b(0xC9, BROWN_AT).br(0x90, "red")
@@ -206,6 +220,11 @@ def apply(rom: bytearray) -> dict:
     L = a.labels
     R.expect(rom, R.off(7, INIT_AT), INIT_BYTES, "InitObject's STA ObjHP,X")
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, L["init"] & 0xFF, L["init"] >> 8])
+    for at in HARD_CHECKS:              # LDA HARD / BEQ (the game's target), its old BEQ after it
+        o = R.off(4, at)
+        R.expect(rom, o, bytes.fromhex("a416b92d06f0"), "a second-quest check")
+        target = at + 7 + (rom[o + 6] ^ 0x80) - 0x80
+        rom[o:o + 5] = bytes([0xAD, HARD & 0xFF, HARD >> 8, 0xF0, (target - (at + 5)) & 0xFF])
     R.expect(rom, R.off(4, WALK_AT), WALK_BYTES, "the Darknuts' walk")
     rom[R.off(4, WALK_AT):R.off(4, WALK_AT) + 3] = bytes([0x20, L["walk"] & 0xFF, L["walk"] >> 8])
     R.expect(rom, R.off(4, FACE_AT), FACE_BYTES, "the walkers' turn to face Link")

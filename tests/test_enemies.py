@@ -13,5 +13,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         on = build(van, "gambit", "none", 2, enemies=True, **kw)
         assert on[R.off(7, EN.INIT_AT)] == 0x20 and off[R.off(7, EN.INIT_AT):R.off(7, EN.INIT_AT) + 3] == EN.INIT_BYTES
         assert on[R.off(4, EN.WALK_AT)] == 0x20 and off[R.off(4, EN.WALK_AT):R.off(4, EN.WALK_AT) + 3] == EN.WALK_BYTES
+        for at in EN.HARD_CHECKS:       # (the second quest's Ropes and Stalfos: LDA HARD / BEQ)
+            assert on[R.off(4, at):R.off(4, at) + 3] == bytes([0xAD, EN.HARD & 0xFF, EN.HARD >> 8])
+            assert off[R.off(4, at):R.off(4, at) + 5] == bytes.fromhex("a416b92d06")
         assert R.apply_ips(van, R.make_ips(van, on)) == on
     print(var, "ok")
