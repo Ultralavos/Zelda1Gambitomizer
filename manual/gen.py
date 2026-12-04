@@ -138,15 +138,21 @@ each sword, ring and triforce piece he holds.</dd>
 <dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
 changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
 </dl>
+</section>''')
+P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <h2>Player</h2>
-<p>These only change how the game plays for you (the page remembers them):</p>
+<p>These only change how the game plays for you, and the page remembers them in your browser:</p>
 <dl>
 <dt>Reduce flashing</dt><dd>No grey flash from bombs, and no flash from the Triforce of Power, a level's end or the ending.</dd>
 <dt>Up + A on controller 1</dt><dd>Continue / Save / Retry from the item screen without a second controller.</dd>
 <dt>Select swaps the B item</dt><dd>SELECT moves the B item to the next one instead of pausing.</dd>
+<dt>Link's colors</dt><dd>His tunic for each ring, or your ROM's. A ROM with custom graphics or colors works too.</dd>
 </dl>
 <div class="hint"><b>TIP</b> Friends racing the same seed should share the <b>flags</b> and the <b>seed</b>.
 Player options can differ: they don't change the game.</div>
+<h2>Custom Graphics</h2>
+<p>A ROM whose only changes are its sprites, its background and title screen tiles and Link's colors works too, PRG0
+or PRG1: the game uses your pictures, and the markers are drawn over your own bushes and rocks.</p>
 </section>''')
 
 # ---------------- gambitomized

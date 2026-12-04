@@ -103,6 +103,9 @@ def pick(mode, seed=None):
     return mode
 
 
+USED = {}                               # (tests: the tiles made, by rom)
+
+
 def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
     """marks: [(screen, column, row, icon, base square)]. extra: [(screen, column, row, icon, base square, address,
     least)]: drawn whatever the mode, once the byte at address (page $06) is at least least (gambit.secret's spot).
@@ -117,19 +120,29 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
         marks = [m for m in marks if m[0] != s] + [(s, c, r, icon, sq)]
         need[s] = (addr, least)
     combos = sorted({(icon, quad(rom, sq)) for _, _, _, icon, sq in marks})
-    tiles, free = {}, list(FREE_TILES)
+    tiles, free, made = {}, list(FREE_TILES), {}
+    USED[id(rom)] = made
     for icon, base in combos:           # (a tile the art leaves as the square's own: that tile, no new one)
         ts = []
-        for t0, data in zip(base, _split(art(rom, base, icon))):
+        parts = list(zip(base, _split(art(rom, base, icon))))
+        new = {d for t0, d in parts if d != _bytes(_bg(rom, t0)) and d not in made}
+        if len(new) > len(free):        # (owner 2026-12-04, custom graphics: no room left: that marker isn't drawn)
+            continue
+        for t0, data in parts:
             if data == _bytes(_bg(rom, t0)):
                 ts.append(t0)
+                continue
+            if data in made:            # (owner 2026-12-04: the same picture made already: that tile)
+                ts.append(made[data])
                 continue
             assert free, "marker tiles: no room"
             t = free.pop(0)
             assert not any(rom[COMMON_BG + 16 * t:COMMON_BG + 16 * t + 16]), hex(t)
             rom[COMMON_BG + 16 * t:COMMON_BG + 16 * t + 16] = data
+            made[data] = t
             ts.append(t)
         tiles[(icon, base)] = ts
+    marks = [m for m in marks if (m[3], quad(rom, m[4])) in tiles]
     n = len(marks)
     idx = bytearray([0xFF] * 128)
     cols = [bytearray(n) for _ in range(13)]          # item, min, ptr lo, ptr hi, expected, t0-t3, base 1-3

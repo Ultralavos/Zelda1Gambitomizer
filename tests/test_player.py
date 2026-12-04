@@ -24,3 +24,30 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     allowed |= set(range(R.off(5, 0xAC2A), R.off(5, 0xB000)))
     assert all(i in allowed for i in diff), hex(next(i for i in diff if i not in allowed))
     print(var, "ok")
+
+# (owner 2026-12-04) custom graphics and Link's colors: a ROM changed only there is taken (its tiles the game never
+# draws blanked for the build's pictures), a code change isn't; the tunic option writes both tables
+import random
+from gambit import rom as R
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    c, rng = bytearray(van), random.Random(1)
+    for o, n in R.SPRITE_BLOCKS + R.BG_BLOCKS:
+        for i in range(o, o + n, 7):
+            c[i] = rng.randrange(256)
+    for o in R.TUNIC_COPIES:
+        c[o:o + 3] = bytes([0x11, 0x22, 0x33])
+    c = bytes(c)
+    assert R.version(c) == R.version(van) and R.custom(c) and not R.custom(van)
+    bad = bytearray(c)
+    bad[R.off(1, 0x8000)] ^= 1
+    try:
+        R.version(bytes(bad))
+        raise AssertionError("a code change taken")
+    except ValueError:
+        pass
+    out = build(c, "gambit", "on", 3, shrines=True, enemies=True, leveling="on", player=("tunic=12,16,30",))
+    assert R.apply_ips(c, R.make_ips(c, out)) == out
+    o = R.SPRITE_BLOCKS[0][0] + 16 * 0x10
+    assert out[o:o + 16] == c[o:o + 16] and all(out[a:a + 3] == bytes([0x12, 0x16, 0x30]) for a in R.TUNIC_COPIES)
+    print(var, "custom graphics ok")

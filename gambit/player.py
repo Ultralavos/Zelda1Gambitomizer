@@ -6,7 +6,10 @@
   up + A         the item screen's Up + A (Continue / Save / Retry) on controller 1, not 2 (bank 5 $80DA reads
                  $FA, controller 1's held buttons, for $FB)
   select swap    Select moves the B item to the next one Link can use (the item screen's own cursor routine,
-                 bank 5 $B7C8, silently), instead of pausing (bank 7 $EC3C: the pause toggle becomes the call)"""
+                 bank 5 $B7C8, silently), instead of pausing (bank 7 $EC3C: the pause toggle becomes the call)
+  tunic          (owner 2026-12-04, as Legend of Link's) "tunic=AA,BB,CC": Link's tunic with no ring, the blue ring
+                 and the red ring (NES colors; both copies of the game's table, gambit.rom.TUNIC_COPIES); the page
+                 sends the ROM's own for any left at "From your ROM"."""
 from . import rom as R, space
 from .asm import Asm
 
@@ -34,6 +37,12 @@ def fast_text(rom: bytearray) -> None:
 
 def apply(rom: bytearray, options=()) -> None:
     options = set(options)
+    for o in [o for o in options if o.startswith("tunic=")]:
+        options.discard(o)
+        colors = [int(c, 16) for c in o[6:].split(",")]
+        assert len(colors) == 3 and all(0 <= c < 0x40 for c in colors), o
+        for at in R.TUNIC_COPIES:
+            rom[at:at + 3] = bytes(colors)
     assert options <= set(OPTIONS), options - set(OPTIONS)
     if "noflash" in options:
         for at, old, new in FLASH:

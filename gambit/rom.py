@@ -9,12 +9,54 @@ SHA1 = {"dab79c84934f9aa5db4e7dad390e5d0c12443fa2": "PRG0",
         "3701381a82fc7d52b2dd3e8892047b30a114ab43": "PRG1"}
 
 
+# (owner 2026-12-04, as Legend of Link's lol_seedcode) Custom graphics: a ROM whose only changes are in the sprite
+# pattern blocks (Link and the items, the enemies, the bosses), the background pattern blocks (the common one, the
+# dungeons' and the overworld's; the title screen's two) and Link's colors (the tunic colors' two copies, his colors
+# 2 and 3 in the palettes) is taken too (file offsets, header included). web/app.js checks the same.
+SPRITE_BLOCKS = tuple((16 + o, n) for o, n in ((32895, 1792), (53595, 1824), (55419, 544), (55963, 544), (56507, 256),
+                                               (56763, 544), (57307, 1024), (58331, 1024), (59355, 1024)))
+BG_BLOCKS = ((16 + 0x877F, 0x700), (16 + 0xC11B, 0x820), (16 + 0xC93B, 0x820), (16 + 0x4DB4, 0x900),
+             (16 + 0x56B4, 0x810))           # (the title's last tile: $FF, bank 1's free run where gambit.space's bank1b starts)
+TUNIC_COPIES = (41623, 27557)           # the three tunic colors (no ring, blue ring, red ring), twice
+LINK_COLOR_BYTES = tuple((o, 3) for o in TUNIC_COPIES) + tuple(
+    (o, 2) for o in (103205, 103457, 103709, 103961, 104213, 104465, 104717, 104969, 105221, 105473, 38260,
+                     105725, 105729, 105733))
+MASKED_SHA1 = {"7f9202abb5c2267346b92efd586d2a7355c34aad": "PRG0",    # (those bytes zeroed)
+               "be59da390bcbbfcbb3aa01d33e1cbbb55e3687ed": "PRG1"}
+# the tiles blank in the clean ROMs in the sprite blocks and the common background (the build puts its pictures
+# there; a custom ROM's are blanked first: the game never draws them): (block's file offset, ((tile, count), ...))
+BLANK_TILES = {v: ((32911, ((28, 2), (63, 1))), (53611, ((46, 1), (48, 1))), (55435, ((0, 2),)), (57323, ((8, 1),)),
+                   (59371, ((42, 1), (44, 1))), (34703, ((36, 1),) + common))
+               for v, common in (("PRG0", ((48, 49),)), ("PRG1", ((49, 48),)))}
+
+
+def _masked(rom: bytes) -> bytes:
+    m = bytearray(rom)
+    for o, n in SPRITE_BLOCKS + BG_BLOCKS + LINK_COLOR_BYTES:
+        m[o:o + n] = bytes(n)
+    return bytes(m)
+
+
 def version(rom: bytes) -> str:
-    """'PRG0' or 'PRG1' for a clean ROM; raises otherwise."""
-    v = SHA1.get(hashlib.sha1(bytes(rom)).hexdigest())
+    """'PRG0' or 'PRG1' for a clean ROM (or one with custom graphics / Link's colors only); raises otherwise."""
+    v = SHA1.get(hashlib.sha1(bytes(rom)).hexdigest()) or MASKED_SHA1.get(hashlib.sha1(_masked(rom)).hexdigest())
     if v is None:
-        raise ValueError("not a clean Legend of Zelda (USA) PRG0 or PRG1 ROM with its header")
+        raise ValueError("not a clean Legend of Zelda (USA) PRG0 or PRG1 ROM with its header (custom graphics and "
+                         "Link's colors are fine)")
     return v
+
+
+def custom(rom: bytes) -> bool:
+    return SHA1.get(hashlib.sha1(bytes(rom)).hexdigest()) is None
+
+
+def blank_unused(rom: bytes) -> bytes:
+    """(a custom ROM) the tiles blank in the clean ROM blank again."""
+    out = bytearray(rom)
+    for o, runs in BLANK_TILES[version(rom)]:
+        for t, c in runs:
+            out[o + t * 16:o + (t + c) * 16] = bytes(c * 16)
+    return bytes(out)
 
 
 def off(bank: int, cpu: int) -> int:

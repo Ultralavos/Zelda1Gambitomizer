@@ -5,6 +5,28 @@ const KNOWN = {   // SHA-1 of the ROM without its 16-byte header
   "a12d74c73a0481599a5d832361d168f4737bbcf6": "PRG0",
   "be2f5dc8c5ba8ec1a344a71f9fb204750af24fe7": "PRG1",
 };
+// (owner 2026-12-04, as Legend of Link's page) custom graphics: a ROM whose only changes are in the sprite and
+// background pattern blocks (the title screen's too) and Link's colors (gambit.rom: SPRITE_BLOCKS, BG_BLOCKS,
+// LINK_COLOR_BYTES; offsets here without the header) is taken: with those bytes zeroed it is clean PRG0 or PRG1
+const GFX_BYTES = [[32895, 1792], [53595, 1824], [55419, 544], [55963, 544], [56507, 256], [56763, 544], [57307, 1024],
+  [58331, 1024], [59355, 1024], [34687, 1792], [49435, 2080], [51515, 2080], [19892, 2304], [22196, 2064],
+  [41607, 3], [27541, 3], [103189, 2], [103441, 2], [103693, 2], [103945, 2], [104197, 2], [104449, 2], [104701, 2],
+  [104953, 2], [105205, 2], [105457, 2], [38244, 2], [105709, 2], [105713, 2], [105717, 2]];
+const MASKED = { "ec7c2d09c6bd03c7e91610d8c7e73c99a4f7bafa": "PRG0", "250f6e0e5c1ed6e075b4f39bc1ca2de4d9553193": "PRG1" };
+// Link's tunic colors (the Player tab), "" = the ROM's own
+const TUNIC_CHOICES = [["", "From your ROM"], ["29", "Green"], ["1A", "Dark green"], ["2A", "Lime"], ["2C", "Teal"],
+  ["21", "Sky blue"], ["32", "Light blue"], ["12", "Blue"], ["02", "Navy"], ["13", "Purple"], ["24", "Violet"],
+  ["25", "Pink"], ["14", "Magenta"], ["16", "Red"], ["06", "Dark red"], ["27", "Orange"], ["17", "Brown"],
+  ["28", "Gold"], ["38", "Yellow"], ["30", "White"], ["10", "Grey"], ["00", "Dark grey"], ["0F", "Black"]];
+const NES_PALETTE = [
+  "#545454", "#001e74", "#081090", "#300088", "#440064", "#5c0030", "#540400", "#3c1800",
+  "#202a00", "#083a00", "#004000", "#003c00", "#00323c", "#000000", "#000000", "#000000",
+  "#989698", "#084cc4", "#3032ec", "#5c1ee4", "#8814b0", "#a01464", "#982220", "#783c00",
+  "#545a00", "#287200", "#087c00", "#007628", "#006678", "#000000", "#000000", "#000000",
+  "#eceeec", "#4c9aec", "#787cec", "#b062ec", "#e454ec", "#ec58b4", "#ec6a64", "#d48820",
+  "#a0aa00", "#74c400", "#4cd020", "#38cc6c", "#38b4cc", "#3c3c3c", "#000000", "#000000",
+  "#eceeec", "#a8ccec", "#bcbcec", "#d4b2ec", "#ecaeec", "#ecaed4", "#ecb4b0", "#e4c490",
+  "#ccd278", "#b4de78", "#a8e290", "#98e2b4", "#a0d6e4", "#a0a2a0", "#000000", "#000000"];
 const $ = (id) => document.getElementById(id);
 let rom = null, ready = false, version = "";
 const worker = new Worker("worker.js");
@@ -22,14 +44,22 @@ $("rom").addEventListener("change", async (ev) => {
   const f = ev.target.files[0];
   if (!f) return;
   const bytes = new Uint8Array(await f.arrayBuffer());
-  const which = bytes.length === 131088 ? KNOWN[await sha1(bytes.subarray(16))] : null;
+  let which = bytes.length === 131088 ? KNOWN[await sha1(bytes.subarray(16))] : null, custom = false;
+  if (!which && bytes.length === 131088) {
+    const m = bytes.slice(16);
+    for (const [o, n] of GFX_BYTES) m.fill(0, o, o + n);
+    which = MASKED[await sha1(m)];
+    custom = !!which;
+  }
   if (!which) {
-    $("rominfo").textContent = "Not a clean Legend of Zelda (USA) ROM, PRG0 or PRG1.";
+    $("rominfo").textContent = "Not a clean Legend of Zelda (USA) ROM, PRG0 or PRG1. Custom graphics and Link's " +
+      "colors are fine, but only the sprites, the background and title tiles and Link's colors may be changed.";
     $("rominfo").className = "bad";
     return;
   }
   rom = bytes;
-  $("rominfo").textContent = `${which}: OK`;
+  ["tunic0", "tunic1", "tunic2"].forEach(swatch);
+  $("rominfo").textContent = `${which}${custom ? " with custom graphics or colors" : ""}: OK`;
   $("rominfo").className = "good";
   refresh();
 });
@@ -79,10 +109,41 @@ try {
   const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || "[]");
   playerBoxes.forEach((b) => { b.checked = saved.includes(b.dataset.player); });
 } catch (e) { /* no storage: the defaults */ }
-const player = () => playerBoxes.filter((b) => b.checked).map((b) => b.dataset.player);
-playerBoxes.forEach((b) => b.addEventListener("change", () => {
-  try { localStorage.setItem(PLAYER_KEY, JSON.stringify(player())); } catch (e) { /* not remembered */ }
-}));
+// Link's tunic: three pickers (no ring, blue ring, red ring); with any picked the build gets all three
+// ("tunic=AA,BB,CC", the unpicked ones as the ROM has them)
+const TUNICS = ["tunic0", "tunic1", "tunic2"];
+const romTunic = () => (rom ? [...rom.slice(41623, 41626)] : [0x29, 0x32, 0x16]);
+function tunicSetting() {
+  const picks = TUNICS.map((id) => $(id).value);
+  if (picks.every((v) => !v)) return null;
+  const own = romTunic();
+  return "tunic=" + picks.map((v, k) => v || own[k].toString(16).padStart(2, "0")).join(",");
+}
+function swatch(id) {
+  const v = $(id).value, c = v ? parseInt(v, 16) : romTunic()[Number(id.slice(-1))];
+  $(id + "-sw").style.background = NES_PALETTE[c & 0x3F];
+}
+const player = () => {
+  const out = playerBoxes.filter((b) => b.checked).map((b) => b.dataset.player);
+  const t = tunicSetting();
+  return t ? [...out, t] : out;
+};
+const playerSave = () => {
+  try {
+    localStorage.setItem(PLAYER_KEY, JSON.stringify([...playerBoxes.filter((b) => b.checked).map((b) => b.dataset.player),
+      ...TUNICS.map((id) => `${id}:${$(id).value}`)]));
+  } catch (e) { /* not remembered */ }
+};
+for (const id of TUNICS) {
+  for (const [v, name] of TUNIC_CHOICES) $(id).append(Object.assign(document.createElement("option"), { value: v, textContent: name }));
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAYER_KEY) || "[]").find((x) => x.startsWith(id + ":"));
+    if (saved && TUNIC_CHOICES.some(([v]) => v === saved.slice(id.length + 1))) $(id).value = saved.slice(id.length + 1);
+  } catch (e) { /* the default */ }
+  $(id).addEventListener("change", () => { swatch(id); playerSave(); });
+  swatch(id);
+}
+playerBoxes.forEach((b) => b.addEventListener("change", playerSave));
 
 // the flags: one letter per game option (its choice's place in the list), after the format letter "G". New options
 // go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;

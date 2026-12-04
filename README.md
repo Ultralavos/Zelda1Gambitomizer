@@ -140,7 +140,11 @@ Every option: fast text (a person's words 2 frames a letter, ZORA's speed-up tex
 Player options (`gambit/player.py`; they don't change the seed's game; CLI `--noflash --ctrl1 --selectswap`, the page's
 Player tab, remembered in the browser): reduce flashing (the bomb's grey flash, the Triforce of Power's, a level's
 end and the ending's), Up + A on controller 1 (the item screen's Continue / Save / Retry), Select swaps the B item
-(instead of pausing).
+(instead of pausing), Link's colors ("tunic=AA,BB,CC": his tunic with no ring, the blue ring, the red ring).
+Custom graphics (owner 2026-12-04, as Legend of Link): a ROM whose only changes are in the sprite pattern blocks,
+the background and title pattern blocks and Link's colors (`gambit/rom.py` SPRITE_BLOCKS, BG_BLOCKS,
+LINK_COLOR_BYTES) is taken, PRG0 or PRG1; the tiles blank in the clean ROM are blanked again (the build's own
+pictures go there; markers are drawn from the ROM's own tiles), and the page checks the same.
 
 The page (`web/`, published from the `alpha` branch to https://ultralavos.github.io/Zelda1Gambitomizer/): builds in
 the browser (Pyodide) from the player's PRG0 or PRG1 ROM.
