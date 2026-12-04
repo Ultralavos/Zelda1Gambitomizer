@@ -8,7 +8,8 @@ their flags, set by each one's init). Nothing runs on an ordinary frame but a fl
 
 Red Moblins (LoL's): from level 7 (8 containers' worth): 6 health, 2 on touch, the blue enemies' palette (1), XP 10;
   as the Ropes and orange Gibdos (owner 2026-12-04): when its walk turns it to face Link, lined up with him, it charges
-  at the Rope's speed ($60) until it turns, a wall is ahead or the room's edge; then it is set on the nearest square
+  at MOB_CHARGE (owner 2026-12-04: $50, a step below the Rope's) until it turns, a wall is ahead, the room's edge or
+  it stops moving (a block: MPOS); then it is set on the nearest square, its grid offset 0
   (its walk turns only on the squares: a charge's 1-2 px steps can pass them by). Hooks: gambit.enemies' FACE (the walkers' turn: MDIR), UpdateMoblin's
   UpdateObject's entry for $04 (the blue
   Moblins' stays: nothing for them): MOB, UpdateMoblin's start ($87BF) then the charge or its own.
@@ -46,8 +47,10 @@ GORF = 0x0128                           # 1: the room's blue Goriyas are Charger
 KEESEF = 0x0129                         # 1: the room's Keese are leveled
 ZOLF = 0x012A                           # 1: the room's Zols and Gels are leveled
 KMARK = 0x0130                          # per slot (12): a Keese's step fraction
+MPOS = 0x0154                           # per slot (1-11: $0155-$015F): a charging red Moblin's x ^ y last frame
+STALL = 4                               # (frames meant to move and didn't: the charge ends)
 ZMARK = 0x0140                          # per slot (12): a Gel's count / a Zol's ($80+: one a Gel became)
-MDIR = 0x0100                           # per slot (12): a red Moblin's charge (its direction; 0: none)
+MDIR = 0x0100                           # per slot (12): a red Moblin's charge (its direction, bits 0-3; 0: none; bits 4-6 its stall count)
 HEARTS, SWORD, RING, RUPEES = 0x066F, 0x0657, 0x0662, 0x066D
 DMG, PALT, FRAMES = 0x7A4A, 0x76DF, 0x7594
 UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table
@@ -58,7 +61,7 @@ COMMON = 0xBF2F                         # banks 0-6: free in both ROMs (the swit
 FRAME_STUB = COMMON + 19                # (common_stubs' FRAME)
 
 RED_MOBLIN = 0x04
-MOB_AT, MOB_HP, MOB_DMG, MOB_XP, MOB_CHARGE = 7, 0x60, 2, 10, 0x60   # (the Rope's)
+MOB_AT, MOB_HP, MOB_DMG, MOB_XP, MOB_CHARGE = 7, 0x60, 2, 10, 0x50   # (owner 2026-12-04: a step below the Rope's $60)
 MOB_HOOK, MOB_BYTES = 0x87C7, bytes.fromhex("a05b4cd187")   # bank 4: UpdateMoblin's shooter setup
 MOB_WALK = 0x87D1                       # LDA #$20 / STA $01 (the speed), then the shooter walk at $87D5
 MOB_SHOOT = 0x87E8                      # (the shooter walk past its type checks: $03, $01, $09, $0A)
@@ -278,7 +281,14 @@ def blobs(L: dict) -> dict:
         # (its own: the shooter walk at its speed, straight past the walk's type checks - a red Moblin is none of
         # them - so a red Moblin's frame costs less than the game's)
         a.label("m_n0").b(0xA0, 0x5B, 0xA9, 0x20, 0x85, 0x01).abs(0x4C, MOB_SHOOT)
-        a.label("m_g").abs(0xBD, MDIR).br(0xF0, "m_n0").b(0xD5, 0x98).br(0xD0, "m_e")                    # (turned: done)
+        a.label("m_g").abs(0xBD, MDIR).b(0x29, 0x0F).br(0xF0, "m_n0").b(0xD5, 0x98).br(0xD0, "m_e")      # (turned: done)
+        # (owner 2026-12-04: stuck against a block) STALL frames running that it meant to move ($03BC: its speed then,
+        # 0 while it stands to shoot) and didn't (x ^ y the same; MDIR bits 4-6 count them; on the overworld a
+        # walker may move every other frame): done
+        a.b(0xB5, 0x70, 0x55, 0x84).abs(0xDD, MPOS).br(0xD0, "m_p").abs(0xBC, 0x03BC).br(0xF0, "m_t0")
+        a.abs(0xBD, MDIR).b(0x18, 0x69, 0x10).abs(0x9D, MDIR).b(0xC9, STALL << 4).br(0xB0, "m_e").br(0x90, "m_t0")
+        a.label("m_p").abs(0x9D, MPOS).abs(0xBD, MDIR).b(0x29, 0x0F).abs(0x9D, MDIR)
+        a.label("m_t0")
         # (the room's edge or a wall ahead ends it)
         a.b(0xB5, 0x98, 0x4A).br(0x90, "m_1").b(0xB5, 0x70, 0xC9, 0xD0).br(0xB0, "m_e").br(0x90, "m_t")
         a.label("m_1").b(0x4A).br(0x90, "m_2").b(0xB5, 0x70, 0xC9, 0x21).br(0x90, "m_e").br(0xB0, "m_t")
@@ -291,7 +301,7 @@ def blobs(L: dict) -> dict:
         a.b(0xB5, 0x98, 0x85, 0x0F).abs(0x20, TILE_AT).abs(0xCD, 0x034A).br(0xB0, "m_e")
         a.label("m_c").b(0xA0, 0x5B, 0xA9, MOB_CHARGE, 0x85, 0x01).abs(0x4C, MOB_SHOOT)
         # the end: onto the nearest square (its walk turns on the squares)
-        a.label("m_e").b(0xA9, 0x00).abs(0x9D, MDIR)
+        a.label("m_e").b(0xA9, 0x00).abs(0x9D, MDIR).abs(0x9D, 0x0394)       # (its grid offset 0 too: on a square)
         a.b(0xB5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x95, 0x70)
         a.b(0xB5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84)
         a.label("m_n").abs(0x4C, "m_n0")

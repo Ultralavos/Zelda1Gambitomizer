@@ -89,8 +89,44 @@ def _by_layout(van_codes: dict, gw, screens) -> frozenset:
     return frozenset(s.screen_num for s in gw.overworld.screens if s.screen_code in want)
 
 
-def apply(out: bytearray, src: bytes, seed, special) -> dict:
-    """special: the screens with a rock or gravestone to push. Returns a report."""
+def _shrines(out: bytearray, slot: int, deal, rng) -> int:
+    """(owner 2026-12-04: a shrine's Goriyas drawn garbled) The shrines' rooms are in a level block no level reads, so
+    ZORA's redraw never saw them: each shrine room's monster redrawn as ZORA's redraw_rooms does a level room's (an
+    old group's enemy: one of that group's new members, at random; a Zol: the seed enemy; the count bits kept, a Zol
+    clears bit 7; a mixed list's room untouched: the lists are redrawn for every room). The shrine's host level has
+    that group's tiles. Returns the rooms redrawn."""
+    import zora.generate.steps.shuffle_enemy_groups as SEG
+    from zora.model.enums import Enemy
+    from .dungeons import block_address
+    base = block_address(slot)
+    n = 0
+    for c in range(128):
+        t2, t3 = out[base + 0x100 + c], out[base + 0x180 + c]
+        if t3 & 0x80:
+            continue                                    # (a mixed list)
+        try:
+            cur = Enemy(t2 & 0x3F)
+        except ValueError:
+            continue
+        if cur == Enemy.ZOL:
+            pick = deal.seed
+        elif cur in SEG.OLD_ENEMY_GROUPS and SEG.OLD_ENEMY_GROUPS[cur] in deal.groups:
+            members = deal.members(SEG.OLD_ENEMY_GROUPS[cur])
+            pick = members[rng.below(len(members))]
+            while pick in SEG.LANMOLAS and (t3 & 0x3F) in SEG.LANMOLA_BAD_LAYOUTS:
+                pick = members[rng.below(len(members))]
+        else:
+            continue
+        count = (t2 >> 6) & (0x01 if pick == Enemy.ZOL else 0x03)
+        assert pick.value < 0x40, pick
+        out[base + 0x100 + c] = count << 6 | pick.value
+        n += 1
+    return n
+
+
+def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None) -> dict:
+    """special: the screens with a rock or gravestone to push; shrine_slot: the shrines' level block (gambit.shrines),
+    or None. Returns a report."""
     from . import dungeons as _D        # noqa: F401 (ZORA on the path)
     import zora.generate.steps.shuffle_enemy_groups as SEG
     import zora.generate.steps.shuffle_overworld_monsters as OWM
@@ -147,7 +183,14 @@ def apply(out: bytearray, src: bytes, seed, special) -> dict:
     assert not clash, ("Enemy Mix over Gambit's bytes", [hex(i) for i in clash[:8]])
     for i in changed:
         out[i] = new[i]
+    shrine_rooms = 0
+    if shrine_slot is not None:         # (a block ZORA's world holds - with 2Q dungeons, the first quest's - it redrew)
+        from .dungeons import block_address
+        t2 = block_address(shrine_slot) + 0x100
+        if not any(t2 <= i < t2 + 0x80 for i in changed):
+            shrine_rooms = _shrines(out, shrine_slot, deal, rng)
     groups = {g: [e.name for e in deal.members(g)] for g in sorted(deal.groups)}
-    return dict(groups=groups, seed=deal.seed.name, rooms=redrawn, bytes=len(changed), special=sorted(special),
+    return dict(groups=groups, seed=deal.seed.name, rooms=redrawn, shrine_rooms=shrine_rooms, bytes=len(changed),
+                special=sorted(special),
                 overworld=[(s.screen_num, s.enemy_spec.enemy.name) for s in gw.overworld.screens
                            if s.screen_num in staged.overworld_monsters])

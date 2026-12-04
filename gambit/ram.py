@@ -51,6 +51,7 @@ MAP = {
     (0x012B, 5): ("ganon", "GFLAG, HRM, HST, HTM, HCN: the driver; the hard fight's room, state, timer, helpers"),
     (0x014C, 9): ("ganon", "GHP, GCNT, GKILL, CP, CM, GROOM, TL, TH, SPT: his health, the counts, the tiles, guards"),
     (0x0130, 12): ("enemies2", "KMARK: per slot, a Keese's step fraction"),
+    (0x0155, 11): ("enemies2", "MPOS: per slot 1-11, a charging red Moblin's x ^ y last frame"),
     (0x0140, 12): ("enemies2", "ZMARK: per slot, a Gel's count / a Zol a Gel became"),
     (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),

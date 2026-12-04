@@ -134,7 +134,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     push = overworld.push_screens(out, quest)
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
         from . import mix as MX
-        MX.apply(out, bytes(src), seed, push)
+        MX.apply(out, bytes(src), seed, push, (0 if dungeonset == "2q" else 2) if shrines else None)   # (the shrines too)
     HL.apply_table(out)                 # (the health table, after the mix; the leveled forms' as they are made)
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
