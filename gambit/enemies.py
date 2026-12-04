@@ -38,7 +38,7 @@ Sword-eater Like Likes (owner 2026-12-03): whenever Link has the magical sword (
   it explodes as a grey Gibdo does instead (its touch the blast's 4, Link let go) and the magical sword becomes the
   white; the shield is kept. Hook: the shield's eating (bank 4 $9D34, once a hold).
 Bomber Wizzrobes (owner 2026-12-03, LoL's): red Wizzrobes ($24, the teleporting ones) from level 12 (13 containers'
-  worth): 12 health, sprite palette 3 (the level's own colors), 16 XP; bombs don't hurt them, the candles' fire does
+  worth): 12 health, the Darkernut's colors (owner: palette 3, sent as the Darkernut's), 16 XP; bombs don't hurt them, the candles' fire does
   (blue 4 a hit, red kills); DROP_AT into its visible time it leaves a red bomb where it stands, and one as it dies
   (at most 3 out, none within 16 px of another). Hooks: its visible time's count (bank 4 $A035) and its bomb / fire
   checks ($A052; the game's own below the level), the death's kill count (bank 7 $FCBD: gambit.leveling's, else
@@ -133,7 +133,7 @@ LIKE, LKF = 0x17, 0x01BB
 LIKE_SPEED = 0x30                       # (owner: 50% faster; the game's $20)
 EAT_AT, EAT_BYTES = 0x9D34, bytes.fromhex("a9008d7606")    # bank 4: the Like Like's $60th frame: the shield eaten
 # (owner 2026-12-03, LoL's) Bomber Wizzrobes: red Wizzrobes ($24, the teleporting ones) from level 12 (13
-# containers' worth): 12 health, sprite palette 3 (the level's own colors), 16 XP; bombs don't hurt them, the
+# containers' worth): 12 health, the Darkernut's colors (owner 2026-12-03: palette 3, sent as its), 16 XP; bombs don't hurt them, the
 # candles' fire does (blue 4 a hit, red kills); DROP_AT into its visible time (4 frames before it fades) it leaves
 # a red bomb (type $29: lit $30 frames, then the blast that hurts only Link) where it stands, and one as it dies;
 # at most 3 red bombs out, none within 16 px of another.
@@ -218,7 +218,9 @@ def init_code(org, rom) -> Asm:
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, WIZ_AT).br(0x90, "wz_n")
     a.b(0xA9, WIZ_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
-    a.label("wp").abs(0xBD, PALT + wfirst).b(0x09, 0x03).abs(0x9D, PALT + wfirst).b(0xCA).br(0x10, "wp").b(0x68, 0xAA, 0x60)
+    a.label("wp").abs(0xBD, PALT + wfirst).b(0x09, 0x03).abs(0x9D, PALT + wfirst).b(0xCA).br(0x10, "wp")
+    _colors(a, BROWN_COLORS, "wz")
+    a.b(0x68, 0xAA, 0x60)
     a.label("wz_n").b(0xA9, 0x00).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
     a.label("wq").abs(0xBD, PALT + wfirst).b(0x29, 0xFC, 0x09, wpal).abs(0x9D, PALT + wfirst).b(0xCA).br(0x10, "wq")
     a.b(0x68, 0xAA, 0x60)
