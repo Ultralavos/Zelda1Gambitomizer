@@ -1,0 +1,504 @@
+"""The Gambitomizer instruction booklet (owner 2026-12-04: in the style of the old NES manuals; kept up to date as
+features come in): builds web/manual/index.html (the seed page links to it; its pictures are in web/manual/img, the
+relics' and items' from web/tracker/img). python3 manual/gen.py; node manual/pdf.js web/manual/index.html out.pdf
+prints it (5.5 x 8.5 in pages, as the Legend of Link booklet).
+
+Update it with every change set that a player would notice: the version on the cover is the build's
+(gambit.VERSION), and tests/test_web.py checks the booklet was made for it. The relic catalog comes from
+gambit.relics itself."""
+import html, os, re, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT = os.path.join(ROOT, "web", "manual")
+sys.path.insert(0, ROOT)
+from gambit import VERSION                              # noqa: E402
+from gambit import relics as RL                         # noqa: E402
+
+pages = []
+P = pages.append
+E = html.escape
+
+
+def shot(src, cap, cls=""):
+    return f'<figure class="shot {cls}"><img src="{src}" alt=""><figcaption>{cap}</figcaption></figure>'
+
+
+def ic(name, alt=""):
+    return f'<img class="ico" src="../tracker/img/{name}.png" alt="{E(alt)}">'
+
+
+# ---------------- cover
+cover_icons = "".join(f'<img src="../tracker/img/rel_{i:02d}.png" alt="">' for i in range(15)) + "".join(
+    ic(n) for n in ("sword3", "boom2", "candle2", "bow", "arrow2", "ring2", "wand", "book1", "recorder", "raft",
+                    "ladder", "bracelet", "magickey", "potion2", "letter", "triforce", "xp1", "heart",
+                    "bait", "map", "compass"))
+P(f'''<section class="page cover">
+<div class="cframe">
+ <div class="ctop">INSTRUCTION BOOKLET</div>
+ <div class="ctitle"><span class="the">ZELDA 1</span>GAMBIT&shy;OMIZER</div>
+ <div class="csub">The Legend of Zelda, dealt fresh every seed.</div>
+ <ul class="cfeat">
+  <li>An item deck, old men who make you choose, and shops that grow with you</li>
+  <li>New overworlds, reshaped dungeons and four shrines</li>
+  <li>Experience, relics, and enemies that get tougher as Link does</li>
+ </ul>
+ <div class="ctag">Choose wisely.</div>
+ <div class="cicons">{cover_icons}</div>
+ <div class="cver">ALPHA {E(VERSION)}</div>
+</div>
+</section>''')
+
+# ---------------- contents
+toc = [("Before You Begin", "BEFORE YOU BEGIN"), ("Building Your Game", "BUILDING YOUR GAME"),
+       ("The Options", "THE OPTIONS"), ("Gambitomized!", "GAMBITOMIZED!"),
+       ("The Overworld", "THE OVERWORLD"), ("Markers", "MARKERS"), ("Dungeons", "DUNGEONS"),
+       ("Shrines", "SHRINES"), ("Leveling", "LEVELING"), ("Relics", "RELICS</h1>"),
+       ("Relic Catalog", "RELIC CATALOG"), ("Enemies That Grow", "ENEMIES THAT GROW"),
+       ("The Tracker", "THE TRACKER"), ("Hints and Tips", "HINTS AND TIPS")]
+P('''<section class="page"><h1 class="band">CONTENTS</h1>
+<div class="toc">@@TOC@@</div>
+<div class="note">The Zelda 1 Gambitomizer is a fan-made randomizer. It needs your own copy of the original game, and
+its page builds your game in your browser. This booklet grows with it: when something new comes in, it gets a page
+here.</div>
+</section>''')
+
+# ---------------- before you begin
+P('''<section class="page"><h1 class="band">BEFORE YOU BEGIN</h1>
+<p class="lead">The land of Hyrule is the one you remember. What waits in it is not.</p>
+<p>The <b>Gambitomizer</b> rebuilds The Legend of Zelda from a <b>seed</b>. The seed decides where every cave and
+level is, what the old men offer, what the shops sell and at what price, and which item waits in each dungeon.
+Two players with the same seed and flags play exactly the same game.</p>
+<p>Some changes are always there. Old men in the dungeons make Link <b>choose</b> between two items. Shops sell
+from lists that grow with Link. Text prints three times faster. Others are options you pick on the page: new
+overworlds, reshaped dungeons, four <b>shrines</b>, <b>experience</b>, <b>relics</b> and <b>new enemies</b>.</p>
+<table class="ctl">
+<tr><th>Control Pad</th><td>Move Link</td></tr>
+<tr><th>A Button</th><td>Swing the sword</td></tr>
+<tr><th>B Button</th><td>Use the item chosen on the item screen</td></tr>
+<tr><th>START</th><td>Open the item screen (pause)</td></tr>
+<tr><th>SELECT</th><td>Pause (or, with the Player option, swap the B item)</td></tr>
+<tr><th>Up + A</th><td>On the item screen, controller 2: Continue / Save / Retry (controller 1 with the Player option)</td></tr>
+</table>
+<div class="hint"><b>HINT</b> Link's <b>level</b> is how many heart containers he has. Old men, shops,
+shrines and enemies all look at it, so this booklet talks about it a lot.</div>
+</section>''')
+
+# ---------------- building
+P('''<section class="page"><h1 class="band">BUILDING YOUR GAME</h1>
+<p>Open the Gambitomizer page and choose your own <b>Legend of Zelda (USA)</b> ROM, PRG0 or PRG1. It never leaves
+your computer: the whole build runs in your browser.</p>
+<h2>Seed and Flags</h2>
+<dl>
+<dt>Seed</dt><dd>Any word or number. Leave it blank and one is picked for you.</dd>
+<dt>Flags</dt><dd>Your options written as letters, such as <b>G312112113100001</b>. <b>Copy</b> puts them on the
+clipboard to share; paste someone else's to load all their options at once. A link to the page can carry flags
+too.</dd>
+<dt>Gambitomize</dt><dd>The heart of the randomizer, on by default. See <b>Gambitomized!</b> (page @@GZ@@).</dd>
+</dl>
+<h2>Build</h2>
+<p>Press <b>Build</b>. The first build of a visit takes a moment while the page loads. Then download the finished
+<b>game</b>, or an <b>IPS patch</b> to apply to your ROM yourself. The log under the buttons lists your version, seed
+and options.</p>
+<p>Every option has a small <b>?</b> beside its name: point at it, or tap it, for a reminder of what it does.</p>
+<div class="hint"><b>RANDOM</b> Most options can be set to <b>Random</b>. The seed then decides that option too,
+so you won't know until you play.</div>
+</section>''')
+
+# ---------------- options
+P('''<section class="page"><h1 class="band">THE OPTIONS</h1>
+<p>The page's options sit on three tabs. Player options never change the seed's game.</p>
+<h2>Overworld / Dungeons</h2>
+<dl>
+<dt>Overworld</dt><dd>Gambit (its own map), 1st Quest, 2nd Quest, or Chaos (a new map each seed). Page @@OW@@.</dd>
+<dt>Blue/Red Candle Changes</dt><dd>The blue candle burns only brown and white bushes; the red one burns them all.</dd>
+<dt>Dungeon Quest</dt><dd>The levels' designs: 1st Quest, 2nd Quest or Random Shapes.</dd>
+<dt>Dungeon Room Shuffle</dt><dd>Vanilla, Own Dungeon (rooms move within their level) or All Dungeons (between levels too).</dd>
+<dt>Shuffle Dungeon Items</dt><dd>Moves the items around inside each level.</dd>
+<dt>Major Item Shuffle</dt><dd>Gambitomize off only. Deals the major items (and with Full, the hearts) over their
+spots. Always beatable.</dd>
+<dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>
+<dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
+<dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90) or the wood sword cave's screen.</dd>
+<dt>Wood Sword Shuffle</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
+</dl>
+</section>''')
+P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
+<h2>Game Mechanics</h2>
+<dl>
+<dt>Leveling</dt><dd>Enemies give experience; every 50 XP is a heart container. Page @@LV@@.</dd>
+<dt>Shrines</dt><dd>Four small dungeons, A-D, each with a guardian and a prize. Page @@SH@@.</dd>
+<dt>New Enemies</dt><dd>Enemies change as Link grows stronger. Page @@EN@@.</dd>
+<dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
+</dl>
+<h2>Player</h2>
+<p>These only change how the game plays for you, and the page remembers them in your browser:</p>
+<dl>
+<dt>Reduce flashing</dt><dd>No grey flash from bombs, and no flash from the Triforce of Power, a level's end or the ending.</dd>
+<dt>Up + A on controller 1</dt><dd>Continue / Save / Retry from the item screen without a second controller.</dd>
+<dt>Select swaps the B item</dt><dd>SELECT moves the B item to the next one instead of pausing.</dd>
+</dl>
+<div class="hint"><b>TIP</b> Friends racing the same seed should share the <b>flags</b> and the <b>seed</b>.
+Player options can differ: they don't change the game.</div>
+</section>''')
+
+# ---------------- gambitomized
+P(f'''<section class="page"><h1 class="band">GAMBITOMIZED!</h1>
+<p class="lead">With Gambitomize on, nothing is where the old maps say, and every item is a decision.</p>
+<h2>The Item Deck</h2>
+<p>Before you start, the seed shuffles a <b>deck</b> of up to 20 cards. A handful are real treasures (a better
+boomerang, the raft, the bait, a recorder, a ring...); the rest are blue potions, bomb packs, keys and 5 rupees.</p>
+<p>The deck is dealt over 20 <b>spots</b>: each level's item staircase and heart container room (levels 1-8), the
+two boomerang rooms of Levels 1 and 2, the <b>coast</b> and the item under the <b>Armos</b>. A spot takes the next
+card the first time Link reaches it, and keeps it until he takes it.</p>
+<ul>
+<li>An upgrade card gives the next one Link lacks: wood to white to magical sword, blue to red candle or ring,
+arrows to silver arrows, boomerang to magical boomerang.</li>
+<li>A floor spot never gets a bomb pack, key or rupees; the coast never gets the ladder.</li>
+<li>Get an item anywhere else and its card leaves the deck.</li>
+<li>When the deck runs out, the next spot holds a <b>letter</b>. After that, only small things.</li>
+</ul>
+<div class="hint"><b>HINT</b> The deck follows Link, not the map: the first spot you reach gets the top card.</div>
+</section>''')
+P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
+<h2>Choose Wisely</h2>
+<div class="two">{shot("img/oldman.png", "Level 1's old man: the ladder or a sword.")}<div class="col">
+<p>In each of Levels 1-9, the old man nearest the entrance says <b>CHOOSE WISELY</b> and offers <b>two</b> free
+items. Take one and the other vanishes.</p>
+<p>What he offers depends on Link's level. Items Link already has are skipped, and a better version of something he
+lacks becomes the first version. Come back stronger and he may offer something else. With nothing left to give, he
+offers a red potion.</p></div></div>
+<h2>Level 9</h2>
+<p>Level 9 has its own old man too (not the one at the gate). Of its two item staircases, one holds a red potion. The
+other holds the first thing Link is still missing from the seed's list: arrows, a sword, a ring, the magic key or the
+magic shield.</p>
+<h2>The Letter</h2>
+<p>The letter isn't for the potion shop... well, not only. Show it at a potion shop and they open for good. Or take it
+to the old man who guards Level 9: with the letter on B, use it in his room and he'll step aside, eight pieces or not.
+Either way, the letter is gone.</p>
+</section>''')
+P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
+<h2>Shops</h2>
+<p>Every shop sells <b>three</b> items picked for Link's level, at prices set by the seed. <b>Buy one and the others
+are gone</b>, and that shop closes for good. There are four kinds, and each keeper tells you which:</p>
+<table class="grid">
+<tr><th>Shop</th><th>The keeper says</th></tr>
+<tr><td>A</td><td>YOU CAN ONLY BUY ONE.</td></tr>
+<tr><td>B</td><td>BUY ONE AND THE OTHERS ARE GONE.</td></tr>
+<tr><td>C</td><td>IF YOU DON'T BUY NOW, MY WARES MAY CHANGE ONCE YOU LEVEL UP.</td></tr>
+<tr><td>D</td><td>I HAVE BETTER WARES THAN THE OTHERS. (He sells as if Link were one level higher.)</td></tr>
+</table>
+<div class="two">{shot("img/shop_a.png", "Shop A: a raft, a potion, a sword.")}{shot("img/shop_c.png", "Shop C: wares for a growing hero.")}</div>
+<p>Until Link buys, the wares are worked out again each visit, so a shop you skipped may offer something better
+later.</p>
+</section>''')
+P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
+<h2>The Triforce Caves</h2>
+<div class="two">{shot("img/tricave.png", "SHOW ME 7 TRIFORCES AND YOU CAN HAVE THIS.")}<div class="col">
+<p>The old white sword cave asks for <b>3 to 5</b> triforce pieces; the magical sword cave for <b>6 to 8</b>. Bring
+that many and take his prize: the first thing on the seed's list Link doesn't have yet. Two hint old men tell where
+each cave is: WITH N TRIFORCE PIECES, A PRIZE AWAITS...</p></div></div>
+<h2>The Wood Sword Cave</h2>
+<p>Once its sword is taken (with Leveling: once Link has 9 heart containers), the old man there opens a little shop
+that never closes: a <b>key</b>, a <b>bomb pack</b> and a <b>heart</b>, one purchase a visit.</p>
+<h2>Secret Rupees</h2>
+<p>The seed sets how much each size of secret holds: small 1-20, medium 20-45, large 51-150 rupees.</p>
+<div class="hint"><b>GAMBITOMIZE OFF</b> The shops, sword caves, hint folk and old men are the game's own, and there
+is no deck. Then <b>Major Item Shuffle</b> can deal the big items instead.</div>
+</section>''')
+
+# ---------------- overworld
+P(f'''<section class="page"><h1 class="band">THE OVERWORLD</h1>
+<p>Whichever map you play, its levels, caves and shops are dealt over its entrances by the seed. Only the wood sword
+cave stays home (unless <b>Wood Sword Shuffle</b> moves it).</p>
+<dl>
+<dt>Gambit</dt><dd>The Gambitomizer's own map: 75 entrances, many of them secrets made for it, built on the second
+quest's land. All eleven recorder secrets work.</dd>
+<dt>1st Quest / 2nd Quest</dt><dd>The original maps and their secrets.</dd>
+<dt>Chaos</dt><dd>75 entrances drawn from every map, different each seed. Some screens come in two versions: one of
+them may be a lake only the recorder can drain.</dd>
+</dl>
+<h2>Candles</h2>
+<p>With <b>Blue/Red Candle Changes</b>, the <b>blue</b> candle burns only <b>brown</b> and white bushes. The
+<b>red</b> candle burns them all.</p>
+<h2>Take Any Caves</h2>
+<p>With <b>Leveling</b>, the four "take any one you want" caves become secret rupees and a gambling game: Link's
+hearts come from experience instead.</p>
+<div class="hint"><b>HINT</b> Without the right item, a secret looks like any other rock, bush or grave. Turn on
+<b>Markers</b> for help.</div>
+</section>''')
+P(f'''<section class="page"><h1 class="band">MARKERS</h1>
+<div class="two">{shot("img/markers.png", "The grave that pushes, marked.")}{shot("img/grave_pushed.png", "Pushed: the stairs.")}</div>
+<p>Markers draw on each secret the picture of what opens it: a <b>bomb</b> on a wall to blow up, a <b>candle</b> on a
+bush to burn (red for a bush only the red candle can burn), a <b>bracelet</b> on a rock to push, a <b>recorder</b>
+where its song reveals the way.</p>
+<dl>
+<dt>None</dt><dd>No markers.</dd>
+<dt>When you have the item</dt><dd>A marker appears once Link owns what that secret needs.</dd>
+<dt>On</dt><dd>Every marker, from the start.</dd>
+</dl>
+<p>The <b>grave that pushes</b> needs no item, so its bracelet marker is there from the start with either setting.</p>
+<div class="hint"><b>NOTE</b> A marked bush or rock is still solid until you use the item on it.</div>
+</section>''')
+
+# ---------------- dungeons
+P('''<section class="page"><h1 class="band">DUNGEONS</h1>
+<dl>
+<dt>Dungeon Quest</dt><dd>The levels' designs: the 1st Quest's, the 2nd Quest's, or <b>Random Shapes</b>, new
+outlines grown each seed with their rooms dealt into them. In Random Shapes no level has more solid walls between
+its rooms than its 1st Quest version.</dd>
+<dt>Dungeon Room Shuffle</dt><dd><b>Own Dungeon</b> deals each level's rooms over its own map, with their enemies and
+items; doors and bomb walls are dealt again. <b>All Dungeons</b> also trades rooms between levels. Every room can
+always be reached.</dd>
+<dt>Shuffle Dungeon Items</dt><dd>The map, compass, triforce and the level's small items move to new rooms.</dd>
+<dt>Major Item Shuffle</dt><dd>With Gambitomize off: <b>Items Only</b> deals the 14 major items over their spots;
+<b>Intra Dungeon</b> also swaps some heart containers with item staircases; <b>Full</b> adds all eight heart
+containers to the deal. Every item is checked to be reachable.</dd>
+</dl>
+<h2>Roars</h2>
+<p>In Level 9 and the shrines, the rooms next to the boss <b>roar</b> while it lives. The status bar's -LIFE- reads
+<b>-ROAR-</b> while you hear it, for anyone playing with the sound down.</p>
+<div class="hint"><b>HINT</b> Gohma wants arrows, Digdogger the recorder, and Ganon the silver arrows. Plan ahead.</div>
+</section>''')
+
+# ---------------- shrines
+P('''<section class="page"><h1 class="band">SHRINES</h1>
+<p>Four <b>shrines</b>, A to D, hide behind entrances on the overworld. Each is a small dungeon of 12 to 16 rooms
+built from another quest's rooms and monsters. The status bar reads <b>SHRINE-A</b> to <b>SHRINE-D</b>.</p>
+<ul>
+<li>Every shrine has a <b>guardian</b>: any boss, from Aquamentus to Patra. Some need an item (bombs, the
+recorder, arrows).</li>
+<li>Beyond the guardian's shutter waits the shrine's <b>prize</b>, picked for Link's level when he takes it. Taking
+it fills his hearts and sends him back outside, as a triforce would.</li>
+<li>Doors are shutters or locked: bring keys, or buy them.</li>
+<li>The rooms beside the guardian roar while it lives.</li>
+</ul>
+<h2>The Smuggler</h2>
+<p>In some seeds, claiming all four prizes uncovers a hidden cave somewhere on the overworld, its marker shown once
+it opens. A smuggler there offers <b>silver arrows</b>, the <b>red ring</b> or the <b>magic key</b> (take one), and
+he may sell triforce pieces too. A hint old man in a fifth cave says where he hides, or that he's on vacation.</p>
+<div class="hint"><b>HINT</b> A turncoat Dodongo named Dongo is said to be involved.</div>
+</section>''')
+
+# ---------------- leveling
+P('''<section class="page"><h1 class="band">LEVELING</h1>
+<p>With <b>Leveling</b> on, every enemy Link defeats is worth <b>experience</b> (XP), shown under the rupees on the
+status bar.</p>
+<ul>
+<li>An enemy gives its value <b>minus Link's heart containers</b>, so weak enemies stop paying as he grows.</li>
+<li><b>Bosses</b> always give their full value: Aquamentus 15, Manhandla 20, Patra 30...</li>
+<li>Every <b>50 XP</b> is a new <b>heart container</b>, up to 16. Then XP stops.</li>
+<li>The dungeons' heart containers are still there.</li>
+</ul>
+<table class="grid"><tr><th>Enemy</th><th>XP</th><th>Enemy</th><th>XP</th></tr>
+<tr><td>Octorok</td><td>5</td><td>Blue Lynel</td><td>9</td></tr>
+<tr><td>Blue Wizzrobe</td><td>15</td><td>Aquamentus</td><td>15</td></tr></table>
+<h2>Link's Level</h2>
+<p>Link's level is his number of heart containers. Old men and shops offer by it, shrines prize by it, and with
+<b>New Enemies</b> the monsters grow by it. Without Leveling, the deck carries 9 heart container cards instead.</p>
+<div class="hint"><b>HINT</b> Fight early: the same Octorok is worth less once you're stronger.</div>
+</section>''')
+
+# ---------------- relics
+P(f'''<section class="page"><h1 class="band">RELICS</h1>
+<div class="two">{shot("img/relicshop.png", "A relic shop: one relic of each tier.")}{shot("img/itemscreen.png", "Owned relics, left of the B box.")}</div>
+<p><b>Relics</b> are charms that change how Link fights. Two caves on the overworld are <b>relic shops</b>. Each
+shows one relic of each tier: <b>buy one, and the others there are gone</b>. The two shops never show the same
+relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
+<p>Link can hold <b>three</b>. Once he has three, a relic shop sells ordinary wares, as a better shop would.</p>
+<h2>The Book Old Man</h2>
+<p>A third cave holds an old man who says "BRING ME A BOOK WHEN YOU'RE LEVEL N". Reach that level with the
+book and he offers relics at <b>half price</b>. Buy one and Link may hold four, and the book turns blue.</p>
+</section>''')
+
+tiers = {1: [], 2: [], 3: []}
+for i, (key, (tier, price, _pal, need)) in enumerate(RL.CATALOG.items()):
+    lo, hi = round(price * 0.8), round(price * 1.2)
+    tiers[tier].append((i, RL.NAMES[key], f"{lo}-{hi}", need, RL.EFFECTS[key]))
+
+
+PLAIN = {   # (the code's notes, in a player's words)
+    "Divining Rod": "The wand becomes a rod: it only stabs, a little weaker, but Link gets every level's compass.",
+    "Boomstick": "The wand's shot ends in a bomb blast where it hits a wall or a monster.",
+    "Glasses of True Sight": "In levels and shrines, a wall you can bomb glows grey and a wall you can walk through glows orange.",
+    "Symbol of Holy Fire": "Fire burns the undead (Ghini, Stalfos, Gibdos, Pols Voice) twice as hard.",
+    "Boomerang Emblem": "Boomerangs hit 1 harder, so they hurt as well as stun.",
+    "Bow Emblem": "Arrows hit 2 harder: wood 4, silver 6.",
+    "Sword Emblem": "Every sword hits 1 harder.",
+    "Beam Emblem": "The sword shoots its beam at any health, not just full.",
+    "Blue Candle Charger": "The blue candle burns as often as you like, not once a screen.",
+}
+
+
+def relic_rows(rows):
+    out = []
+    for i, name, pr, need, eff in rows:
+        eff = PLAIN.get(name, eff[0].upper() + eff[1:] + ".")
+        req = f'<div class="req">Needs: {E(need)}</div>' if need else ""
+        out.append(f'''<div class="up"><div class="ic"><img src="../tracker/img/rel_{i:02d}.png" alt=""></div>
+<div class="ut"><div class="un">{E(name)} <span class="pr">{pr}<i class="rp"></i></span></div>
+<div class="ue">{E(eff)}</div>{req}</div></div>''')
+    return "\n".join(out)
+
+
+P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
+<p class="small0">Prices vary by seed within the range shown.</p>
+<h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1])}</div>
+</section>''')
+P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
+<h2>Tier 2</h2><div class="ups">{relic_rows(tiers[2])}</div>
+</section>''')
+P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
+<h2>Tier 3</h2><div class="ups">{relic_rows(tiers[3])}</div>
+<div class="hint"><b>NOTE</b> The Divining Rod and the Boomstick never come in the same seed.</div>
+</section>''')
+
+# ---------------- enemies
+P('''<section class="page"><h1 class="band">ENEMIES THAT GROW</h1>
+<p>With <b>New Enemies</b> on, monsters watch how strong Link is. When his level reaches theirs, they change. Gear
+counts toward it:</p>
+<table class="grid">
+<tr><th>Link has</th><th>Counts as</th></tr>
+<tr><td>Each heart container</td><td>+1</td></tr>
+<tr><td>White sword / Magical sword</td><td>+1 / +2</td></tr>
+<tr><td>Blue ring / Red ring</td><td>+1 / +2</td></tr>
+</table>
+<p>So 6 hearts and the white sword make Lv7. On the next pages each monster's ordinary look comes first, then the
+one it becomes, marked with the level it needs.</p>
+<table class="grid lvl">
+<tr><th>Lv</th><th>Changes</th></tr>
+<tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
+<tr><td>8</td><td>Red Octoroks, Red Moblins, Gibdos, Zols</td></tr>
+<tr><td>9</td><td>Red Darknuts</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Aquamentus</td></tr>
+<tr><td>13</td><td>Red Wizzrobes</td></tr>
+<tr><td>16</td><td>Ganon</td></tr>
+</table>
+<div class="hint"><b>WARNING</b> Some monsters don't wait for a level. They change the moment Link carries the red
+ring or the magical sword, and they want it.</div>
+</section>''')
+
+ENEMIES = [   # name, [(picture, caption)], [(picture, caption)], what changes
+    ("Octorok", [("octo_red", "Red"), ("octo_blue", "Blue")], [("octo_up", "Lv8")],
+     "Red Octoroks turn dark, get tougher and spit <b>bombs</b> that burst on walls, the edge, Link or his shield."),
+    ("Moblin", [("moblin_red", "Red"), ("moblin_blue", "Blue")], [("moblin_up", "Lv8")],
+     "Red Moblins turn blue and get tougher. Lined up with Link, they <b>charge</b> like a Rope until they turn or hit a wall."),
+    ("Stalfos", [("stalfos", "")], [("stalfos_up", "Lv6")],
+     "Stalfos <b>throw their swords</b>, as in the second quest."),
+    ("Rope", [("rope", "")], [("rope_up", "Lv6")],
+     "Ropes flash and get tougher, as in the second quest."),
+    ("Keese", [("keese", "")], [("keese_up", "Lv6")],
+     "Every Keese struck down makes the rest <b>faster</b>. A bite costs a heart and a rupee."),
+    ("Zol and Gel", [("zol", "Zol"), ("gel", "Gel")], [("zol_up", "Lv8")],
+     "Zols turn red and get tougher. A Gel split from one <b>grows back</b> into a Zol if you leave it."),
+    ("Gibdo", [("gibdo", "")], [("gibdo_up", "Lv8"), ("gibdo_grey", "Red ring")],
+     "Orange Gibdos walk faster and <b>charge</b>. With the red ring on Link, they turn grey: one that charges into him "
+     "<b>explodes</b> and turns his red ring blue."),
+    ("Like Like", [("likelike", "")], [("likelike_up", "Magical sword")],
+     "While Link carries the magical sword, Like Likes go dark and quick. One that holds him long enough "
+     "<b>explodes</b> and leaves him the white sword instead."),
+    ("Darknut", [("darknut_red", "Red"), ("darknut_blue", "Blue")], [("darknut_up", "Lv9")],
+     "Red Darknuts darken, get much tougher and hit harder. Facing Link, they stop and <b>throw a sword</b>."),
+    ("Goriya", [("goriya_red", "Red"), ("goriya_blue", "Blue")], [("goriya_up", "Lv12")],
+     "Blue Goriyas in a level darken and get tougher. Their boomerang <b>stuns</b> Link, and then they charge."),
+    ("Aquamentus", [("aqua", "")], [("aqua_up", "Lv12")],
+     "Bone grey and tougher, it spits <b>bombs</b> instead of fireballs. Your shield won't help."),
+    ("Wizzrobe", [("wizz_red", "Red"), ("wizz_blue", "Blue")], [("wizz_up", "Lv13")],
+     "Red Wizzrobes darken, get much tougher and leave <b>bombs</b> where they stand. Bombs can't hurt them, but fire can."),
+    ("Ganon", [("ganon", "")], [("ganon_up", "Lv16")],
+     "Ganon calls up Level 9's strongest monsters in a puff of smoke. Face him with the magical sword and the red ring "
+     "and he fights alone, but every hit sends him away and brings out a helper."),
+]
+
+
+def en_block(name, normal, up, text):
+    figs = "".join(f'<figure class="en"><img src="img/en_{p}.png" alt=""><figcaption>{E(c)}</figcaption></figure>'
+                   for p, c in normal)
+    figs += "".join(f'<figure class="en lv"><img src="img/en_{p}.png" alt=""><figcaption><span>{E(c)}</span></figcaption></figure>'
+                    for p, c in up)
+    return f'<div class="enb"><h2>{E(name)}</h2><div class="enrow">{figs}</div><p>{text}</p></div>'
+
+
+per = 4
+for k in range(0, len(ENEMIES), per):
+    title = "ENEMIES THAT GROW (CONT.)"
+    P(f'<section class="page"><h1 class="band">{title}</h1>' + "".join(en_block(*x) for x in ENEMIES[k:k + per]) +
+      ("<div class=\"hint\"><b>BROKEN GEAR</b> A red ring or magical sword lost this way comes back only from old "
+       "men, shrines and shops, never from the deck.</div>" if k + per >= len(ENEMIES) else "") + "</section>")
+
+# ---------------- tracker
+P(f'''<section class="page"><h1 class="band">THE TRACKER</h1>
+<p>The <b>Tracker</b> button at the top of the page opens a tracker in its own window, made for the Gambitomizer.
+It saves as you go, in your browser, and every tracker window you open shows the same run.</p>
+{shot("img/tracker_top.png", "Items, triforces and old men, shrines, relics and the overworld.", "full")}
+<h2>Setting Up</h2>
+<p>Pick your <b>overworld</b> (Gambit, 1Q, 2Q, Chaos) and tick the options you're playing: Gambitomized, Shrines,
+Relics, Leveling, Wood sword shuffled. <b>Start</b> runs the timer; <b>New run</b> clears everything.</p>
+</section>''')
+P(f'''<section class="page"><h1 class="band">THE TRACKER (CONT.)</h1>
+<h2>The Overworld</h2>
+<ul>
+<li><b>Right-click</b> (or long-press) an entrance to say what's there: a level, a shrine, a shop and what you bought,
+a triforce cave...</li>
+<li><b>Click</b> an entrance to X it out ("don't need it"); click again to take the X off.</li>
+<li>Point at an item under the map and the entrances it opens light up. <b>Checks left</b> and <b>available now</b>
+keep count.</li>
+<li>In Chaos, every screen can be clicked, and the <b>middle mouse button</b> flips A12, H5, D13 and C3 to their
+other version.</li>
+</ul>
+{shot("img/tracker_dun.png", "A level's map: rooms, doors, and what you still need.", "full")}
+<h2>Dungeons</h2>
+<ul>
+<li>Pick a level or shrine, and its shape: 1Q, 2Q or Shapes. Click a room to mark it; right-click to draw with the
+brush (a room's kind, the entrance, the old man).</li>
+<li>Click a door to mark it open, right-click for a wall, scroll the wheel to cycle door colors. Scroll over a room
+for its items and enemies.</li>
+<li>The <b>BLOCKED</b> boxes hold what stops you for now: a ladder, the recorder, the bow...</li>
+</ul>
+<p><b>Keys</b> sets your own hotkeys. <b>Stream</b> and <b>One map</b> fit the tracker into a small window.</p>
+</section>''')
+
+# ---------------- tips
+P('''<section class="page"><h1 class="band">HINTS AND TIPS</h1>
+<ul class="tips">
+<li>Choose wisely. The old man's other item is gone for good.</li>
+<li>A shop you can't afford today may sell something better tomorrow.</li>
+<li>The deck deals as you go: the first spot you reach gets the first card.</li>
+<li>The blue candle can't burn a green bush.</li>
+<li>With Markers on, a grave that pushes is always marked.</li>
+<li>Shrine doors lock. Keep a key or two.</li>
+<li>Think twice before wearing the red ring near a Gibdo.</li>
+<li>A Like Like is hungriest for a magical sword.</li>
+<li>Old men talk about where the triforce caves are. Listen.</li>
+<li>Someone at Level 9's gate might be open to a letter.</li>
+</ul>
+<div class="end">CHOOSE WISELY!</div>
+<p class="small">The Zelda 1 Gambitomizer is a free fan project, not affiliated with or endorsed by Nintendo. You
+need your own copy of The Legend of Zelda (USA) to play.</p>
+</section>''')
+
+
+def find(mark):
+    return next(i for i, pg in enumerate(pages) if ('class="band">' + mark) in pg) + 1
+
+
+rows = "".join(f'<div class="tr"><span>{E(t)}</span><span class="dots"></span><span>{find(m)}</span></div>'
+               for t, m in toc)
+pages[1] = pages[1].replace("@@TOC@@", rows)
+refs = {"@@GZ@@": "GAMBITOMIZED!", "@@OW@@": "THE OVERWORLD", "@@MK@@": "MARKERS", "@@LV@@": "LEVELING",
+        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>"}
+for k, m in refs.items():
+    pages[:] = [pg.replace(k, str(find(m))) for pg in pages]
+for i, p in enumerate(pages):
+    if i:
+        pages[i] = p.replace("</section>", f'<div class="pg">{i + 1}</div></section>')
+
+css = open(os.path.join(HERE, "manual.css")).read()
+fit = """<script>(function(){function f(){var w=document.documentElement.clientWidth,s=Math.min(1,(w-24)/528);
+document.querySelector('.book').style.zoom=s;}f();addEventListener('resize',f);})();</script>"""
+doc = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gambitomizer Instruction Booklet</title><style>{css}</style></head>
+<body><div class="book">{"".join(pages)}</div>{fit}</body></html>'''
+doc = re.sub(r'src="((?:\.\./tracker/)?img/[^"?]+)"', lambda m: f'src="{m.group(1)}?v={VERSION}"', doc)
+open(os.path.join(OUT, "index.html"), "w").write(doc)
+print(len(pages), "pages")
