@@ -45,6 +45,7 @@ MAP = {
     (0x0123, 1): ("enemies2", "RES: a bank 8 routine's answer"),
     (0x0124, 4): ("enemies2", "STUN, CHG, CSLOT, CTIME: Link's stun; the Goriya Charger's delay, slot, charge"),
     (0x0128, 3): ("enemies2", "GORF, KEESEF, ZOLF: the room's Goriyas, Keese, Zols are leveled"),
+    (0x0100, 12): ("enemies2", "MDIR: per slot, a red Moblin's charge direction"),
     (0x0110, 12): ("ganon", "MK: per slot, a monster he called up / a helper"),
     (0x012B, 5): ("ganon", "GFLAG, HRM, HST, HTM, HCN: the driver; the hard fight's room, state, timer, helpers"),
     (0x014C, 9): ("ganon", "GHP, GCNT, GKILL, CP, CM, GROOM, TL, TH, SPT: his health, the counts, the tiles, guards"),

@@ -7,15 +7,19 @@ hooks where an enemy's own update needs it every frame (only for the kinds named
 their flags, set by each one's init). Nothing runs on an ordinary frame but a flag's check.
 
 Red Moblins (LoL's): from level 7 (8 containers' worth): 6 health, 2 on touch, the blue enemies' palette (1), XP 10;
-  facing Link while lined up with him (8 px) it runs at the Rope's charge ($60). Hook: UpdateMoblin's LDY #$5B / JMP
-  $87D1 (bank 4 $87C7): MOB.
+  as the Ropes and orange Gibdos (owner 2026-12-04): when its walk turns it to face Link, lined up with him, it charges
+  at the Rope's speed ($60) until it turns, a wall is ahead or the room's edge; then it is set on the nearest square
+  (its walk turns only on the squares: a charge's 1-2 px steps can pass them by). Hooks: gambit.enemies' FACE (the walkers' turn: MDIR), UpdateMoblin's
+  UpdateObject's entry for $04 (the blue
+  Moblins' stays: nothing for them): MOB, UpdateMoblin's start ($87BF) then the charge or its own.
 Goriya Chargers (LoL's; owner 2026-12-04: the Darknut's colors): blue Goriyas ($05) in a level from level 11 (12
   containers' worth): 6 health, 4 on touch, XP 15, drawn in the Darkernut's colors (palette 3, sent as its). Its
   boomerang doesn't hurt Link: it stuns him for STUN_FRAMES (no buttons; no knockback, no flashing), and
   CHARGE_DELAY frames after the hit that Goriya charges at him (2 px a frame, straight along the axis he is nearer
   lined up on, until a wall, the room's edge, 16 px past him, touching him or CHARGE_MAX frames; it starts from a
   square, as its walk needs). Hooks: UpdateObject's entry for $05 (bank 7 $FBB4: GOR, only the charging slot goes
-  on to bank 8), Link's input step (bank 7 $EDBF's JSR $B29A, bank 5: STUNL, the buttons cleared while STUN), Link's harm
+  on to bank 8), the play frame's JSR $6E1D (WRAM: while ARMed - a stun or gambit.ganon's driver - its first instruction a JMP to
+  COMMON's FRAME: the buttons cleared while STUN; nothing a frame otherwise), Link's harm
   (WRAM $7B3A's JSR $7E26, the knockback, before the damage: HARM, a stub in every bank 0-6 at COMMON: the hit
   skipped for the boomerang).
 Keese (LoL's): blue and black Keese in a level from level 5 (6 containers' worth): the blue ones' frames in palette
@@ -30,7 +34,8 @@ Zols and Gels (LoL's): from level 7 (8 containers' worth): Zols 4 health, red (p
 from . import rom as R, space
 from .asm import Asm
 
-FN_INIT, FN_HARM, FN_GOR = 0x14, 0x15, 0x17
+FN_INIT, FN_HARM, FN_GOR, FN_FRAME = 0x14, 0x15, 0x17, 0x16
+FRAME_WRAM, FRAME_WRAM_BYTES = 0x6E1D, (0xA2, 0x60)  # WRAM: the play frame's JSR $6E1D: LDX #$60 / LDA #$F8
 ESLOT = 0x0120                          # the object a bank 8 routine is for (X)
 RMOB = 0x0121                           # 1: the room's red Moblins are leveled (set by each one's init)
 LVT = 0x0122                            # (bank 8's LVL: its sum)
@@ -41,6 +46,7 @@ KEESEF = 0x0129                         # 1: the room's Keese are leveled
 ZOLF = 0x012A                           # 1: the room's Zols and Gels are leveled
 KMARK = 0x0130                          # per slot (12): a Keese's step fraction
 ZMARK = 0x0140                          # per slot (12): a Gel's count / a Zol's ($80+: one a Gel became)
+MDIR = 0x0100                           # per slot (12): a red Moblin's charge (its direction; 0: none)
 HEARTS, SWORD, RING, RUPEES = 0x066F, 0x0657, 0x0662, 0x066D
 DMG, PALT, FRAMES = 0x7A4A, 0x76DF, 0x7594
 UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table
@@ -48,11 +54,13 @@ BUF = 0x0301
 PALF = 0x0195                           # gambit.enemies' frame the colors were last queued
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (gambit.enemies' Darkernut's)
 COMMON = 0xBF2F                         # banks 0-6: free in both ROMs (the switchable banks' common room)
+FRAME_STUB = COMMON + 19                # (common_stubs' FRAME)
 
 RED_MOBLIN = 0x04
-MOB_AT, MOB_HP, MOB_DMG, MOB_XP, MOB_CHARGE = 7, 0x60, 2, 10, 0x60
+MOB_AT, MOB_HP, MOB_DMG, MOB_XP, MOB_CHARGE = 7, 0x60, 2, 10, 0x60   # (the Rope's)
 MOB_HOOK, MOB_BYTES = 0x87C7, bytes.fromhex("a05b4cd187")   # bank 4: UpdateMoblin's shooter setup
 MOB_WALK = 0x87D1                       # LDA #$20 / STA $01 (the speed), then the shooter walk at $87D5
+MOB_SHOOT = 0x87E8                      # (the shooter walk past its type checks: $03, $01, $09, $0A)
 
 GORIYA, BOOMERANG = 0x05, 0x5C
 GOR_AT, GOR_HP, GOR_DMG, GOR_XP = 11, 0x60, 4, 15
@@ -101,7 +109,8 @@ def _pals(a, tag, first, n, pal, keep=True):
     a.b(0x88).br(0x10, tag)
 
 
-def bank8(org: int, rom) -> Asm:
+def bank8(org: int, rom, src: bytes, lanmola: bool) -> Asm:
+    from . import ganon as G
     mf, mn = _frames(rom, RED_MOBLIN)
     mpal = [_wram(rom, PALT + mf + k) for k in range(mn)]
     mdmg = _wram(rom, DMG + RED_MOBLIN)
@@ -129,7 +138,7 @@ def bank8(org: int, rom) -> Asm:
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
-    a.label("mob").abs(0x20, "lvl").b(0xC9, MOB_AT).br(0x90, "mb_n")
+    a.label("mob").b(0xA9, 0x00).abs(0x9D, MDIR).abs(0x20, "lvl").b(0xC9, MOB_AT).br(0x90, "mb_n")
     a.b(0xA9, MOB_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, RMOB).b(0xA9, MOB_DMG).abs(0x8D, DMG + RED_MOBLIN)
     _pals(a, "mb_u", mf, mn, 0x01)
     a.b(0x60)
@@ -180,11 +189,24 @@ def bank8(org: int, rom) -> Asm:
     a.abs(0xAD, CTIME).br(0xF0, "h_s").abs(0xAC, CSLOT).abs(0xB9, 0x034F).b(0xC9, GORIYA).br(0xF0, "h_r")
     a.abs(0xBC, 0x042C)
     a.label("h_s").abs(0x8C, CSLOT).b(0xA9, CHARGE_DELAY).abs(0x8D, CHG).b(0xA9, 0x00).abs(0x8D, CTIME)
-    a.label("h_r").b(0x60)
+    a.label("h_r").abs(0xAD, STUN).br(0xF0, "h_x").abs(0x20, "arm")
+    a.label("h_x").b(0xBA).abs(0xAD, RES).abs(0x9D, 0x0104).b(0x60)     # (the answer: the gate's A)
     a.label("h_k").b(0xC9, KEESE).br(0xF0, "h_ky").b(0xC9, KEESE2).br(0xD0, "h_r")
     a.label("h_ky").b(0xA0, kdmg).abs(0xAD, KEESEF).br(0xF0, "h_kd").b(0xA0, 0x02).abs(0xAD, RUPEES).br(0xF0, "h_kd")
     a.abs(0xCE, RUPEES).b(0xA0, 0x01)
-    a.label("h_kd").abs(0x8C, DMG + KEESE).abs(0x8C, DMG + KEESE2).b(0x60)
+    a.label("h_kd").abs(0x8C, DMG + KEESE).abs(0x8C, DMG + KEESE2).abs(0x4C, "h_x")
+    # FRAME (WRAM $6E1D's start while ARMed: the play frame, before the buttons are copied): the stun (no buttons),
+    # gambit.ganon's driver; neither: the WRAM routine back as it was
+    a.label("frame").abs(0xAD, STUN).br(0xF0, "fr1").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA)
+    a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr2").abs(0x20, "drv")
+    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).br(0xD0, "fr3")
+    for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
+        a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
+    a.label("fr3").b(0x60)
+    # ARM: WRAM $6E1D's start a JMP to FRAME's stub (nothing a frame otherwise)
+    a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
+    a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
+    G.code8(a, rom, src, lanmola)
     # GOR (the charging slot's update, ESLOT): RES 1 the charge has it (its own update skipped), 0 its own
     a.label("gor8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
     a.abs(0xAD, 0x066C).b(0x15, 0x3D).br(0xD0, "g_r")                       # (the clock / stunned: still)
@@ -237,18 +259,31 @@ def blobs(L: dict) -> dict:
     from . import ganon as G
 
     def mob(org):
-        # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one facing Link, lined up (8 px), runs at
-        # MOB_CHARGE; else the game's
+        # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one that turned to face Link (MDIR, set by
+        # gambit.enemies' FACE) runs at MOB_CHARGE until it turns again (a wall, the walk's own turn); else the game's
         a = Asm(org)
-        a.label("mob").abs(0xAD, RMOB).br(0xF0, "m_n").abs(0xBD, 0x034F).b(0xC9, RED_MOBLIN).br(0xD0, "m_n")
-        a.b(0xB5, 0x98, 0x29, 0x0C).br(0xF0, "m_h")
-        a.b(0xA5, 0x70, 0x38, 0xF5, 0x70).abs(0x20, L["abs"]).b(0xC9, 0x08).br(0xB0, "m_n")
-        a.b(0xA0, 0x04, 0xA5, 0x84, 0xD5, 0x84).br(0xB0, "m_d").b(0xA0, 0x08)
-        a.label("m_d").b(0x98, 0xD5, 0x98).br(0xD0, "m_n").br(0xF0, "m_c")
-        a.label("m_h").b(0xA5, 0x84, 0x38, 0xF5, 0x84).abs(0x20, L["abs"]).b(0xC9, 0x08).br(0xB0, "m_n")
-        a.b(0xA0, 0x01, 0xA5, 0x70, 0xD5, 0x70).br(0xB0, "m_d").b(0xA0, 0x02).br(0xD0, "m_d")
-        a.label("m_c").b(0xA0, 0x5B, 0xA9, MOB_CHARGE, 0x85, 0x01).abs(0x4C, MOB_WALK + 4)
-        a.label("m_n").b(0xA0, 0x5B).abs(0x4C, MOB_WALK)
+        a.label("mob").b(0xA9, 0xA0).abs(0x9D, 0x041F).abs(0x20, 0x8094)          # (its update's start, $87BF)
+        a.abs(0xAD, RMOB).br(0xD0, "m_g")
+        # (its own: the shooter walk at its speed, straight past the walk's type checks - a red Moblin is none of
+        # them - so a red Moblin's frame costs less than the game's)
+        a.label("m_n0").b(0xA0, 0x5B, 0xA9, 0x20, 0x85, 0x01).abs(0x4C, MOB_SHOOT)
+        a.label("m_g").abs(0xBD, MDIR).br(0xF0, "m_n0").b(0xD5, 0x98).br(0xD0, "m_e")                    # (turned: done)
+        # (the room's edge or a wall ahead ends it)
+        a.b(0xB5, 0x98, 0x4A).br(0x90, "m_1").b(0xB5, 0x70, 0xC9, 0xD0).br(0xB0, "m_e").br(0x90, "m_t")
+        a.label("m_1").b(0x4A).br(0x90, "m_2").b(0xB5, 0x70, 0xC9, 0x21).br(0x90, "m_e").br(0xB0, "m_t")
+        a.label("m_2").b(0x4A).br(0x90, "m_3").b(0xB5, 0x84, 0xC9, 0xBD).br(0xB0, "m_e").br(0x90, "m_t")
+        a.label("m_3").b(0xB5, 0x84, 0xC9, 0x5E).br(0x90, "m_e")
+        # (the tile ahead: only within 2 px of a square, where walls begin: TILE_AT is dear)
+        a.label("m_t").b(0xB5, 0x98, 0x29, 0x03).br(0xF0, "m_v").b(0xB5, 0x70, 0x18, 0x69, 0x02).br(0x90, "m_q")
+        a.label("m_v").b(0xB5, 0x84, 0x38, 0xE9, 0x0B)
+        a.label("m_q").b(0x29, 0x0F, 0xC9, 0x05).br(0xB0, "m_c")
+        a.b(0xB5, 0x98, 0x85, 0x0F).abs(0x20, TILE_AT).abs(0xCD, 0x034A).br(0xB0, "m_e")
+        a.label("m_c").b(0xA0, 0x5B, 0xA9, MOB_CHARGE, 0x85, 0x01).abs(0x4C, MOB_SHOOT)
+        # the end: onto the nearest square (its walk turns on the squares)
+        a.label("m_e").b(0xA9, 0x00).abs(0x9D, MDIR)
+        a.b(0xB5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x95, 0x70)
+        a.b(0xB5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84)
+        a.label("m_n").abs(0x4C, "m_n0")
         return a
 
     def gor(org):
@@ -307,24 +342,16 @@ def blobs(L: dict) -> dict:
     return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol}
 
 
-def harm_stub(org: int) -> Asm:
-    """HARM (WRAM $7B3A's JSR, any bank 0-6 in; X the object): bank 8's HARM; RES 1: the hit skipped."""
+def common_stubs(org: int) -> Asm:
+    """In every bank 0-6 at COMMON (WRAM code runs with any of them in). HARM (WRAM $7B3A's JSR; X the object):
+    bank 8's HARM, its answer in A (the gate's PLA sets Z): not 0, the hit skipped. FRAME (WRAM $6E1D's JMP while
+    ARMed): bank 8's FRAME, then $6E1D's own first two instructions."""
     from .relics import GATE
     a = Asm(org)
-    a.label("harm").abs(0x8E, ESLOT).b(0xA2, FN_HARM).abs(0x20, GATE).abs(0xAE, ESLOT)
-    a.abs(0xAD, RES).br(0xD0, "skip").abs(0x4C, KNOCK)
+    a.label("harm").abs(0x8E, ESLOT).b(0xA2, FN_HARM).abs(0x20, GATE).br(0xD0, "skip").abs(0xAE, ESLOT)
+    a.abs(0x4C, KNOCK)
     a.label("skip").b(0x68, 0x68, 0x60)                    # (out of the hit: nothing more)
-    return a
-
-
-def stun_stub(org: int) -> Asm:
-    """STUNL (bank 5, Link's input step: the fixed bank's JSR $B29A at $EDBF): while STUN, no buttons."""
-    a = Asm(org)
-    from . import ganon as G
-    from .relics import GATE
-    a.abs(0xAD, STUN).br(0xF0, "d").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA).abs(0x8D, 0x03F8)
-    a.label("d").abs(0xAD, G.GFLAG).br(0xF0, "go").b(0xA2, G.FN_DRV).abs(0x20, GATE).b(0xA2, 0x00)   # (gambit.ganon's
-    a.label("go").abs(0x4C, LINK_INPUT)                                                            #  driver; X 0: Link's)
+    a.label("frame").b(0xA2, FN_FRAME).abs(0x20, GATE).b(*FRAME_WRAM_BYTES, 0xA9, 0xF8).abs(0x4C, FRAME_WRAM + 4)
     return a
 
 
@@ -335,9 +362,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
-    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8"},
-              lambda org: bank8(org, rom))
-    RL.extend(rom, {G.FN_GAN: "gan", G.FN_DRV: "drv"}, lambda org: G.bank8(org, rom, src, not mix))
+    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan"},
+              lambda org: bank8(org, rom, src, not mix))
     makers = blobs(L)
     at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()})
     out = {}
@@ -346,13 +372,14 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
         rom[R.off(4, at[k]):R.off(4, at[k]) + len(h.bytes())] = h.bytes()
         out.update(h.labels)
     J = lambda op, lab: bytes([op, out[lab] & 0xFF, out[lab] >> 8])
-    R.expect(rom, R.off(4, MOB_HOOK), MOB_BYTES, "UpdateMoblin's shooter setup")
-    rom[R.off(4, MOB_HOOK):R.off(4, MOB_HOOK) + 5] = J(0x4C, "mob") + b"\xEA\xEA"
+    R.expect(rom, R.off(4, MOB_HOOK - 8), bytes.fromhex("a9a09d1f04209480") + MOB_BYTES, "UpdateMoblin")
+    R.expect(rom, R.off(4, MOB_SHOOT), bytes.fromhex("bd5104d006"), "the shooter walk past its type checks")
     R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
     rom[R.off(4, KFLY_AT):R.off(4, KFLY_AT) + 3] = J(0x20, "kfly")
     R.expect(rom, R.off(4, SPLIT_AT), SPLIT_BYTES, "the split's new Gel")
     rom[R.off(4, SPLIT_AT):R.off(4, SPLIT_AT) + 5] = J(0x20, "split") + b"\xEA\xEA"
-    for t, lab, old in ((GORIYA, "gor", GOR_UPDATE), (GEL, "gel", GEL_UPDATE), (ZOL, "zol", ZOL_UPDATE)):
+    for t, lab, old in ((GORIYA, "gor", GOR_UPDATE), (GEL, "gel", GEL_UPDATE), (ZOL, "zol", ZOL_UPDATE),
+                        (RED_MOBLIN, "mob", MOB_HOOK - 8)):
         o = R.off(7, UPDATE_TABLE) + 2 * t
         assert rom[o] | rom[o + 1] << 8 == old, (hex(t), hex(rom[o] | rom[o + 1] << 8))
         rom[o:o + 2] = bytes([out[lab] & 0xFF, out[lab] >> 8])
@@ -361,7 +388,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
     if rom[k:k + 3] == bytes([0x20, L["wdeath"] & 0xFF, L["wdeath"] >> 8]):
         rom[k + 1:k + 3] = bytes([out["death"] & 0xFF, out["death"] >> 8])
     # Link's harm: a stub in every bank 0-6 (WRAM code runs with any in)
-    hs = harm_stub(COMMON).bytes()
+    hs = common_stubs(COMMON).bytes()
+    assert COMMON + len(hs) <= 0xBF50 and common_stubs(COMMON).labels["frame"] == FRAME_STUB
     for b in range(7):
         R.expect(rom, R.off(b, COMMON), b"\xFF" * len(hs), f"bank {b}'s common room")
         rom[R.off(b, COMMON):R.off(b, COMMON) + len(hs)] = hs
@@ -377,8 +405,4 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
     rom[o:o + 2] = bytes([gs.labels["gan"] & 0xFF, gs.labels["gan"] >> 8])
     R.expect(rom, R.off(4, G.SKIP_AT), G.SKIP_BYTES, "Ganon's collision check")
     rom[R.off(4, G.SKIP_AT) + 1:R.off(4, G.SKIP_AT) + 3] = bytes([gs.labels["skip"] & 0xFF, gs.labels["skip"] >> 8])
-    st = stun_stub(space.next_free(rom, "bank5b"))
-    assert space.alloc(rom, "bank5b", st.bytes()) == st.org
-    R.expect(rom, R.off(7, STUN_AT), STUN_BYTES, "Link's input step: JSR $B29A")
-    rom[R.off(7, STUN_AT) + 1:R.off(7, STUN_AT) + 3] = bytes([st.org & 0xFF, st.org >> 8])
     return {**out, "death": out["death"]}

@@ -17,13 +17,13 @@ The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own 
   Ganon's).
 
 Hooks: Ganon's update (UpdateObject's $3E, bank 4: GAN to bank 8 each frame in his room, then his own); his
-  collision check ($ACE9's JSR $AEE4: skipped while he can't be touched); the driver (gambit.enemies2's Link input
-  step stub, bank 5: while GFLAG, bank 8's DRV every frame); the death's kill count (gambit.enemies2's DEATH: a
+  collision check ($ACE9's JSR $AEE4: skipped while he can't be touched); the driver (gambit.enemies2's FRAME, ARMed:
+  while GFLAG, DRV every frame); the death's kill count (gambit.enemies2's DEATH: a
   called-up monster drops nothing)."""
 from . import rom as R
 from .asm import Asm
 
-FN_GAN, FN_DRV = 0x18, 0x19
+FN_GAN = 0x18
 GFLAG = 0x012B                          # 1: the driver runs (Level 9: the hard fight's room, or its tiles out)
 HRM, HST, HTM, HCN = 0x012C, 0x012D, 0x012E, 0x012F   # the hard fight's room; 0 hittable, 1 helper, 2 hold, 3 leaving
 GHP, GCNT, GKILL, CP, CM = 0x014C, 0x014D, 0x014E, 0x014F, 0x0150   # his health; the room's counts; the tiles
@@ -67,13 +67,12 @@ def rank_table() -> list:
     return out
 
 
-def bank8(org: int, rom: bytearray, src: bytes, lanmola: bool) -> Asm:
+def code8(a, rom: bytearray, src: bytes, lanmola: bool) -> None:
+    """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME)."""
     from . import enemies2 as E2
     lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
     normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 30))]
     hard = ([(0x9E, _tiles(src, 3, SET_B, 4))] if lanmola else []) + [(0xC0, _tiles(src, 3, BOSS_A, 20))]
-    a = Asm(org)
-    E2.lvl_code(a)
     # GAN (Ganon's update, E2.ESLOT his slot): the hard fight, else the guards
     a.label("gan").abs(0xAE, E2.ESLOT).abs(0x20, "Ghard").br(0x90, "Gguards").b(0x60)
     a.label("Gguards").abs(0x20, "lvl").b(0xC9, GUARDS_AT).br(0xB0, "Gg_on").b(0x60)
@@ -119,7 +118,7 @@ def bank8(org: int, rom: bytearray, src: bytes, lanmola: bool) -> Asm:
     a.b(0xA5, 0xEB).abs(0xCD, HRM).br(0xF0, "Gh_same").abs(0x8D, HRM)                 # a new visit
     a.b(0xA9, 0xF0).abs(0x8D, GHP).b(0xA9, 0x00).abs(0x8D, HST).abs(0x8D, HCN).b(0xA0, 0x0B)
     a.label("Gh_c0").abs(0x99, MK).b(0x88).br(0x10, "Gh_c0")
-    a.label("Gh_same").b(0xA9, 0x01).abs(0x8D, GFLAG).b(0xA5, 0xEB).abs(0x8D, GROOM)
+    a.label("Gh_same").abs(0x20, "arm").b(0xA9, 0x01).abs(0x8D, GFLAG).b(0xA5, 0xEB).abs(0x8D, GROOM)
     a.b(0xA9, 0x04).abs(0x9D, 0x046B)                                                 # (one pose)
     a.abs(0xAD, HST).br(0xD0, "Gh_ok").abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gh_ok")
     a.abs(0xBD, 0x042C).br(0xD0, "Gh_ok").b(0xB5, 0xAC).br(0xD0, "Gh_ok")
@@ -226,7 +225,6 @@ def bank8(org: int, rom: bytearray, src: bytes, lanmola: bool) -> Asm:
     a.labels["runs3"] = a.labels["Gruns"] + 3
     for k, data in enumerate(blobs):
         a.label(f"Gtile{k}").b(*data)
-    return a
 
 
 BUF = 0x0301

@@ -360,8 +360,12 @@ def init_code(org, rom) -> Asm:
     a.label("f_n").b(0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
     # (an orange Gibdo charges: the speed + 1 marks the charge's first frame for GIB)
-    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_r").abs(0xAD, GIBF).br(0xF0, "f_r")
+    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_m").abs(0xAD, GIBF).br(0xF0, "f_r")
     a.b(0xA9, GIB_CHARGE + 1).abs(0x9D, 0x03BC).br(0xD0, "f_r")
+    # (a leveled red Moblin charges: its direction in E2.MDIR, gambit.enemies2's MOB)
+    from . import enemies2 as E2
+    a.label("f_m").b(0xC9, E2.RED_MOBLIN).br(0xD0, "f_r").abs(0xAD, E2.RMOB).br(0xF0, "f_r").b(0x98).abs(0x9D, E2.MDIR)
+    a.br(0xD0, "f_r")
     # GIB (the Gibdo's update, X): an orange one walks at GIB_WALK; charging (FACE), at GIB_CHARGE until it turns
     a.label("gib").abs(0xAD, GIBF).br(0xD0, "gi_o").b(0xA9, 0x80).abs(0x20, WALK).abs(0x4C, GIB_AT_UPD + 5)
     a.label("gi_o").b(0xB5, 0x98, 0x48).abs(0xBD, 0x03BC).b(0xC9, 0x20).br(0xD0, "gi_w")
