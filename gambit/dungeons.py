@@ -290,7 +290,10 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
             n = neighbor(c, side)
             if n in rooms and given is None:
                 pools[side].append((walls0[c][side], walls0[n][side.opposite]))   # (2Q's one-way pairs too)
-    if given is not None:                   # (Random Shapes: the level's own pairs, from its first-quest cells)
+    if given is not None:                   # (Random Shapes: the level's own pairs, from its first-quest cells; owner
+        # 2026-12-04: solid walls by the first quest's rules - only the forced ones below: north of an old man not a
+        # choice one, east of a narrow stair room, Zelda's north, east and west - so no solid pair is dealt)
+        given = {side: [p for p in given[side] if SOLID not in p] or [(OPEN, OPEN)] for side in (E, S)}
         pools = {side: list(given[side]) for side in (E, S)}
     # the way in (owner 2026-12-02): any cell whose south isn't one of the level's own rooms (exit_hook: south out of
     # the way in leaves the level; the game itself only leaves south off the map's bottom row)
@@ -389,6 +392,11 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                 rng.shuffle(pool[side])
             for c, side in later:
                 n = neighbor(c, side)
+                if not pool[side] and given is not None and given[side]:
+                    # (owner 2026-12-04, Random Shapes) a shape with more neighbors than the level's own cells
+                    # had: its own pairs again, never a solid wall for want of pairs
+                    pool[side] = list(given[side])
+                    rng.shuffle(pool[side])
                 walls[c][side], walls[n][side.opposite] = pool[side].pop() if pool[side] else (SOLID, SOLID)
             walls[e][S] = walls0[entrance0][S]      # the way out
             if neighbor(e, S) in rooms:
