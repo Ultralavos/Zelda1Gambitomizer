@@ -111,3 +111,16 @@ figure.en img { width: 1.12in; image-rendering: pixelated; border: 2pt solid var
 figure.en figcaption { display: block; font: bold 8pt "TeX Gyre Heros Cn", sans-serif; margin-top: 1pt; min-height: 10pt; }
 figure.en.lv figcaption span { color: #fff; background: var(--red); padding: 0 5pt; letter-spacing: .5pt; }
 figure.en.lv img { border-color: var(--red); }
+.engrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12pt; row-gap: 6pt; }
+.encard { border-bottom: 0.8pt solid var(--rule); padding-bottom: 4pt; }
+.encard h2 { margin: 2pt 0 4pt; border: 0; }
+.sprow { display: flex; gap: 6pt; align-items: flex-start; }
+figure.sp { margin: 0; text-align: center; }
+figure.sp img, figure.sp .q { height: 0.56in; image-rendering: pixelated; border: 2pt solid var(--ink); display: block; background: #000; }
+figure.sp .q { width: 0.56in; display: flex; align-items: center; justify-content: center; color: var(--gold);
+  font: bold 26pt "TeX Gyre Heros Cn", sans-serif; }
+figure.sp.lv img, figure.sp.lv .q { border-color: var(--red); }
+figure.sp figcaption { font: bold 8pt "TeX Gyre Heros Cn", sans-serif; margin-top: 2pt; min-height: 10pt; }
+figure.sp.lv figcaption { color: #fff; background: var(--red); padding: 0 4pt; }
+figure.sp.lv figcaption:empty { background: none; }
+.arrow { align-self: center; color: var(--red); font-size: 14pt; margin-top: -10pt; }

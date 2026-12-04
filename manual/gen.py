@@ -31,7 +31,7 @@ def ic(name, alt=""):
 # ---------------- cover
 cover_icons = "".join(f'<img src="../tracker/img/rel_{i:02d}.png" alt="">' for i in range(15)) + "".join(
     ic(n) for n in ("sword3", "boom2", "candle2", "bow", "arrow2", "ring2", "wand", "book1", "recorder", "raft",
-                    "ladder", "bracelet", "magickey", "potion2", "letter", "triforce", "xp1", "heart",
+                    "ladder", "bracelet", "magickey", "potion2", "triforce", "xp1", "heart",
                     "bait", "map", "compass"))
 P(f'''<section class="page cover">
 <div class="cframe">
@@ -111,7 +111,8 @@ P('''<section class="page"><h1 class="band">THE OPTIONS</h1>
 <h2>Overworld / Dungeons</h2>
 <dl>
 <dt>Overworld</dt><dd>Gambit (its own map), 1st Quest, 2nd Quest, or Chaos (a new map each seed). Page @@OW@@.</dd>
-<dt>Blue/Red Candle Changes</dt><dd>The blue candle burns only brown and white bushes; the red one burns them all.</dd>
+<dt>Blue/Red Candle Changes</dt><dd>The blue candle burns only brown and white bushes; the red one burns them all,
+and its flames deal 2 damage.</dd>
 <dt>Dungeon Quest</dt><dd>The levels' designs: 1st Quest, 2nd Quest or Random Shapes.</dd>
 <dt>Dungeon Room Shuffle</dt><dd>Vanilla, Own Dungeon (rooms move within their level) or All Dungeons (between levels too).</dd>
 <dt>Shuffle Dungeon Items</dt><dd>Moves the items around inside each level.</dd>
@@ -156,7 +157,7 @@ card the first time Link reaches it, and keeps it until he takes it.</p>
 arrows to silver arrows, boomerang to magical boomerang.</li>
 <li>A floor spot never gets a bomb pack, key or rupees; the coast never gets the ladder.</li>
 <li>Get an item anywhere else and its card leaves the deck.</li>
-<li>When the deck runs out, the next spot holds a <b>letter</b>. After that, only small things.</li>
+<li>When the deck runs out, the spots hold only small things.</li>
 </ul>
 <div class="hint"><b>HINT</b> The deck follows Link, not the map: the first spot you reach gets the top card.</div>
 </section>''')
@@ -172,10 +173,6 @@ offers a red potion.</p></div></div>
 <p>Level 9 has its own old man too (not the one at the gate). Of its two item staircases, one holds a red potion. The
 other holds the first thing Link is still missing from the seed's list: arrows, a sword, a ring, the magic key or the
 magic shield.</p>
-<h2>The Letter</h2>
-<p>The letter isn't for the potion shop... well, not only. Show it at a potion shop and they open for good. Or take it
-to the old man who guards Level 9: with the letter on B, use it in his room and he'll step aside, eight pieces or not.
-Either way, the letter is gone.</p>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>Shops</h2>
@@ -220,7 +217,7 @@ them may be a lake only the recorder can drain.</dd>
 </dl>
 <h2>Candles</h2>
 <p>With <b>Blue/Red Candle Changes</b>, the <b>blue</b> candle burns only <b>brown</b> and white bushes. The
-<b>red</b> candle burns them all.</p>
+<b>red</b> candle burns them all, and its flames deal <b>2 damage</b> (the blue's deal 1).</p>
 <h2>Take Any Caves</h2>
 <p>With <b>Leveling</b>, the four "take any one you want" caves become secret rupees and a gambling game: Link's
 hearts come from experience instead.</p>
@@ -288,7 +285,7 @@ status bar.</p>
 <li>An enemy gives its value <b>minus Link's heart containers</b>, so weak enemies stop paying as he grows.</li>
 <li><b>Bosses</b> always give their full value: Aquamentus 15, Manhandla 20, Patra 30...</li>
 <li>Every <b>50 XP</b> is a new <b>heart container</b>, up to 16. Then XP stops.</li>
-<li>The dungeons' heart containers are still there.</li>
+<li>With Gambitomize off, the dungeons' heart containers become <b>blue potions</b>.</li>
 </ul>
 <table class="grid"><tr><th>Enemy</th><th>XP</th><th>Enemy</th><th>XP</th></tr>
 <tr><td>Octorok</td><td>5</td><td>Blue Lynel</td><td>9</td></tr>
@@ -363,8 +360,8 @@ counts toward it:</p>
 <tr><td>White sword / Magical sword</td><td>+1 / +2</td></tr>
 <tr><td>Blue ring / Red ring</td><td>+1 / +2</td></tr>
 </table>
-<p>So 6 hearts and the white sword make Lv7. On the next pages each monster's ordinary look comes first, then the
-one it becomes, marked with the level it needs.</p>
+<p>So 6 hearts and the white sword make Lv7. On the next pages each monster comes first as you know it, then as
+it becomes, with the level it needs.</p>
 <table class="grid lvl">
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
@@ -374,57 +371,39 @@ one it becomes, marked with the level it needs.</p>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
 <tr><td>16</td><td>Ganon</td></tr>
 </table>
-<div class="hint"><b>WARNING</b> Some monsters don't wait for a level. They change the moment Link carries the red
-ring or the magical sword, and they want it.</div>
 </section>''')
 
-ENEMIES = [   # name, [(picture, caption)], [(picture, caption)], what changes
-    ("Octorok", [("octo_red", "Red"), ("octo_blue", "Blue")], [("octo_up", "Lv8")],
-     "Red Octoroks turn dark, get tougher and spit <b>bombs</b> that burst on walls, the edge, Link or his shield."),
-    ("Moblin", [("moblin_red", "Red"), ("moblin_blue", "Blue")], [("moblin_up", "Lv8")],
-     "Red Moblins turn blue and get tougher. Lined up with Link, they <b>charge</b> like a Rope until they turn or hit a wall."),
-    ("Stalfos", [("stalfos", "")], [("stalfos_up", "Lv6")],
-     "Stalfos <b>throw their swords</b>, as in the second quest."),
-    ("Rope", [("rope", "")], [("rope_up", "Lv6")],
-     "Ropes flash and get tougher, as in the second quest."),
-    ("Keese", [("keese", "")], [("keese_up", "Lv6")],
-     "Every Keese struck down makes the rest <b>faster</b>. A bite costs a heart and a rupee."),
-    ("Zol and Gel", [("zol", "Zol"), ("gel", "Gel")], [("zol_up", "Lv8")],
-     "Zols turn red and get tougher. A Gel split from one <b>grows back</b> into a Zol if you leave it."),
-    ("Gibdo", [("gibdo", "")], [("gibdo_up", "Lv8"), ("gibdo_grey", "Red ring")],
-     "Orange Gibdos walk faster and <b>charge</b>. With the red ring on Link, they turn grey: one that charges into him "
-     "<b>explodes</b> and turns his red ring blue."),
-    ("Like Like", [("likelike", "")], [("likelike_up", "Magical sword")],
-     "While Link carries the magical sword, Like Likes go dark and quick. One that holds him long enough "
-     "<b>explodes</b> and leaves him the white sword instead."),
-    ("Darknut", [("darknut_red", "Red"), ("darknut_blue", "Blue")], [("darknut_up", "Lv9")],
-     "Red Darknuts darken, get much tougher and hit harder. Facing Link, they stop and <b>throw a sword</b>."),
-    ("Goriya", [("goriya_red", "Red"), ("goriya_blue", "Blue")], [("goriya_up", "Lv12")],
-     "Blue Goriyas in a level darken and get tougher. Their boomerang <b>stuns</b> Link, and then they charge."),
-    ("Aquamentus", [("aqua", "")], [("aqua_up", "Lv12")],
-     "Bone grey and tougher, it spits <b>bombs</b> instead of fireballs. Your shield won't help."),
-    ("Wizzrobe", [("wizz_red", "Red"), ("wizz_blue", "Blue")], [("wizz_up", "Lv13")],
-     "Red Wizzrobes darken, get much tougher and leave <b>bombs</b> where they stand. Bombs can't hurt them, but fire can."),
-    ("Ganon", [("ganon", "")], [("ganon_up", "Lv16")],
-     "Ganon calls up Level 9's strongest monsters in a puff of smoke. Face him with the magical sword and the red ring "
-     "and he fights alone, but every hit sends him away and brings out a helper."),
+ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret, "?"; its level)
+    ("Octorok", ["octo_red", "octo_blue"], [("octo_up", "Lv8")]),
+    ("Moblin", ["moblin_red", "moblin_blue"], [("moblin_up", "Lv8")]),
+    ("Stalfos", ["stalfos"], [("stalfos_up", "Lv6")]),
+    ("Rope", ["rope"], [("rope_up", "Lv6")]),
+    ("Keese", ["keese"], [("keese_up", "Lv6")]),
+    ("Zol and Gel", ["zol", "gel"], [("zol_up", "Lv8")]),
+    ("Gibdo", ["gibdo"], [("gibdo_up", "Lv8"), (None, "?")]),
+    ("Like Like", ["likelike"], [(None, "?")]),
+    ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv9")]),
+    ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
+    ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
+    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),
+    ("Ganon", ["ganon"], [("ganon_up", "Lv16")]),
 ]
 
 
-def en_block(name, normal, up, text):
-    figs = "".join(f'<figure class="en"><img src="img/en_{p}.png" alt=""><figcaption>{E(c)}</figcaption></figure>'
-                   for p, c in normal)
-    figs += "".join(f'<figure class="en lv"><img src="img/en_{p}.png" alt=""><figcaption><span>{E(c)}</span></figcaption></figure>'
-                    for p, c in up)
-    return f'<div class="enb"><h2>{E(name)}</h2><div class="enrow">{figs}</div><p>{text}</p></div>'
+def sprite(p, cls="", cap=""):
+    pic = f'<img src="img/sp_{p}.png" alt="">' if p else '<span class="q">?</span>'
+    return f'<figure class="sp {cls}">{pic}<figcaption>{E(cap)}</figcaption></figure>'
 
 
-per = 4
-for k in range(0, len(ENEMIES), per):
-    title = "ENEMIES THAT GROW (CONT.)"
-    P(f'<section class="page"><h1 class="band">{title}</h1>' + "".join(en_block(*x) for x in ENEMIES[k:k + per]) +
-      ("<div class=\"hint\"><b>BROKEN GEAR</b> A red ring or magical sword lost this way comes back only from old "
-       "men, shrines and shops, never from the deck.</div>" if k + per >= len(ENEMIES) else "") + "</section>")
+def en_card(name, normal, up):
+    figs = "".join(sprite(p) for p in normal) + '<span class="arrow">&#9654;</span>' + \
+        "".join(sprite(p, "lv", c if p or c != "?" else "") for p, c in up)
+    return f'<div class="encard"><h2>{E(name)}</h2><div class="sprow">{figs}</div></div>'
+
+
+for k in range(0, len(ENEMIES), 8):
+    P('<section class="page"><h1 class="band">ENEMIES THAT GROW (CONT.)</h1><div class="engrid">' +
+      "".join(en_card(*x) for x in ENEMIES[k:k + 8]) + "</div></section>")
 
 # ---------------- tracker
 P(f'''<section class="page"><h1 class="band">THE TRACKER</h1>
@@ -467,10 +446,7 @@ P('''<section class="page"><h1 class="band">HINTS AND TIPS</h1>
 <li>The blue candle can't burn a green bush.</li>
 <li>With Markers on, a grave that pushes is always marked.</li>
 <li>Shrine doors lock. Keep a key or two.</li>
-<li>Think twice before wearing the red ring near a Gibdo.</li>
-<li>A Like Like is hungriest for a magical sword.</li>
 <li>Old men talk about where the triforce caves are. Listen.</li>
-<li>Someone at Level 9's gate might be open to a letter.</li>
 </ul>
 <div class="end">CHOOSE WISELY!</div>
 <p class="small">The Zelda 1 Gambitomizer is a free fan project, not affiliated with or endorsed by Nintendo. You
