@@ -236,9 +236,8 @@ CHAOS_SCREENS = 75
 def chaos_plan(van: bytes, rng) -> dict:
     """(Owner 2026-12-02) Chaos: 75 screens. A12 a coin flip (the first quest's open door, or the second's fairy
     fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
-    stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 and G8 a coin
-    flip each between their versions (D13: the first quest's open door / the second's recorder lake; G8: the first
-    quest's bomb wall / Gambit's boulder). H5: the first quest's, as Gambit. The Gambit caves' counts dealt at
+    stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 a coin flip
+    between its versions (the first quest's open door / the second's recorder lake); G8: Gambit's boulder, always. H5: the first quest's, as Gambit. The Gambit caves' counts dealt at
     random over them, but the wood sword at H8."""
     q2 = second_quest(van)
     ways = {s: set(ways_in(van, s, 1)) | set(ways_in(q2, s, 2)) for s in range(128)}
