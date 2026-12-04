@@ -434,7 +434,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10")]),
-    ("Ganon", ["ganon"], [("ganon_up", "Lv16")]),
+    ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
 ]
 
 
