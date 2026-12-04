@@ -201,6 +201,8 @@ def _plan(levels, picks, counts, rng):
             if act == RoomAction.ALL_DEAD_ITEM and keep == Item.NOTHING:
                 act = RoomAction.ALL_DEAD
             r.secret_info = SecretInfo(act, r.item_position)
+            if r.movable_block:         # (owner 2026-12-04: its push did nothing here - no stairs, no block shutters)
+                r.layout_info = replace(r.layout_info, movable_block=False)
             rooms[c] = r
         rooms[prize].item_info = ItemInfo(Item.TRIFORCE)            # (the prize: shown by gambit.deck's routine)
         rooms[prize].enemy_info = EnemyInfo(Enemy.NOTHING)          # (no monsters with it)
