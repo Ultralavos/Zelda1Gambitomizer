@@ -334,7 +334,7 @@ def box_record(r, box=None) -> bytes:
 
 
 # ---- bank 8 --------------------------------------------------------------------------------------------------------
-def routines(org: int, seed_relics, prices=None, shops=(), book_level=8) -> Asm:
+def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: bool = True) -> Asm:
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
     fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}}
@@ -550,7 +550,8 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8) -> Asm:
     hf = seed_relics.index("holy fire") if "holy fire" in seed_relics else None
     gm = seed_relics.index("stone of ghoma") if "stone of ghoma" in seed_relics else None
     a.label("fire").abs(0x8C, SAVY).b(0xBA).abs(0xBC, 0x0104).b(0xA5, 0x09, 0xC9, 0x20).br(0xD0, "fi_b")
-    a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0x90, "fi_u").b(0xA9, 0x20, 0x85, 0x07)
+    if red2:                            # (Blue/Red Candle Changes off: the red candle deals 1, as vanilla)
+        a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0x90, "fi_u").b(0xA9, 0x20, 0x85, 0x07)
     a.label("fi_u").abs(0xB9, 0x034F).b(0xA2, len(UNDEAD) - 1)
     a.label("fi_l").abs(0xDD, "undead").br(0xF0, "fi_h").b(0xCA).br(0x10, "fi_l").br(0x30, "fi_ok")
     a.label("fi_h").b(0xA9, 0x00, 0x85, 0x09)
@@ -817,7 +818,8 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
     assert org == 0x8000, hex(org)
     prices = [price(rng, n) if n else 0 for n in seed_relics]
     book_level = 8 + rng.randrange(5)               # (owner 2026-12-03: 8-12)
-    a = routines(org, seed_relics, prices, shops, book_level)
+    from .overworld import candles_on
+    a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom))
     assert space.alloc(rom, "bank8", a.bytes()) == org
     if not enabled:
         j = Asm(space.next_free(rom, "bank4"))
