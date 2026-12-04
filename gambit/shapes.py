@@ -135,11 +135,19 @@ def _pools(level) -> dict:
     """The level's door pairs per axis, as its own cells have them."""
     rooms = _rooms(level)
     pools = {E: [], S: []}
+    from .dungeons import CHOICE_MEN
     for c, r in rooms.items():
         for side in (E, S):
             n = neighbor(c, side)
             if n in rooms:
-                pools[side].append((r.walls[side], rooms[n].walls[side.opposite]))
+                pair = (r.walls[side], rooms[n].walls[side.opposite])
+                rn = rooms[n]
+                # (owner 2026-12-04) the forced kinds' solid walls aren't the level's to deal: they come on top
+                if SOLID in pair and ((side == E and r.room_type == RoomType.NARROW_STAIR_ROOM)
+                                      or RoomType.ZELDA_ROOM in (r.room_type, rn.room_type)
+                                      or (side == S and rn.is_person and rn.enemy not in CHOICE_MEN)):
+                    continue
+                pools[side].append(pair)
     return pools
 
 

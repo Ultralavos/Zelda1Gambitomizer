@@ -241,8 +241,9 @@ def reachable(level, rooms: dict, entrance: int) -> set:
 
 
 def _bomb_repair(trial, links, e, walls, fixed, rooms, most=3) -> bool:
-    """(owner 2026-12-02, second quest) A room left out: up to `most` solid walls between a room Link reaches and one
-    he doesn't become bomb walls (both sides). True if every room is then reached and left."""
+    """(owner 2026-12-02, second quest; 2026-12-04 Random Shapes too) A room left out: up to `most` solid walls
+    between a room Link reaches and one he doesn't become bomb walls (both sides; never a forced one: the old man's
+    north, the narrow stair room's east, Zelda's). True if every room is then reached and left."""
     cells = set(trial)
     for _ in range(most):
         got = _reach(trial, links, e)
@@ -280,8 +281,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                for c, r in rooms.items() if r.room_action == RoomAction.BLOCK_DOOR}
     if shutters is not None:
         carried = {c: {s: SHUTTER for s in sides} for c, sides in shutters.items()}
-    if ganon0 is not None:
-        carried[ganon0] = dict(walls0[ganon0])
+    if ganon0 is not None:                  # (Random Shapes, owner 2026-12-04: only his door to Zelda; his others are
+        carried[ganon0] = dict(walls0[ganon0]) if pools is None else {N: walls0[ganon0][N]}   # dealt, shutters his side)
     if zelda0 is not None:
         carried[zelda0] = dict(walls0[zelda0])
     given, pools = pools, {E: [], S: []}
@@ -290,10 +291,17 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
             n = neighbor(c, side)
             if n in rooms and given is None:
                 pools[side].append((walls0[c][side], walls0[n][side.opposite]))   # (2Q's one-way pairs too)
-    if given is not None:                   # (Random Shapes: the level's own pairs, from its first-quest cells; owner
-        # 2026-12-04: solid walls by the first quest's rules - only the forced ones below: north of an old man not a
-        # choice one, east of a narrow stair room, Zelda's north, east and west - so no solid pair is dealt)
-        given = {side: [p for p in given[side] if SOLID not in p] or [(OPEN, OPEN)] for side in (E, S)}
+    budget = None
+    if given is not None:                   # (Random Shapes: the level's own pairs, from its first-quest cells)
+        # (owner 2026-12-04) solid walls dealt between rooms: the first-quest level's share of its pairs, never
+        # more than its count; the forced ones below (north of an old man not a choice one, east of a narrow stair
+        # room, Zelda's north, east and west) on top. A solid pair over it: EXTRA (a bomb wall, a shutter or a
+        # locked door 30% each, open 10%)
+        vsol = sum(SOLID in p for side in (E, S) for p in given[side])
+        vpairs = sum(len(given[side]) for side in (E, S))
+        shape_pairs = sum(1 for c in cells for side in (E, S) if neighbor(c, side) in rooms)
+        target = min(vsol, round(vsol * shape_pairs / vpairs)) if vpairs else 0
+        given = {side: list(given[side]) or [(OPEN, OPEN)] for side in (E, S)}
         pools = {side: list(given[side]) for side in (E, S)}
     # the way in (owner 2026-12-02): any cell whose south isn't one of the level's own rooms (exit_hook: south out of
     # the way in leaves the level; the game itself only leaves south off the map's bottom row)
@@ -390,6 +398,13 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
             for side in (E, S):
                 pool[side] = passable[side] + solid[side]
                 rng.shuffle(pool[side])
+            if given is not None:                   # (the solid walls' room: the target less the forced ones)
+                # (owner 2026-12-04: the count is the dealt walls'; the three kinds' forced ones come on top - the
+                # room below the way in, solid for the way out, counts)
+                forced_n = int(neighbor(e, S) in rooms)
+                budget = max(0, target - forced_n)
+                spare = {side: [p for p in given[side] if SOLID not in p] or [(OPEN, OPEN)] for side in (E, S)}
+            extra, shut = [], []
             for c, side in later:
                 n = neighbor(c, side)
                 if not pool[side] and given is not None and given[side]:
@@ -397,14 +412,48 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                     # had: its own pairs again, never a solid wall for want of pairs
                     pool[side] = list(given[side])
                     rng.shuffle(pool[side])
-                walls[c][side], walls[n][side.opposite] = pool[side].pop() if pool[side] else (SOLID, SOLID)
+                pair = pool[side].pop() if pool[side] else (SOLID, SOLID)
+                if budget is not None and SOLID in pair:
+                    if budget > 0:
+                        budget -= 1
+                    else:                           # (over the level's count: an extra wall, EXTRA's door)
+                        pair = None
+                        extra.append((c, side))
+                if pair is not None:
+                    walls[c][side], walls[n][side.opposite] = pair
+            if budget:                              # (short of the level's share: plain doors become solid)
+                plain = [(c, side) for c, side in later if (c, side) not in extra
+                         and (walls[c][side], walls[neighbor(c, side)][side.opposite]) == (OPEN, OPEN)]
+                for c, side in rng.sample(plain, min(budget, len(plain))):
+                    walls[c][side] = walls[neighbor(c, side)][side.opposite] = SOLID
             walls[e][S] = walls0[entrance0][S]      # the way out
             if neighbor(e, S) in rooms:
                 walls[neighbor(e, S)][N] = SOLID
+                fixed.add((neighbor(e, S), N))      # (no bomb wall: the way out)
             for c in cells:                         # shutters open, but the carried ones
                 for side in Side:
                     if walls[c][side] == SHUTTER and side not in carried.get(new[c], {}):
                         walls[c][side] = OPEN
+            for c, side in extra:                   # (owner 2026-12-04) EXTRA: a bomb wall, a shutter or a locked
+                n = neighbor(c, side)               # door 30% each, open 10% (a shutter only on a room whose
+                k = rng.random()                    # monsters' deaths open it, the other side open)
+                rc, rn = cards[new[c]], cards[new[n]]
+                sh = [x for x, r in ((c, rc), (n, rn)) if rooms[new[x]].room_action == RoomAction.ALL_DEAD
+                      and r["enemy_info"].enemy != Enemy.NOTHING]
+                if k < 0.3 or (0.6 <= k < 0.9 and not sh):
+                    t = (WallType.BOMB_HOLE, WallType.BOMB_HOLE) if k < 0.3 or rng.random() < 0.5 else \
+                        (WallType.LOCKED_DOOR_1, WallType.LOCKED_DOOR_1)
+                elif k < 0.6:
+                    t = (WallType.LOCKED_DOOR_1, WallType.LOCKED_DOOR_1)
+                elif k < 0.9:
+                    x = rng.choice(sh)
+                    shut.append((x, side if x == c else side.opposite))
+                    t = (OPEN, OPEN)
+                else:
+                    t = (OPEN, OPEN)
+                walls[c][side], walls[n][side.opposite] = t
+            for x, sd in shut:
+                walls[x][sd] = SHUTTER
             if gate0 is not None:                   # (owner 2026-12-02) Level 9's guard: shutters past him (his
                 g = where[gate0]                    #  bribe or 8 pieces open them), the way in below him open
                 for side in (N, E, W):
@@ -412,6 +461,11 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                     if walls[g][side] != SOLID and n in rooms:
                         walls[g][side] = SHUTTER
                         walls[n][side.opposite] = OPEN
+            if ganon0 is not None and given is not None:   # (owner 2026-12-04) Ganon's doors: shutters his side (the
+                gc = where[ganon0]                         #  other side as dealt: a bomb wall, a key door ...)
+                for side in Side:
+                    if neighbor(gc, side) in rooms and walls[gc][side] != SOLID:
+                        walls[gc][side] = SHUTTER
             if clash:
                 continue                            # a carried door against a forced wall
             if any(walls[c][sd] != SOLID and neighbor(c, sd) not in rooms and not (c == e and sd == S)
@@ -700,7 +754,7 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
         try:
             shutters = mix(world, rng) if mode == "all" else {}
             ch = _choice_rooms()
-            moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True,
+            moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True, bombs=True,
                              choice=reloc[lv].get(ch.get(lv))) for lv in range(1, 10)}
         except RuntimeError:
             continue
