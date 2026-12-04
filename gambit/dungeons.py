@@ -301,6 +301,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
         vpairs = sum(len(given[side]) for side in (E, S))
         shape_pairs = sum(1 for c in cells for side in (E, S) if neighbor(c, side) in rooms)
         target = min(vsol, round(vsol * shape_pairs / vpairs)) if vpairs else 0
+        if vsol and shape_pairs:            # (owner 2026-12-04: a level with a solid wall keeps one - Level 4 exactly 1)
+            target = max(target, 1)
         given = {side: list(given[side]) or [(OPEN, OPEN)] for side in (E, S)}
         pools = {side: list(given[side]) for side in (E, S)}
     # the way in (owner 2026-12-02): any cell whose south isn't one of the level's own rooms (exit_hook: south out of
@@ -398,11 +400,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
             for side in (E, S):
                 pool[side] = passable[side] + solid[side]
                 rng.shuffle(pool[side])
-            if given is not None:                   # (the solid walls' room: the target less the forced ones)
-                # (owner 2026-12-04: the count is the dealt walls'; the three kinds' forced ones come on top - the
-                # room below the way in, solid for the way out, counts)
-                forced_n = int(neighbor(e, S) in rooms)
-                budget = max(0, target - forced_n)
+            if given is not None:                   # (the solid walls' room; the forced ones come on top)
+                budget = target
                 spare = {side: [p for p in given[side] if SOLID not in p] or [(OPEN, OPEN)] for side in (E, S)}
             extra, shut = [], []
             for c, side in later:
