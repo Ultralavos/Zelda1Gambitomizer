@@ -804,6 +804,14 @@ def _book_words(rom: bytearray, level: int) -> None:
     rom[b1(QUOTE_LDY):b1(QUOTE_LDY) + 3] = bytes([0x20, at["qsel"] & 0xFF, at["qsel"] >> 8])
 
 
+_EXT = {}
+
+
+def extend(rom, fns: dict, make) -> None:
+    """Another module's bank 8 routines (fns: {FN: label}), placed after the gate's own by install: make(org) -> Asm."""
+    _EXT.setdefault(id(rom), []).append((fns, make))
+
+
 def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
     False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
@@ -824,6 +832,14 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
     from .overworld import candles_on
     a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom))
     assert space.alloc(rom, "bank8", a.bytes()) == org
+    for fns, make in _EXT.pop(id(rom), []):         # (gambit.offers' and the like: their FNs in the dispatcher)
+        e = make(space.next_free(rom, "bank8"))
+        assert space.alloc(rom, "bank8", e.bytes()) == e.org
+        for fn, lab in fns.items():
+            assert a.labels.get("none") is not None and fn < 0x40
+            at = e.labels[lab] - 1
+            rom[R.off(8, a.labels["flo"]) + fn] = at & 0xFF
+            rom[R.off(8, a.labels["fhi"]) + fn] = at >> 8
     if not enabled:
         j = Asm(space.next_free(rom, "bank4"))
         j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)

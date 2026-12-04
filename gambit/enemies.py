@@ -37,6 +37,10 @@ Sword-eater Like Likes (owner 2026-12-03): whenever Link has the magical sword (
   exactly, a walk of $30 (the game's $20); holding Link, on the frame a Like Like eats the magic shield (its $60th)
   it explodes as a grey Gibdo does instead (its touch the blast's 4, Link let go) and the magical sword becomes the
   white; the shield is kept. Hook: the shield's eating (bank 4 $9D34, once a hold).
+Broken gear (owner 2026-12-03, as Legend of Link): the red ring a grey Gibdo broke, the magical sword a sword-eater
+  ate, are marked in the file's flags (BROKE, saved): from then on only old men, shrines and shops give them back,
+  past the end of their line (the red ring, then the magical sword: gambit.offers' bank 8 part); never the deck,
+  Level 9's cellar, a triforce cave or the secret's take-any.
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -106,6 +110,10 @@ GIB_WALK, GIB_CHARGE = 0x28, 0x68       # (owner 2026-12-03: the Gibdo's $20 a b
 # enemies in range hurt as by Link's bombs), the red ring becomes the blue (Link's tunic too), and it is gone
 # (the room's kill count as a death's; no XP, no drop).
 GIB_GREY = 2                            # GIBF: 1 orange, 2 grey
+# (owner 2026-12-03, as Legend of Link) gear a monster broke (the file's flags, saved): from then on only old men,
+# shrines and shops give it back, after everything else on their line (gambit.offers); never the deck, Level 9's
+# cellar, the triforce caves or the secret's take-any
+BROKE, BROKE_RING, BROKE_SWORD = 0x067B, 0x20, 0x40
 RING_TUNIC, RING_TUNIC_BYTES = 0x7492, bytes.fromhex("a616ac6206b92573bc0eea990468")   # WRAM (bank 1 $AD02):
 # the game's tunic by the ring (its JMP $EA2B sends every palette and steps the mode: not called; its steps here)
 TUNICS, SLOT_OFF, SAVE_TUNIC, LINK_PAL = 0x7325, 0xEA0E, 0x6804, 0x6B92   # by the ring; save slot; saved; in use
@@ -267,7 +275,7 @@ def init_code(org, rom) -> Asm:
     a.b(0xA9, gdmg).abs(0x8D, DMG + GIBDO).b(0x68).abs(0xCD, HEARTS).br(0xD0, "gx")
     a.abs(0x4C, GIB_AT_UPD + 8)                                                   # (after its JSR CHECK_COLLISIONS)
     a.label("gi_r").abs(0x4C, GIB_AT_UPD + 5)
-    a.label("gx").b(0xA9, 0x01).abs(0x8D, RING).b(0x8A, 0x48)
+    a.label("gx").b(0xA9, 0x01).abs(0x8D, RING).abs(0xAD, BROKE).b(0x09, BROKE_RING).abs(0x8D, BROKE).b(0x8A, 0x48)
     a.abs(0xAD, TUNICS + 1).b(0xA6, 0x16).abs(0xBC, SLOT_OFF).abs(0x99, SAVE_TUNIC).abs(0x8D, LINK_PAL)   # blue
     a.abs(0xAE, BUF)                                                              # (sprite palette 0's color 1 only)
     for k, v in enumerate((0x3F, 0x11, 0x01)):
@@ -284,7 +292,7 @@ def init_code(org, rom) -> Asm:
     a.label("eat").abs(0xAD, LKF).br(0xF0, "ea_s").abs(0xAD, SWORD).b(0xC9, 0x03).br(0xF0, "ea_x")
     a.label("ea_s").b(0xA9, 0x00).abs(0x8D, 0x0676).b(0x60)
     a.label("ea_x").b(0x68, 0x68, 0xA9, 0x00).abs(0x8D, 0x0512).abs(0x20, 0x828A)
-    a.b(0xA9, 0x02).abs(0x8D, SWORD)
+    a.b(0xA9, 0x02).abs(0x8D, SWORD).abs(0xAD, BROKE).b(0x09, BROKE_SWORD).abs(0x8D, BROKE)
     a.b(0xA9, BOMB_DMG).abs(0x8D, DMG + LIKE).abs(0x20, CHECK_COLLISIONS).b(0xA9, ldmg).abs(0x8D, DMG + LIKE)
     a.abs(0x4C, "explode")
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own

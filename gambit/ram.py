@@ -42,7 +42,7 @@ MAP = {
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),
     (0x0677, 1): ("leveling", "XP (saved)"),
     (0x067B, 1): ("deck/shrines/letter/secret/player", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops "
-                  "open, 3 LAVOS's items given, 7 ON (gambit.secret: the four prizes taken)"),
+                  "open, 3 LAVOS's items given, 5-6 the red ring / magical sword broken (gambit.enemies), 7 ON (gambit.secret: the four prizes taken)"),
     (0x7F00, 69): ("deck", "23 bytes a file (save RAM)"),
     (0x7F45, 186): ("shrines", "62 bytes a file (save RAM)"),
 }

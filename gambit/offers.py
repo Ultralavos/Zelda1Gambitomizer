@@ -98,6 +98,7 @@ HEARTS = 0x066F
 # itself uses $00-$03 after the hook, and nothing it returns to keeps a value there)
 P, KIND = 0x0160, 0x0163
 N, WANT, BP, LEFT, CUR, T, TS, T1 = 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0C
+FN_TRI, FN_OK, FN_EOL = 14, 15, 16      # (bank 8, through gambit.relics' gate: bank 1 is full)
 SY, T3, T4, TP = 0x03, 0x06, 0x07, 0x08            # (the shop, after PICK: $03 is InitCave's, written after us)
 CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24, ",": 0x28,
          "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
@@ -278,7 +279,7 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.label("x5").abs(0xAD, BP).abs(0x8D, T).abs(0xAD, BP + 1).abs(0x8D, T1)   # BP = 5 * entries before
     a.abs(0x0E, BP).abs(0x2E, BP + 1).abs(0x0E, BP).abs(0x2E, BP + 1)
     a.abs(0xAD, BP).b(0x18).abs(0x6D, T).abs(0x8D, BP).abs(0xAD, BP + 1).abs(0x6D, T1).abs(0x8D, BP + 1)
-    a.label("next").abs(0xAD, LEFT).br(0xD0, "n1").b(0x60)
+    a.label("next").abs(0xAD, LEFT).br(0xD0, "n1").b(0xA2, FN_EOL).abs(0x4C, GATE)   # (the line's end: EOL)
     a.label("n1").abs(0xAD, N).abs(0xCD, WANT).br(0x90, "n2").b(0x60)
     a.label("n2")
     a.abs(0xCE, LEFT)
@@ -302,7 +303,7 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.label("ok2").abs(0xAE, T).br(0x10, "ok")                                # (X < $80)
     a.label("low2").abs(0xAE, T)
     a.label("low").abs(0xBD, "ext").b(0x29, 0x1F, 0xC9, 0x1F).br(0xF0, "next0").b(0xAA).br(0x10, "chk")
-    a.label("ok").b(0x8A).abs(0xAC, N)
+    a.label("ok").b(0x8A, 0xA2, FN_OK).abs(0x20, GATE).br(0x30, "next0").abs(0xAC, N)   # (OK: $FF not here)
     a.label("dup").b(0x88).br(0x30, "new").abs(0xD9, P).br(0xF0, "next0").br(0xD0, "dup")
     a.label("new").abs(0xAC, N).abs(0x99, P).abs(0xEE, N)
     a.label("next0").abs(0x4C, "next")
@@ -327,16 +328,8 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.b(0xC9, SHOP_TYPES[0]).br(0x90, "s_no")
     a.b(0xC9, SHOP_TYPES[-1] + 1).br(0x90, "s_yes")
     a.label("s_no").b(0x60)
-    # a triforce cave (Y = the cave; kept): its words, its prize in the middle place
-    a.label("tri").abs(0x8C, SY).b(0x38, 0xE9, TRI_TYPES[0]).abs(0x8D, KIND).b(0xAA)
-    a.abs(0xBD, "tq").abs(0x8D, 0x0415).abs(0xBC, "ts")
-    a.label("t_lp").b(0x98).abs(0xAE, KIND).abs(0xDD, "te").br(0xB0, "t_none")
-    a.abs(0xBE, "ea").abs(0xBD, 0x0600).abs(0xD9, "em").br(0x90, "t_got").b(0xC8).br(0xD0, "t_lp")
-    a.label("t_none").b(0xA9, 0x20).br(0xD0, "t_put")
-    a.label("t_got").abs(0xB9, "ec")
-    a.label("t_put").abs(0x8D, T4).abs(0xAD, SY).b(0x0A, 0x18).abs(0x6D, SY).b(0xA8)
-    a.abs(0xB9, WARES + 1).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES + 1)
-    a.b(0xA9, 0x00).abs(0x99, PRICE_RAM + 1).abs(0xAC, SY).b(0x60)
+    # a triforce cave (Y = the cave; kept): TRI8 in bank 8
+    a.label("tri").b(0xA2, FN_TRI).abs(0x4C, GATE)
     # TRI (the cave's take: C set when Link has the triforces it asks for; X kept)
     a.label("trireq").b(0x8A, 0x48, 0xA2, 0x08, 0xA0, 0x00).abs(0xAD, 0x0671)
     a.label("tc").b(0x4A).br(0x90, "tn").b(0xC8)
@@ -367,13 +360,6 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.label("s_out").b(0x60)
     # tables
     a.label("qid").b(*[2 * q for q in SHOP_QUOTES])
-    ents = tri[0][2] + tri[1][2]
-    a.label("tq").b(*[2 * q for q in TRI_QUOTES])
-    a.label("ts").b(0, len(tri[0][2]))
-    a.label("te").b(len(tri[0][2]), len(ents))
-    a.label("ec").b(*[e[0] for e in ents])
-    a.label("ea").b(*[e[1] for e in ents])
-    a.label("em").b(*[e[2] for e in ents])
     a.label("base").b(*[(k + 1) * BANDS for k in range(4)])
     a.label("poff").b(*[k * len(NAMES) for k in range(4)])
     a.label("code").b(*[i[1] for i in ITEMS])
@@ -401,6 +387,49 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
         a.label("wc_x").b(0x60)
     a.label("lens").b(*lens)
     a.label("data").b(*data)
+    return a
+
+
+def bank8(org, tri):
+    """(bank 8, through the gate) TRI8, OK8, EOL8. Gear a monster broke (gambit.enemies.BROKE: owner 2026-12-03, as
+    Legend of Link): from then on only old men, shrines and shops give it back, past the end of their line (the red
+    ring, then the magical sword); never a triforce cave."""
+    from .enemies import BROKE, BROKE_RING, BROKE_SWORD
+    i_rr, i_ms = NAMES.index("red ring"), NAMES.index("magical sword")
+    a = Asm(org)
+    # TRI8 (InitCave, a triforce cave; Y = the cave, kept): its words, its prize in the middle place
+    a.label("tri8").abs(0xAD, 0x0350).abs(0x8C, SY).b(0x38, 0xE9, TRI_TYPES[0]).abs(0x8D, KIND).b(0xAA)
+    a.abs(0xBD, "tq").abs(0x8D, 0x0415).abs(0xBC, "ts")
+    a.label("t_lp").b(0x98).abs(0xAE, KIND).abs(0xDD, "te").br(0xB0, "t_none")
+    a.abs(0xBE, "ea").abs(0xBD, 0x0600).abs(0xD9, "em").br(0x90, "t_got")
+    a.label("t_sk").b(0xC8).br(0xD0, "t_lp")
+    a.label("t_none").b(0xA9, 0x20).br(0xD0, "t_put")
+    a.label("t_got").abs(0xB9, "ec").b(0xC9, 0x13).br(0xF0, "t_rr").b(0xC9, 0x03).br(0xD0, "t_put")
+    a.abs(0xAD, BROKE).b(0x29, BROKE_SWORD).br(0xD0, "t_sk").b(0xA9, 0x03).br(0xD0, "t_put")
+    a.label("t_rr").abs(0xAD, BROKE).b(0x29, BROKE_RING).br(0xD0, "t_sk").b(0xA9, 0x13)
+    a.label("t_put").abs(0x8D, T4).abs(0xAD, SY).b(0x0A, 0x18).abs(0x6D, SY).b(0xA8)
+    a.abs(0xB9, WARES + 1).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES + 1)
+    a.b(0xA9, 0x00).abs(0x99, PRICE_RAM + 1).abs(0xAC, SY).b(0x60)
+    # OK8 (PICK's item found, the argument its index): broken gear: $FF (not in the line)
+    a.label("ok8").b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rr).br(0xF0, "k_r").b(0xC9, i_ms).br(0xD0, "k_x")
+    a.abs(0xAD, BROKE).b(0x29, BROKE_SWORD).br(0xF0, "k_x").br(0xD0, "k_n")
+    a.label("k_r").abs(0xAD, BROKE).b(0x29, BROKE_RING).br(0xF0, "k_x")
+    a.label("k_n").b(0xA9, 0xFF).abs(0x9D, 0x0104)
+    a.label("k_x").b(0x60)
+    # EOL8 (PICK's line run out): the broken gear Link lacks, the red ring then the magical sword, while picks remain
+    a.label("eol8").b(0x98, 0x48)
+    for bit, inv, have, idx in ((BROKE_RING, 0x0662, 1, i_rr), (BROKE_SWORD, 0x0657, 2, i_ms)):
+        a.b(0xA5, N, 0xC5, WANT).br(0xB0, "e_x").abs(0xAD, BROKE).b(0x29, bit).br(0xF0, f"e_{idx}")
+        a.abs(0xAD, inv).b(0xC9, have).br(0xD0, f"e_{idx}").b(0xA9, idx, 0xA4, N).abs(0x99, P).b(0xE6, N)
+        a.label(f"e_{idx}")
+    a.label("e_x").b(0x68, 0xA8, 0x60)
+    ents = tri[0][2] + tri[1][2]
+    a.label("tq").b(*[2 * q for q in TRI_QUOTES])
+    a.label("ts").b(0, len(tri[0][2]))
+    a.label("te").b(len(tri[0][2]), len(ents))
+    a.label("ec").b(*[e[0] for e in ents])
+    a.label("ea").b(*[e[1] for e in ents])
+    a.label("em").b(*[e[2] for e in ents])
     return a
 
 
@@ -453,6 +482,9 @@ def _secret(a, secret, lib) -> None:
             a.b(0xBA).abs(0xBD, 0x0106).b(0x09, 0x80).abs(0x9D, 0x0106)                  # the pay bit (pushed)
             a.abs(0x4C, "sx_end")
             a.label("ts_no")
+        if code == 0x13:                # (owner 2026-12-03: the red ring broken: never here; gambit.enemies.BROKE)
+            from .enemies import BROKE, BROKE_RING
+            a.abs(0xAD, BROKE).b(0x29, BROKE_RING).br(0xD0, f"sx_q{k}")
         a.abs(0xAD, 0x0600 + addr).b(0xC9, most).br(0xB0, f"sx_q{k}").b(0xA9, code).br(0xD0, f"sx_p{k}")
         a.label(f"sx_q{k}").abs(0x20, lib["sx_queue"])
         a.label(f"sx_p{k}").b(0xA2, k).abs(0x20, lib["sx_put"])
@@ -598,6 +630,8 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     code[a.labels["dlo"] - a.org + 1] = d & 0xFF
     code[a.labels["dhi"] - a.org + 1] = d >> 8
     assert space.alloc(rom, "bank1", bytes(code)) == a.org
+    from . import relics as RL         # (bank 8's part, placed with the gate's routines)
+    RL.extend(rom, {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8"}, lambda org: bank8(org, tri))
     R.expect(rom, b1(QUOTE_STORE), b"\x8D\x15\x04", "InitCave's quote store")
     s = a.labels["shop"]
     rom[b1(QUOTE_STORE):b1(QUOTE_STORE) + 3] = bytes([0x20, s & 0xFF, s >> 8])

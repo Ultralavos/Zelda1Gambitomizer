@@ -172,9 +172,10 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.b(0x38, 0xE9, 0x01).abs(0x99, AV).br(0xB0, "cn")
     a.label("keep").b(0xC0, K["ladder"]).br(0xD0, "use").abs(0xAE, SPOT).abs(0xBD, "kind")
     a.b(0x29, COAST).br(0xF0, "use").abs(0xEE, SKIP).br(0xD0, "cn")            # the coast: not the ladder
-    a.label("use").b(0x98, 0xAA).abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "cn")
+    a.label("use").b(0x98, 0xAA).abs(0x20, "brk").br(0xD0, "cn").abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "cn")
     a.b(0x18).abs(0x7D, "tbase").b(0xA8).abs(0xB9, "codes").abs(0x4C, "take")
-    a.label("cn").abs(0xEE, CI).abs(0xAD, CI).b(0xC9, N_CARDS).br(0xD0, "cl")
+    a.label("cn").abs(0xEE, CI).abs(0xAD, CI).b(0xC9, N_CARDS).br(0xF0, "cn_e").abs(0x4C, "cl")
+    a.label("cn_e")
     # nothing dealt: the deck empty (nothing skipped) -> the letter, if Link and the spots have none
     a.abs(0xAD, SKIP).br(0xD0, "fb")
     a.abs(0xAD, 0x0666).br(0xD0, "fb").b(0xA2, N_SPOTS - 1)
@@ -189,6 +190,11 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     # BIT: the card CI -> Y = its dealt byte, A = its bit (X used)
     a.label("bit").abs(0xAD, CI).b(0x4A, 0x4A, 0x4A, 0x18, 0x69, N_SPOTS).abs(0x6D, FOFF).b(0xA8)
     a.abs(0xAD, CI).b(0x29, 0x07, 0xAA).abs(0xBD, "bits").b(0x60)
+    # BRK: X = a kind -> Z clear when it is gear a monster broke (gambit.enemies.BROKE: the deck never gives it back)
+    from .enemies import BROKE, BROKE_RING, BROKE_SWORD
+    a.label("brk").b(0xE0, K["sword"]).br(0xD0, "bk_r").abs(0xAD, BROKE).b(0x29, BROKE_SWORD, 0x60)
+    a.label("bk_r").b(0xE0, K["ring"]).br(0xD0, "bk_n").abs(0xAD, BROKE).b(0x29, BROKE_RING, 0x60)
+    a.label("bk_n").b(0xA9, 0x00, 0x60)
     # TIER: X = a kind -> A = Link's tier in it (X kept; Y used): the boomerangs add up
     a.label("tier").abs(0xBC, "taddr").abs(0xB9, 0x0600).b(0xE0, K["boomerang"]).br(0xD0, "tr")
     a.b(0x18).abs(0x6D, 0x0675)
@@ -210,7 +216,8 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.b(0xC0, l9[d["l9_red"]]).br(0xD0, "r9").b(0xA9, RED_POTION).br(0xD0, "rx")
     a.label("r9").b(0xC0, l9[1 - d["l9_red"]]).br(0xD0, "plain")
     a.b(0xA0, 0x00)                                                            # Level 9's list
-    a.label("ll").abs(0x8C, TX).abs(0xBE, "l9list").abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "ln")
+    a.label("ll").abs(0x8C, TX).abs(0xBE, "l9list").abs(0x20, "brk").br(0xD0, "ln")
+    a.abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "ln")
     a.b(0x18).abs(0x7D, "tbase").b(0xA8).abs(0xB9, "codes").br(0x10, "rx")
     a.label("ln").abs(0xAC, TX).b(0xC8, 0xC0, len(L9_KINDS)).br(0xD0, "ll").b(0xA9, RED_POTION).br(0xD0, "rx")
     a.label("rs").b(0xA2, len(level_spots) - 1)
