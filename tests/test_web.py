@@ -25,6 +25,7 @@ build(src, "1q", "random", 7, "random", "random", (), woodsword="random", start=
 build(src, "gambit", "none", 8, "vanilla", "off", (), woodsword="off", start="normal", dungeonset="1q",
       shrines="off", items="off", enemies="off", relics="off", gambitomize="off")
 build(src, "2q", "none", 9, "own", "on", (), shrines="on", relics="on", gambitomize="random")
+build(src, "gambit", "none", 9, "all", "off", (), gambitomize="off", majors="random")
 import zora
 assert all(p.startswith({g!r}) for p in zora.__path__), zora.__path__
 print("ok")

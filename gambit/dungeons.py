@@ -627,8 +627,9 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
     assert mode in MODES, mode
     if dset == "shapes":
         return _shapes(src, out, mode, rng, items)
+    global LAST
     if mode == "vanilla" and dset == "1q" and items is None:
-        _sounds(src, out)
+        LAST = _sounds(src, out)
         return {}, None
     for attempt in range(20):           # (a deal that can't reach every room: the whole set again)
         world = parse(src)
@@ -652,8 +653,7 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
         from . import items as IT
         IT.shuffle(world, items[0], items[1])
     write(out, world, dset)
-    global LAST
-    LAST = world                        # (tests)
+    LAST = world                        # (tests; gambit.majors)
     return moved, men
 
 
@@ -678,6 +678,7 @@ def _sounds(src: bytes, out: bytearray) -> None:
             if out[at + i] != v:
                 assert (out[at + i] ^ v) & ~0x60 == 0, f"level block {slot}: byte {i} (only the sounds change)"
                 out[at + i] = v
+    return world
 
 
 def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
@@ -718,6 +719,8 @@ def exit_hook(out: bytearray) -> None:
     only south off the bottom row). Runs at a room change only."""
     from . import rom as R, space
     from .asm import Asm
+    if out[R.off(5, EXIT_HOOK)] == 0x4C:   # (written already: gambit.majors writes the levels again)
+        return
     a = Asm(space.next_free(out, "bank5"))
     a.b(0xA5, 0x10).br(0xF0, "van").b(0xE0, 0x01).br(0xD0, "van")             # a level, going south (X 1)
     a.b(0xA5, 0xEB).abs(0xCD, START_ROOM).br(0xD0, "van").abs(0x4C, 0xB547)    # from the way in: leave

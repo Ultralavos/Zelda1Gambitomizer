@@ -19,6 +19,12 @@ red candle's 2 and the undead's fire stay).
 Gambitomize (on / off / random, `--gambitomize`; owner 2026-12-03): off, the shops, the sword caves, the hint folk and
 the levels' old men are the game's own, and there is no item deck (relic shops and shrines work either way). On, the
 second quest overworld's three extra candle shops (A15, B6: large secret; H5: medium) are secrets.
+Major Item Shuffle (`--majors items|intra|full|random`, Gambitomize off only; `gambit/majors.py`): the 14 majors
+(both boomerangs, bow, raft, ladder, power bracelet, recorder, wand, red candle, magic key, book, red ring, silver
+arrows, the coast's heart) dealt over their spots; Intra Dungeon also swaps, 50/50 per level, its heart with one of
+its cellars; Full adds the 8 levels' hearts. A logic check (overworld walk with ladder and raft, secrets' needs,
+ZORA's dungeon walk: Gohma bow, Digdogger recorder, Ganon bow + silver arrows, moats ladder; Level 9 the 8
+triforces) swaps a spot Link can't reach with another until all are reached.
 The book old man (relics on; a third potion shop): "BRING ME A BOOK AT LEVEL N" (N 8-12); at that level with the
 book, one relic of each tier not seen yet at half price; Link may then hold 4, and the book turns blue.
 

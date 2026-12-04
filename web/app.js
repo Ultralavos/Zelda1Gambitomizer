@@ -65,7 +65,7 @@ playerBoxes.forEach((b) => b.addEventListener("change", () => {
 // go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;
 // missing letters are the defaults.
 const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
-                  "enemies", "relics", "gambitomize"];
+                  "enemies", "relics", "gambitomize", "majors"];
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const FLAGS_KEY = "gambitomizer-flags";
 function flagsOf() { return "G" + FLAG_IDS.map((id) => DIGITS[$(id).selectedIndex]).join(""); }
@@ -86,12 +86,20 @@ function showFlags() {
   try { localStorage.setItem(FLAGS_KEY, $("flags").value); } catch (e) { /* not remembered */ }
 }
 FLAG_IDS.forEach((id) => $(id).addEventListener("change", showFlags));
+// the Major Item Shuffle only with Gambitomize off (or random: then only when the seed turns it off)
+function majorsAllowed() {
+  const on = $("gambitomize").value === "on";
+  $("majors").disabled = on;
+  $("majors-hint").classList.toggle("bad", on && $("majors").value !== "off");
+}
+$("gambitomize").addEventListener("change", majorsAllowed);
+$("majors").addEventListener("change", majorsAllowed);
 $("flags").addEventListener("input", () => {
   const ok = applyFlags($("flags").value);
   $("flags").classList.toggle("bad", !ok);
   if (ok) { try { localStorage.setItem(FLAGS_KEY, flagsOf()); } catch (e) { /* not remembered */ } }
 });
-$("flags").addEventListener("change", () => { if (applyFlags($("flags").value)) showFlags(); });
+$("flags").addEventListener("change", () => { if (applyFlags($("flags").value)) { showFlags(); majorsAllowed(); } });
 $("copy-flags").addEventListener("click", async () => {
   showFlags();
   try { await navigator.clipboard.writeText($("flags").value); $("copy-flags").textContent = "Copied"; }
@@ -104,6 +112,7 @@ $("copy-flags").addEventListener("click", async () => {
   try { saved = localStorage.getItem(FLAGS_KEY); } catch (e) { /* none */ }
   if (!(fromLink && applyFlags(fromLink)) && saved) applyFlags(saved);
   showFlags();
+  majorsAllowed();
 }
 
 let last = null;
@@ -119,7 +128,7 @@ $("build").addEventListener("click", () => {
                        dungeons: $("dungeons").value, leveling: $("leveling").value,
                        woodsword: $("woodsword").value, start: $("start").value,
                        dungeonset: $("dungeonset").value, shrines: $("shrines").value,
-                       items: $("items").value, enemies: $("enemies").value, relics: $("relics").value, gambitomize: $("gambitomize").value,
+                       items: $("items").value, enemies: $("enemies").value, relics: $("relics").value, gambitomize: $("gambitomize").value, majors: $("majors").value,
                        player: player() });
 });
 

@@ -206,21 +206,29 @@ def apply(rom: bytearray, enemies=None, prize: bool = False) -> None:
 
 
 def hearts_to_potions(rom: bytearray, src: bytes, dset: str = "1q") -> int:
-    """(owner 2026-12-03) Leveling on, Gambitomize off (no item deck): the levels' heart containers and the coast's
-    are blue potions (leveling gives the containers). After the dungeon shuffle. Returns how many."""
-    from . import dungeons as D, deck as DK
-    world = D.LAST if dset == "shapes" else D.parse(src)
+    """(owner 2026-12-03) Leveling on, Gambitomize off (no item deck): every heart container left as an item (the
+    levels' rooms and cellars, the coast's, the Armos's: gambit.majors may have moved them) is a blue potion
+    (leveling gives the containers). After the dungeon shuffle. Returns how many."""
+    from . import dungeons as D, deck as DK, majors as MJ
+    world = getattr(D, "LAST", None) if dset == "shapes" else D.parse(src)
     if dset != "shapes":
         D.prepare(world, dset)
     n = 0
+    seen = set()
     for lv in world.levels:
         base = D.block_address(D.slots(dset)[0 if lv.level_num <= 6 else 1]) + 4 * 0x80
-        for c in lv.room_nums:
+        cells = set(lv.room_nums) | {st.room_num for st in lv.block.staircases}
+        for c in sorted(cells):
+            if (base, c) in seen:
+                continue
+            seen.add((base, c))
             if rom[base + c] & 0x1F == DK.HEART_CONTAINER:
                 rom[base + c] = rom[base + c] & 0xE0 | DK.BLUE_POTION
                 n += 1
-    at = R.off(5, DK.COAST_HOOK)
-    R.expect(rom, at, DK.COAST_BYTES, "the coast's heart container")
-    rom[at + 1] = DK.BLUE_POTION
-    return n + 1
-
+    for bank, at in ((4, MJ.ARMOS_HOOK), (5, MJ.COAST_HOOK)):
+        o = R.off(bank, at)
+        R.expect(rom, o, b"\xA9", "the Armos's / the coast's item (LDA #)")
+        if rom[o + 1] == DK.HEART_CONTAINER:
+            rom[o + 1] = DK.BLUE_POTION
+            n += 1
+    return n
