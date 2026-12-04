@@ -238,8 +238,11 @@ def chaos_plan(van: bytes, rng) -> dict:
     fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
     stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 a coin flip
     between its versions (the first quest's open door / the second's recorder lake); G8: Gambit's boulder, always. H5 a coin flip
-    too (owner 2026-12-03: the first quest's open cave / the second's candle bush). The Gambit caves' counts dealt at
-    random over them, but the wood sword at H8."""
+    too (owner 2026-12-03: the first quest's open cave / the second's candle bush). C3 a coin flip (owner
+    2026-12-03): its own screen (the open door and the Armos), or the second quest's D13 lake with the graveyard's
+    colors and a recorder secret as D13's (C3_LAKE). Never more recorder screens than the recorder's list holds
+    (RECORDER_MAX): a recorder screen past it is not drawn. The Gambit caves' counts dealt at random over them, but
+    the wood sword at H8."""
     q2 = second_quest(van)
     ways = {s: set(ways_in(van, s, 1)) | set(ways_in(q2, s, 2)) for s in range(128)}
     fixed = set(ANY_ROADS) | {WATERFALL_SCREEN}
@@ -254,14 +257,32 @@ def chaos_plan(van: bytes, rng) -> dict:
         first.add(D13)
     if rng.random() < 0.5:                         # (owner 2026-12-03) H5: either quest's
         first.add(H5)
+    variants = {"C3": "lake"} if rng.random() < 0.5 else {}     # (owner 2026-12-03) C3: its own, or the lake
     pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"},
                   key=screen)
     rng.shuffle(pool)
-    drawn = fixed | set(pool[:CHAOS_SCREENS - len(fixed)])
+
+    def is_rec(n):                                  # (a recorder secret: the list's room is RECORDER_MAX)
+        s = screen(n)
+        return (s in RECORDER_SCREENS and (s != D13 or not d13_first)) or \
+            (n in DESIGNED and DESIGNED[n][0] == "recorder") or variants.get(n) == "lake"
+    nrec = sum(map(is_rec, fixed))
+    assert nrec <= RECORDER_MAX
+    drawn = set(fixed)
+    for n in pool:
+        if len(drawn) == CHAOS_SCREENS:
+            break
+        if is_rec(n):
+            if nrec == RECORDER_MAX:
+                continue
+            nrec += 1
+        drawn.add(n)
     reworked = {n: d for n, d in REWORKED.items() if n in drawn and rng.random() < 0.5}
     designed = {n: d for n, d in DESIGNED.items() if n in drawn}
     rec = [s for s in RECORDER_SCREENS if name(s) in drawn and (s != D13 or not d13_first)]
     rec += [screen(n) for n, d in designed.items() if d[0] == "recorder"]
+    rec += [screen(n) for n, v in variants.items() if v == "lake"]
+    assert len(rec) <= RECORDER_MAX, len(rec)
     gp = gambit_plan(van)
     contents = sorted(gp["dest"].values())
     contents.remove(0x10)                           # the wood sword: H8's
@@ -271,7 +292,7 @@ def chaos_plan(van: bytes, rng) -> dict:
     dest["H8"] = 0x10
     assert len(drawn) == CHAOS_SCREENS and len(dest) == CHAOS_SCREENS
     return {"first_quest": first, "designed": designed, "reworked": reworked, "drawn": drawn, "dest": dest,
-            "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec}
+            "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec, "variants": variants}
 
 
 def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candles: bool = True) -> None:
@@ -296,6 +317,8 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candle
         if s in fq and rom[F + s] >> 6 == 2:
             continue
         rom[F + s] &= 0x3F
+    for n, v in plan.get("variants", {}).items():   # (Chaos) a screen's second version
+        VARIANTS[v](rom, screen(n))
     for n, (kind, col, row, dst) in list(plan["designed"].items()) + \
             [(n, d + (None,)) for n, d in plan["reworked"].items()]:
         s = screen(n)
@@ -386,6 +409,7 @@ def paint(rom: bytearray, s: int, squares, shared: bool = False) -> None:
         rom[LAYOUTS + 16 * lay + col] = columns.add(rom, sq)
 
 
+LADDER = 0x0A                           # (the ladder square: C3's to D3)
 # Squares: dock / bridge planks $0B; a big tree's six (the level 1 screen D8's), its door the open square $0C
 DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
@@ -442,6 +466,35 @@ NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's 
 # A screen's inner palette (table B bits 0-1; the border's is table A's): 0 white, 2 green, 3 brown (owner)
 INNER_PALETTE = {"C9": 3, "E12": 3}     # (2026-12-02) "turn all bushes brown on C9"; E12 "turn them all brown"
 BORDER_PALETTE = {"E12": 3}             # (table A bits 0-1)
+
+def c3_lake(rom: bytearray, s: int) -> None:
+    """(Owner 2026-12-03, Chaos) The second quest's D13 lake (layout $7B) on a screen, in the graveyard's colors
+    (palette 0, border and inside) and the screen's own ladder, its entrance a recorder secret as D13's (the stair under the lake's middle:
+    the water drains; Link comes out where D13's puts him). Its monsters and destination stay its own; the Armos
+    table's entry for it finds no Armos (C3 is never the item's: ARMOS_SWAPS)."""
+    from . import columns
+    own = rom[D + s] & 0x7F
+    old = layout(rom, s)
+    rom[D + s] = rom[D + s] & 0x80 | 0x7B
+    new = layout(rom, s)                            # (owner 2026-12-03) the screen's own ladder stays (C3's to D3)
+    codes = list(rom[LAYOUTS + 16 * 0x7B:LAYOUTS + 16 * 0x7B + 16])
+    for c in range(16):
+        if any(old[c][r] == LADDER and new[c][r] == 0x0E for r in range(11)):
+            codes[c] = columns.add(rom, [LADDER if old[c][r] == LADDER and new[c][r] == 0x0E else new[c][r]
+                                         for r in range(11)])
+    if codes != list(rom[LAYOUTS + 16 * 0x7B:LAYOUTS + 16 * 0x7B + 16]):
+        # (its own old layout's room, when no other screen has it: the overworld has only 3 new layouts' room)
+        assert [x for x in range(128) if rom[D + x] & 0x7F == own] == [], name(s)
+        rom[LAYOUTS + 16 * own:LAYOUTS + 16 * own + 16] = bytes(codes)
+        rom[D + s] = rom[D + s] & 0x80 | own
+    rom[A + s] = 0x70 | rom[A + s] & 0x0C           # (D13's exit column 7; palette 0)
+    rom[B + s] &= 0xFC
+    rom[F + s] = rom[F + s] & 0xF8 | 0x01           # (D13's exit row)
+    assert rom[B + s] >> 2, (name(s), "no entrance")
+
+
+VARIANTS = {"lake": c3_lake}
+
 
 # The Gambit overworld's dungeons (owner 2026-12-02): level: screen. Every other screen that led to a level leads
 # to a placeholder (TAKE_ANY) until the caves are dealt.

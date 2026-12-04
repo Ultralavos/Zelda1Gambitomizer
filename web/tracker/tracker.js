@@ -39,7 +39,7 @@ const OWMODES = [["gambit", "Gambit"], ["1q", "1Q"], ["2q", "2Q"], ["chaos", "Ch
 const owm = () => (S.owm === "chaos" || OWDATA[S.owm] ? S.owm : "gambit");
 const isChaos = () => owm() === "chaos";
 const ALLSCREENS = [...Array(128).keys()];   // (Chaos: the coast and the wood sword cave move too)
-const FLIPS = { 11: "A12", 116: "H5", 60: "D13" };   // (Chaos: the screens with two versions)
+const FLIPS = { 11: "A12", 116: "H5", 60: "D13", 34: "C3" };   // (C3: its own, or the lake)   // (Chaos: the screens with two versions)
 const ENTRANCES_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].ents);
 // the Armos screens (seven: one hides the item; Chaos: anywhere)
 const ARMOS_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].armos);
@@ -355,12 +355,12 @@ function renderMap() {
     const row = s >> 4, col = s & 15;
     const cell = el("button", { type: "button", className: "cell", title: "ABCDEFGH"[row] + (col + 1) });
     cell.dataset.s = s; cell.dataset.n = "ABCDEFGH"[row] + (col + 1);
-    // (owner 2026-12-03) Chaos: A12, H5 and D13 are either quest's screen; the middle mouse button flips the picture
+    // (owner 2026-12-03) Chaos: A12, H5 and D13 are either quest's screen, C3 its own or the lake; the middle mouse button flips the picture
     if (isChaos() && FLIPS[s]) {
       const v = (S.flip || {})[s] ? "2q" : "1q";
       cell.classList.add("flip");
       cell.style.backgroundImage = `url(img/flip/${FLIPS[s]}_${v}.png)`;
-      cell.title += ` (middle-click: the ${v === "1q" ? "2Q" : "1Q"} screen)`;
+      cell.title += " (middle-click: its other version)";
       cell.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
       cell.addEventListener("auxclick", (e) => {
         if (e.button !== 1) return;
