@@ -116,7 +116,7 @@ as vanilla, its enemies in the same places. The heart containers in the levels a
 
 Items in T rooms and chutes (owner 2026-12-04, `gambit.dungeons.spot_for`, every shuffled level and the shrines): an item stands only on land Link reaches from a side he comes in by (a T room's south land from the south, its east / west / north land from those; a chute's inside from its ends, each outside from that side). With none of the level's four item positions there, the item moves to the nearest empty room that can hold it (a shrine's kept item is dropped).
 
-Enemy Level-Up (`--elmode normal|progression|random`, owner 2026-12-04): Normal, the level monsters see is Link's heart containers and gear; Progression, 3 plus one for each sword (the wood one too), ring and triforce piece he holds (hearts don't count), for every monster that levels (bosses and Ganon's guards too).
+Enemy Level-Up (`--elmode normal|progression|random`, owner 2026-12-04): Normal, the level monsters see is Link's heart containers, + 1 for the magical sword and + 1 for the red ring; Progression, 3 plus one for each sword (the wood one too), ring and triforce piece he holds (hearts don't count), for every monster that levels (bosses and Ganon's guards too).
 
 Enemy / Boss Health and Levels (`--ehp`, `--bhp`: normal|2|4|random; `--elv`, `--blv`: normal|1|2|random; `gambit/scaling.py`, owner 2026-12-04): each enemy or boss kind rolls its own offset in the range: its health (the health table and its leveled form's, 0-15; never the Dodongos or Ganon) and, with New Enemies, the level it changes at (Lv3-16; never Ganon). Normal changes no byte; nothing runs in play.
 

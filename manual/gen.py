@@ -364,10 +364,10 @@ counts toward it:</p>
 <table class="grid">
 <tr><th>Link has</th><th>Counts as</th></tr>
 <tr><td>Each heart container</td><td>+1</td></tr>
-<tr><td>White sword / Magical sword</td><td>+1 / +2</td></tr>
-<tr><td>Blue ring / Red ring</td><td>+1 / +2</td></tr>
+<tr><td>Magical sword</td><td>+1</td></tr>
+<tr><td>Red ring</td><td>+1</td></tr>
 </table>
-<p>So 6 hearts and the white sword make Lv7. With <b>Enemy Level-Up</b> set to Progression, Link instead counts as
+<p>So 6 hearts and the magical sword make Lv7. With <b>Enemy Level-Up</b> set to Progression, Link instead counts as
 Lv3, plus 1 for each sword, ring and triforce piece. On the next pages each monster comes first as you know it, then as
 it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels</b>, your seed may move them.</p>
 <table class="grid lvl">

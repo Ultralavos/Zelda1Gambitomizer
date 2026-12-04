@@ -1,5 +1,5 @@
 """More new enemies (owner 2026-12-04: Legend of Link's others, on the New Enemies option; gambit.enemies has the
-first ones and its level LVL: heart containers - 1, + 1 white sword, + 2 magical, + 1 blue ring, + 2 red, 15 at most).
+first ones and its level LVL: heart containers - 1, + 1 magical sword, + 1 red ring, 15 at most: gambit.scaling).
 
 Their code is mostly in bank 8 (gambit.relics' gate: bank 4 is nearly full), reached from InitObject (gambit.enemies'
 INIT ends with MORE: STX ESLOT / LDX #FN_INIT / JSR GATE / LDX ESLOT), from Link's harm (HARM) and from small bank 4

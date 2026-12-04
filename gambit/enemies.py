@@ -1,8 +1,8 @@
 """New enemies (owner 2026-12-02; Legend of Link's, one at a time; the "New Enemies" option). No cost on an ordinary
 frame: an enemy changes as it is made (InitObject), never in a routine that runs every frame for every enemy.
 
-The level enemies see (LVL, 0-15): Link's heart containers - 1, + 1 for the white sword, + 2 for the magical sword
-(the wood sword adds nothing), + 1 for the blue ring, + 2 for the red ring (owner 2026-12-02); 15 at most.
+The level enemies see (LVL, 0-15): Link's heart containers - 1, + 1 for the magical sword, + 1 for the red ring
+(owner 2026-12-04); 15 at most. Enemy Level-Up's Progression counts otherwise (gambit.scaling.lvl_code).
 
 Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from level 9 (10 containers' worth; owner 2026-12-04):
   - 10 health (red: 4), the red Darknut's speed, 2 on touch (red: 1, blue: 2), XP: the blue's + 2
