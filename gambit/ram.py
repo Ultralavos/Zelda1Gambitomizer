@@ -2,7 +2,7 @@
 keeps in RAM is listed here with its owner; nothing is used that isn't (tests/test_ram.py checks the modules' own
 names against it and that no two overlap).
 
-  the stack page's unused bottom ($0160-$01BF): the game's stack stays above $01C0 in play (checked 2026-12-02: in
+  the stack page's unused bottom ($0110-$01BF): the game's stack stays above $01C0 in play (checked 2026-12-02: in
     play only $010E-$010F below it change, the game's own). The reset doesn't clear the stack page ($0300-$07FE
     only): a byte read before it is first written can hold anything.
   page $06's unused inventory bytes (saved with the file, cleared for a new one): $0669-$066A and $0678-$067A
@@ -39,6 +39,17 @@ MAP = {
     (0x01BB, 1): ("enemies", "LKF: the Like Likes are sword-eaters (set by their init)"),
     (0x01BC, 1): ("enemies", "WIZF: the red Wizzrobes are Bombers (set by their init)"),
     (0x01B6, 2): ("relics", "SKULL, RODPAL: Skull Ring owned; the wand's palette bit (0 with the Divining Rod)"),
+    (0x0120, 1): ("enemies2", "ESLOT: the object InitObject is making"),
+    (0x0121, 1): ("enemies2", "RMOB: the red Moblins are leveled (set by their init)"),
+    (0x0122, 1): ("enemies2", "LVT: bank 8's LVL sum"),
+    (0x0123, 1): ("enemies2", "RES: a bank 8 routine's answer"),
+    (0x0124, 4): ("enemies2", "STUN, CHG, CSLOT, CTIME: Link's stun; the Goriya Charger's delay, slot, charge"),
+    (0x0128, 3): ("enemies2", "GORF, KEESEF, ZOLF: the room's Goriyas, Keese, Zols are leveled"),
+    (0x0110, 12): ("ganon", "MK: per slot, a monster he called up / a helper"),
+    (0x012B, 5): ("ganon", "GFLAG, HRM, HST, HTM, HCN: the driver; the hard fight's room, state, timer, helpers"),
+    (0x014C, 9): ("ganon", "GHP, GCNT, GKILL, CP, CM, GROOM, TL, TH, SPT: his health, the counts, the tiles, guards"),
+    (0x0130, 12): ("enemies2", "KMARK: per slot, a Keese's step fraction"),
+    (0x0140, 12): ("enemies2", "ZMARK: per slot, a Gel's count / a Zol a Gel became"),
     (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),
     (0x0677, 1): ("leveling", "XP (saved)"),

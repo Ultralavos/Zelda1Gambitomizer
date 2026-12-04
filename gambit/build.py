@@ -133,6 +133,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN
         en = EN.apply(out, kill=leveling != "on")
+        from . import enemies2 as E2
+        e2 = E2.apply(out, en, bytes(src), mix)
+        en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)
     elif mix:                           # (the blue Moblin's colors in a level)
         from . import enemies as EN
         EN.moblins_only(out)

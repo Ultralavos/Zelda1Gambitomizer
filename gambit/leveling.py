@@ -89,6 +89,12 @@ def kill_code(org: int, enemies=None) -> Asm:
         a.b(0xC0, EN.ROPE).br(0xF0, "e_hd").b(0xC0, EN.STALFOS).br(0xF0, "e_hd")
         a.b(0xC0, EN.OCT_SLOW).br(0xF0, "e_oc").b(0xC0, EN.OCT_FAST).br(0xF0, "e_oc")
         a.b(0xC0, EN.GIBDO).br(0xF0, "e_gb").b(0xC0, EN.WIZ).br(0xF0, "e_wz")
+        from . import enemies2 as E2
+        a.b(0xC0, E2.RED_MOBLIN).br(0xD0, "e_1").abs(0xAD, E2.RMOB).br(0xF0, "e_t").b(0xA9, E2.MOB_XP).br(0xD0, "e_n")
+        a.label("e_1").b(0xC0, E2.GORIYA).br(0xD0, "e_2").abs(0xAD, E2.GORF).br(0xF0, "e_t").b(0xA9, E2.GOR_XP).br(0xD0, "e_n")
+        a.label("e_2").b(0xC0, E2.KEESE).br(0xF0, "e_k").b(0xC0, E2.KEESE2).br(0xD0, "e_3")
+        a.label("e_k").abs(0xAD, E2.KEESEF).br(0xF0, "e_t").b(0xA9, E2.KEESE_XP).br(0xD0, "e_n")
+        a.label("e_3")
         a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
         a.abs(0x20, enemies["lvl"]).b(0xC9, EN.AQUA_AT).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")

@@ -206,7 +206,10 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init_code(org, rom) -> Asm:
+def init8_code(a, rom) -> None:
+    """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
+    as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
+    from . import enemies2 as E2
     first = _wram(rom, FRAMES + RED + 1)
     n = _wram(rom, FRAMES + BLUE + 1) - first
     red_dmg = _wram(rom, DMG + RED)
@@ -227,14 +230,8 @@ def init_code(org, rom) -> Asm:
     wfirst = _wram(rom, FRAMES + WIZ + 1)
     assert _wram(rom, FRAMES + WIZ + 2) - wfirst == 4
     wpal = _wram(rom, PALT + wfirst) & 0x03
-    a = Asm(org)
-    # LVL: A = the level enemies see (0-15); X, Y kept
-    a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
-    a.label("l0").b(0x18).abs(0x6D, RING).abs(0x8D, LVT)
-    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
-    a.label("l1").b(0x60)
     # INIT (InitObject's health store; X the object, [00] its type)
-    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
+    a.label("init8").abs(0xAE, E2.ESLOT).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
     a.label("i_go").abs(0x4C, "go")
     a.label("i_n")
     a.b(0xC9, ROPE).br(0xF0, "i_hd").b(0xC9, STALFOS).br(0xD0, "i_1")
@@ -244,7 +241,7 @@ def init_code(org, rom) -> Asm:
     a.label("i_2").b(0xC9, WIZ).br(0xF0, "wz").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
     a.label("i_3").b(0xC9, LIKE).br(0xD0, "i_4").abs(0x4C, "lk")
     a.label("i_4").b(0xC9, MOBLIN).br(0xD0, "i_5").abs(0x4C, "mb")
-    a.label("i_5").b(0x60)
+    a.label("i_5").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, WIZ_AT).br(0x90, "wz_n")
     a.b(0xA9, WIZ_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
@@ -309,6 +306,42 @@ def init_code(org, rom) -> Asm:
     a.abs(0x4C, "out")
     a.label("aq_n")
     a.label("out").b(0x68, 0xA8, 0x68, 0xAA, 0x68, 0x60)
+    spc_code(a)
+    moblin_code(a)
+
+
+def init_code(org, rom) -> Asm:
+    first = _wram(rom, FRAMES + RED + 1)
+    n = _wram(rom, FRAMES + BLUE + 1) - first
+    red_dmg = _wram(rom, DMG + RED)
+    red_pal = _wram(rom, PALT + first) & 0x03
+    ofirst = _wram(rom, FRAMES + OCT_SLOW + 1)
+    on = _wram(rom, FRAMES + OCT_BLUE + 1) - ofirst
+    assert ofirst == _wram(rom, FRAMES + OCT_FAST + 1) and on == 6, (ofirst, on)
+    opal = _wram(rom, PALT + ofirst) & 0x03
+    gfr = _wram(rom, FRAMES + GIBDO + 1)
+    assert _wram(rom, FRAMES + GIBDO + 2) == gfr + 1, "one Gibdo frame"
+    gpal = _wram(rom, PALT + gfr) & 0x03
+    gdmg = _wram(rom, DMG + GIBDO)
+    lfirst = _wram(rom, FRAMES + LIKE + 1)
+    ln = _wram(rom, FRAMES + LIKE + 2) - lfirst
+    assert ln == 4, ln
+    lpal = _wram(rom, PALT + lfirst) & 0x03
+    ldmg = _wram(rom, DMG + LIKE)
+    wfirst = _wram(rom, FRAMES + WIZ + 1)
+    assert _wram(rom, FRAMES + WIZ + 2) - wfirst == 4
+    wpal = _wram(rom, PALT + wfirst) & 0x03
+    a = Asm(org)
+    # LVL: A = the level enemies see (0-15); X, Y kept
+    a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
+    a.label("l0").b(0x18).abs(0x6D, RING).abs(0x8D, LVT)
+    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
+    a.label("l1").b(0x60)
+    # INIT (InitObject's health store; X the object, [00] its type): the health stored, then bank 8's INIT8
+    # (gambit.relics' gate: each kind's setup, as it is made; E2.ESLOT the object)
+    from . import enemies2 as E2, relics as RL
+    a.label("init").abs(0x9D, 0x0485).abs(0x8E, E2.ESLOT).b(0xA2, E2.FN_INIT).abs(0x20, RL.GATE).abs(0xAE, E2.ESLOT)
+    a.b(0x60)
     # WALK (the Darknuts' update, A = $80, X the Darknut; Y free): a pausing one (a Darkernut only) the Stalfos'
     # pause after its walk; else straight on (9 cycles a Darknut a frame)
     a.label("walk").abs(0xBC, 0x0451).br(0xD0, "w_p").abs(0x4C, WALK)
@@ -475,8 +508,6 @@ def init_code(org, rom) -> Asm:
     # DRAW: frame A of the bomb item at [00] / [01], red
     a.label("draw").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0F, 0xA9, 0x02, 0x85, 0x04, 0x85, 0x05, 0xA0, 0x01)
     a.abs(0x4C, WRITE_ITEM_SPRITES)
-    spc_code(a)
-    moblin_code(a)
     a.label("cy").b(*CLOUD_Y)
     a.label("cx").b(*CLOUD_X)
     return a

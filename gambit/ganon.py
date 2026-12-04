@@ -1,0 +1,242 @@
+"""Ganon's guards and his hard fight (owner 2026-12-04: Legend of Link's, on the New Enemies option; bank 8 through
+gambit.relics' gate, as gambit.enemies2).
+
+Guards (LoL's): from level 15 (as enemies see it), Ganon calls up Level 9's strongest ordinary monster (by the XP
+  table, from the monsters Level 9's rooms have: no bosses, Lanmolas, Patras, traps or Vires; a tie not a
+  Wallmaster) in a cloud of smoke FIRST frames into the fight and every PERIOD after while fewer than MAX are alive.
+  They drop nothing, and they die when he does.
+The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own room (its monster $3E), he fights
+  alone (no guards), drawn in one pose (the front one, tiles $E0-$E7). Each sword hit that doesn't turn him brown
+  sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair, then
+  Aquamentus, and so on (with Enemy Mix, whose groups move the Lanmola's tiles: Aquamentus each time). While it
+  lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Helpers give
+  no XP and drop nothing, and don't count as kills.
+  Their tiles: the room's sprite patterns don't have them; the driver sends them a tile a frame (the tile buffer,
+  when it is free: 16 bytes), from copies in bank 8 (the Lanmola's 4 at $9E, Aquamentus' 20 at $C0: Ganon's one pose
+  uses neither); anywhere else in Level 9 the level's own go back the same way ($9E-$A9 the level's enemy set, $C0-$DD
+  Ganon's).
+
+Hooks: Ganon's update (UpdateObject's $3E, bank 4: GAN to bank 8 each frame in his room, then his own); his
+  collision check ($ACE9's JSR $AEE4: skipped while he can't be touched); the driver (gambit.enemies2's Link input
+  step stub, bank 5: while GFLAG, bank 8's DRV every frame); the death's kill count (gambit.enemies2's DEATH: a
+  called-up monster drops nothing)."""
+from . import rom as R
+from .asm import Asm
+
+FN_GAN, FN_DRV = 0x18, 0x19
+GFLAG = 0x012B                          # 1: the driver runs (Level 9: the hard fight's room, or its tiles out)
+HRM, HST, HTM, HCN = 0x012C, 0x012D, 0x012E, 0x012F   # the hard fight's room; 0 hittable, 1 helper, 2 hold, 3 leaving
+GHP, GCNT, GKILL, CP, CM = 0x014C, 0x014D, 0x014E, 0x014F, 0x0150   # his health; the room's counts; the tiles
+GROOM, TL, TH, SPT = 0x0151, 0x0152, 0x0153, 0x0154   # the guards' room, timer, kind
+MK = 0x0110                             # per slot (12): a called-up monster / a helper
+GANON, LANMOLA, AQUA = 0x3E, 0x3B, 0x3D
+GUARDS_AT, FIRST, PERIOD, MAX = 15, 60, 580, 3
+LEAVE, HOLD = 32, 30
+NODROP = 0x5D                           # (a type the death code doesn't count: no XP, no drops)
+FIND_EMPTY, SET_TYPE = 0xFEBB, 0xFEB3
+SPOTS = ((0x30, 0x6D), (0xC0, 0x6D), (0x30, 0xBD), (0xC0, 0xBD))
+PAL_NORMAL = (0x0F, 0x16, 0x2C, 0x3C)   # his sprite palette (3) as his own code sends it
+HP = {LANMOLA: 0x20, GANON: 0xF0}
+ATTR = {LANMOLA: 0x41, GANON: 0x81}
+SKIP_AT, SKIP_BYTES = 0xACE9, bytes.fromhex("20e4ae")   # bank 4: Ganon's collision check
+SET_B, BOSS_A, BOSS_C = 0x9A9B, 0x9FDB, 0xA7DB          # bank 3: enemy set B (the Lanmola's), Aquamentus', Ganon's
+LEVEL_SETS = 0x8000                     # bank 3: each level's enemy set (2 bytes a level)
+UPDATE_TABLE = 0xFBB4
+STRONG_EXCL = (0x12, 0x27)              # Vires never; Wallmasters last
+
+
+def _tiles(rom, bank, addr, n) -> bytes:
+    o = R.off(bank, addr)
+    return bytes(rom[o:o + 16 * n])
+
+
+def rank_table() -> list:
+    """A rank for each ordinary monster type below $31 (0: never a guard)."""
+    from .leveling import VALUES
+    from . import enemies as EN, enemies2 as E2
+    v = {t: x & 0x7F for t, x in VALUES.items() if t < 0x31}
+    for t, x in ((EN.RED, VALUES[EN.BLUE] + EN.BROWN_XP), (EN.GIBDO, VALUES[EN.GIBDO] + EN.GIB_XP),
+                 (EN.WIZ, EN.WIZ_XP), (E2.GORIYA, E2.GOR_XP), (E2.RED_MOBLIN, E2.MOB_XP), (E2.KEESE, E2.KEESE_XP),
+                 (E2.KEESE2, E2.KEESE_XP), (EN.OCT_SLOW, EN.OCT_XP), (EN.OCT_FAST, EN.OCT_XP)):
+        v[t] = max(v.get(t, 0), x)
+    out = [0] * 0x31
+    for t, x in v.items():
+        if t in (0x12,) or t == 0:
+            continue
+        out[t] = 2 * x + (0 if t == 0x27 else 1)            # (a tie: not a Wallmaster)
+    return out
+
+
+def bank8(org: int, rom: bytearray, src: bytes, lanmola: bool) -> Asm:
+    from . import enemies2 as E2
+    lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
+    normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 30))]
+    hard = ([(0x9E, _tiles(src, 3, SET_B, 4))] if lanmola else []) + [(0xC0, _tiles(src, 3, BOSS_A, 20))]
+    a = Asm(org)
+    E2.lvl_code(a)
+    # GAN (Ganon's update, E2.ESLOT his slot): the hard fight, else the guards
+    a.label("gan").abs(0xAE, E2.ESLOT).abs(0x20, "Ghard").br(0x90, "Gguards").b(0x60)
+    a.label("Gguards").abs(0x20, "lvl").b(0xC9, GUARDS_AT).br(0xB0, "Gg_on").b(0x60)
+    a.label("Gg_on").b(0xA5, 0xEB).abs(0xCD, GROOM).br(0xF0, "Gg_same").abs(0x8D, GROOM)
+    a.b(0xA9, FIRST & 0xFF).abs(0x8D, TL).b(0xA9, FIRST >> 8).abs(0x8D, TH)
+    a.b(0xA9, 0x00, 0xA0, 0x0B)
+    a.label("Gg_c0").abs(0x99, MK).b(0x88).br(0x10, "Gg_c0")
+    # (his kind: the strongest of Level 9's rooms' monsters, ranked: once a visit)
+    a.b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0F, 0xA0, 0x7F)
+    a.label("Gg_k").abs(0xB9, 0x69FE).br(0x30, "Gg_kn").abs(0xB9, 0x697E).b(0x29, 0x3F, 0xC9, 0x31).br(0xB0, "Gg_kn")
+    a.b(0xAA).abs(0xBD, "Grank").b(0xC5, 0x0F).br(0x90, "Gg_kn").br(0xF0, "Gg_kn").b(0x85, 0x0F, 0x86, 0x0E)
+    a.label("Gg_kn").b(0x88).br(0x10, "Gg_k")
+    a.b(0xA5, 0x0E).br(0xD0, "Gg_kk").b(0xA9, 0x24)                       # (none: a red Wizzrobe)
+    a.label("Gg_kk").abs(0x8D, SPT).abs(0xAE, E2.ESLOT)
+    a.label("Gg_same").abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gg_r")                   # (phase 2: the fight)
+    a.abs(0xBD, 0x042C).br(0xD0, "Gg_kill")                                               # (his dying count)
+    a.b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("Gg_cl").abs(0xB9, MK).br(0xF0, "Gg_cn").abs(0xB9, 0x034F).abs(0xCD, SPT).br(0xF0, "Gg_al")
+    a.b(0xA9, 0x00).abs(0x99, MK).br(0xF0, "Gg_cn")
+    a.label("Gg_al").b(0xE6, 0x0E)
+    a.label("Gg_cn").b(0x88).br(0xD0, "Gg_cl")
+    a.b(0xA5, 0x0E, 0xC9, MAX).br(0xB0, "Gg_r")
+    a.abs(0xAD, TL).br(0xD0, "Gg_dl").abs(0xCE, TH)
+    a.label("Gg_dl").abs(0xCE, TL).abs(0xAD, TL).abs(0x0D, TH).br(0xD0, "Gg_r")
+    a.b(0xA9, PERIOD & 0xFF).abs(0x8D, TL).b(0xA9, PERIOD >> 8).abs(0x8D, TH)
+    a.abs(0x20, FIND_EMPTY).br(0xF0, "Gg_r")
+    a.b(0x8A, 0x48, 0x98, 0xAA).abs(0xAD, SPT).abs(0x20, SET_TYPE)
+    a.b(0xA5, 0x18, 0x29, 0x03, 0xA8).abs(0xB9, "Gsx").b(0x95, 0x70).abs(0xB9, "Gsy").b(0x95, 0x84)
+    a.b(0xA9, 0x01).abs(0x9D, 0x0405).abs(0x9D, MK).b(0xA9, 0xFF).abs(0x9D, 0x0492)
+    a.b(0x68, 0xAA)
+    a.label("Gg_r").b(0x60)
+    a.label("Gg_kill").b(0xA0, 0x0B)
+    a.label("Gg_kl").abs(0xB9, MK).br(0xF0, "Gg_kn2").abs(0xB9, 0x034F).abs(0xCD, SPT).br(0xD0, "Gg_kn2")
+    a.abs(0xB9, 0x0405).b(0x29, 0x10).br(0xD0, "Gg_kn2").b(0xA9, 0x11).abs(0x99, 0x0405)
+    a.label("Gg_kn2").b(0x88).br(0xD0, "Gg_kl").b(0x60)
+    a.label("Gsx").b(*[x for x, _ in SPOTS])
+    a.label("Gsy").b(*[y for _, y in SPOTS])
+    a.label("Grank").b(*rank_table())
+    # HARD (X Ganon): C set in the hard fight (no guards); a hit that doesn't turn him brown starts his leaving
+    a.label("Ghard").abs(0xAD, E2.SWORD).b(0xC9, 0x03).br(0xD0, "Gh_no").abs(0xAD, E2.RING).b(0xC9, 0x02).br(0xD0, "Gh_no")
+    a.b(0xA4, 0xEB).abs(0xB9, 0x69FE).br(0x30, "Gh_no")
+    a.abs(0xB9, 0x697E).b(0x29, 0x3F, 0xC9, GANON).br(0xD0, "Gh_no")
+    a.b(0xA5, 0xEB).abs(0xCD, HRM).br(0xF0, "Gh_same").abs(0x8D, HRM)                 # a new visit
+    a.b(0xA9, 0xF0).abs(0x8D, GHP).b(0xA9, 0x00).abs(0x8D, HST).abs(0x8D, HCN).b(0xA0, 0x0B)
+    a.label("Gh_c0").abs(0x99, MK).b(0x88).br(0x10, "Gh_c0")
+    a.label("Gh_same").b(0xA9, 0x01).abs(0x8D, GFLAG).b(0xA5, 0xEB).abs(0x8D, GROOM)
+    a.b(0xA9, 0x04).abs(0x9D, 0x046B)                                                 # (one pose)
+    a.abs(0xAD, HST).br(0xD0, "Gh_ok").abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gh_ok")
+    a.abs(0xBD, 0x042C).br(0xD0, "Gh_ok").b(0xB5, 0xAC).br(0xD0, "Gh_ok")
+    a.abs(0xBD, 0x0485).abs(0xCD, GHP).abs(0x8D, GHP).br(0xB0, "Gh_ok")
+    a.b(0xA9, LEAVE).abs(0x8D, HTM).b(0xA9, 0x03).abs(0x8D, HST)
+    a.label("Gh_ok").b(0x38, 0x60)
+    a.label("Gh_no").b(0x18, 0x60)
+    # DRV (every frame while GFLAG): out of Level 9 all done; the tiles (the hard ones in the fight's room, else
+    # the level's own), and in the fight's room the fight
+    a.label("drv").b(0xA5, 0x10, 0xC9, 0x09).br(0xF0, "Gd9")
+    a.b(0xA9, 0x00).abs(0x8D, GFLAG).abs(0x8D, HRM).abs(0x8D, CM).b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
+    a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_d").b(0xC8)
+    a.label("Gd_d").b(0x98).abs(0xCD, CM).br(0xF0, "Gd_s").abs(0x8D, CM).b(0xA9, 0x00).abs(0x8D, CP)
+    a.label("Gd_s").b(0xC0, 0x00).br(0xF0, "Gd_t").abs(0x20, "Ghframe")
+    a.label("Gd_t").abs(0xAD, CP).b(0xC9, 0xFF).br(0xD0, "Gd_go")
+    a.abs(0xAD, CM).br(0xD0, "Gd_r").b(0xA9, 0x00).abs(0x8D, GFLAG)                   # (the level's own back: done)
+    a.label("Gd_r").b(0x60)
+    a.label("Gd_go").abs(0xAD, BUF).br(0xD0, "Gd_r")                                    # (the buffer busy)
+    # tile CP of list CM: its run (dest, count, data)
+    a.abs(0xAD, CP).b(0x85, 0x04, 0xA0, 0x00).abs(0xAD, CM).br(0xF0, "Gd_l").b(0xA0, 4 * (len(normal) + 1))
+    a.label("Gd_l").abs(0xB9, "Gruns").br(0xF0, "Gd_done")
+    a.b(0xA5, 0x04).abs(0xD9, "runs1").br(0x90, "Gd_in")
+    a.abs(0xF9, "runs1").b(0x85, 0x04, 0xC8, 0xC8, 0xC8, 0xC8).br(0xD0, "Gd_l")
+    a.label("Gd_done").b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
+    a.label("Gd_in").abs(0xB9, "Gruns").b(0x18, 0x65, 0x04, 0x85, 0x02)                 # $02 the tile
+    a.abs(0xB9, "runs2").b(0x85, 0x00).abs(0xB9, "runs3").b(0x85, 0x01)
+    a.b(0xA5, 0x04, 0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x65, 0x01, 0x85, 0x01)
+    a.b(0xA5, 0x04, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x00).br(0x90, "Gd_nc").b(0xE6, 0x01)
+    a.label("Gd_nc").b(0xA2, 0x00, 0xA5, 0x02, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x9D, BUF + 1)
+    a.b(0xA5, 0x02, 0x0A, 0x0A, 0x0A, 0x0A).abs(0x9D, BUF + 2).b(0xA9, 0x10).abs(0x9D, BUF + 3).b(0xA0, 0x00)
+    a.label("Gd_cp").b(0xB1, 0x00).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC0, 0x10).br(0xD0, "Gd_cp")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xA9, 0x13).abs(0x8D, BUF)
+    a.abs(0xEE, CP).b(0x60)
+    # HFRAME (the fight's room, every frame): helpers marked (a dying one: no XP, not counted); the states
+    a.label("Ghframe").b(0xA0, 0x0B)
+    a.label("Gh_m").abs(0xB9, 0x034F).b(0xC9, LANMOLA).br(0xF0, "Gh_my").b(0xC9, AQUA).br(0xD0, "Gh_mn")
+    a.label("Gh_my").b(0xA9, 0x01).abs(0x99, MK).abs(0xB9, 0x0405).b(0x29, 0x10).br(0xF0, "Gh_mn")
+    a.b(0xA9, NODROP).abs(0x99, 0x034F)
+    a.label("Gh_mn").b(0x88).br(0xD0, "Gh_m")
+    a.abs(0xAD, HST).b(0xC9, 0x03).br(0xF0, "Gf_lv").b(0xC9, 0x01).br(0xF0, "Gf_al").b(0xC9, 0x02).br(0xD0, "Gf_r")
+    a.abs(0xCE, HTM).br(0xD0, "Gf_r").b(0xA9, 0x00).abs(0x8D, HST).abs(0xAD, GKILL).abs(0x8D, 0x034F)
+    a.label("Gf_r").b(0x60)
+    a.label("Gf_lv").abs(0xCE, HTM).br(0xD0, "Gf_r")
+    a.abs(0xAD, 0x034F).abs(0x8D, GKILL).abs(0xAD, 0x034E).abs(0x8D, GCNT)
+    if lanmola:
+        a.abs(0xAD, HCN).b(0x4A, 0xA9, LANMOLA).br(0x90, "Gf_t")
+    a.b(0xA9, AQUA)
+    a.label("Gf_t").abs(0x20, "Gsp").b(0xA9, 0x01).abs(0x8D, MK + 1).abs(0xEE, HCN).abs(0x8D, HST).b(0x60)
+    a.label("Gf_al").abs(0xAD, HTM).br(0xD0, "Gf_a0").abs(0xAD, 0x0350).b(0xC9, AQUA).br(0xD0, "Gf_a0")
+    a.abs(0xAD, 0x0406).br(0xD0, "Gf_a0").abs(0xEE, HTM).abs(0x20, "Gf_pal")
+    a.label("Gf_a0").b(0xA0, 0x0B)
+    a.label("Gf_l").abs(0xB9, MK).br(0xF0, "Gf_n").abs(0xB9, 0x034F).br(0xD0, "Gf_r")
+    a.label("Gf_n").b(0x88).br(0xD0, "Gf_l")
+    a.b(0xA9, GANON).abs(0x20, "Gsp")
+    a.b(0xA9, 0x02).abs(0x8D, 0x0445).abs(0xAD, GHP).abs(0x9D, 0x0485)
+    a.b(0xA9, 0x00, 0x95, 0xAC).abs(0x9D, 0x042C).abs(0x9D, 0x04F0).b(0xA9, 0x01, 0x95, 0x28)
+    a.abs(0xAD, GCNT).abs(0x8D, 0x034E).abs(0xAD, GKILL).abs(0x8D, 0x034F)
+    a.b(0xA9, 0x00, 0xA0, 0x0B)
+    a.label("Gf_mc").abs(0x99, MK).b(0x88).br(0x10, "Gf_mc")
+    a.b(0xA9, 0xF8, 0xA0, 0x00)
+    a.label("Gf_oam").b(0x99, 0x00, 0x02, 0xC8, 0xC8, 0xC8, 0xC8).br(0xD0, "Gf_oam")
+    a.abs(0x20, "Gf_pal")
+    a.b(0xA9, HOLD).abs(0x8D, HTM).b(0xA9, 0x02).abs(0x8D, HST).b(0x60)
+    # SP: A = a type into slot 1 (Aquamentus: called up, its own set-up; the Lanmola: set up here, as bank 4 $A8E4
+    # does, a pair along the bottom; Ganon: no set-up)
+    a.label("Gsp").b(0xA2, 0x01, 0xC9, LANMOLA).br(0xF0, "Gsp_l").b(0xC9, GANON).br(0xF0, "Gsp_g")
+    a.abs(0x4C, SET_TYPE)
+    a.label("Gsp_l").abs(0x20, SET_TYPE).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, HP[LANMOLA]).abs(0x9D, 0x0485)
+    a.b(0xA9, ATTR[LANMOLA]).abs(0x9D, 0x04BF)
+    a.b(0xA0, 0x09)                                                      # (bank 4 $A8E4's set-up)
+    a.label("Gsp_s").b(0xA9, 0x40).abs(0x99, 0x0071).b(0xA9, 0x8D).abs(0x99, 0x0085).b(0xA9, 0x00).abs(0x99, 0x0099)
+    a.abs(0x99, 0x0406).abs(0x99, 0x0493).abs(0xAD, 0x04C0).abs(0x99, 0x04C0).abs(0xAD, 0x0486).abs(0x99, 0x0486)
+    a.abs(0xAD, 0x0350).abs(0x99, 0x0350).b(0x88).br(0x10, "Gsp_s")
+    a.b(0xA9, 0x08, 0x85, 0x9D).abs(0x8D, 0x0385).b(0x85, 0xA2).abs(0x8D, 0x038A)
+    a.abs(0xAD, 0x0350).abs(0x8D, 0x04E7).b(0x38, 0xE9, 0x39).abs(0x8D, 0x04E6).b(0xA9, 0x08).abs(0x8D, 0x034E)
+    a.b(0xA0, 0x09)
+    a.label("Gsp_ll").abs(0xB9, "Glx").abs(0x99, 0x0071).b(0xA9, 0xBD).abs(0x99, 0x0085).b(0xA9, 0x01)
+    a.abs(0x99, 0x0099).b(0x88).br(0x10, "Gsp_ll").b(0x60)
+    a.label("Glx").b(0xA4, 0xAC, 0xB4, 0xBC, 0xC2, 0x44, 0x4C, 0x54, 0x5C, 0x62)
+    a.label("Gsp_g").abs(0x20, SET_TYPE).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, 0xFA).abs(0x9D, 0x04B2)
+    a.b(0xA9, ATTR[GANON]).abs(0x9D, 0x04BF).b(0xA9, 0x00).abs(0x9D, 0x0492).b(0x60)
+    # F_PAL: his colors into sprite palette 3
+    a.label("Gf_pal").abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1C, 0x04) + PAL_NORMAL + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x07).abs(0x8D, BUF).b(0x60)
+    # the runs: dest, count, data (lo, hi); a 0 ends a list
+    blobs = []
+    tab = []
+    for lst in (normal, hard):
+        for d, data in lst:
+            k = len(blobs)
+            blobs.append(data)
+            tab.append((d, len(data) // 16, f"Gtile{k}"))
+        tab.append(None)
+    a.label("Gruns")
+    for k, r in enumerate(tab):
+        if r is None:
+            a.b(0, 0, 0, 0)
+        else:
+            a.b(r[0], r[1]).out += [("lo", r[2]), ("hi", r[2])]
+    a.labels["runs1"] = a.labels["Gruns"] + 1
+    a.labels["runs2"] = a.labels["Gruns"] + 2
+    a.labels["runs3"] = a.labels["Gruns"] + 3
+    for k, data in enumerate(blobs):
+        a.label(f"Gtile{k}").b(*data)
+    return a
+
+
+BUF = 0x0301
+
+
+def bank4_stubs(org: int, old_update: int) -> Asm:
+    from . import enemies2 as E2
+    from .relics import GATE
+    a = Asm(org)
+    a.label("gan").abs(0x8E, E2.ESLOT).b(0xA2, FN_GAN).abs(0x20, GATE).abs(0xAE, E2.ESLOT).abs(0x4C, old_update)
+    a.label("skip").abs(0xAD, HST).br(0xF0, "go").b(0xA5, 0xEB).abs(0xCD, HRM).br(0xD0, "go").b(0x60)
+    a.label("go").abs(0x4C, 0xAEE4)
+    return a

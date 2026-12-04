@@ -1,0 +1,384 @@
+"""More new enemies (owner 2026-12-04: Legend of Link's others, on the New Enemies option; gambit.enemies has the
+first ones and its level LVL: heart containers - 1, + 1 white sword, + 2 magical, + 1 blue ring, + 2 red, 15 at most).
+
+Their code is mostly in bank 8 (gambit.relics' gate: bank 4 is nearly full), reached from InitObject (gambit.enemies'
+INIT ends with MORE: STX ESLOT / LDX #FN_INIT / JSR GATE / LDX ESLOT), from Link's harm (HARM) and from small bank 4
+hooks where an enemy's own update needs it every frame (only for the kinds named, and only when the room has them:
+their flags, set by each one's init). Nothing runs on an ordinary frame but a flag's check.
+
+Red Moblins (LoL's): from level 7 (8 containers' worth): 6 health, 2 on touch, the blue enemies' palette (1), XP 10;
+  facing Link while lined up with him (8 px) it runs at the Rope's charge ($60). Hook: UpdateMoblin's LDY #$5B / JMP
+  $87D1 (bank 4 $87C7): MOB.
+Goriya Chargers (LoL's; owner 2026-12-04: the Darknut's colors): blue Goriyas ($05) in a level from level 11 (12
+  containers' worth): 6 health, 4 on touch, XP 15, drawn in the Darkernut's colors (palette 3, sent as its). Its
+  boomerang doesn't hurt Link: it stuns him for STUN_FRAMES (no buttons; no knockback, no flashing), and
+  CHARGE_DELAY frames after the hit that Goriya charges at him (2 px a frame, straight along the axis he is nearer
+  lined up on, until a wall, the room's edge, 16 px past him, touching him or CHARGE_MAX frames; it starts from a
+  square, as its walk needs). Hooks: UpdateObject's entry for $05 (bank 7 $FBB4: GOR, only the charging slot goes
+  on to bank 8), Link's input step (bank 7 $EDBF's JSR $B29A, bank 5: STUNL, the buttons cleared while STUN), Link's harm
+  (WRAM $7B3A's JSR $7E26, the knockback, before the damage: HARM, a stub in every bank 0-6 at COMMON: the hit
+  skipped for the boomerang).
+Keese (LoL's): blue and black Keese in a level from level 5 (6 containers' worth): the blue ones' frames in palette
+  3 (the level's, the black ones' already), each kill in the room (at most KEESE_CAP) speeds the rest up (a quarter
+  of their own speed more a kill), a bite costs 1 heart and a rupee (none to take: 2 hearts), XP 7. Hooks: the
+  Keese's flight (bank 4 $8489: JSR $84A1 -> KFLY), HARM.
+Zols and Gels (LoL's): from level 7 (8 containers' worth): Zols 4 health, red (palette 2); Gels 2; a Gel a Zol
+  splits into becomes a Zol after GEL_TIME frames, with 2 health gaining 1 every ZOL_REGEN frames up to 4; such a
+  Zol's death doesn't count toward the room's kills (as split Zols never do). Hooks: the split (bank 4 $8520: its
+  new Gel's state), the Gels' and Zols' updates (UpdateObject's entries for $13 and $14), the death's kill count
+  (gambit.enemies' WDEATH first: DEATH)."""
+from . import rom as R, space
+from .asm import Asm
+
+FN_INIT, FN_HARM, FN_GOR = 0x14, 0x15, 0x17
+ESLOT = 0x0120                          # the object a bank 8 routine is for (X)
+RMOB = 0x0121                           # 1: the room's red Moblins are leveled (set by each one's init)
+LVT = 0x0122                            # (bank 8's LVL: its sum)
+RES = 0x0123                            # a bank 8 routine's answer
+STUN, CHG, CSLOT, CTIME = 0x0124, 0x0125, 0x0126, 0x0127   # the stun left; the charge's delay, slot, frames left
+GORF = 0x0128                           # 1: the room's blue Goriyas are Chargers
+KEESEF = 0x0129                         # 1: the room's Keese are leveled
+ZOLF = 0x012A                           # 1: the room's Zols and Gels are leveled
+KMARK = 0x0130                          # per slot (12): a Keese's step fraction
+ZMARK = 0x0140                          # per slot (12): a Gel's count / a Zol's ($80+: one a Gel became)
+HEARTS, SWORD, RING, RUPEES = 0x066F, 0x0657, 0x0662, 0x066D
+DMG, PALT, FRAMES = 0x7A4A, 0x76DF, 0x7594
+UPDATE_TABLE = 0xFBB4                   # bank 7: UpdateObject's table
+BUF = 0x0301
+PALF = 0x0195                           # gambit.enemies' frame the colors were last queued
+BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (gambit.enemies' Darkernut's)
+COMMON = 0xBF2F                         # banks 0-6: free in both ROMs (the switchable banks' common room)
+
+RED_MOBLIN = 0x04
+MOB_AT, MOB_HP, MOB_DMG, MOB_XP, MOB_CHARGE = 7, 0x60, 2, 10, 0x60
+MOB_HOOK, MOB_BYTES = 0x87C7, bytes.fromhex("a05b4cd187")   # bank 4: UpdateMoblin's shooter setup
+MOB_WALK = 0x87D1                       # LDA #$20 / STA $01 (the speed), then the shooter walk at $87D5
+
+GORIYA, BOOMERANG = 0x05, 0x5C
+GOR_AT, GOR_HP, GOR_DMG, GOR_XP = 11, 0x60, 4, 15
+STUN_FRAMES, CHARGE_DELAY, CHARGE_MAX = 30, 20, 64
+GOR_UPDATE = 0x8119                     # bank 4: the Goriyas' update
+HARM_AT, HARM_BYTES = 0x7B3A, bytes.fromhex("20267e")    # WRAM: Link hit: JSR the knockback, then the damage
+KNOCK = 0x7E26
+STUN_AT, STUN_BYTES = 0xEDBF, bytes.fromhex("209ab2")    # bank 7: Link's update, bank 5 in: JSR his input step
+LINK_INPUT = 0xB29A
+TILE_AT = 0xEDFA                        # bank 7: the tile ahead (Y, $0F the direction)
+
+KEESE, KEESE_RED, KEESE2 = 0x1B, 0x1C, 0x1D
+KEESE_AT, KEESE_CAP, KEESE_XP = 5, 7, 7
+KFLY_AT, KFLY_BYTES = 0x8489, bytes.fromhex("20a184")   # bank 4: the Keese's flight
+KFLY = 0x84A1
+
+ZOL, GEL, GEL2 = 0x13, 0x14, 0x15
+ZOL_AT, ZOL_HP, GEL_HP = 7, 0x40, 0x20
+GEL_TIME, ZOL_REGEN = 240, 15
+SPLIT_AT, SPLIT_BYTES = 0x8520, bytes.fromhex("a90099ac00")    # bank 4: the split's new Gel: state 0
+ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
+ATTR = 0xFAEF                           # bank 7: each type's attribute ($04BF)
+
+
+def _wram(rom, addr) -> int:
+    return rom[R.off(1, addr + 0x3870)]
+
+
+def lvl_code(a) -> None:
+    """LVL (bank 8): A = the level enemies see (0-15); X, Y kept."""
+    a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
+    a.label("l0").b(0x18).abs(0x6D, RING).abs(0x8D, LVT)
+    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
+    a.label("l1").b(0x60)
+
+
+def _frames(rom, t):
+    f = _wram(rom, FRAMES + t + 1)
+    return f, _wram(rom, FRAMES + t + 2) - f
+
+
+def _pals(a, tag, first, n, pal, keep=True):
+    """Frames first..first+n-1 to palette pal (keep: the flip bits kept); Y used."""
+    a.b(0xA0, n - 1)
+    a.label(tag).abs(0xB9, PALT + first).b(0x29, 0xFC if keep else 0x00, 0x09, pal).abs(0x99, PALT + first)
+    a.b(0x88).br(0x10, tag)
+
+
+def bank8(org: int, rom) -> Asm:
+    mf, mn = _frames(rom, RED_MOBLIN)
+    mpal = [_wram(rom, PALT + mf + k) for k in range(mn)]
+    mdmg = _wram(rom, DMG + RED_MOBLIN)
+    gf, gn = _frames(rom, GORIYA)
+    gpal = [_wram(rom, PALT + gf + k) for k in range(gn)]
+    gdmg = _wram(rom, DMG + GORIYA)
+    kf, kn = _frames(rom, KEESE)
+    kpal = _wram(rom, PALT + kf)
+    kdmg = _wram(rom, DMG + KEESE)
+    assert kdmg == _wram(rom, DMG + KEESE2)
+    zf, zn = _frames(rom, ZOL)
+    gelf, geln = _frames(rom, GEL2)
+    zpal, gelpal = _wram(rom, PALT + zf), _wram(rom, PALT + gelf)
+    assert all(_wram(rom, PALT + kf + k) == kpal for k in range(kn))
+    from . import enemies as EN
+    a = Asm(org)
+    lvl_code(a)
+    EN.init8_code(a, rom)               # (gambit.enemies' kinds first; the rest on to E2INIT)
+    # E2INIT (ESLOT the object, $00 its type)
+    a.label("e2init").abs(0xAE, ESLOT)
+    a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
+    a.label("i_0").b(0xA5, 0x00)
+    for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
+                   (GEL, "gel"), (GEL2, "gel")):
+        a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
+    a.b(0x60)
+    # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
+    a.label("mob").abs(0x20, "lvl").b(0xC9, MOB_AT).br(0x90, "mb_n")
+    a.b(0xA9, MOB_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, RMOB).b(0xA9, MOB_DMG).abs(0x8D, DMG + RED_MOBLIN)
+    _pals(a, "mb_u", mf, mn, 0x01)
+    a.b(0x60)
+    a.label("mb_n").b(0xA9, 0x00).abs(0x8D, RMOB).b(0xA9, mdmg).abs(0x8D, DMG + RED_MOBLIN).b(0xA0, mn - 1)
+    a.label("mb_v").abs(0xB9, "mpal").abs(0x99, PALT + mf).b(0x88).br(0x10, "mb_v").b(0x60)
+    # (a blue Goriya: GORF, in a level at GOR_AT a Charger: health, damage, the Darkernut's colors)
+    a.label("gor").b(0xA5, 0x10).br(0xF0, "go_n").abs(0x20, "lvl").b(0xC9, GOR_AT).br(0x90, "go_n")
+    a.b(0xA9, GOR_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, GORF).b(0xA9, GOR_DMG).abs(0x8D, DMG + GORIYA)
+    _pals(a, "go_u", gf, gn, 0x03)
+    a.abs(0x4C, "brown")
+    a.label("go_n").b(0xA9, 0x00).abs(0x8D, GORF).b(0xA9, gdmg).abs(0x8D, DMG + GORIYA).b(0xA0, gn - 1)
+    a.label("go_v").abs(0xB9, "gpal").abs(0x99, PALT + gf).b(0x88).br(0x10, "go_v").b(0x60)
+    # (Keese: KEESEF, in a level at KEESE_AT the blue ones' frames in palette 3)
+    a.label("kee").b(0xA9, 0x00).abs(0x9D, KMARK).b(0xA5, 0x10).br(0xF0, "ke_n").abs(0x20, "lvl")
+    a.b(0xC9, KEESE_AT).br(0x90, "ke_n").b(0xA9, 0x01).abs(0x8D, KEESEF)
+    _pals(a, "ke_u", kf, kn, 0x03)
+    a.b(0x60)
+    a.label("ke_n").b(0xA9, 0x00).abs(0x8D, KEESEF)
+    _pals(a, "ke_v", kf, kn, kpal & 3)
+    a.b(0x60)
+    # (Zols and a room's Gels: ZOLF, at ZOL_AT their health and the Zols' frames red)
+    a.label("zol").b(0xA9, 0x00).abs(0x9D, ZMARK).abs(0x20, "lvl").b(0xC9, ZOL_AT).br(0x90, "zo_n")
+    a.b(0xA9, ZOL_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ZOLF)
+    _pals(a, "zo_u", zf, zn, 0x02)
+    a.b(0x60)
+    a.label("zo_n").b(0xA9, 0x00).abs(0x8D, ZOLF)
+    _pals(a, "zo_v", zf, zn, zpal & 3)
+    a.b(0x60)
+    a.label("gel").b(0xA9, 0x00).abs(0x9D, ZMARK).abs(0x20, "lvl").b(0xC9, ZOL_AT).br(0x90, "ge_n")
+    a.b(0xA9, GEL_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ZOLF).b(0x60)
+    a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
+    # BROWN: the Darkernut's colors to sprite palette 3 (once a frame; X kept)
+    a.label("brown").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "br_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + BROWN_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("br_r").b(0x60)
+    a.label("mpal").b(*mpal)
+    a.label("gpal").b(*gpal)
+    # HARM (Link hit by the object ESLOT, before its knockback and damage): RES 1: no harm (a Charger's boomerang:
+    # the stun); a leveled Keese's bite: 1 heart and a rupee, or 2; a Charger that touches him ends its charge
+    a.label("harm").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
+    a.abs(0xEC, CSLOT).br(0xD0, "h_0").abs(0xAD, CTIME).br(0xF0, "h_0").b(0xA9, 0x01).abs(0x8D, CTIME)
+    a.label("h_0").abs(0xBD, 0x034F).b(0xC9, BOOMERANG).br(0xD0, "h_k").abs(0xAD, GORF).br(0xF0, "h_r")
+    a.abs(0xBC, 0x042C).abs(0xB9, 0x034F).b(0xC9, GORIYA).br(0xD0, "h_r")
+    a.b(0xA9, 0x01).abs(0x8D, RES)
+    a.abs(0xAD, STUN).br(0xD0, "h_r").b(0xA9, STUN_FRAMES).abs(0x8D, STUN)
+    a.abs(0xAD, CTIME).br(0xF0, "h_s").abs(0xAC, CSLOT).abs(0xB9, 0x034F).b(0xC9, GORIYA).br(0xF0, "h_r")
+    a.abs(0xBC, 0x042C)
+    a.label("h_s").abs(0x8C, CSLOT).b(0xA9, CHARGE_DELAY).abs(0x8D, CHG).b(0xA9, 0x00).abs(0x8D, CTIME)
+    a.label("h_r").b(0x60)
+    a.label("h_k").b(0xC9, KEESE).br(0xF0, "h_ky").b(0xC9, KEESE2).br(0xD0, "h_r")
+    a.label("h_ky").b(0xA0, kdmg).abs(0xAD, KEESEF).br(0xF0, "h_kd").b(0xA0, 0x02).abs(0xAD, RUPEES).br(0xF0, "h_kd")
+    a.abs(0xCE, RUPEES).b(0xA0, 0x01)
+    a.label("h_kd").abs(0x8C, DMG + KEESE).abs(0x8C, DMG + KEESE2).b(0x60)
+    # GOR (the charging slot's update, ESLOT): RES 1 the charge has it (its own update skipped), 0 its own
+    a.label("gor8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
+    a.abs(0xAD, 0x066C).b(0x15, 0x3D).br(0xD0, "g_r")                       # (the clock / stunned: still)
+    a.abs(0xAD, CTIME).br(0xD0, "g_mv")
+    a.abs(0xAD, CHG).br(0xF0, "g_n").b(0xC9, 0x01).br(0xD0, "g_dc")
+    a.b(0xB5, 0x70, 0x29, 0x0F).br(0xD0, "g_n").b(0xB5, 0x84, 0x29, 0x0F, 0xC9, 0x0D).br(0xD0, "g_n")   # (a square)
+    a.label("g_dc").abs(0xCE, CHG).br(0xD0, "g_n")
+    a.b(0xA5, 0x70, 0x38, 0xF5, 0x70).br(0xB0, "g_a1").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("g_a1").b(0x85, 0x00)
+    a.b(0xA5, 0x84, 0x38, 0xF5, 0x84).br(0xB0, "g_a2").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("g_a2").b(0xC5, 0x00).br(0x90, "g_h")
+    a.b(0xA0, 0x04, 0xA5, 0x84, 0xD5, 0x84).br(0xB0, "g_s").b(0xA0, 0x08).br(0xD0, "g_s")
+    a.label("g_h").b(0xA0, 0x01, 0xA5, 0x70, 0xD5, 0x70).br(0xB0, "g_s").b(0xA0, 0x02)
+    a.label("g_s").b(0x94, 0x98, 0xA9, CHARGE_MAX).abs(0x8D, CTIME)
+    a.label("g_r").b(0xA9, 0x01).abs(0x8D, RES)
+    a.label("g_n").b(0x60)
+    a.label("g_mv").abs(0x20, "g_st").abs(0xAD, CTIME).br(0xF0, "g_r").abs(0x20, "g_st")
+    a.abs(0xAD, CTIME).b(0xC9, 0x02).br(0x90, "g_r").abs(0xCE, CTIME).br(0xB0, "g_r")
+    # one pixel; first: time up, the room's edge, 16 px past Link or a wall ahead end it
+    a.label("g_st").abs(0xAD, CTIME).b(0xC9, 0x01).br(0xF0, "g_end")
+    a.b(0xB5, 0x98, 0x4A).br(0x90, "g_nr")                                          # right
+    a.b(0xB5, 0x70, 0xC9, 0xD0).br(0xB0, "g_end").b(0x38, 0xE5, 0x70).br(0x90, "g_t")
+    a.b(0xC9, 0x10).br(0xB0, "g_end").br(0x90, "g_t")
+    a.label("g_nr").b(0x4A).br(0x90, "g_nl")                                         # left
+    a.b(0xB5, 0x70, 0xC9, 0x21).br(0x90, "g_end").b(0xA5, 0x70, 0x38, 0xF5, 0x70).br(0x90, "g_t")
+    a.b(0xC9, 0x10).br(0xB0, "g_end").br(0x90, "g_t")
+    a.label("g_nl").b(0x4A).br(0x90, "g_nd")                                         # down
+    a.b(0xB5, 0x84, 0xC9, 0xBD).br(0xB0, "g_end").b(0x38, 0xE5, 0x84).br(0x90, "g_t")
+    a.b(0xC9, 0x10).br(0xB0, "g_end").br(0x90, "g_t")
+    a.label("g_nd").b(0xB5, 0x84, 0xC9, 0x5E).br(0x90, "g_end")                     # up
+    a.b(0xA5, 0x84, 0x38, 0xF5, 0x84).br(0x90, "g_t").b(0xC9, 0x10).br(0xB0, "g_end")
+    a.label("g_t").b(0xB5, 0x98, 0x85, 0x0F).abs(0x20, TILE_AT).abs(0xCD, 0x034A).br(0xB0, "g_end")
+    a.b(0xB5, 0x98, 0x4A).br(0x90, "g_m1").b(0xF6, 0x70, 0x60)
+    a.label("g_m1").b(0x4A).br(0x90, "g_m2").b(0xD6, 0x70, 0x60)
+    a.label("g_m2").b(0x4A).br(0x90, "g_m3").b(0xF6, 0x84, 0x60)
+    a.label("g_m3").b(0xD6, 0x84, 0x60)
+    # the end: back onto the square it last passed, so its own walk goes on
+    a.label("g_end").b(0xA9, 0x00).abs(0x8D, CTIME).abs(0x8D, CSLOT)
+    a.b(0xB5, 0x98, 0x4A).br(0x90, "e_1").b(0xB5, 0x70, 0x29, 0xF0, 0x95, 0x70, 0x60)              # right
+    a.label("e_1").b(0x4A).br(0x90, "e_2").b(0xB5, 0x70, 0x18, 0x69, 0x0F, 0x29, 0xF0, 0x95, 0x70, 0x60)  # left
+    a.label("e_2").b(0x4A).br(0x90, "e_3").b(0xB5, 0x84, 0x38, 0xE9, 0x0D, 0x29, 0xF0, 0x18, 0x69, 0x0D)  # down
+    a.b(0x95, 0x84, 0x60)
+    a.label("e_3").b(0xB5, 0x84, 0x18, 0x69, 0x02, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84, 0x60)     # up
+    return a
+
+
+def blobs(L: dict) -> dict:
+    """The bank 4 hooks, each its own blob (placed in bank 4's free runs): name -> make(org) -> Asm."""
+    from .relics import GATE
+    from . import ganon as G
+
+    def mob(org):
+        # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one facing Link, lined up (8 px), runs at
+        # MOB_CHARGE; else the game's
+        a = Asm(org)
+        a.label("mob").abs(0xAD, RMOB).br(0xF0, "m_n").abs(0xBD, 0x034F).b(0xC9, RED_MOBLIN).br(0xD0, "m_n")
+        a.b(0xB5, 0x98, 0x29, 0x0C).br(0xF0, "m_h")
+        a.b(0xA5, 0x70, 0x38, 0xF5, 0x70).abs(0x20, L["abs"]).b(0xC9, 0x08).br(0xB0, "m_n")
+        a.b(0xA0, 0x04, 0xA5, 0x84, 0xD5, 0x84).br(0xB0, "m_d").b(0xA0, 0x08)
+        a.label("m_d").b(0x98, 0xD5, 0x98).br(0xD0, "m_n").br(0xF0, "m_c")
+        a.label("m_h").b(0xA5, 0x84, 0x38, 0xF5, 0x84).abs(0x20, L["abs"]).b(0xC9, 0x08).br(0xB0, "m_n")
+        a.b(0xA0, 0x01, 0xA5, 0x70, 0xD5, 0x70).br(0xB0, "m_d").b(0xA0, 0x02).br(0xD0, "m_d")
+        a.label("m_c").b(0xA0, 0x5B, 0xA9, MOB_CHARGE, 0x85, 0x01).abs(0x4C, MOB_WALK + 4)
+        a.label("m_n").b(0xA0, 0x5B).abs(0x4C, MOB_WALK)
+        return a
+
+    def gor(org):
+        # GOR (UpdateObject's entry for $05): the charging slot to bank 8 (RES 1: done), else the Goriya's own
+        a = Asm(org)
+        a.label("gor").abs(0xEC, CSLOT).br(0xD0, "o").abs(0x8E, ESLOT).b(0xA2, FN_GOR).abs(0x20, GATE)
+        a.abs(0xAE, ESLOT).abs(0xAD, RES).br(0xF0, "o").b(0x60)
+        a.label("o").abs(0x4C, GOR_UPDATE)
+        return a
+
+    def kfly(org):
+        # KFLY (the Keese's flight, X): a leveled one takes a quarter of its speed more for each kill in the room
+        # (KEESE_CAP at most), then its own flight
+        a = Asm(org)
+        a.label("kfly").abs(0xAD, KEESEF).br(0xF0, "k_o").abs(0xBD, 0x034F).b(0xC9, KEESE_RED).br(0xF0, "k_o")
+        a.abs(0xAD, 0x034F).br(0xF0, "k_o").b(0xC9, KEESE_CAP).br(0x90, "k_c").b(0xA9, KEESE_CAP)
+        a.label("k_c").b(0x85, 0x02).abs(0xBD, 0x041F).b(0x29, 0xE0, 0x4A, 0x4A, 0x85, 0x03).br(0xF0, "k_o")
+        a.label("k_lp").abs(0xBD, KMARK).b(0x18, 0x65, 0x03).abs(0x9D, KMARK).br(0x90, "k_nx")
+        a.b(0xB5, 0x98, 0x4A).br(0x90, "k_1").b(0xF6, 0x70)
+        a.label("k_1").b(0x4A).br(0x90, "k_2").b(0xD6, 0x70)
+        a.label("k_2").b(0x4A).br(0x90, "k_3").b(0xF6, 0x84)
+        a.label("k_3").b(0x4A).br(0x90, "k_nx").b(0xD6, 0x84)
+        a.label("k_nx").b(0xC6, 0x02).br(0xD0, "k_lp")
+        a.label("k_o").abs(0x4C, KFLY)
+        return a
+
+    def zol(org):
+        a = Asm(org)
+        # SPLIT (the split's new Gel, Y): its state as the game's; its count 0; leveled: 2 health
+        a.label("split").b(0xA9, 0x00).abs(0x99, 0x00AC).abs(0x99, ZMARK).abs(0xAD, ZOLF).br(0xF0, "s_r")
+        a.b(0xA9, GEL_HP).abs(0x99, 0x0485)
+        a.label("s_r").b(0x60)
+        # GEL (UpdateObject's entry for $14, the split ones, X): leveled, its count every other frame; at GEL_TIME a
+        # Zol with 2 health, healing (ZMARK $80+)
+        a.label("gel").abs(0xAD, ZOLF).br(0xF0, "ge_o").b(0xA5, 0x15, 0x4A).br(0xB0, "ge_o")
+        a.abs(0xFE, ZMARK).abs(0xBD, ZMARK).b(0xC9, GEL_TIME // 2).br(0x90, "ge_o")
+        a.b(0xA9, ZOL).abs(0x9D, 0x034F).b(0xA9, GEL_HP).abs(0x9D, 0x0485).b(0xA9, 0x80).abs(0x9D, ZMARK)
+        a.abs(0xAD, ATTR + ZOL).abs(0x9D, 0x04BF).b(0xA9, 0x00, 0x95, 0xAC)
+        a.abs(0x4C, ZOL_UPDATE)
+        a.label("ge_o").abs(0x4C, GEL_UPDATE)
+        # ZOL (UpdateObject's entry for $13, X): one a Gel became heals 1 every ZOL_REGEN frames up to ZOL_HP
+        a.label("zol").abs(0xBD, ZMARK).br(0x10, "zo_o").b(0xC9, 0x80 + ZOL_REGEN).br(0xB0, "zo_h").abs(0xFE, ZMARK)
+        a.br(0xD0, "zo_o")
+        a.label("zo_h").abs(0xBD, 0x0485).b(0xC9, ZOL_HP).br(0xB0, "zo_o").b(0x18, 0x69, 0x10).abs(0x9D, 0x0485)
+        a.b(0xA9, 0x80).abs(0x9D, ZMARK)
+        a.label("zo_o").abs(0x4C, ZOL_UPDATE)
+        # DEATH (the death's kill count, X; gambit.enemies' WDEATH after): a Zol a Gel became doesn't count
+        a.label("death").abs(0xBD, 0x034F).b(0xC9, ZOL).br(0xD0, "d_o").abs(0xBD, ZMARK).br(0x10, "d_o")
+        a.abs(0xCE, 0x034F)
+        # (gambit.ganon) one he called up, or a helper: drops nothing
+        a.label("d_o").b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "d_w").abs(0xBD, G.MK).br(0xF0, "d_w")
+        a.b(0xA9, 0x00).abs(0x9D, G.MK).b(0xA9, G.NODROP).abs(0x9D, 0x0412)
+        a.label("d_w").abs(0x4C, L["wdeath"])
+        return a
+
+    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol}
+
+
+def harm_stub(org: int) -> Asm:
+    """HARM (WRAM $7B3A's JSR, any bank 0-6 in; X the object): bank 8's HARM; RES 1: the hit skipped."""
+    from .relics import GATE
+    a = Asm(org)
+    a.label("harm").abs(0x8E, ESLOT).b(0xA2, FN_HARM).abs(0x20, GATE).abs(0xAE, ESLOT)
+    a.abs(0xAD, RES).br(0xD0, "skip").abs(0x4C, KNOCK)
+    a.label("skip").b(0x68, 0x68, 0x60)                    # (out of the hit: nothing more)
+    return a
+
+
+def stun_stub(org: int) -> Asm:
+    """STUNL (bank 5, Link's input step: the fixed bank's JSR $B29A at $EDBF): while STUN, no buttons."""
+    a = Asm(org)
+    from . import ganon as G
+    from .relics import GATE
+    a.abs(0xAD, STUN).br(0xF0, "d").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA).abs(0x8D, 0x03F8)
+    a.label("d").abs(0xAD, G.GFLAG).br(0xF0, "go").b(0xA2, G.FN_DRV).abs(0x20, GATE).b(0xA2, 0x00)   # (gambit.ganon's
+    a.label("go").abs(0x4C, LINK_INPUT)                                                            #  driver; X 0: Link's)
+    return a
+
+
+REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d")
+
+
+def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
+    """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
+    parts go in with gambit.relics.install (relics.extend)."""
+    from . import relics as RL, ganon as G
+    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8"},
+              lambda org: bank8(org, rom))
+    RL.extend(rom, {G.FN_GAN: "gan", G.FN_DRV: "drv"}, lambda org: G.bank8(org, rom, src, not mix))
+    makers = blobs(L)
+    at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()})
+    out = {}
+    for k, m in makers.items():
+        h = m(at[k])
+        rom[R.off(4, at[k]):R.off(4, at[k]) + len(h.bytes())] = h.bytes()
+        out.update(h.labels)
+    J = lambda op, lab: bytes([op, out[lab] & 0xFF, out[lab] >> 8])
+    R.expect(rom, R.off(4, MOB_HOOK), MOB_BYTES, "UpdateMoblin's shooter setup")
+    rom[R.off(4, MOB_HOOK):R.off(4, MOB_HOOK) + 5] = J(0x4C, "mob") + b"\xEA\xEA"
+    R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
+    rom[R.off(4, KFLY_AT):R.off(4, KFLY_AT) + 3] = J(0x20, "kfly")
+    R.expect(rom, R.off(4, SPLIT_AT), SPLIT_BYTES, "the split's new Gel")
+    rom[R.off(4, SPLIT_AT):R.off(4, SPLIT_AT) + 5] = J(0x20, "split") + b"\xEA\xEA"
+    for t, lab, old in ((GORIYA, "gor", GOR_UPDATE), (GEL, "gel", GEL_UPDATE), (ZOL, "zol", ZOL_UPDATE)):
+        o = R.off(7, UPDATE_TABLE) + 2 * t
+        assert rom[o] | rom[o + 1] << 8 == old, (hex(t), hex(rom[o] | rom[o + 1] << 8))
+        rom[o:o + 2] = bytes([out[lab] & 0xFF, out[lab] >> 8])
+    # the death's kill count: DEATH before gambit.enemies' WDEATH (gambit.leveling's call: the caller's dict)
+    k = R.off(4, L["kdeath"])
+    if rom[k:k + 3] == bytes([0x20, L["wdeath"] & 0xFF, L["wdeath"] >> 8]):
+        rom[k + 1:k + 3] = bytes([out["death"] & 0xFF, out["death"] >> 8])
+    # Link's harm: a stub in every bank 0-6 (WRAM code runs with any in)
+    hs = harm_stub(COMMON).bytes()
+    for b in range(7):
+        R.expect(rom, R.off(b, COMMON), b"\xFF" * len(hs), f"bank {b}'s common room")
+        rom[R.off(b, COMMON):R.off(b, COMMON) + len(hs)] = hs
+    w = R.off(1, HARM_AT + 0x3870)
+    R.expect(rom, w, HARM_BYTES, "Link's harm: the knockback's JSR")
+    rom[w + 1:w + 3] = bytes([COMMON & 0xFF, COMMON >> 8])
+    # gambit.ganon: his update, his collision check
+    o = R.off(7, UPDATE_TABLE) + 2 * G.GANON
+    gs = G.bank4_stubs(0x8000, rom[o] | rom[o + 1] << 8)
+    gat = space.best_fit(rom, REGIONS4, {"g": bytes(len(gs.bytes()))})["g"]
+    gs = G.bank4_stubs(gat, rom[o] | rom[o + 1] << 8)
+    rom[R.off(4, gat):R.off(4, gat) + len(gs.bytes())] = gs.bytes()
+    rom[o:o + 2] = bytes([gs.labels["gan"] & 0xFF, gs.labels["gan"] >> 8])
+    R.expect(rom, R.off(4, G.SKIP_AT), G.SKIP_BYTES, "Ganon's collision check")
+    rom[R.off(4, G.SKIP_AT) + 1:R.off(4, G.SKIP_AT) + 3] = bytes([gs.labels["skip"] & 0xFF, gs.labels["skip"] >> 8])
+    st = stun_stub(space.next_free(rom, "bank5b"))
+    assert space.alloc(rom, "bank5b", st.bytes()) == st.org
+    R.expect(rom, R.off(7, STUN_AT), STUN_BYTES, "Link's input step: JSR $B29A")
+    rom[R.off(7, STUN_AT) + 1:R.off(7, STUN_AT) + 3] = bytes([st.org & 0xFF, st.org >> 8])
+    return {**out, "death": out["death"]}
