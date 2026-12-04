@@ -339,10 +339,7 @@ def init_code(org, rom) -> Asm:
     wpal = _wram(rom, PALT + wfirst) & 0x03
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
-    a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
-    a.label("l0").b(0x18).abs(0x6D, RING).abs(0x8D, LVT)
-    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
-    a.label("l1").b(0x60)
+    SC.lvl_code(a, LVT, SWORD, RING, HEARTS)   # (Normal or Progression: gambit.scaling)
     # INIT (InitObject's health store; X the object, [00] its type): the health stored, then bank 8's INIT8
     # (gambit.relics' gate: each kind's setup, as it is made; E2.ESLOT the object)
     from . import enemies2 as E2, relics as RL

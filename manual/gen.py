@@ -133,6 +133,8 @@ P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
 <dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
 anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
+<dt>Enemy Level-Up</dt><dd><b>Normal</b>: monsters count Link's heart containers and gear. <b>Progression</b>:
+they count from 3, plus 1 for each sword, each ring and each triforce piece he holds; hearts don't count.</dd>
 <dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
 changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
 </dl>
@@ -365,7 +367,8 @@ counts toward it:</p>
 <tr><td>White sword / Magical sword</td><td>+1 / +2</td></tr>
 <tr><td>Blue ring / Red ring</td><td>+1 / +2</td></tr>
 </table>
-<p>So 6 hearts and the white sword make Lv7. On the next pages each monster comes first as you know it, then as
+<p>So 6 hearts and the white sword make Lv7. With <b>Enemy Level-Up</b> set to Progression, Link instead counts as
+Lv3, plus 1 for each sword, ring and triforce piece. On the next pages each monster comes first as you know it, then as
 it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels</b>, your seed may move them.</p>
 <table class="grid lvl">
 <tr><th>Lv</th><th>Changes</th></tr>

@@ -103,10 +103,7 @@ def _wram(rom, addr) -> int:
 
 def lvl_code(a) -> None:
     """LVL (bank 8): A = the level enemies see (0-15); X, Y kept."""
-    a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
-    a.label("l0").b(0x18).abs(0x6D, RING).abs(0x8D, LVT)
-    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
-    a.label("l1").b(0x60)
+    SC.lvl_code(a, LVT, SWORD, RING, HEARTS)   # (Normal or Progression: gambit.scaling)
 
 
 def _frames(rom, t):

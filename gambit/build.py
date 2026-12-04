@@ -19,7 +19,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
-          ehp="normal", elv="normal", bhp="normal", blv="normal") -> bytes:
+          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -43,7 +43,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import scaling as HL         # (owner 2026-12-04: enemy / boss health and levels)
     ehp, bhp = (pick(v, HL.HP_MODES) for v in (ehp, bhp))
     elv, blv = (pick(v, HL.LV_MODES) for v in (elv, blv))
-    HL.configure(seed, ehp, elv, bhp, blv)
+    elmode = pick(elmode, HL.LEVEL_MODES)   # (owner 2026-12-04: Enemy Level-Up, Normal or Progression)
+    HL.configure(seed, ehp, elv, bhp, blv, elmode)
     from . import markers as M
     R.version(src)
     from . import space
@@ -219,7 +220,7 @@ def main(argv):
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
     sc = {}
-    for k in ("ehp", "elv", "bhp", "blv"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses')
+    for k in ("ehp", "elv", "bhp", "blv", "elmode"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])

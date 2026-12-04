@@ -33,7 +33,7 @@ BOSS_HP = {"gohma_blue": (0x33,), "gohma_red": (0x34,), "digdogger_3": (0x38,), 
 ENEMY_LV = ("ropes_stalfos", "octorok_slow", "octorok_fast", "gibdo", "wizzrobe", "darknut", "moblin", "goriya", "keese", "zol")
 BOSS_LV = ("aquamentus", "dodongo")
 
-CUR = {"hp": {}, "lv": {}}              # the build's offsets: type -> health points, kind -> levels
+CUR = {"hp": {}, "lv": {}, "prog": False}   # the build's offsets: type -> health points, kind -> levels; Progression
 
 
 def _offsets(tag, seed, keys, k):
@@ -43,7 +43,29 @@ def _offsets(tag, seed, keys, k):
     return {key: r.randint(-k, k) for key in sorted(keys)}
 
 
-def configure(seed, ehp="normal", elv="normal", bhp="normal", blv="normal") -> dict:
+LEVEL_MODES = ("normal", "progression")
+TRIFORCE = 0x0671                       # the triforce pieces Link holds (a bit each)
+
+
+def lvl_code(a, lvt, sword, ring, hearts) -> None:
+    """LVL: A = the level enemies see (0-15: Link's level - 1); X, Y kept; lvt a RAM byte for the sum.
+      Normal       heart containers, + 1 white sword, + 2 magical, + 1 blue ring, + 2 red ring
+      Progression  (owner 2026-12-04, Enemy Level-Up) 3, + 1 for each sword (wood, white, magical), each ring and
+                   each triforce piece Link holds (16 at most); heart containers don't count"""
+    if CUR["prog"]:
+        a.label("lvl").abs(0xAD, sword).b(0x18).abs(0x6D, ring).b(0x69, 0x02).abs(0x8D, lvt)
+        a.abs(0xAD, TRIFORCE)
+        a.label("l_t").b(0x0A).br(0x90, "l_n").abs(0xEE, lvt)
+        a.label("l_n").b(0xC9, 0x00).br(0xD0, "l_t").abs(0xAD, lvt)
+    else:
+        a.label("lvl").abs(0xAD, sword).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
+        a.label("l0").b(0x18).abs(0x6D, ring).abs(0x8D, lvt)
+        a.abs(0xAD, hearts).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, lvt)
+    a.b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
+    a.label("l1").b(0x60)
+
+
+def configure(seed, ehp="normal", elv="normal", bhp="normal", blv="normal", mode="normal") -> dict:
     """Every build sets them (normal: all 0). Returns the offsets for the log."""
     n = lambda v: 0 if v == "normal" else int(v)
     hp = {}
@@ -51,7 +73,7 @@ def configure(seed, ehp="normal", elv="normal", bhp="normal", blv="normal") -> d
         for fam, o in _offsets(tag, seed, fams, k).items():
             hp.update({t: o for t in fams[fam]})
     lv = {**_offsets("enemy levels", seed, ENEMY_LV, n(elv)), **_offsets("boss levels", seed, BOSS_LV, n(blv))}
-    CUR["hp"], CUR["lv"] = hp, lv
+    CUR["hp"], CUR["lv"], CUR["prog"] = hp, lv, mode == "progression"
     return {"hp": {t: o for t, o in hp.items() if o}, "lv": {k: o for k, o in lv.items() if o}}
 
 
