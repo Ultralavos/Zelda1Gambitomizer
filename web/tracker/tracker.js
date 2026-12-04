@@ -324,6 +324,15 @@ $("up-all").addEventListener("change", renderUps);
 // pickers (old men, item stairs, floor items, prizes, the coast and caves)
 S.ug = false;                              // (Gambit: no relics in the item spots)
 $("ws").addEventListener("change", (e) => { S.ws = e.target.checked; save(); renderAll(); });
+// (owner 2026-12-03) the seed's options: Gambitomized (the old men; no heart rooms), Heart shuffle (Gambitomize off:
+// the heart rooms hold the deck's items), Shrines, Relics (off: their panels, tabs and marks gone)
+const OPT = (k) => (S.opt || {})[k] !== false;
+for (const [id, k] of [["o-gz", "gz"], ["o-hs", "hs"], ["o-shr", "shr"], ["o-rel", "rel"]])
+  $(id).addEventListener("change", (e) => {
+    S.opt = S.opt || {}; S.opt[k] = e.target.checked;
+    if (k === "shr" && !e.target.checked && isShrine(S.cur)) S.cur = "1";
+    save(); renderAll();
+  });
 
 // ---------------------------------------------------------------- overworld
 const MARK = Object.fromEntries(MARKS.map((m) => [m[0], m]));
@@ -605,7 +614,9 @@ function openPicker(s, cell) {
   const triN = Object.entries(S.ow).filter(([k, x]) => +k !== s && /^tri\d$/.test(x)).length;
   for (const [v, label, cls, text] of MARKS) {
     if (v === "wood" && !S.ws && !isChaos()) continue;            // (the wood sword cave: a mark only when shuffled)
-    if (v === "coast" && !isChaos()) continue;      // (Chaos: the coast item anywhere)
+    if (v === "coast" && !isChaos()) continue;
+    if (/^S[A-D]$/.test(v) && !OPT("shr")) continue;
+    if ((v === "relic" || v === "book") && !OPT("rel")) continue;      // (Chaos: the coast item anywhere)
     if (v === "armos" && !ARMOS_().includes(s)) continue;
     if (cls === "tri") {                          // (one button for the six: its own window picks the number)
       if (v !== "tri3") continue;
@@ -795,6 +806,7 @@ const dun = (k) => (S.dun[k] = S.dun[k] || { name: "", done: false, cells: {}, d
 function renderDTabs() {
   const t = $("dtabs"); t.replaceChildren();
   for (const k of DUNGEONS) {
+    if (isShrine(k) && !OPT("shr")) continue;
     const d = S.dun[k];
     const b = el("button", { type: "button", className: "dtab" + (k === S.cur ? " cur" : "") + (d && d.done ? " done" : "") + (sideDone(k) ? " all" : ""),
       textContent: k, title: (/\d/.test(k) ? `Level ${k}` : `Shrine ${k}`) + (d && d.name ? `: ${d.name}` : "") });
@@ -1363,11 +1375,12 @@ const PRIZEOPTS = [...ITEMS.flatMap(([id, steps, names]) => id === "bomb" ? [] :
 function sideDone(k) {
   const sd = (S.side || {})[k]; if (!sd) return false;
   if (/[A-D]/.test(k)) return !!sd.prize;
+  const gz = OPT("gz");
   const lv = +k, st = sd.st || [], bx = sd.box || [];
   if (lv === 9) return !!(st[0] && st[1] && sd.ganon && sd.zelda);
   const o = S.om[lv] || {};
   const [nst, flr] = layoutOf(lv);
-  return S.tri.includes(lv) && !!sd.pot && !!(o.item || o.found) && (!flr || !!bx[0]) &&
+  return S.tri.includes(lv) && (gz || !!sd.pot) && (!gz || !!(o.item || o.found)) && (!flr || !!bx[0]) &&
     st.slice(0, nst).filter(Boolean).length === nst;
 }
 // (Upgrade mix) UG: the tier's upgrades Link may be offered now (tier -1: any); left-click shows it in the box,
@@ -1503,11 +1516,18 @@ function renderSide() {
       S.tri = on ? S.tri.filter((x) => x !== lv) : [...S.tri, lv]; save();
     });
     const o = S.om[lv] || {};
-    sbtn("om" + (o.item ? " on" : ""), `Level ${lv} old man` + (o.item ? ": took " + optName(OM_ITEMS, o.item) : ""),
+    if (OPT("gz")) sbtn("om" + (o.item ? " on" : ""), `Level ${lv} old man` + (o.item ? ": took " + optName(OM_ITEMS, o.item) : ""),
       [icon(o.item || "oldman")], (b) => openOMRoom(lv, b));
-    // (Gambit) the heart container room: the item deck's, like the cellars
+    // the heart container room: none when Gambitomized; Heart shuffle: the item deck's, like the cellars; else a
+    // heart to click when taken (a heart container on the counter)
     if (sd.pot === true) sd.pot = "heart";
-    sbtn("pot" + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
+    if (!OPT("gz") && !OPT("hs")) {
+      const got = !!sd.pot;
+      sbtn("pot" + (got ? " on filled" : ""), "Heart container" + (got ? ": taken" : " (click when taken)"),
+        [icon("heart", got ? "" : "dimicon")], () => {
+          sd.pot = got ? null : "heart"; S.hearts = Math.max(1, Math.min(16, (S.hearts || 3) + (got ? -1 : 1))); save();
+        });
+    } else if (!OPT("gz")) sbtn("pot" + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
       sd.pot ? [icon(sd.pot)] : [icon("heart", "dimicon")], (b) => sidePick(b, "Heart room: what was it?", ARMOS_OPTS, sd.pot,
         (img, lit) => { sd.pot = img; grant(`side:${k}:pot`, img, lit); save(); },
         () => { sd.pot = null; revoke(`side:${k}:pot`); save(); }, 1));
@@ -1562,6 +1582,14 @@ function renderAll() {
   S.ug = false;
   if ($("ws")) $("ws").checked = !!S.ws;
   if ($("lev")) $("lev").checked = !!S.lev;
+  for (const [id, k] of [["o-gz", "gz"], ["o-hs", "hs"], ["o-shr", "shr"], ["o-rel", "rel"]]) $(id).checked = OPT(k);
+  $("o-hs-l").hidden = OPT("gz");
+  if (!OPT("shr") && isShrine(S.cur)) S.cur = "1";
+  $("oldmen").hidden = !OPT("gz");
+  if (!OPT("gz")) $("ompick").hidden = true;
+  $("tri-h").textContent = OPT("gz") ? "Triforce and Old Men" : "Triforce";
+  for (const id of ["shrines", "shr-h"]) $(id).hidden = !OPT("shr");
+  document.querySelector(".panel.ups").hidden = !OPT("rel");
   renderOwMode();
   renderItems(); renderCounters(); renderCaveItems(); renderBlocked();
   renderTri(); renderUps(); renderMap(); renderBrushes(); renderDun(); renderSide(); tick();

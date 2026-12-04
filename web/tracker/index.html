@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gambitomizer Tracker</title>
-<link rel="stylesheet" href="tracker.css?v=0.137">
+<link rel="stylesheet" href="tracker.css?v=0.137.1">
 </head>
 <body>
 <header class="top">
@@ -17,6 +17,10 @@
   <div class="spots"><b id="spots">76</b><span>entrances left</span></div>
   <div class="actions">
     <div id="owmode" class="owmode" role="group" aria-label="Overworld" title="The seed's overworld: Gambit, 1Q, 2Q or Chaos (a blank grid)"></div>
+    <label class="wsopt" title="The seed was built with Gambitomize on: the dungeons' old men, no heart container rooms"><input id="o-gz" type="checkbox"> Gambitomized</label>
+    <label class="wsopt" id="o-hs-l" title="Heart shuffle: the heart container rooms hold shuffled items (off: a heart to click when taken)"><input id="o-hs" type="checkbox"> Heart shuffle</label>
+    <label class="wsopt" title="The seed has shrines (off: no shrine panel, tabs or marks)"><input id="o-shr" type="checkbox"> Shrines</label>
+    <label class="wsopt" title="The seed has relics (off: no relic panel or marks)"><input id="o-rel" type="checkbox"> Relics</label>
     <label class="wsopt" title="The seed was built with Leveling on: the wood sword cave's shop opens at 9 heart containers"><input id="lev" type="checkbox"> Leveling</label>
     <label class="wsopt" title="The seed was built with Shuffle the wood sword cave: H8 is an entrance like the rest; mark the cave with SWORD where you find it"><input id="ws" type="checkbox"> Wood sword shuffled</label>
     <button id="reset-all" type="button" class="quiet">New run</button>
@@ -42,11 +46,11 @@
   </section>
 
   <section class="panel tripanel">
-    <h2>Triforce and Old Men</h2>
+    <h2 id="tri-h">Triforce and Old Men</h2>
     <div id="triforce" class="trirow"></div>
     <div id="oldmen" class="omrow"></div>
     <div id="ompick" class="picker ompick" hidden></div>
-    <h2>Shrines</h2>
+    <h2 id="shr-h">Shrines</h2>
     <div id="shrines" class="shrinerow"></div>
   </section>
 
@@ -106,8 +110,8 @@
 <footer>Saved in this browser as you go. Layout inspired by
   the Legend of Link tracker and <a href="https://github.com/TheGobOne/ZoraTracker" target="_blank" rel="noopener">ZORATracker</a> by TheGobOne,
   itself based on brianmcn's Z1R tracker. <a href="../">Back to the randomizer</a></footer>
-<script src="shapes.js?v=0.137"></script>
-<script src="owdata.js?v=0.137"></script>
-<script src="tracker.js?v=0.137"></script>
+<script src="shapes.js?v=0.137.1"></script>
+<script src="owdata.js?v=0.137.1"></script>
+<script src="tracker.js?v=0.137.1"></script>
 </body>
 </html>

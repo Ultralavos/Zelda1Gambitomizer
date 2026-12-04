@@ -533,3 +533,4 @@ body.stream .blklist { gap: 4px; } body.stream .blki { border-width: 1px; paddin
 .owmode { display: inline-flex; gap: 2px; }
 .owmode .qbtn { padding: 3px 8px; }
 .owmap .cell.flip { background-size: 100% 100%; image-rendering: pixelated; }
+[hidden] { display: none !important; }
