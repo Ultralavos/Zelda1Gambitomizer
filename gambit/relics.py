@@ -276,7 +276,7 @@ EFFECTS = {
     "unlimited blue candle": "the blue candle burns as often as Link likes, not once a screen",
     "bow mastery": "arrows deal +2: wood 4, silver 6 (were 2 and 4)",
     "shield breaker": "the sword strikes Darknuts from the front",
-    "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice)",
+    "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice), and they don't resist them",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
     "sword beams": "the sword shoots its beam at any health",
     "skull ring": "bubbles can't touch Link",
@@ -544,19 +544,22 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     else:
         a.b(0x60)
     # FIRE (a bomb's or a flame's hit, before the damage; argument = the monster's slot X): a flame ($09 $20) deals 2
-    # ($07 $20) with the red candle (owner 2026-12-03, always); the undead don't resist it ($09 0), and with Holy Fire
-    # take twice that. A bomb ($09 $08) on Gohma ($33, $34) with Stone of Ghoma: the argument back $FE (bank 4's
+    # ($07 $20) with the red candle (owner 2026-12-03; not with Blue/Red Candle Changes off); with Holy Fire the undead
+    # take twice that and don't resist it ($09 0). A bomb ($09 $08) on Gohma ($33, $34) with Stone of Ghoma: the argument back $FE (bank 4's
     # stub deals the damage as an arrow in the open eye does, the eye open or shut).
     hf = seed_relics.index("holy fire") if "holy fire" in seed_relics else None
     gm = seed_relics.index("stone of ghoma") if "stone of ghoma" in seed_relics else None
     a.label("fire").abs(0x8C, SAVY).b(0xBA).abs(0xBC, 0x0104).b(0xA5, 0x09, 0xC9, 0x20).br(0xD0, "fi_b")
     if red2:                            # (Blue/Red Candle Changes off: the red candle deals 1, as vanilla)
         a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0x90, "fi_u").b(0xA9, 0x20, 0x85, 0x07)
-    a.label("fi_u").abs(0xB9, 0x034F).b(0xA2, len(UNDEAD) - 1)
-    a.label("fi_l").abs(0xDD, "undead").br(0xF0, "fi_h").b(0xCA).br(0x10, "fi_l").br(0x30, "fi_ok")
-    a.label("fi_h").b(0xA9, 0x00, 0x85, 0x09)
-    if hf is not None:
-        a.b(0xA0, hf).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "fi_ok").b(0x06, 0x07)
+    a.label("fi_u")
+    if hf is not None:                  # (owner 2026-12-03) with Holy Fire the undead take twice and don't resist it;
+        a.abs(0xB9, 0x034F).b(0xA2, len(UNDEAD) - 1)          #  without it, a resisting monster resists
+        a.label("fi_l").abs(0xDD, "undead").br(0xF0, "fi_h").b(0xCA).br(0x10, "fi_l").br(0x30, "fi_ok")
+        a.label("fi_h").b(0xA0, hf).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "fi_ok")
+        a.b(0x06, 0x07, 0xA9, 0x00, 0x85, 0x09)
+    else:
+        a.b(0xA9, 0x00)
     a.label("fi_b")
     if gm is not None:
         a.b(0xC9, 0x08).br(0xD0, "fi_ok").abs(0xB9, 0x034F).b(0xC9, 0x33).br(0x90, "fi_ok").b(0xC9, 0x35)
