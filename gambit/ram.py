@@ -34,6 +34,7 @@ MAP = {
     (0x01B1, 4): ("relics", "DT: the new room's door types (X-ray Glasses)"),
     (0x01B5, 1): ("relics", "XM: X-ray Glasses' way of writing"),
     (0x01B8, 1): ("enemies", "HARD: the Ropes and Stalfos are the second quest's (set by their init)"),
+    (0x01B9, 1): ("enemies", "ROK: the red Octoroks' rocks are red bombs (set by their init)"),
     (0x01B6, 2): ("relics", "SKULL, RODPAL: Skull Ring owned; the wand's palette bit (0 with the Divining Rod)"),
     (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),

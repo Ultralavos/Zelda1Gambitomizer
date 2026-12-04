@@ -17,6 +17,12 @@ Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from 
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
 Ropes and Stalfos (owner 2026-12-03, LoL's): from level 5 (6 containers' worth) the second quest's: the Rope's 4
   health and flashing colors, the Stalfos' thrown swords; XP 8 (gambit.leveling).
+Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 7 (8 containers' worth): 4 health, the
+  overworld's blue Moblin's colors (owner: their frames $1B-$20 on sprite palette 3, the blue Moblin's and the Zora's
+  there: no colors sent), XP 12; their rocks are red bombs (type $54, unused in the game: the rock's own update and
+  moves, drawn as a bomb), blasting as Bombamentus' do on a wall, the room's edge, Link or his shield (its touch 4,
+  the blast's). Hooks: the walkers' shot (bank 4 $8832, once a shot), a rock's draw ($832A: the game's loop of four
+  INC $00 made an add, so a rock costs fewer cycles than the game's), a shot's end ($833B, once a shot).
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -66,6 +72,15 @@ RED, BLUE, AQUA, BOMB = 0x0B, 0x0C, 0x3D, 0x29
 ROPE, STALFOS, HARD = 0x28, 0x2A, 0x01B8
 HARD_AT, HARD_XP = 5, 8
 HARD_CHECKS = (0x92C7, 0x9348, 0x9388)  # bank 4: the Rope's health, the Rope's colors, the Stalfos' throw
+# (owner 2026-12-03, LoL's) Red Octoroks (both speeds) from level 7 (8 containers' worth): 4 health, the overworld's
+# blue Moblin's colors (sprite palette 3 there: the Zora's too), their rocks red bombs (type ROCKB, unused in the
+# game: the rock's own update, drawn as a bomb, blasting as the bombs above at a wall, at Link or on his shield).
+OCT_SLOW, OCT_FAST, OCT_BLUE, ROCK, ROCKB, ROK = 0x07, 0x08, 0x09, 0x53, 0x54, 0x01B9
+OCT_AT, OCT_HP, OCT_XP = 7, 0x40, 12
+SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
+SPAWN = 0xB179
+RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
+REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")  # a shot's end
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
 BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
@@ -100,6 +115,10 @@ def init_code(org, rom) -> Asm:
     n = _wram(rom, FRAMES + BLUE + 1) - first
     red_dmg = _wram(rom, DMG + RED)
     red_pal = _wram(rom, PALT + first) & 0x03
+    ofirst = _wram(rom, FRAMES + OCT_SLOW + 1)
+    on = _wram(rom, FRAMES + OCT_BLUE + 1) - ofirst
+    assert ofirst == _wram(rom, FRAMES + OCT_FAST + 1) and on == 6, (ofirst, on)
+    opal = _wram(rom, PALT + ofirst) & 0x03
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
     a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
@@ -108,7 +127,16 @@ def init_code(org, rom) -> Asm:
     a.label("l1").b(0x60)
     # INIT (InitObject's health store; X the object, [00] its type)
     a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "go").b(0xC9, AQUA).br(0xF0, "go")
-    a.b(0xC9, ROPE).br(0xF0, "hd").b(0xC9, STALFOS).br(0xF0, "hd").b(0x60)
+    a.b(0xC9, ROPE).br(0xF0, "hd").b(0xC9, STALFOS).br(0xF0, "hd")
+    a.b(0xC9, OCT_SLOW).br(0xF0, "oc").b(0xC9, OCT_FAST).br(0xF0, "oc").b(0x60)
+    # (a red Octorok: ROK, its health and its frames' palettes by the level)
+    a.label("oc").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, OCT_AT).br(0x90, "oc_n")
+    a.b(0xA9, OCT_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ROK).b(0xA2, on - 1)
+    a.label("op").abs(0xBD, PALT + ofirst).b(0x09, 0x03).abs(0x9D, PALT + ofirst).b(0xCA).br(0x10, "op")
+    a.br(0x30, "oc_o")
+    a.label("oc_n").b(0xA9, 0x00).abs(0x8D, ROK).b(0xA2, on - 1)
+    a.label("oq").abs(0xBD, PALT + ofirst).b(0x29, 0xFC, 0x09, opal).abs(0x9D, PALT + ofirst).b(0xCA).br(0x10, "oq")
+    a.label("oc_o").b(0x68, 0xAA, 0x60)
     # (a Rope or a Stalfos: HARD, the quest's or 1 at the level)
     a.label("hd").b(0x98, 0x48, 0xA4, 0x16).abs(0xB9, 0x062D).br(0xD0, "hd_s")
     a.abs(0x20, "lvl").b(0xC9, HARD_AT, 0xA9, 0x00, 0x2A)
@@ -159,6 +187,24 @@ def init_code(org, rom) -> Asm:
     a.abs(0x20, "lvl").b(0xC9, AQUA_AT).br(0x90, "am_r")
     a.b(0xA9, BOMB).abs(0x9D, 0x034F).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no weapon checks)
     a.label("am_r").b(0x60)
+    # SHOT (the walkers' shot, once a shot; X the shooter, the new shot's slot $59): a hard red Octorok's rock is
+    # a red bomb (ROCKB)
+    a.label("shot").abs(0x20, SPAWN).br(0x90, "sh_r").b(0xA4, 0x59).abs(0xB9, 0x034F).b(0xC9, ROCK).br(0xD0, "sh_s")
+    a.abs(0xBD, 0x034F).b(0xC9, OCT_BLUE).br(0xB0, "sh_s").abs(0xAD, ROK).br(0xF0, "sh_s")
+    a.b(0xA9, ROCKB).abs(0x99, 0x034F)
+    a.label("sh_s").b(0x38)
+    a.label("sh_r").b(0x60)
+    # RDRAW (a rock's draw, Y its type; the game's loop of four INC $00, faster): a red bomb is drawn as a bomb,
+    # or on the shield blasts
+    a.label("rdraw").b(0xA5, 0x00, 0x18, 0x69, 0x04, 0x85, 0x00, 0xC0, ROCKB).br(0xF0, "rd_b").b(0xA9, 0x00, 0x60)
+    a.label("rd_b").b(0x68, 0x68, 0xB5, 0xAC, 0x29, 0xF0, 0xC9, 0x30).br(0xD0, "rd_d")
+    a.abs(0xCE, 0x034C).abs(0x4C, "boom")
+    a.label("rd_d").b(0xA9, 0x00).abs(0x4C, "draw")
+    # REND (a shot's end: a wall, the room's edge, Link): a red bomb blasts
+    a.label("rend").abs(0xBD, 0x034F).b(0xC9, ROCKB).br(0xF0, "re_b")
+    a.b(0xC9, 0x55).br(0xF0, "re_k").b(0xC9, 0x56).br(0xF0, "re_k").abs(0x4C, REND_AT + 11)
+    a.label("re_k").abs(0x4C, REND_AT + 14)
+    a.label("re_b").abs(0xCE, 0x034C).abs(0x4C, "boom")
     # FLY (type $29, state $10: the shot): UpdateFireball's moves ($83CC-$83F9), then out of the room or at Link
     # (12 px) a blast, else drawn as a bomb
     a.label("fly").b(0xB5, 0x28).br(0xD0, "fb_b")
@@ -232,6 +278,19 @@ def apply(rom: bytearray) -> dict:
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "the Stalfos' pause")
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
+    R.expect(rom, R.off(4, SHOT_AT), SHOT_BYTES, "the walkers' shot")
+    rom[R.off(4, SHOT_AT):R.off(4, SHOT_AT) + 3] = bytes([0x20, L["shot"] & 0xFF, L["shot"] >> 8])
+    R.expect(rom, R.off(4, RDRAW_AT), RDRAW_BYTES, "a rock's draw")
+    rom[R.off(4, RDRAW_AT):R.off(4, RDRAW_AT) + 9] = bytes([0x20, L["rdraw"] & 0xFF, L["rdraw"] >> 8,
+                                                             0x4C, (RDRAW_AT + 9) & 0xFF, (RDRAW_AT + 9) >> 8,
+                                                             0xEA, 0xEA, 0xEA])
+    R.expect(rom, R.off(4, REND_AT), REND_BYTES, "a shot's end")
+    rom[R.off(4, REND_AT):R.off(4, REND_AT) + 3] = bytes([0x4C, L["rend"] & 0xFF, L["rend"] >> 8])
+    t2 = R.off(7, UPDATE_TABLE) + 2 * ROCKB
+    assert rom[t2:t2 + 2] == rom[R.off(7, UPDATE_TABLE) + 2 * ROCK:R.off(7, UPDATE_TABLE) + 2 * ROCK + 2]
+    d2 = R.off(1, DMG + 0x3870 + ROCKB)
+    assert rom[d2] == 0x80, hex(rom[d2])
+    rom[d2] = BOMB_DMG                  # (its touch: the blast's)
     t = R.off(7, UPDATE_TABLE) + 2 * BOMB
     assert rom[t:t + 2] == rom[R.off(7, UPDATE_TABLE):R.off(7, UPDATE_TABLE) + 2], "type $29: DoNothing"
     rom[t:t + 2] = bytes([L["bomb"] & 0xFF, L["bomb"] >> 8])

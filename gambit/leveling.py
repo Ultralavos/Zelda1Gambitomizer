@@ -80,16 +80,19 @@ def kill_code(org: int, enemies=None) -> Asm:
     a.abs(0xBD, 0x034F).b(0xC9, TABLE_SIZE).br(0x90, "known").abs(0x4C, "orig")
     a.label("known").b(0xA8)                                    # TAY
     a.abs(0xAD, HEARTS).b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")   # sixteen containers: no XP
-    a.label("val").abs(0xB9, "table").br(0xF0, "orig")          # LDA table,Y: nothing
+    a.label("val").abs(0xB9, "table").br(0xD0, "val2").abs(0x4C, "orig")   # LDA table,Y: nothing
+    a.label("val2")
     if enemies:                                                 # (gambit.enemies: a Darkernut's, a blue
         from . import enemies as EN                             #  Aquamentus' own, by the level enemies see)
         a.b(0xC0, EN.ROPE).br(0xF0, "e_hd").b(0xC0, EN.STALFOS).br(0xF0, "e_hd")
+        a.b(0xC0, EN.OCT_SLOW).br(0xF0, "e_oc").b(0xC0, EN.OCT_FAST).br(0xF0, "e_oc")
         a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
         a.abs(0x20, enemies["lvl"]).b(0xC9, EN.AQUA_AT).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")
         a.label("e_dk").abs(0x20, enemies["lvl"]).b(0xC9, EN.BROWN_AT).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.BLUE] + EN.BROWN_XP).br(0xD0, "e_n")
         a.label("e_hd").abs(0xAD, EN.HARD).br(0xF0, "e_t").b(0xA9, EN.HARD_XP).br(0xD0, "e_n")   # (second quest's)
+        a.label("e_oc").abs(0xAD, EN.ROK).br(0xF0, "e_t").b(0xA9, EN.OCT_XP).br(0xD0, "e_n")
         a.label("e_t").abs(0xB9, "table")
         a.label("e_n").b(0x09, 0x00)                            # (the flags: N for a boss)
     a.br(0x10, "calc")                                          # not a boss
