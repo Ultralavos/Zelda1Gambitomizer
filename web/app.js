@@ -42,6 +42,29 @@ function download(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
+// (owner 2026-12-04) each option's tip on a "?" beside its name (hover, or tap / Tab to it)
+document.querySelectorAll("label[data-tip]").forEach((l) => {
+  const q = Object.assign(document.createElement("span"), { className: "qm", textContent: "?", tabIndex: 0 });
+  q.dataset.tip = l.dataset.tip;
+  q.setAttribute("aria-label", l.dataset.tip);
+  q.addEventListener("click", (ev) => ev.preventDefault());     // (not the label's control)
+  delete l.dataset.tip;
+  const span = l.querySelector(":scope > span");
+  const text = span ? span.firstChild : [...l.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+  if (!text) return;
+  const words = text.textContent.trim().split(" ");
+  const last = Object.assign(document.createElement("span"), { textContent: words.pop() });
+  last.style.whiteSpace = "nowrap";               // (the "?" stays with the name's last word)
+  last.append(q);
+  const parts = [...(words.length ? [words.join(" ") + " "] : []), last];
+  if (span) text.replaceWith(...parts);
+  else {
+    const name = document.createElement("span");
+    name.append(...parts);
+    text.replaceWith(name);
+  }
+});
+
 // the tabs
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
   document.querySelectorAll(".tab").forEach((u) => {
