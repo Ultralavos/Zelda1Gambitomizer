@@ -113,11 +113,80 @@ def _walk(layout: int, spot: int) -> bool:
     return square_at(layout, spot) in WALK
 
 
-def spot_for(layout: int, table: list, now: int):
+SPLIT = {}                              # (layout id: {square: the doors' sides its land reaches})
+SPLIT_TYPES = (RoomType.T_ROOM, CHUTE_H, CHUTE_V)
+DOOR_SQUARES = {N: ((5, 0), (6, 0)), S: ((5, 6), (6, 6)), W: ((0, 3),), E: ((11, 3),)}   # (column, row)
+
+
+def land_sides(layout: int) -> dict:
+    """(owner 2026-12-04) A split room's land (floor, sand, black: not water, blocks, statues or stairs), each square
+    -> the sides whose doors its piece of land reaches."""
+    from zora.generate.item_spots import FLOORS, LAYOUT_ID_MASK
+    lid = layout & LAYOUT_ID_MASK
+    if lid not in SPLIT:
+        rows = FLOORS[lid]
+        land = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch in WALK}
+        out, seen = {}, set()
+        for start in sorted(land):
+            if start in seen:
+                continue
+            piece, todo = set(), [start]
+            while todo:
+                x, y = todo.pop()
+                if (x, y) in piece or (x, y) not in land:
+                    continue
+                piece.add((x, y))
+                todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+            seen |= piece
+            sides = frozenset(sd for sd, sqs in DOOR_SQUARES.items() if any(q in piece for q in sqs))
+            out.update({q: sides for q in piece})
+        SPLIT[lid] = out
+    return SPLIT[lid]
+
+
+def _land_ok(layout: int, spot: int, arrive) -> bool:
+    """(owner 2026-12-04: T rooms and chutes) An item square whose land Link reaches from a side he arrives by: a T
+    room's south land from the south, its east / west / north land from those; a chute's inside from its two ends,
+    each outside from that side. Arriving up stairs (None): any land."""
+    from zora.generate.item_spots import FIRST_COLUMN_X, FIRST_ROW_Y, SPOT_X_SHIFT, SPOT_Y_MASK
+    q = ((spot >> SPOT_X_SHIFT) - FIRST_COLUMN_X, (spot & SPOT_Y_MASK) - FIRST_ROW_Y)
+    sides = land_sides(layout).get(q)
+    return sides is not None and (None in arrive or bool(sides & set(arrive)))
+
+
+def arrivals(rooms: dict, links: dict, entrance, start=S) -> dict:
+    """The sides Link comes into each room by (None: up stairs), walking as _reach does."""
+    seen, todo, out = set(), [(entrance, start)], {}
+    while todo:
+        c, a = todo.pop()
+        if (c, a) in seen:
+            continue
+        seen.add((c, a))
+        out.setdefault(c, set()).add(a)
+        r = rooms[c]
+        for b in Side:
+            if not passes(r.room_type, a, b) or r.walls[b] == SOLID or (c == entrance and b == S and start == S):
+                continue
+            n = neighbor(c, b)
+            if n in rooms:
+                todo.append((n, b.opposite))
+        for t in links.get(c, ()):
+            todo.append((t, None))
+    return out
+
+
+def spot_for(layout: int, table: list, now: int, room_type=None, arrive=None):
     """(owner 2026-12-02: a rule per room layout for where items stand) A room's item position: its own if it is one
     of the layout's drop squares (zora.generate.drop_squares: floor Link reaches from every door the layout takes),
-    else the first of the level's four that is; else one not on a block, statue or stairs (item_spots); None: none."""
+    else the first of the level's four that is; else one not on a block, statue or stairs (item_spots); None: none.
+    (Owner 2026-12-04) A T room or chute (room_type) with the sides Link arrives by (arrive): only land he reaches
+    from one of them (_land_ok); not reached at all (arrive empty): none."""
     from zora.generate.item_spots import is_item_spot
+    if room_type in SPLIT_TYPES and arrive is not None:
+        ok = [k for k in range(4) if _land_ok(layout, table[k], arrive)]
+        sq = drop_squares(layout)
+        drops = [k for k in ok if table[k] in sq]
+        return next(iter(([now] if now in drops else []) + drops + ([now] if now in ok else []) + ok), None)
     sq = drop_squares(layout)
     if table[now] in sq:
         return now
@@ -141,6 +210,34 @@ def exit_for(layouts, x: int, y: int) -> tuple:
     return min(cand, key=lambda p: (abs(p[0] - x) + abs(p[1] - y), p))
 
 
+def _move_item(level, own: dict, arr: dict, c):
+    """(Owner 2026-12-04) A T room's or chute's item with no square on land Link reaches (the level's four item
+    positions all elsewhere): to the nearest empty room that can hold an item, on a square it may stand on (a room
+    that drops it still drops it there; the old room stops dropping). Returns the new room or None."""
+    from dataclasses import replace
+    from .items import BARRED_TYPES
+    r = own[c]
+    table = level.item_position_table
+    dist = lambda d: abs((d & 15) - (c & 15)) + abs((d >> 4) - (c >> 4))
+    for d in sorted(own, key=lambda d: (dist(d), d)):
+        t = own[d]
+        if d == c or d == level.entrance_room or d not in arr or t.item_info.item != Item.NOTHING or t.is_person \
+                or t.room_type in BARRED_TYPES or t.room_action in (RoomAction.BLOCK_STAIRS, RoomAction.MONEY_OR_LIFE):
+            continue
+        k = spot_for(t.layout_code, table, t.item_position, t.room_type, arr[d])
+        if k is None:
+            continue
+        t.item_info = replace(t.item_info, item=r.item_info.item)
+        t.item_position = ItemPosition(k)
+        if r.item_info.item == Item.TRIFORCE:
+            level.triforce_room_ptr = None      # (the compass: derived again as the level is written)
+        r.item_info = replace(r.item_info, item=Item.NOTHING)
+        if r.room_action == RoomAction.ALL_DEAD_ITEM:
+            r.secret_info = replace(r.secret_info, trigger=RoomAction.NONE)
+        return d
+    return None
+
+
 def fix_spots(world) -> list:
     """Every level room's item on a square that holds one, every stairway's way out on floor. Returns the rooms
     whose item has nowhere to stand (none expected)."""
@@ -148,12 +245,18 @@ def fix_spots(world) -> list:
     for level in world.levels:
         rooms = {r.room_num: r for r in level.rooms}
         table = level.item_position_table
+        own = {c: rooms[c] for c in level.room_nums if c in rooms}
+        arr = arrivals(own, _dlinks(level, own), level.entrance_room)
         for c in level.room_nums:
             r = rooms.get(c)
             if r is None or r.item_info.item == Item.NOTHING:
                 continue
-            k = spot_for(r.layout_code, table, r.item_position)
-            if k is None:
+            k = spot_for(r.layout_code, table, r.item_position, r.room_type, arr.get(c, set()))
+            if k is None and r.room_type in SPLIT_TYPES:
+                to = _move_item(level, own, arr, c)     # (owner 2026-12-04: no land Link reaches holds it)
+                if to is None:
+                    bad.append((level.level_num, c))
+            elif k is None:
                 bad.append((level.level_num, c))
             elif k != r.item_position:
                 r.item_position = ItemPosition(k)

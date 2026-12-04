@@ -81,6 +81,24 @@ def _usable(r) -> bool:
         r.room_action not in (RoomAction.BLOCK_DOOR, RoomAction.MONEY_OR_LIFE)
 
 
+def _spots(rooms: dict, ent, table) -> None:
+    """(owner 2026-12-04) Each item on a square it may stand on, in a T room or chute on land Link reaches from the
+    sides he comes in by (gambit.dungeons.spot_for); none: the item goes (a drop room just opens)."""
+    from . import dungeons as D
+    from zora.model.enums import ItemPosition
+    arr = D.arrivals(rooms, {}, ent)
+    for c, r in rooms.items():
+        if r.item_info.item == Item.NOTHING:
+            continue
+        k = D.spot_for(r.layout_code, table, r.item_position, r.room_type, arr.get(c, set()))
+        if k is not None:
+            r.item_position = ItemPosition(k)
+        elif r.item_info.item != Item.TRIFORCE:
+            r.item_info = ItemInfo(Item.NOTHING)
+            if r.room_action == RoomAction.ALL_DEAD_ITEM:
+                r.secret_info = SecretInfo(RoomAction.ALL_DEAD, r.item_position)
+
+
 def plan(world, dset: str, rng):
     """The four shrines: [{letter, host, cells, rooms {cell: Room}, entrance, guardian, prize, item_positions}] and
     the grid's LevelBlock. world: a fresh parse (both quests' levels)."""
@@ -190,6 +208,7 @@ def _plan(levels, picks, counts, rng):
         rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
         if not _doors(rooms, tree, ent, guard, prize, rng):
             raise RuntimeError(f"shrine {'ABCD'[letter]}: no doors")
+        _spots(rooms, ent, list(level.item_position_table))
         for c, r in rooms.items():
             block[c] = r
         out.append(dict(letter=letter, host=host, enemy_set=es, boss_set=bs, guardian_from=glv,

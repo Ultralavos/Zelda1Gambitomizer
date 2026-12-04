@@ -15,6 +15,7 @@ no-item code it would drop a magical sword. The boss sound and darkness stay wit
 byte)."""
 from dataclasses import replace
 
+from . import dungeons as D
 from .dungeons import Item, RoomAction, RoomType
 
 MOVE = (Item.MAP, Item.COMPASS, Item.TRIFORCE, Item.HEART_CONTAINER, Item.WOOD_BOOMERANG, Item.MAGICAL_BOOMERANG)
@@ -25,21 +26,24 @@ BARRED_TYPES = (RoomType.TURNSTILE_ROOM, RoomType.CIRCLE_WALL, RoomType.SINGLE_B
 
 def _eligible(rooms: dict, entrance, table=None) -> list:
     from .dungeons import spot_for
+    arr = ARRIVE.get(id(rooms), {})
     return [c for c, r in sorted(rooms.items()) if c != entrance and not r.is_person
-            and (table is None or spot_for(r.layout_code, table, r.item_position) is not None)
+            and (table is None or spot_for(r.layout_code, table, r.item_position, r.room_type,
+                                           arr.get(c, set())) is not None)
             and r.room_type not in BARRED_TYPES and r.room_action not in (RoomAction.BLOCK_STAIRS,
                                                                           RoomAction.MONEY_OR_LIFE)]
 
 
 TABLES = {}                             # (id of a room dict: its level's item positions)
+ARRIVE = {}                             # (id of a room dict: the sides Link comes into each room by, gambit.dungeons)
 
 
-def _set(r, item, table=None) -> None:
+def _set(r, item, table=None, arrive=None) -> None:
     r.item_info = replace(r.item_info, item=item)
     if table is not None and item != Item.NOTHING:      # (owner 2026-12-02) on a square the layout holds an item on
         from .dungeons import spot_for
         from zora.model.enums import ItemPosition
-        r.item_position = ItemPosition(spot_for(r.layout_code, table, r.item_position))
+        r.item_position = ItemPosition(spot_for(r.layout_code, table, r.item_position, r.room_type, arrive))
 
 
 def _pass(places, pool, rng) -> None:
@@ -50,7 +54,8 @@ def _pass(places, pool, rng) -> None:
         if not pool:
             return
         if rooms[c].item_info.item == Item.NOTHING and rng.random() < 0.5:
-            _set(rooms[c], pool.pop(rng.randrange(len(pool))), TABLES.get(id(rooms)))
+            _set(rooms[c], pool.pop(rng.randrange(len(pool))), TABLES.get(id(rooms)),
+                 ARRIVE.get(id(rooms), {}).get(c, set()))
 
 
 def shuffle(world, shrines, rng) -> dict:
@@ -61,9 +66,11 @@ def shuffle(world, shrines, rng) -> dict:
         rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
         areas.append((rooms, level.entrance_room, level))
         TABLES[id(rooms)] = level.item_position_table
+        ARRIVE[id(rooms)] = D.arrivals(rooms, D._dlinks(level, rooms), level.entrance_room)
     for sh in shrines or ():
         areas.append((sh["rooms"], sh["entrance"], None))
         TABLES[id(sh["rooms"])] = sh["item_positions"]
+        ARRIVE[id(sh["rooms"])] = D.arrivals(sh["rooms"], {}, sh["entrance"])
     left = []
     every = []
     for rooms, entrance, level in areas:
@@ -85,7 +92,7 @@ def shuffle(world, shrines, rng) -> dict:
         rng.shuffle(free)
         assert len(free) >= len(movers), (level.level_num if level else "shrine", movers)
         for it, c in zip(movers, free):
-            _set(rooms[c], it, table)
+            _set(rooms[c], it, table, ARRIVE[id(rooms)].get(c, set()))
         _pass([(rooms, c) for c in ok], pool, rng)
         left += pool
         every += [(rooms, c) for c in ok]
@@ -98,4 +105,5 @@ def shuffle(world, shrines, rng) -> dict:
             if r.item_info.item == Item.NOTHING and r.room_action == RoomAction.ALL_DEAD_ITEM:
                 r.secret_info = replace(r.secret_info, trigger=RoomAction.NONE)
     TABLES.clear()
+    ARRIVE.clear()
     return {"left": left}

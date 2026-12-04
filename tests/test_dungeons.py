@@ -102,7 +102,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 dl = D._dlinks(b, rooms)
                 assert D._reach(tr, dl, b.entrance_room) == set(rooms) and D._back(tr, dl, b.entrance_room)
                 assert rooms[moved[b.level_num][men[b.level_num]]].is_person
-            assert not misplaced_drops(w.levels)
+            # (owner 2026-12-04) a T room's or chute's item: on land Link reaches (not always a drop square)
+            for lv, rn in misplaced_drops(w.levels):
+                r = next(x for x in lv.rooms if x.room_num == rn)
+                rs = {x.room_num: x for x in lv.rooms if x.room_num in lv.room_nums}
+                arr = D.arrivals(rs, D._dlinks(lv, rs), lv.entrance_room)
+                assert r.room_type in D.SPLIT_TYPES, (lv.level_num, hex(rn))
+                assert D._land_ok(r.layout_code, lv.item_position_table[r.item_position], arr[rn]), (lv.level_num, hex(rn))
         g = build(van, dungeons=mode, seed=3, dungeonset="shapes")
         assert R.apply_ips(van, R.make_ips(van, g)) == g
     print(var, "ok")
