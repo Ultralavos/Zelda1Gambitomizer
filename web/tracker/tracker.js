@@ -1540,7 +1540,8 @@ function renderOwMode() {
   const m = $("map");
   m.classList.toggle("chaos", isChaos());
   const img = m.querySelector("img");
-  if (img) { img.hidden = isChaos(); const src = `img/overworld_${owm()}.png`; if (!isChaos() && !img.src.endsWith(src)) img.src = src; }
+  // (owner 2026-12-03) Chaos: the Gambit map under it (its screens are the seed's own), every screen clickable
+  if (img) { const src = `img/overworld_${isChaos() ? "gambit" : owm()}.png`; if (!img.src.endsWith(src)) img.src = src; }
   $("access").hidden = isChaos();
 }
 function renderAll() {

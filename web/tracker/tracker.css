@@ -529,10 +529,6 @@ body.stream .blklist { gap: 4px; } body.stream .blki { border-width: 1px; paddin
 .kbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 #k-done { background: var(--accent); border: 0; color: #1a1406; font-weight: 600; }
 
-/* Gambit: the overworld's buttons, Chaos' blank grid */
+/* Gambit: the overworld's buttons */
 .owmode { display: inline-flex; gap: 2px; }
 .owmode .qbtn { padding: 3px 8px; }
-.owmap.chaos { background-color: #10131a;
-  background-image: linear-gradient(to right, rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.14) 1px, transparent 1px);
-  background-size: 6.25% 12.5%; }
-.owmap.chaos .cell::before { content: attr(data-n); position: absolute; left: 3px; top: 1px; font-size: clamp(6px, .7vw, 10px); color: rgba(255,255,255,.35); pointer-events: none; }
