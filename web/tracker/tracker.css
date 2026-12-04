@@ -1,0 +1,538 @@
+:root {
+  --bg: #121218; --panel: #1b1b24; --line: #2e2e3c; --text: #e9e6dc; --muted: #9a97a8; --accent: #f0b43c;
+  --red: #d8402c; --pink: #e05aa8; --green: #4cc46c; --blue: #4c8cec;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.px { image-rendering: pixelated; }
+.quiet { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: #16161e; }
+.brand h1 { font: bold 18px/1 ui-monospace, "DejaVu Sans Mono", monospace; letter-spacing: 1px; color: var(--accent); margin: 0; display: inline; }
+.brand span { margin-left: 8px; color: var(--muted); font-size: 12px; letter-spacing: 3px; }
+.timer { display: flex; align-items: center; gap: 8px; }
+#clock { font: bold 26px/1 ui-monospace, "DejaVu Sans Mono", monospace; color: #7ef0a0; min-width: 6.2ch; font-variant-numeric: tabular-nums; }
+.timer button, .actions button { border-radius: 6px; padding: 5px 12px; }
+#t-go { background: var(--accent); border: 0; color: #1a1406; font-weight: 600; }
+.spots b { font: bold 26px/1 ui-monospace, monospace; color: var(--accent); margin-right: 6px; }
+.spots span { color: var(--muted); }
+.actions { margin-left: auto; }
+.wsopt { font-size: 13px; opacity: .85; margin-right: 8px; white-space: nowrap; cursor: pointer; }
+
+main { display: grid; gap: 12px; padding: 12px 16px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-areas: "items tri ups" "map map map" "dun dun notes"; max-width: 1500px; margin: 0 auto; }
+.items { grid-area: items; } .tripanel { grid-area: tri; } .ups { grid-area: ups; } .map { grid-area: map; }
+.dun { grid-area: dun; } .notes { grid-area: notes; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; position: relative; }
+.panel h2 { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.tripanel h2:not(:first-child) { margin-top: 12px; }
+.panel h2 .sub { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 8px; }
+.help { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+
+/* items */
+.itemgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
+.item { position: relative; aspect-ratio: 1; background: #0b0b10; border: 2px solid var(--line); border-radius: 6px; display: grid; place-items: center; padding: 0; }
+.item img { width: 70%; height: 70%; opacity: .22; filter: grayscale(1); }
+.item.on { border-color: #4a4a62; } .item.on img { opacity: 1; filter: none; }
+.tier { position: absolute; right: 2px; bottom: 0; font: bold 11px ui-monospace, monospace; color: var(--accent); }
+.counters { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; }
+.counter { display: flex; align-items: center; gap: 6px; }
+.counter img { width: 22px; height: 22px; }
+.counter .clabel { color: var(--muted); font-size: 12px; }
+.counter b { min-width: 2ch; text-align: center; font: bold 16px ui-monospace, monospace; }
+.pm { width: 26px; height: 26px; border-radius: 6px; background: #262633; border: 1px solid var(--line); line-height: 1; }
+
+/* triforce, shrines, cards */
+.trirow { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.tpiece { position: relative; background: #0b0b10; border: 2px solid var(--line); border-radius: 6px; aspect-ratio: 1; padding: 0; display: grid; place-items: center; }
+.tpiece img { width: 70%; opacity: .2; filter: grayscale(1); }
+.tpiece.on img { opacity: 1; filter: none; } .tpiece.on { border-color: var(--accent); }
+.tpiece span { position: absolute; top: 1px; left: 3px; font: bold 11px ui-monospace, monospace; color: var(--muted); }
+.shrinerow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.shrine { background: #0b0b10; border: 2px solid var(--line); border-radius: 6px; padding: 6px 0; font: bold 16px ui-monospace, monospace; color: #555; }
+.shrine.on { color: #fff; background: var(--pink); border-color: var(--pink); }
+.omrow { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.om { position: relative; aspect-ratio: 1; background: #0b0b10; border: 2px solid var(--line); border-radius: 6px; padding: 0; display: grid; place-items: center; }
+.om img { width: 62%; height: 62%; opacity: .18; filter: grayscale(1);
+  position: absolute; inset: 0; margin: auto; object-fit: contain; }   /* (never sizes the box: an upgrade's 64px art) */
+.om.on { border-color: #b0453a; } .om.on img { opacity: 1; filter: none; }
+.om.took { border-color: var(--green); }
+/* (owner 2026-11-28) what the old man gave: its picture fills the box (an upgrade's art as large as it can be) */
+.om.took img { width: 88%; height: 88%; object-fit: contain; image-rendering: pixelated; }
+.om .n { position: absolute; top: 1px; left: 3px; font: bold 11px ui-monospace, monospace; color: var(--muted); }
+.ompick { width: 300px; }
+.omgrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.omi { aspect-ratio: 1; background: #0b0b10; border: 1px solid var(--line); border-radius: 5px; padding: 3px; display: grid; place-items: center; }
+.omi img { width: 100%; height: 100%; } .omi.sel { border-color: var(--accent); }
+.cardrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.card { display: flex; align-items: center; gap: 6px; justify-content: center; background: #0b0b10; border: 2px solid var(--line); border-radius: 6px; padding: 5px; }
+.card img { width: 26px; height: 26px; opacity: .3; } .card.on img { opacity: 1; } .card.on { border-color: #4a4a62; }
+.card span { font: bold 13px ui-monospace, monospace; }
+
+/* upgrades */
+.legend { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+.legend .seen { border: 2px solid var(--blue); } .legend .own { background: var(--green); }
+.uptiers { display: flex; flex-direction: column; gap: 4px; }
+.tierhead { font-size: 11px; color: var(--muted); letter-spacing: .5px; margin-top: 2px; }
+.upall { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+.up.locked { opacity: .45; }
+.upgrid { min-height: 34px; display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+.up { aspect-ratio: 1; background: #000; border: 2px solid var(--line); border-radius: 5px; padding: 3px; display: grid; place-items: center; }
+.up img { width: 100%; height: 100%; opacity: .25; filter: grayscale(.8); }
+.up.seen { border-color: var(--blue); } .up.seen img { opacity: .8; filter: none; }
+.up.own { border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); } .up.own img { opacity: 1; filter: none; }
+.upname { margin-top: 6px; color: var(--muted); font-size: 12px; min-height: 1.4em; }
+
+/* overworld */
+.mapwrap { width: 100%; }
+.owmap { position: relative; width: 100%; aspect-ratio: 2048 / 704; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.owmap img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; user-select: none; }
+.dim { position: absolute; width: 6.25%; height: 12.5%; background: rgba(12, 12, 18, .62); pointer-events: none; }
+.cell { position: absolute; width: 6.25%; height: 12.5%; background: transparent; border: 0; padding: 0; display: grid; place-items: center; }
+.cell.open::after { content: ""; position: absolute; inset: 30%; border-radius: 50%; border: 2px dashed rgba(255,255,255,.85); background: rgba(0,0,0,.35); }
+.cell:hover { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 2; }
+.cell.fixed { cursor: default; } .cell.fixed:hover { outline: none; }
+.tag { display: inline-block; font: bold clamp(8px, 1.05vw, 14px)/1 ui-monospace, "DejaVu Sans Mono", monospace; padding: 3px 4px; border-radius: 3px;
+  color: #111; background: #ddd; box-shadow: 0 1px 0 rgba(0,0,0,.6); white-space: nowrap; }
+.tag.lvl { background: #f5e04a; } .tag.shr { background: var(--pink); color: #fff; } .tag.shop { background: #fff; }
+.tag.upg { background: var(--accent); } .tag.hint { background: #9ad0ff; } .tag.misc { background: #c8c8c8; }
+.tag.dice { background: #e8e8f0; } .tag.dice svg { width: 78%; height: 78%; max-height: 100%; }
+.tag.dice svg rect { fill: #fff; stroke: #222; stroke-width: 1.6; } .tag.dice svg circle { fill: #222; }
+.tag.sec { background: #f3d36b; color: #1d1600; font-weight: 900; } .tag.rup { background: #f3d36b; }
+.tag.rup img { width: 70%; height: 80%; object-fit: contain; image-rendering: pixelated; }
+.pick .tag.dice, .pick .tag.rup, .pick .tag.door { width: 34px; height: 24px; display: grid; place-items: center; }
+.tag.door { background: #d9b48a; display: grid; place-items: center; } .tag.door svg { width: 70%; height: 80%; }
+.tag.door svg .fr { fill: #5a3a1c; } .tag.door svg .pl { fill: #a5682f; } .tag.door svg circle { fill: #f3d36b; }
+.tag.arm { background: #b98a4a; color: #fff; }
+.tag.coast { background: #2f7fb0; color: #fff; } .cell .tag.coast.seen img { filter: grayscale(1); opacity: .55; } .cell .tag.arm img { width: 80%; height: 80%; object-fit: contain; }
+.tag.tri { background: #f39a2c; position: relative; display: inline-grid; place-items: center; min-width: 22px; min-height: 20px; }
+.tag.tri svg { position: absolute; inset: 10% 12%; width: 76%; height: 80%; fill: #ffe27a; stroke: #6b3a00; stroke-width: 1; }
+.tag.tri b { position: relative; color: #000; font-weight: 900; font-size: 1em; margin-top: 18%; }
+.pick.tri .tag { width: 100%; min-height: 30px; font-size: 16px; }
+.cell .tag.tri { font-size: clamp(10px, 1.7vw, 24px); border: 2px solid #111; } .tag.fixed { background: #333; color: #ddd; } .tag.road { background: #6d4bd8; color: #fff; }
+.cell .tag { position: absolute; inset: 5%; display: grid; place-items: center; padding: 0; border-radius: 4px;
+  font-size: clamp(9px, 1.5vw, 22px); overflow: hidden; }
+.cell.fixed .tag { font-size: clamp(7px, 0.95vw, 13px); }
+.cell.xd .tag { opacity: .45; }
+.xmark { position: absolute; inset: 0; display: grid; place-items: center; z-index: 2; pointer-events: none;
+  font: 900 clamp(20px, 3.2vw, 46px)/1 sans-serif; color: #ff3b2b; -webkit-text-stroke: 2px #ff3b2b;
+  text-shadow: 0 0 3px #000, 0 0 1px #000, 0 2px 0 #000; }
+/* (owner 2026-11-28) an X'd square darkened like the screens without an entrance (.dim) */
+.cell.xd::before { content: ""; position: absolute; inset: 0; background: rgba(12, 12, 18, .62); z-index: 1; pointer-events: none; }
+.prow .xbtn { color: #ff3b2b; font-weight: 900; font-size: 16px; }
+.prow .xbtn.sel { background: #4a2020; border-color: #ff3b2b; }
+.cell.xd.open::after { opacity: .3; }
+.check { z-index: 1; position: absolute; right: 4%; bottom: 4%; font: bold clamp(10px, 1.2vw, 16px)/1 sans-serif; color: #fff; background: var(--green); border-radius: 50%; padding: 1px 3px; }
+.picker { position: absolute; z-index: 10; background: #23232f; border: 1px solid #44445a; border-radius: 10px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+.ptitle { font-weight: 600; margin-bottom: 8px; }
+.pgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.tgrid { grid-template-columns: repeat(3, 1fr); }
+.pick { background: #16161e; border: 1px solid var(--line); border-radius: 6px; padding: 5px 2px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.pick small { font-size: 10px; color: var(--muted); line-height: 1.1; text-align: center; }
+.pick.sel { border-color: var(--accent); }
+.pick .tag { font-size: 12px; }
+.pick.lvl, .pick.shr { padding: 3px; }
+.pick.taken { cursor: not-allowed; } .pick.taken .tag { background: #050508; color: #2a2a33; box-shadow: none; }   /* on the map already */
+.pick.taken .tag.tri svg { fill: #15151b; stroke: #2a2a33; } .pick.taken .tag.tri b { color: #2a2a33; }
+.pick.lvl .tag, .pick.shr .tag { font-size: 20px; width: 100%; padding: 8px 0; text-align: center; border-radius: 4px; }
+.cell .tag.lvl, .cell .tag.shr { inset: 2%; font-size: clamp(13px, 2.4vw, 32px); font-weight: 900;   /* the map's: big boxes, */
+  border: 2px solid #111; box-shadow: 0 0 0 1px rgba(255,255,255,.7), 0 2px 4px rgba(0,0,0,.7); }      /* heavy and outlined */
+.cell .tag.lvl { color: #000; -webkit-text-stroke: 1px #000; }
+.cell .tag.shr { color: #fff; -webkit-text-stroke: 1px #fff; text-shadow: 0 0 2px #000, 0 1px 0 #000; }
+.prow { display: flex; gap: 6px; margin-top: 8px; }
+.prow .wide { flex: 1; border-radius: 6px; padding: 6px; background: #2c2c3a; border: 1px solid var(--line); }
+
+/* dungeons */
+.dtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.dtab { min-width: 34px; padding: 5px 8px; border-radius: 6px; background: #0b0b10; border: 1px solid var(--line); font: bold 14px ui-monospace, monospace; }
+.dtab.cur { background: var(--accent); color: #1a1406; border-color: var(--accent); }
+.dtab.done:not(.cur) { border-color: var(--green); color: var(--green); }
+.dhead { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+#dname { flex: 1 1 200px; cursor: pointer; min-width: 0; background: #0b0b10; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.done { display: flex; gap: 5px; align-items: center; color: var(--muted); }
+#dclear { border-radius: 6px; padding: 5px 10px; }
+.brushes { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.brush { display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; background: #0b0b10; border: 1px solid var(--line); }
+.brush span { font: bold 13px ui-monospace, monospace; color: var(--accent); min-width: 1ch; }
+.brush small { color: var(--muted); font-size: 11px; }
+.brush.cur { border-color: var(--accent); background: #2a2414; }
+.brush:disabled { opacity: .3; cursor: not-allowed; }
+.brush .sw { width: 14px; height: 10px; background: #6a6a80; border-radius: 2px; }
+.dgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr) 10px) minmax(0, 1fr); grid-template-rows: repeat(7, auto 10px) auto;
+  gap: 2px; background: #0b0b10; padding: 6px; border-radius: 8px; border: 1px solid var(--line); max-width: 560px; }
+.room { position: relative; aspect-ratio: 4 / 3; background: #15151d; border: 1px solid #23232e; border-radius: 3px; padding: 0; display: grid; place-items: center;
+  font: bold clamp(10px, 1.4vw, 15px)/1 ui-monospace, monospace; color: #fff; }
+.room.r1 { background: #565670; border-color: #6c6c88; }
+.room.r2 { background: #2f6b3e; border-color: var(--green); }
+.room .rit { position: absolute; right: 2px; bottom: 2px; width: 42%; height: 48%; object-fit: contain; }
+.room .ren { position: absolute; left: 2px; top: 2px; width: 42%; height: 48%; object-fit: contain; }
+.room { overflow: visible; }
+.rpi.en img { object-fit: contain; }
+.room .ri { width: auto; height: auto; right: 4px; font: bold clamp(10px, 1.3vw, 15px)/1 ui-monospace, monospace; color: #fff; }
+.room .mk { position: absolute; top: 1px; left: 3px; font-size: 10px; }
+.ent svg { display: block; width: 100%; height: 100%; fill: #3fc45f; filter: drop-shadow(0 1px 0 #000); }
+.room .ent { position: absolute; left: 50%; bottom: -12px; width: 14px; height: 26px; transform: translateX(-50%); z-index: 3; pointer-events: none; }
+.room { overflow: visible; }
+.brush .ent { width: 9px; height: 14px; }
+.door { padding: 0; border: 0; background: transparent; display: grid; place-items: center; min-width: 0; min-height: 0; }
+.door i { display: block; border-radius: 2px; background: #22222c; }
+.door.h i { width: 6px; height: 55%; }
+.door.v i { width: 55%; height: 6px; }
+.door:hover i { outline: 1px solid var(--accent); }
+.door.green i { background: #3fc45f; } .door.yellow i { background: #f0d040; } .door.navy i { background: #2a44b0; }
+.door.red i { background: #d83c3c; } .door.purple i { background: #a04ed8; }
+.door.wall i { background: #e03030; border-radius: 1px; }               /* a wall: thin and the side's whole length */
+.door.h.wall i { width: 3px; height: 100%; } .door.v.wall i { width: 100%; height: 3px; }
+.rgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.rpi { aspect-ratio: 1; background: #16161e; border: 1px solid var(--line); border-radius: 6px; padding: 4px; display: grid; place-items: center; }
+.rpi img { width: 100%; height: 100%; object-fit: contain; } .rpi b { font: bold 20px ui-monospace, monospace; color: #fff; }
+.rpi.sel { border-color: var(--accent); }
+.room span { text-shadow: 0 1px 0 #000; }
+
+.notes textarea { width: 100%; min-height: 220px; height: calc(100% - 28px); resize: vertical; background: #0b0b10; color: var(--text);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px; font: inherit; }
+
+.confirm { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; z-index: 50; }
+.confirm[hidden] { display: none; }
+.confirm .box { background: #23232f; border: 1px solid #44445a; border-radius: 10px; padding: 18px 20px; max-width: 320px; }
+.confirm button { border-radius: 6px; padding: 6px 14px; }
+#c-yes { background: var(--red); border: 0; color: #fff; }
+footer { color: var(--muted); font-size: 12px; padding: 8px 16px 24px; max-width: 1500px; margin: 0 auto; }
+footer a { color: var(--accent); }
+
+@media (max-width: 1000px) {
+  main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "items tri" "ups ups" "map map" "dun dun" "notes notes"; }
+}
+@media (max-width: 640px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "items" "tri" "ups" "map" "dun" "notes"; padding: 10px; }
+  .actions { margin-left: 0; }
+  .tag { padding: 1px 2px; }
+  .dgrid { gap: 1px; padding: 3px; grid-template-columns: repeat(7, minmax(0, 1fr) 8px) minmax(0, 1fr); grid-template-rows: repeat(7, auto 8px) auto; }
+  .room { aspect-ratio: 1; }
+  .mapwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  .owmap { min-width: 760px; }
+}
+/* room kinds */
+.room .rk { position: absolute; }
+.rk.art { inset: 0; pointer-events: none; }
+.rk.art svg { display: block; width: 100%; height: 100%; fill: #2f6fe0; opacity: .85; }
+.rk.art.stair svg { fill: #d8d4c8; opacity: 1; }
+.rk.art svg .blk { fill: #9a96a8; }                                   /* a chute's blocks */
+.rk.art.stair { inset: 12% 14% 12% 30%; }
+.rk.art .si { position: absolute; left: -38%; top: 0; bottom: 0; display: grid; place-items: center; font: bold clamp(11px, 1.6vw, 19px)/1 ui-monospace, monospace; color: #fff; text-shadow: 0 1px 0 #000; }
+.kpv .rk.art .si { font-size: 14px; }
+.room img.rk { width: 46%; height: 60%; object-fit: contain; left: 27%; top: 20%; }
+.room .rn { inset: 0; display: grid; place-items: center; font: bold clamp(12px, 1.9vw, 22px)/1 ui-monospace, monospace; color: #fff; text-shadow: 0 1px 0 #000; }
+.room .mk { position: absolute; top: 2px; right: 3px; left: auto; font-size: 10px; }
+.rgrid.kinds { grid-template-columns: repeat(4, 1fr); }
+.rpi.kind { aspect-ratio: auto; display: flex; flex-direction: column; gap: 3px; padding: 4px; }
+.rpi.kind small { font-size: 10px; color: var(--muted); line-height: 1.1; text-align: center; }
+.kpv { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; background: #565670; border: 1px solid #6c6c88; border-radius: 3px; }
+.kpv .rk { position: absolute; }
+.kpv img.rk { width: 46%; height: 60%; object-fit: contain; left: 27%; top: 20%; }
+.kpv .rn { inset: 0; display: grid; place-items: center; font: bold 16px/1 ui-monospace, monospace; color: #fff; }
+.kpv .rx { inset: 0; display: grid; place-items: center; font: bold 26px/1 ui-monospace, monospace; color: #ff5a4a; }
+.rn.c1 { color: #ff5a4a; } .rn.c2 { color: #ffa53a; } .rn.c3 { color: #ffe14a; } .rn.c4 { color: #5ee36a; }
+.rn.c5 { color: #4ad6ff; } .rn.c6 { color: #9db0ff; } .rn.c7 { color: #c26bff; } .rn.c8 { color: #ff70c8; }
+.rpi.kind:disabled { opacity: .3; cursor: not-allowed; }
+/* the dungeon map's side column */
+.dwrap { display: flex; gap: 8px; align-items: flex-start; }
+.dwrap .dgrid { flex: 1 1 auto; min-width: 0; }
+.dside { flex: 0 0 52px; display: flex; flex-direction: column; gap: 6px; }
+.dside[hidden] { display: none; }
+.sbox { position: relative; width: 52px; height: 52px; padding: 0; background: #0b0b10; border: 2px solid var(--line); border-radius: 6px; display: grid; place-items: center; }
+.sbox img { width: 70%; height: 70%; object-fit: contain; opacity: .3; filter: grayscale(1); }
+.sbox.on img { opacity: 1; filter: none; } .sbox.on { border-color: var(--accent); }
+.sbox.blank img, .sbox.st img.over { opacity: 1; filter: none; }
+.sbox .sn { position: absolute; top: 1px; left: 4px; font: bold 11px ui-monospace, monospace; color: var(--muted); }
+.sbox.tri.on .sn { color: var(--accent); }
+.sbox .sstair { position: absolute; inset: 22% 18% 22% 34%; }
+.sbox.st img.over { position: absolute; right: 2px; bottom: 2px; width: 55%; height: 55%; }
+.sbox.filled img { width: 90%; height: 90%; opacity: 1; filter: none; image-rendering: pixelated; }
+.slabel { font-size: 11px; color: var(--muted); text-align: center; letter-spacing: .5px; }
+/* found on the overworld: the number / letter lit, the border */
+.tpiece.found span { color: #f5e04a; } .tpiece.found:not(.on) { border-color: #8a7a2a; }
+.shrine.found:not(.on) { color: var(--pink); border-color: var(--pink); }
+/* everything in a level's / shrine's side column marked */
+.dtab.all { background: #2f6b3e; border-color: var(--green); color: #fff; }
+.dtab.all.cur { background: var(--green); color: #0b1a0f; }
+.tpiece.all { border-color: var(--green); background: #1d3a24; }
+.shrine.all { background: var(--green); border-color: var(--green); color: #0b1a0f; }
+/* each level's set row (LoL, 1Q-4Q) */
+.dquest { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.qbtn { min-width: 44px; padding: 4px 10px; border-radius: 6px; background: #0b0b10; border: 1px solid var(--line); font: bold 13px ui-monospace, monospace; color: var(--muted); }
+.qbtn.cur { background: #2a2414; border-color: var(--accent); color: var(--accent); }
+.dquest[hidden] { display: none; }
+/* the chosen dungeon's outline (drawShape) */
+.dgrid { position: relative; }
+.dgrid .shape { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.dgrid .shape path { fill: none; stroke: #cfd6ff; stroke-opacity: .45; stroke-width: 2; stroke-linecap: square; }
+/* LEVEL-X / SHRINE-X above the map, one letter per column (the map's own columns) */
+.dcol { flex: 1 1 auto; min-width: 0; max-width: 560px; }
+.dwrap .dcol .dgrid { min-width: 0; }
+.dlabel { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr) 10px) minmax(0, 1fr); column-gap: 2px; padding: 0 7px 4px;
+  font: bold 16px/1 ui-monospace, "Courier New", monospace; color: #f0f0f0; text-align: center; }
+@media (max-width: 640px) { .dlabel { grid-template-columns: repeat(7, minmax(0, 1fr) 8px) minmax(0, 1fr); column-gap: 1px; padding: 0 4px 3px; } }
+.dside { margin-top: 20px; }
+.qbtn.pen { display: inline-grid; place-items: center; min-width: 38px; }
+.qbtn.pen:disabled { opacity: .3; cursor: not-allowed; }
+.qbtn.ugt { margin-left: 8px; }
+.omi.ug { font: bold 13px ui-monospace, monospace; color: var(--accent); }
+
+/* Stream layout (the Stream button or ?stream): one 480px column beside a 4:3 game capture, scaled to fit the
+   window (tracker.js fitStream), the help, notes and footer hidden */
+body.stream main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "items" "tri" "ups" "map" "dun"; gap: 5px; padding: 5px;
+  width: 480px; max-width: 480px; box-sizing: border-box; }
+body.stream { overflow: hidden; }
+body.stream .top { width: 480px; box-sizing: border-box; gap: 4px 10px; padding: 4px 6px; }
+body.stream .brand h1 { font-size: 13px; } body.stream .brand span { display: none; }
+body.stream .timer #clock { font-size: 18px; } body.stream .timer button, body.stream .actions button { padding: 2px 8px; font-size: 12px; }
+body.stream .spots b { font-size: 16px; } body.stream .spots span { font-size: 11px; }
+body.stream footer, body.stream .notes, body.stream .help, body.stream .panel h2 .sub, body.stream .upname,
+body.stream .ups .legend { display: none; }
+body.stream .panel { padding: 4px 6px; border-radius: 6px; }
+body.stream .panel h2 { font-size: 9px; margin: 0 0 3px; letter-spacing: 1px; }
+body.stream .itemgrid { grid-template-columns: repeat(12, 1fr); gap: 3px; }
+body.stream .itemgrid > * { min-height: 0; }
+body.stream .counters { margin-top: 3px; gap: 8px; }
+body.stream .trirow, body.stream .omrow { gap: 2px; }
+body.stream .shrinerow { margin-top: 3px; gap: 3px; }
+body.stream .cardrow { gap: 3px; }
+body.stream .tierhead { font-size: 9px; margin: 1px 0; }
+body.stream .upgrid { grid-template-columns: repeat(14, 1fr); gap: 2px; min-height: 0; }
+body.stream .dtabs, body.stream .dquest { gap: 2px; margin-bottom: 3px; }
+body.stream .dtab, body.stream .qbtn { padding: 1px 5px; font-size: 11px; min-width: 22px; }
+body.stream .dhead { gap: 4px; margin-bottom: 3px; } body.stream .dhead select, body.stream .dhead button { padding: 2px 6px; font-size: 12px; }
+body.stream .brushes { margin-bottom: 3px; } body.stream .brush { padding: 1px 6px; }
+body.stream .dgrid { gap: 1px; padding: 3px; grid-template-columns: repeat(7, minmax(0, 1fr) 6px) minmax(0, 1fr);
+  grid-template-rows: repeat(7, auto 6px) auto; }
+body.stream .dlabel { grid-template-columns: repeat(7, minmax(0, 1fr) 6px) minmax(0, 1fr); column-gap: 1px; padding: 0 3px 2px; font-size: 12px; }
+body.stream .dwrap { gap: 6px; } body.stream .dside { margin-top: 14px; }
+body.stream .dside { flex-basis: 40px; gap: 4px; } body.stream .dside .sbox { width: 40px; height: 40px; }
+body.stream .shrine { padding: 2px 0; font-size: 13px; } body.stream .mqb { width: 40px; }
+body.stream .card { padding: 2px; } body.stream .card img { width: 18px; height: 18px; } body.stream .card span { font-size: 11px; }
+body.stream .up { padding: 1px; border-width: 1px; }
+body.stream main { margin: 0; }
+body.stream .itemgrid { grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 2px; }
+body.stream .tpiece, body.stream .om { aspect-ratio: 1.6; }
+body.stream .trirow, body.stream .omrow { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+body.stream .tpiece, body.stream .om { min-width: 0; }
+body.stream .tpiece img, body.stream .om img { height: 75%; width: auto; max-width: 90%; }
+body.stream .om img { width: 90%; }
+body.stream .om.took img { height: 88%; }
+
+body.stream .mapwrap { overflow: visible; padding-bottom: 0; }
+body.stream .owmap { min-width: 0; }
+body.stream .room { aspect-ratio: 4 / 3; }
+body.stream .top .actions { margin-left: auto; }
+body.stream .top { flex-wrap: nowrap; }
+body.stream .top .spots span { display: none; }
+body.stream .top .brand { display: none; }
+body.stream .tripanel h2:not(:first-child) { display: none; }
+body.stream .omrow, body.stream .cardrow { margin-top: 3px; }
+body.stream .item { border-width: 1px; border-radius: 4px; }
+body.stream .counters .counter { font-size: 12px; }
+body.stream .counters button { padding: 0 6px; }
+body.stream .uptiers { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 2px 4px; align-items: center; }
+body.stream .tierhead { font-size: 8px; line-height: 1.15; margin: 0; }
+body.stream .upgrid { grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); }
+
+/* Stream layout, wider (owner, 2026-11-26): 640px, the upgrades a vertical bar left of the overworld, which fills
+   the rest of the width and the row the upgrades had */
+body.stream main { width: 640px; max-width: 640px; grid-template-columns: 118px minmax(0, 1fr);
+  grid-template-areas: "items items" "tri tri" "ups map" "dun dun"; }
+body.stream .top { width: 640px; }
+body.stream .ups { display: flex; flex-direction: column; min-width: 0; }
+body.stream .ups h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+body.stream .ups .upall { float: none; font-size: 9px; }
+body.stream .uptiers { display: flex; flex-direction: column; gap: 2px; }
+body.stream .tierhead { font-size: 0; line-height: 1; margin: 2px 0 0; }
+body.stream .tierhead::before { content: attr(data-short); font-size: 9px; }
+body.stream .upgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+body.stream .ups h2 .upall input { margin: 0; }
+/* the overworld fills its row: at least its own shape, taller (stretched) when the upgrades bar is */
+body.stream .map { min-width: 0; display: flex; flex-direction: column; }
+body.stream .mapwrap { flex: 1 1 auto; display: flex; container-type: inline-size; }
+body.stream .owmap { aspect-ratio: auto; height: auto; flex: 1 1 auto; min-height: calc(100cqw * 704 / 2048); }
+/* Stream layout, Wide (owner, 2026-11-27: a whole monitor, 1080p or 2560x1600 at 125%): the dungeon map beside the
+   rest instead of under it, so the page is about half as tall and scales up about twice as big */
+body.stream.wide main { width: 1240px; max-width: 1240px; grid-template-columns: 118px minmax(0, 1fr) 580px;
+  grid-template-areas: "items items dun" "tri tri dun" "ups map dun"; align-items: start; }
+body.stream.wide .ups, body.stream.wide .map { align-self: stretch; }
+body.stream.wide .top { width: 1240px; }
+.actions #stream-wide { display: none; }
+body.stream .actions #stream-wide { display: inline-block; }
+#stream-wide.cur, #stream.cur { border-color: var(--accent); color: var(--accent); }
+/* bigger upgrade icons (owner, 2026-11-27): a wider upgrades bar, the overworld a little narrower */
+body.stream main { grid-template-columns: 140px minmax(0, 1fr); }
+body.stream.wide main { grid-template-columns: 150px minmax(0, 1fr) 580px; }
+/* (owner, 2026-11-27: some browsers drew Stream's upgrade icons a few pixels big) the icon sized by its own width, not
+   by percentages of a button that is sized by them: the button takes its column's width, the picture that width */
+.up { width: 100%; min-width: 0; box-sizing: border-box; }
+.up img { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+body.stream .up { padding: 3px; }
+/* (and the cause: the old bar's align-items: center was left on, so each tier's grid shrank to its content's width -
+   nearly nothing where the browser counts the pictures by their percentage size) */
+body.stream .uptiers { align-items: stretch; }
+body.stream .tierhead { text-align: center; }
+.upgrid { width: 100%; box-sizing: border-box; }
+.up.ghost { visibility: hidden; aspect-ratio: 1; }
+/* the bar holds every upgrade now (the hidden ones as blank squares): five across, so it is no taller than before */
+body.stream main { grid-template-columns: 160px minmax(0, 1fr); }
+body.stream.wide main { grid-template-columns: 190px minmax(0, 1fr) 580px; }
+body.stream .upgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* One map (owner, 2026-11-27): the overworld and the dungeons in one space, a big switch above it */
+.maptoggle { display: none; grid-area: mtog; }
+body.onemap .maptoggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.maptoggle button { font-size: 18px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 10px 8px;
+  background: var(--panel); color: var(--muted); border: 2px solid var(--line); border-radius: 10px; }
+.maptoggle button:hover { color: var(--text, #eee); }
+.maptoggle button.cur { border-color: var(--accent); color: var(--accent); background: #2a2414; }
+body.onemap .dun { grid-area: map; }
+body.onemap.view-ow .dun, body.onemap.view-dun .map { display: none !important; }
+body.onemap main { grid-template-areas: "items tri ups" "mtog mtog notes" "map map notes"; }
+body.onemap .dun { width: 100%; max-width: 820px; justify-self: center; }
+@media (max-width: 1000px) {
+  body.onemap main { grid-template-areas: "items tri" "ups ups" "mtog mtog" "map map" "notes notes"; }
+}
+@media (max-width: 640px) {
+  body.onemap main { grid-template-areas: "items" "tri" "ups" "mtog" "map" "notes"; }
+}
+/* in Stream: the switch over the map's column, the upgrades bar beside whichever map */
+body.stream.onemap main { grid-template-areas: "items items" "tri tri" ". mtog" "ups map"; }
+body.stream.onemap .maptoggle button { font-size: 14px; padding: 6px; border-radius: 7px; }
+body.stream.onemap .dun { max-width: none; }
+body.stream.onemap .ups { grid-row: 3 / span 2; }
+body.stream.wide #onemap { display: none; }
+body.stream.onemap main { grid-template-rows: auto auto auto 1fr; }
+body.stream.onemap .map { align-self: start; }
+/* Stream + One map, the side layout (owner, 2026-11-27): the items a column down the whole left side (the
+   hearts, then the bomb upgrades, then the items two across), the upgrades a bar across the top of the maps */
+body.stream.onemap main { width: 640px; max-width: 640px; grid-template-columns: 104px minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr; grid-template-areas: "items tri" "items ups" "items mtog" "items map"; }
+body.stream.onemap .ups { grid-row: auto; }
+body.stream.onemap .items { display: flex; flex-direction: column; }
+body.stream.onemap .items .counters { order: -1; flex-direction: column; flex-wrap: nowrap; gap: 4px; margin: 0 0 6px; }
+body.stream.onemap .counter { gap: 3px; justify-content: space-between; }
+body.stream.onemap .counter .clabel { display: none; }
+body.stream.onemap .counter img { width: 18px; height: 18px; }
+body.stream.onemap .counter b { font-size: 15px; }
+body.stream.onemap .counters button { padding: 0 7px; }
+body.stream.onemap .itemgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+/* the upgrades: one row per tier, every place held */
+body.stream.onemap .ups h2 { margin-bottom: 2px; }
+body.stream.onemap .uptiers { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 2px 4px; align-items: center; }
+body.stream.onemap .tierhead { margin: 0; text-align: left; }
+body.stream.onemap .upgrid { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
+body.stream.onemap .up { padding: 2px; }
+body.stream.onemap main { width: 720px; max-width: 720px; }
+body.stream.onemap .top { width: 720px; }
+body.stream.onemap .uptiers { grid-template-columns: 16px minmax(0, 1fr); }
+body.stream.onemap .tierhead::before { content: attr(data-tn); }
+body.stream.onemap .upgrid { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+body.stream.onemap .dun { max-width: 560px; justify-self: center; }
+/* (owner, 2026-11-27) the upgrades bar: the three tiers side by side, each its own block, its name above it */
+body.stream.onemap .uptiers { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto;
+  grid-auto-flow: column; gap: 2px 10px; align-items: start; }
+body.stream.onemap .tierhead { text-align: center; }
+body.stream.onemap .tierhead::before { content: attr(data-short); }
+body.stream.onemap .upgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+body.stream.onemap .uptiers { row-gap: 0; }
+body.stream.onemap .tierhead { background: #1d1d27; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0;
+  padding: 2px 0 1px; }
+body.stream.onemap .tierhead::before { font-size: 10px; letter-spacing: .5px; }
+body.stream.onemap .upgrid { background: #1d1d27; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px;
+  padding: 3px; align-self: stretch; }
+/* what opens which entrance (owner, 2026-11-27): icons under the overworld; the one pointed at lights its spots */
+.access { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.acc { flex: 1 1 0; min-width: 0; max-width: 64px; aspect-ratio: 1; background: #000; border: 2px solid var(--line); border-radius: 7px;
+  padding: 4px; display: grid; place-items: center; }
+.acc img { width: 100%; height: 100%; object-fit: contain; }
+.acc .acclabel { font: bold 11px ui-monospace, monospace; color: #e8e8e8; letter-spacing: .5px; }
+.acc:hover, .acc.cur { border-color: #5ff0ff; box-shadow: 0 0 6px #5ff0ff88; }
+.owmap.acc-on .cell:not(.acc-hit):not(.fixed) { opacity: .35; }
+.owmap.acc-on .cell.acc-hit { outline: 3px solid #5ff0ff; outline-offset: -2px; box-shadow: inset 0 0 0 999px #5ff0ff33, 0 0 8px #5ff0ff;
+  z-index: 3; border-radius: 3px; }
+body.stream .access { gap: 4px; margin-top: 5px; flex-wrap: nowrap; }
+body.stream .acc { max-width: none; border-width: 1px; padding: 3px; }
+body.stream .acc .acclabel { font-size: 9px; }
+/* checks left / available now (owner, 2026-11-27), and each icon's count of unchecked spots */
+.checks { display: flex; gap: 8px; margin-top: 8px; }
+.ck { flex: 1 1 0; display: flex; align-items: baseline; justify-content: center; gap: 8px; background: #000; border: 2px solid var(--line);
+  border-radius: 8px; padding: 4px 8px; }
+.ck b { font: bold 26px ui-monospace, monospace; color: var(--accent); }
+.ck.avail b { color: #5ff0ff; }
+.ck span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.acc { position: relative; }
+.acc .accn { position: absolute; right: 2px; bottom: 1px; font: bold 13px ui-monospace, monospace; color: #fff;
+  text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 0 #000; }
+.acc:not(.can) img, .acc:not(.can) .acclabel { opacity: .3; filter: grayscale(.8); }
+.acc.none .accn { color: #5f5; }
+body.stream .checks { margin-top: 5px; gap: 5px; }
+body.stream .ck { padding: 2px 6px; border-width: 1px; }
+body.stream .ck b { font-size: 20px; } body.stream .ck span { font-size: 9px; }
+body.stream .acc .accn { font-size: 11px; }
+/* (owner, 2026-11-27) no text selection or touch callout while clicking about; typing places keep it */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+textarea, input, select { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img { -webkit-user-drag: none; }
+
+/* (owner 2026-11-28) the cave items row: coast, 4- and 8-triforce caves */
+.cvrow { display: flex; gap: 6px; flex-wrap: wrap; }
+.cvbox { position: relative; flex: 1 1 0; min-width: 0; max-width: 52px; height: 58px; padding: 2px 0 0; background: #0b0b10; border: 2px solid var(--line);
+  border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; color: var(--muted); }
+.cvbox img { width: 30px; height: 30px; object-fit: contain; }
+.cvbox.seen img { filter: grayscale(1); opacity: .55; }
+.cvbox.on { border-color: var(--accent); }
+.cvbox .cvl { font: bold 13px ui-monospace, monospace; margin: auto 0; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.cvbox img { max-width: 90%; }
+.cvbox small { font-size: 10px; }
+.psub { color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
+.omi.sel.seen img { filter: grayscale(1); opacity: .6; }
+.tag.tricv { background: #e8a33a; }
+.cell .tag.tricv.seen img { filter: grayscale(1); opacity: .55; }
+.cell .tag.tricv img { width: 70%; height: 70%; object-fit: contain; }
+.cell .tag .trin { position: absolute; right: 2px; bottom: 0; font: 900 clamp(7px, .8vw, 11px)/1 sans-serif; color: #111; }
+/* (owner 2026-11-28) BLOCKED: three boxes in their own column at the dungeon map's bottom right, and a row under
+   the overworld's access icons: each item and the levels / shrines it blocks */
+.dblk { flex: 0 0 52px; align-self: flex-end; display: flex; flex-direction: column; gap: 6px; }
+.slabel.blk { font-weight: bold; color: var(--red); font-size: 10px; letter-spacing: 0; }
+.blkhead { margin-top: 10px; font: bold 12px ui-monospace, monospace; color: var(--red); letter-spacing: 1px; }
+.blkhead .sub { font: 11px system-ui, sans-serif; color: var(--muted); letter-spacing: 0; }
+.blklist { display: flex; gap: 6px; margin-top: 4px; }
+.blkrow { flex: 1 1 0; min-width: 0; max-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.blki { width: 100%; aspect-ratio: 1; background: #000; border: 2px solid var(--line); border-radius: 7px; padding: 6px; display: grid; place-items: center; }
+.blki img { width: 100%; height: 100%; object-fit: contain; opacity: .35; filter: grayscale(1); }
+.blkrow.on .blki { border-color: var(--red); } .blkrow.on .blki img { opacity: 1; filter: none; }
+.blkn { min-height: 15px; font: bold 12px ui-monospace, monospace; color: var(--text); text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
+body.stream .dblk { flex-basis: 40px; gap: 4px; } body.stream .dblk .sbox { width: 40px; height: 40px; }
+body.stream .blkhead { margin-top: 5px; font-size: 10px; } body.stream .blkhead .sub { display: none; }
+body.stream .blklist { gap: 4px; } body.stream .blki { border-width: 1px; padding: 3px; } body.stream .blkn { font-size: 10px; min-height: 12px; }
+/* (owner 2026-11-28) the shop's bomb upgrade: a big plus over the bomb */
+.omi.plus { position: relative; }
+.omi .bplus { position: absolute; right: -1px; bottom: -6px; font: 900 26px/1 system-ui, sans-serif; color: var(--green);
+  text-shadow: 0 0 2px #000, 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000; pointer-events: none; }
+
+/* the hotkeys box */
+.keybox .box { max-width: 640px; width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; }
+.keybox h2 { margin: 0 0 6px; }
+.keybox h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+.khelp { color: var(--muted); font-size: 13px; margin: 0; }
+.kgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; }
+.krow { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.keybox button.kkey { width: 34px; height: 28px; padding: 0; border-radius: 5px; font-weight: 700; font-family: inherit;
+  background: #121218; color: var(--text); border: 1px solid #55556c; }
+.keybox button.kkey.changed { border-color: var(--accent); color: var(--accent); }
+.keybox button.kkey.wait { border-color: var(--blue); background: #22324a; color: var(--text); }
+.kbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+#k-done { background: var(--accent); border: 0; color: #1a1406; font-weight: 600; }
+
+/* Gambit: the overworld's buttons, Chaos' blank grid */
+.owmode { display: inline-flex; gap: 2px; }
+.owmode .qbtn { padding: 3px 8px; }
+.owmap.chaos { background-color: #10131a;
+  background-image: linear-gradient(to right, rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.14) 1px, transparent 1px);
+  background-size: 6.25% 12.5%; }
+.owmap.chaos .cell::before { content: attr(data-n); position: absolute; left: 3px; top: 1px; font-size: clamp(6px, .7vw, 10px); color: rgba(255,255,255,.35); pointer-events: none; }
