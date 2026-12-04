@@ -15,7 +15,15 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     got = []
     orig = IT.shuffle
-    IT.shuffle = lambda w, s, r: (lambda x: (got.append((w, s, x)), x)[1])(orig(w, s, r))
+    drops = []                                  # (the rooms that dropped an item before the shuffle)
+
+    def wrap(w, s, r):
+        drops[:] = [rm for lv in w.levels for rm in lv.rooms if rm.room_action == RoomAction.ALL_DEAD_ITEM] + \
+                   [rm for sh in s or () for rm in sh["rooms"].values() if rm.room_action == RoomAction.ALL_DEAD_ITEM]
+        x = orig(w, s, r)
+        got.append((w, s, x))
+        return x
+    IT.shuffle = wrap
     for dset in ("1q", "2q", "shapes"):
         for mode in ("vanilla", "own", "all"):
             for seed in range(3):
@@ -42,6 +50,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                             if r.item_info.item in IT.MOVE + IT.POOL and r.item_info.item != Item.TRIFORCE_OF_POWER:
                                 assert c in ok, (dset, mode, seed, lv.level_num, hex(c), r.item_info.item)
                             assert not (r.item_info.item == Item.NOTHING and r.room_action == RoomAction.ALL_DEAD_ITEM)
+                    for r in drops:             # (owner 2026-12-04) one with a shutter still opens it when cleared
+                        if D.SHUTTER in [r.walls[sd] for sd in D.Side]:
+                            assert r.room_action in (RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM), (dset, mode, seed)
                     assert R.apply_ips(van, R.make_ips(van, out)) == out
     IT.shuffle = orig
     print(var, "ok")

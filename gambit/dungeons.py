@@ -232,8 +232,9 @@ def _move_item(level, own: dict, arr: dict, c):
         if r.item_info.item == Item.TRIFORCE:
             level.triforce_room_ptr = None      # (the compass: derived again as the level is written)
         r.item_info = replace(r.item_info, item=Item.NOTHING)
-        if r.room_action == RoomAction.ALL_DEAD_ITEM:
-            r.secret_info = replace(r.secret_info, trigger=RoomAction.NONE)
+        if r.room_action == RoomAction.ALL_DEAD_ITEM:   # (owner 2026-12-04: with a shutter, still opened when cleared)
+            shut = SHUTTER in [r.walls[sd] for sd in Side]
+            r.secret_info = replace(r.secret_info, trigger=RoomAction.ALL_DEAD if shut else RoomAction.NONE)
         return d
     return None
 

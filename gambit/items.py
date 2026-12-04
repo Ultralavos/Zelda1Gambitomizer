@@ -11,7 +11,8 @@ Level by level (1-9), then the shrines:
 Then, while items are left from the pools, the 50/50 pass again over every level's and shrine's empty eligible
 rooms. A room keeps its own rule: an item it drops when its monsters die still drops then; else it lies on the
 floor. (Owner 2026-12-02) A dropping room (trigger 7) left without an item stops dropping (trigger 0): with the
-no-item code it would drop a magical sword. The boss sound and darkness stay with the room (they share the item's
+no-item code it would drop a magical sword; (owner 2026-12-04) one with a shutter trigger 1, its shutters still
+opening when it is cleared. The boss sound and darkness stay with the room (they share the item's
 byte)."""
 from dataclasses import replace
 
@@ -100,10 +101,11 @@ def shuffle(world, shrines, rng) -> dict:
         if not left or not any(rooms[c].item_info.item == Item.NOTHING for rooms, c in every):
             break
         _pass(every, left, rng)
-    for rooms, _, _ in areas:                       # (no item, no drop)
-        for r in rooms.values():
+    for rooms, _, _ in areas:                       # (no item, no drop; owner 2026-12-04: a room with a shutter still
+        for r in rooms.values():                    #  opens it when cleared - NONE left it shut for good)
             if r.item_info.item == Item.NOTHING and r.room_action == RoomAction.ALL_DEAD_ITEM:
-                r.secret_info = replace(r.secret_info, trigger=RoomAction.NONE)
+                shut = D.SHUTTER in [r.walls[s] for s in D.Side]
+                r.secret_info = replace(r.secret_info, trigger=RoomAction.ALL_DEAD if shut else RoomAction.NONE)
     TABLES.clear()
     ARRIVE.clear()
     return {"left": left}
