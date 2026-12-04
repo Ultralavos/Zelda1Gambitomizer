@@ -305,7 +305,8 @@ relic, and a relic only appears once Link can use it (a sword relic needs a swor
 <p>Link can hold <b>three</b>. Once he has three, a relic shop sells ordinary wares, as a better shop would.</p>
 <h2>The Book Old Man</h2>
 <p>A third cave holds an old man who says "BRING ME A BOOK WHEN YOU'RE LEVEL N". Reach that level with the
-book and he offers relics at <b>half price</b>. Buy one and Link may hold four, and the book turns blue.</p>
+book and he offers to <b>inscribe</b> it with the enchantment of a relic, one of each tier to choose from, at
+<b>half price</b>. The book turns blue and carries that relic's power, a fourth beside the three Link can hold.</p>
 </section>''')
 
 tiers = {1: [], 2: [], 3: []}
