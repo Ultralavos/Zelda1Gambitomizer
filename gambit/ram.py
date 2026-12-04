@@ -6,7 +6,7 @@ names against it and that no two overlap).
     play only $010E-$010F below it change, the game's own). The reset doesn't clear the stack page ($0300-$07FE
     only): a byte read before it is first written can hold anything.
   page $06's unused inventory bytes (saved with the file, cleared for a new one): $0669-$066A and $0678-$067A
-    gambit.relics' state, $0677 XP, $067B the file's flags ($067C is
+    gambit.relics' state, $0673 gambit.bombup's flags, $0677 XP, $067B the file's flags ($067C is
     the game's own most bombs)
   save RAM $7F00-$7FFE: the item deck and the shrines' room memory (full)
 Zero page $00-$0C is the game's scratch, free while a routine of ours runs (not kept across frames)."""
@@ -57,6 +57,7 @@ MAP = {
     (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),
     (0x0677, 1): ("leveling", "XP (saved)"),
+    (0x0673, 1): ("bombup", "FLAGS (saved): bit 0 a bomb upgrade from an old man, 1 from a shop"),
     (0x067B, 1): ("deck/shrines/letter/secret/player", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops "
                   "open, 3 LAVOS's items given, 5-6 the red ring / magical sword broken (gambit.enemies), 7 ON (gambit.secret: the four prizes taken)"),
     (0x7F00, 69): ("deck", "23 bytes a file (save RAM)"),

@@ -143,7 +143,9 @@ WRAM_POKES = {
     # LDA #$40 / LDY $0659 / DEY / BEQ +2 / ORA #$20: wood $40, silver $60
     "bow mastery": [(0x7D79, 0x20, 0x40), (0x7D7D, 0xC0, 0x88), (0x7D7E, 0x01, 0xF0), (0x7D7F, 0xF0, 0x02),
                     (0x7D80, 0x01, 0x09), (0x7D81, 0x0A, 0x20)],
-    "shield breaker": [(0x7DAE, 0x0B, 0xFF), (0x7DB2, 0x0C, 0xFF)],   # (bank 1 $B61E, $B622) the sword's Darknut checks
+    # (owner 2026-12-04: it didn't work: the sword's own check passed, the hit's ($7C16, every weapon) still parried)
+    "shield breaker": [(0x7DAE, 0x0B, 0xFF), (0x7DB2, 0x0C, 0xFF),   # (bank 1 $B61E, $B622) the sword's Darknut checks
+                       (0x7C40, 0x0B, 0xFF), (0x7C44, 0x0C, 0xFF)],  # ($B4B0, $B4B4) the hit's: no parry
     # (the fixed bank's beam test, $F860: LDA $0529 / BNE: a beam, else full hearts only; the game only clears $0529,
     # the status bar's heart drawing ($A73E, WRAM $6ECE: STA $0529, as BIT with the relic) among it)
     "sword beams": [(0x6ECE, 0x8D, 0x2C), (0x0529, 0x00, 0x01)],
@@ -277,7 +279,7 @@ EFFECTS = {
     "x-ray glasses": "in levels and shrines, an unblown bomb wall shows grey and a walk-through wall orange",
     "unlimited blue candle": "the blue candle burns as often as Link likes, not once a screen",
     "bow mastery": "arrows deal +2: wood 4, silver 6 (were 2 and 4)",
-    "shield breaker": "the sword strikes Darknuts from the front",
+    "shield breaker": "Darknuts can't parry: they're hit from the front",
     "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice), and they don't resist them",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
     "sword beams": "the sword shoots its beam at any health",
@@ -336,10 +338,12 @@ def box_record(r, box=None) -> bytes:
 
 
 # ---- bank 8 --------------------------------------------------------------------------------------------------------
-def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: bool = True) -> Asm:
+def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: bool = True, bombs: int = 4,
+             prize=None) -> Asm:
+    from . import bombup as BU
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}}
+    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw"}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -427,7 +431,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.br(0xD0, "p_end")
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
-    _shop_take(a, seed_relics, book_level)
+    _shop_take(a, seed_relics, book_level, bombs, prize)
     # SWORD (each TurnOffVideo: after bank 1's WRAM copy, which a level's load makes again; a relic taken): the WRAM
     # tables the owned relics change: the swords' damage, +1 ($10) each with Sword Mastery
     a.label("sword")
@@ -627,8 +631,9 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     return a
 
 
-def _shop_take(a: Asm, seed_relics=(), book_level=8) -> None:
-    """Bank 8: the relic shops (SHOP) and a relic taken (TAKE)."""
+def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None) -> None:
+    """Bank 8: the relic shops (SHOP) and a relic taken (TAKE); the bomb upgrade's draw and take (gambit.bombup)."""
+    from . import bombup as BU
     S4 = STATE[4]
     # setst: Y = relic, A = its new state (X lost, Y kept)
     a.label("setst").abs(0x8D, VAL).b(0xA9, 0x03).abs(0x8D, MSK).b(0x98, 0x29, 0x03, 0xAA).br(0xF0, "st_go")
@@ -735,7 +740,10 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8) -> None:
     a.label("bk_q").abs(0x8D, 0x0415).abs(0xAC, SAVY).b(0x60)
     # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
     # tier's first ware is the other shop's)
-    a.label("take").b(0xBA).abs(0xBD, 0x0104).b(0x38, 0xE9, RELIC, 0xAA).abs(0x8C, SAVY)
+    # (gambit.bombup: the bomb upgrade's draw and take)
+    BU.bank8(a, bombs, prize)
+    a.label("take").b(0xBA).abs(0xBD, 0x0104).b(0xC9, BU.CODE).br(0xD0, "k_rel").abs(0x4C, "btake")
+    a.label("k_rel").b(0x38, 0xE9, RELIC, 0xAA).abs(0x8C, SAVY)
     a.abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xD0, "k_go").abs(0x4C, "k_x")
     a.label("k_go").b(0xA8, 0xA9, OWNED).abs(0x20, "setst").abs(0x20, "sword")
     pair = [seed_relics.index(n) for n in EXCLUSIVE if n in seed_relics]
@@ -818,7 +826,7 @@ def extend(rom, fns: dict, make) -> None:
     _EXT.setdefault(id(rom), []).append((fns, make))
 
 
-def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
+def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
     False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
     relic shops (gambit.build places none), no relics' hooks: the book's fire, the submenu, the take as vanilla."""
@@ -836,7 +844,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
     prices = [price(rng, n) if n else 0 for n in seed_relics]
     book_level = 8 + rng.randrange(5)               # (owner 2026-12-03: 8-12)
     from .overworld import candles_on
-    a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom))
+    a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom), bombs, prize)
     assert space.alloc(rom, "bank8", a.bytes()) == org
     for fns, make in _EXT.pop(id(rom), []):         # (gambit.offers' and the like: their FNs in the dispatcher)
         e = make(space.next_free(rom, "bank8"))
@@ -846,6 +854,23 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
             at = e.labels[lab] - 1
             rom[R.off(8, a.labels["flo"]) + fn] = at & 0xFF
             rom[R.off(8, a.labels["fhi"]) + fn] = at >> 8
+    # (always: the bomb upgrade, gambit.bombup, is drawn and taken through the gate)
+    R.expect(rom, R.off(7, DRAW_HOOK), DRAW_BYTES, "the item draw's start")
+    rom[R.off(7, DRAW_HOOK):R.off(7, DRAW_HOOK) + 4] = bytes([0x4C, DRAW & 0xFF, DRAW >> 8, 0xEA])
+    # TakeItem ($7391, its copy in bank 1): a relic or a bomb upgrade (always: gambit.bombup) -> TAKE, and out of
+    # TakeItem (its first part has run: the sound, Link holding it up); else on as before (gambit.shrines' check
+    # first, when it is there)
+    old = bytes(rom[TAKE_SRC:TAKE_SRC + 4])
+    t = Asm(space.next_free(rom, "fixed"))
+    t.b(0xC9, RELIC).br(0xB0, "rel")
+    if old == bytes([0x20, 0x42, 0xFF, 0xEA]):
+        t.abs(0x4C, 0xFF42)
+    else:
+        assert old == TAKE_BYTES, old.hex()
+        t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
+    t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
+    tk = space.alloc(rom, "fixed", t.bytes())
+    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, tk & 0xFF, tk >> 8, 0xEA])
     if not enabled:
         j = Asm(space.next_free(rom, "bank4"))
         j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)
@@ -856,8 +881,6 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
         return dict(labels=a.labels, relics=seed_relics, prices=prices, size=len(a.bytes()), book_level=book_level)
     if len(shops) > 2:                              # (the book old man's cave there)
         _book_words(rom, book_level)
-    R.expect(rom, R.off(7, DRAW_HOOK), DRAW_BYTES, "the item draw's start")
-    rom[R.off(7, DRAW_HOOK):R.off(7, DRAW_HOOK) + 4] = bytes([0x4C, DRAW & 0xFF, DRAW >> 8, 0xEA])
     R.expect(rom, R.off(7, TOV_HOOK), TOV_BYTES, "TurnOffVideo")
     rom[R.off(7, TOV_HOOK):R.off(7, TOV_HOOK) + 8] = bytes([0xA9, 0x00, 0x8D, 0x01, 0x20, 0x4C, TOV & 0xFF, TOV >> 8])
 
@@ -925,17 +948,4 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True) -> dict:
     for e in CLOSE_ENTRIES:
         R.expect(rom, R.off(5, e), bytes([CLOSING & 0xFF, CLOSING >> 8]), "the submenu's closing step")
         rom[R.off(5, e):R.off(5, e) + 2] = bytes([s.labels["close"] & 0xFF, s.labels["close"] >> 8])
-    # TakeItem ($7391, its copy in bank 1): a relic -> TAKE, and out of TakeItem (its first part has run: the
-    # sound, Link holding it up); else on as before (gambit.shrines' check first, when it is there)
-    old = bytes(rom[TAKE_SRC:TAKE_SRC + 4])
-    t = Asm(space.next_free(rom, "fixed"))
-    t.b(0xC9, RELIC).br(0xB0, "rel")
-    if old == bytes([0x20, 0x42, 0xFF, 0xEA]):
-        t.abs(0x4C, 0xFF42)
-    else:
-        assert old == TAKE_BYTES, old.hex()
-        t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
-    t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
-    tk = space.alloc(rom, "fixed", t.bytes())
-    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, tk & 0xFF, tk >> 8, 0xEA])
     return dict(labels=a.labels, relics=seed_relics, prices=prices, size=len(a.bytes()), book_level=book_level)

@@ -23,7 +23,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         diff = [i for i in range(len(van)) if on[i] != off[i] and i != hud   # leveling touches only its own bytes,
                 and not O.B <= i < O.B + 128                    # the take-any caves' destinations,
                 and not R.off(5, 0xAC2A) <= i < R.off(5, 0xB000)]   # the item deck (no heart containers in it)
-        from gambit import letter as LT, relics as RL
+        from gambit import letter as LT, relics as RL, bombup as BU
         ub = van.find(LT.USE_B) + len(LT.USE_B) - 1              # (Link's B: its JSR moves with bank 5's routines)
         ok = lambda i: (ub <= i < ub + 3 or k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xB8A0) <= i < R.off(5, 0xBF50)   # (bank 5's regions)
@@ -37,7 +37,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    or R.off(4, RL.BUBBLE_HIT) <= i < R.off(4, RL.BUBBLE_HIT) + 7
                    or any(R.off(7, h) <= i < R.off(7, h) + 5 for h in (RL.ROD_PAL_HOOK, RL.ROD_SHOT_HOOK, RL.BOOM_HOOK))
                    or R.off(5, RL.xray_hook(van)) <= i < R.off(5, RL.xray_hook(van)) + 3
-                   or R.off(5, RL.ROOM4_HOOK) <= i < R.off(5, RL.ROOM4_HOOK) + 3)   # (gambit.relics' stubs move with them)
+                   or R.off(5, RL.ROOM4_HOOK) <= i < R.off(5, RL.ROOM4_HOOK) + 3   # (gambit.relics' stubs move with them)
+                   or any(R.off(1, h) <= i < R.off(1, h) + 3 for h in (BU.SELL_PRICE, BU.SELL_ADD)))   # (gambit.bombup's too)
         assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]
     # (owner 2026-12-03) leveling on, Gambitomize off: no heart container in a level or at the coast: blue potions
     from gambit import deck as DK, dungeons as D

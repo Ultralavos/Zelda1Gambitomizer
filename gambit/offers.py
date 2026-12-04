@@ -21,7 +21,8 @@ when Link levels up.
   secrets   each size's amount rolled once per seed (every cave of that size the same): small 1-20, medium 20-45,
             large 51-150.
 
-Not in the vanilla game, so left out of Legend of Link's table: the bomb upgrade and the blue book.
+Not in the vanilla game, so left out of Legend of Link's table: the blue book. The bomb upgrade (gambit.bombup) is
+in, at its odds; its price the seed's (every shop the same).
 
 How (bank 1; no cost in play: everything runs once, as a cave or the old man's room loads):
   the lines   5 bits an item, packed (70 lines, ~1,000 items in ~620 bytes), with a length per line.
@@ -39,7 +40,7 @@ from .asm import Asm
 HERE = os.path.dirname(os.path.abspath(__file__))
 SWORD, ARROWS, BOW, CANDLE, RECORDER, WAND, RAFT, BOOK, RING, LADDER, MAGIC_KEY, BRACELET = (
     0x57, 0x59, 0x5A, 0x5B, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65)
-BOOMERANG, MAGIC_BOOMERANG, SHIELD, BAIT, KEYS, BOMBS = 0x74, 0x75, 0x76, 0x5D, 0x6E, 0x58
+BOOMERANG, MAGIC_BOOMERANG, SHIELD, BAIT, KEYS, BOMBS, MAX_BOMBS = 0x74, 0x75, 0x76, 0x5D, 0x6E, 0x58, 0x7C
 ANY = (0, 0, 0)
 # (name, item code, (address in page $06, lo, hi): offered while lo <= [addr] < hi (hi 0: no bound), lower tier)
 ITEMS = [
@@ -67,15 +68,17 @@ ITEMS = [
     ("red ring", 0x13, (RING, 1, 2), "blue ring"),
     ("magic key", 0x0B, (MAGIC_KEY, 0, 1), None),
     ("wood sword", 0x01, (SWORD, 0, 1), None),       # (no odds: the white sword's lower tier)
-]
+    ("bomb upgrade", 0x28, (MAX_BOMBS, 0, 32), None),   # (gambit.bombup: below 32 bombs; one from an old man / a
+]                                                    #  shop: no more from them, OK8)
 NAMES = [i[0] for i in ITEMS]
 # the second conditions (1-3): the magic boomerang (has the boomerang), the boomerang (no magic one), silver (the bow)
 COND2 = {"boomerang": (MAGIC_BOOMERANG, 0, 1), "magic boomer": (BOOMERANG, 1, 0), "silver arrows": (BOW, 1, 0)}
-LEFT_OUT = ("bomb upgrade", "blue book")
+LEFT_OUT = ("blue book",)            # (owner 2026-12-04: the bomb upgrade in, Legend of Link's odds)
 PRICES = {"key": 20, "bomb pack": 5, "bait": 20, "pity heart": 10, "arrows": 40, "silver arrows": 150,
           "blue candle": 40, "red candle": 80, "boomerang": 40, "magic boomer": 50, "power bracelet": 50, "raft": 50,
           "ladder": 75, "recorder": 75, "bow": 80, "wand": 125, "white sword": 150, "magical sword": 225,
-          "magic shield": 50, "blue ring": 150, "red ring": 225, "red book": 75, "magic key": 200, "wood sword": 50}
+          "magic shield": 50, "blue ring": 150, "red ring": 225, "red book": 75, "magic key": 200, "wood sword": 50,
+          "bomb upgrade": 75}
 BANDS = 14                              # levels 1-3, 4, 5, ..., 16
 KINDS = 5                               # the old men, shops A-D
 SHOP_TYPES = range(0x77, 0x7B)          # shops A-D ($6A + cave $0D-$10)
@@ -98,7 +101,7 @@ HEARTS = 0x066F
 # itself uses $00-$03 after the hook, and nothing it returns to keeps a value there)
 P, KIND = 0x0160, 0x0163
 N, WANT, BP, LEFT, CUR, T, TS, T1 = 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0C
-FN_TRI, FN_OK, FN_EOL = 14, 15, 16      # (bank 8, through gambit.relics' gate: bank 1 is full)
+FN_TRI, FN_OK, FN_EOL, FN_PRICE = 14, 15, 16, 17   # (bank 8, through gambit.relics' gate: bank 1 is full)
 SY, T3, T4, TP = 0x03, 0x06, 0x07, 0x08            # (the shop, after PICK: $03 is InitCave's, written after us)
 CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24, ",": 0x28,
          "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
@@ -162,6 +165,9 @@ def prices(seed):
     for kind in range(4):
         r = random.Random(f"gambitomizer {seed} prices {kind}")
         out.append({n: max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for n, p in PRICES.items()})
+    from . import bombup as BU
+    for kind in out:                    # (owner 2026-12-04: the bomb upgrade's one price, every shop)
+        kind["bomb upgrade"] = BU.price(seed)
     return out
 
 
@@ -215,8 +221,10 @@ def band(level: int) -> int:
     return 0 if level <= 3 else level - 3
 
 
-def can(inv, name):
-    """Link may get this item now (the conditions)."""
+def can(inv, name, kind=None):
+    """Link may get this item now (the conditions; kind 0 the old men, 1-4 the shops: the bomb upgrade's flags)."""
+    if name == "bomb upgrade" and kind is not None and inv.get(0x73, 0) & (1 if kind == 0 else 2):
+        return False
     def ok(c):
         a, lo, hi = c
         return a == 0 or (lo <= inv.get(a, 0) and (hi == 0 or inv.get(a, 0) < hi))
@@ -229,7 +237,7 @@ def offer(ls, kind, level, inv, want):
     got = []
     for name in ls[kind][band(level)]:
         n = name
-        while n is not None and not can(inv, n):
+        while n is not None and not can(inv, n, kind):
             n = ITEMS[NAMES.index(n)][3]
         if n is not None and n not in got:
             got.append(n)
@@ -353,7 +361,8 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.label("s_w").b(0xA9, 0x3F).abs(0x8D, T4).b(0xA9, 0x00).abs(0x8D, TP)      # (empty: no item, no price)
     a.abs(0xEC, N).br(0xB0, "s_put")
     a.abs(0xBC, P).abs(0xB9, "code").abs(0x8D, T4)
-    a.b(0x98).abs(0xAC, KIND).b(0x18).abs(0x79, "poff").b(0xA8).abs(0xB9, "price").abs(0x8D, TP)
+    a.b(0x98).abs(0xAC, KIND).b(0x18).abs(0x79, "poff").b(0x86, 0x00, 0xA2, FN_PRICE).abs(0x20, GATE)   # (the price:
+    a.abs(0x8D, TP).b(0xA6, 0x00)                                                   #  bank 8's PRICE8)
     a.label("s_put").abs(0xAC, T3).abs(0xB9, WARES).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES)
     a.abs(0xAD, TP).abs(0x99, PRICE_RAM).abs(0xEE, T3).b(0xE8, 0xE0, 0x03).br(0xD0, "s_w")
     a.abs(0xAC, SY)
@@ -370,7 +379,6 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.label("a2").b(0, *[COND2[n][0] for n in c2names])
     a.label("lo2").b(0, *[COND2[n][1] for n in c2names])
     a.label("hi2").b(0, *[COND2[n][2] for n in c2names])
-    a.label("price").b(*[pr[k][n] for k in range(4) for n in NAMES])
     if wood:
         a.label("w_it").b(*[c for _, c, _ in WOOD_ITEMS])
         a.label("w_pr").b(*wood["prices"])
@@ -390,12 +398,13 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     return a
 
 
-def bank8(org, tri):
+def bank8(org, tri, pr=None):
     """(bank 8, through the gate) TRI8, OK8, EOL8. Gear a monster broke (gambit.enemies.BROKE: owner 2026-12-03, as
     Legend of Link): from then on only old men, shrines and shops give it back, past the end of their line (the red
     ring, then the magical sword); never a triforce cave."""
     from .enemies import BROKE, BROKE_RING, BROKE_SWORD
-    i_rr, i_ms = NAMES.index("red ring"), NAMES.index("magical sword")
+    i_rr, i_ms, i_bu = NAMES.index("red ring"), NAMES.index("magical sword"), NAMES.index("bomb upgrade")
+    from . import bombup as BU
     a = Asm(org)
     # TRI8 (InitCave, a triforce cave; Y = the cave, kept): its words, its prize in the middle place
     a.label("tri8").abs(0xAD, 0x0350).abs(0x8C, SY).b(0x38, 0xE9, TRI_TYPES[0]).abs(0x8D, KIND).b(0xAA)
@@ -411,7 +420,12 @@ def bank8(org, tri):
     a.abs(0xB9, WARES + 1).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES + 1)
     a.b(0xA9, 0x00).abs(0x99, PRICE_RAM + 1).abs(0xAC, SY).b(0x60)
     # OK8 (PICK's item found, the argument its index): broken gear: $FF (not in the line)
-    a.label("ok8").b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rr).br(0xF0, "k_r").b(0xC9, i_ms).br(0xD0, "k_x")
+    # (the bomb upgrade: an old man's taken, no more from the old men (in a level); a shop's, from the shops)
+    a.label("ok8").b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_bu).br(0xD0, "k_nb").b(0xA5, 0x10).br(0xF0, "k_bs")
+    a.b(0xA9, BU.OLD_MAN_BIT).br(0xD0, "k_bf")
+    a.label("k_bs").b(0xA9, BU.SHOP_BIT)
+    a.label("k_bf").abs(0x2D, BU.FLAGS).br(0xD0, "k_n").b(0x60)
+    a.label("k_nb").b(0xC9, i_rr).br(0xF0, "k_r").b(0xC9, i_ms).br(0xD0, "k_x")
     a.abs(0xAD, BROKE).b(0x29, BROKE_SWORD).br(0xF0, "k_x").br(0xD0, "k_n")
     a.label("k_r").abs(0xAD, BROKE).b(0x29, BROKE_RING).br(0xF0, "k_x")
     a.label("k_n").b(0xA9, 0xFF).abs(0x9D, 0x0104)
@@ -423,6 +437,11 @@ def bank8(org, tri):
         a.abs(0xAD, inv).b(0xC9, have).br(0xD0, f"e_{idx}").b(0xA9, idx, 0xA4, N).abs(0x99, P).b(0xE6, N)
         a.label(f"e_{idx}")
     a.label("e_x").b(0x68, 0xA8, 0x60)
+    # PRICE8 (SHOP's wares, the argument kind * items + the item): its price (owner 2026-12-04: the table moved out
+    # of bank 1 for room; Y kept)
+    a.label("price8").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0xA8).abs(0xB9, "price").abs(0x9D, 0x0105)
+    a.b(0x68, 0xA8, 0x60)
+    a.label("price").b(*[pr[k][n] for k in range(4) for n in NAMES] if pr else [0])
     ents = tri[0][2] + tri[1][2]
     a.label("tq").b(*[2 * q for q in TRI_QUOTES])
     a.label("ts").b(0, len(tri[0][2]))
@@ -631,7 +650,7 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     code[a.labels["dhi"] - a.org + 1] = d >> 8
     assert space.alloc(rom, "bank1", bytes(code)) == a.org
     from . import relics as RL         # (bank 8's part, placed with the gate's routines)
-    RL.extend(rom, {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8"}, lambda org: bank8(org, tri))
+    RL.extend(rom, {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8", FN_PRICE: "price8"}, lambda org: bank8(org, tri, pr))
     R.expect(rom, b1(QUOTE_STORE), b"\x8D\x15\x04", "InitCave's quote store")
     s = a.labels["shop"]
     rom[b1(QUOTE_STORE):b1(QUOTE_STORE) + 3] = bytes([0x20, s & 0xFF, s >> 8])

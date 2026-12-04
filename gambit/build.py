@@ -154,7 +154,12 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         LV.room_hook(out, xp=False, prize=shrines)
     from . import letter
     letter.apply(out, bribe=shrines)    # (the letter is used up; with Shrines, Level 9's guard takes it)
-    RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics)   # (the gate into banks 8-14; the seed's relics)
+    from . import bombup as BU          # (owner 2026-12-04: the bomb upgrade, always; the levels' sellers with Gambitomize)
+    BU.picture(out)
+    RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
+               SR.PRIZE if shrines else None)                                              #  8-14; the seed's relics)
+    if gambitomize:                     # (after the relics' words: bank 1's last rooms)
+        BU.sellers(out, BU.amount(seed), BU.price(seed))
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)

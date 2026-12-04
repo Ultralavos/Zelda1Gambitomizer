@@ -17,7 +17,8 @@ A shrine (12-16 rooms, the four at most 62):
     shutter (on the side of a room with monsters a sword can beat) or locked (no key logic, owner 2026-12-02:
     keys can be bought);
   - the rooms next to the guardian roar while it lives (the game's own boss sound: gambit.roar).
-The prize: Legend of Link's shrine odds (gambit.offers' shrine lines, picked as Link takes it in: PICK).
+The prize: Legend of Link's shrine odds (gambit.offers' shrine lines, picked as Link takes it in: PICK); nothing left
+for Link: a bomb upgrade below 32 bombs (owner 2026-12-04, gambit.bombup), else a red potion).
 
 In the game (no cost in play: everything runs as a level or room loads):
   entry   bank 5 $B49F (the overworld's door: LSR / LSR / STA $10) becomes JSR ENTRY: destinations $0A-$0D are
@@ -469,7 +470,11 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
     p = Asm(space.next_free(rom, "bank1"))
     p.label("p").abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
     p.label("pl").b(0x18, 0x69, 5 * BANDS, 0xA2, 0x01).abs(0x20, eng["pick"])
-    p.b(0xA9, 0x20).abs(0xAE, N).br(0xF0, "pn").abs(0xAE, P).abs(0xBD, eng["code"])
+    # (owner 2026-12-04) nothing left: a bomb upgrade below 32 bombs (gambit.bombup), else a red potion
+    from . import bombup as BU
+    p.abs(0xAE, N).br(0xD0, "ph").b(0xA9, 0x20).abs(0xAE, BU.MAX_BOMBS).b(0xE0, BU.MOST).br(0xB0, "pn")
+    p.b(0xA9, BU.CODE).br(0xD0, "pn")
+    p.label("ph").abs(0xAE, P).abs(0xBD, eng["code"])
     p.label("pn").abs(0x8D, PRIZE).b(0xA9, 0x05).abs(0x4C, 0xFFAC)              # (bank 5 back, to the caller)
     assert space.alloc(rom, "bank1", p.bytes()) == p.org
     # the fixed bank's free runs (both ROMs): the prize's trampoline, and TakeItem's (WRAM $7391: TAX /

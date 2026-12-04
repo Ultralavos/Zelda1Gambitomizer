@@ -133,13 +133,13 @@ P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
 <dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
 anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
-<dt>Enemy Level-Up</dt><dd><b>Normal</b>: monsters count Link's heart containers and gear. <b>Progression</b>:
-they count from 3, plus 1 for each sword, each ring and each triforce piece he holds; hearts don't count.</dd>
+<dt>Enemy Level-Up</dt><dd><b>Normal</b>: Link's heart containers and gear. <b>Progression</b>: 3, plus 1 for
+each sword, ring and triforce piece he holds.</dd>
 <dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
 changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
 </dl>
 <h2>Player</h2>
-<p>These only change how the game plays for you, and the page remembers them in your browser:</p>
+<p>These only change how the game plays for you (the page remembers them):</p>
 <dl>
 <dt>Reduce flashing</dt><dd>No grey flash from bombs, and no flash from the Triforce of Power, a level's end or the ending.</dd>
 <dt>Up + A on controller 1</dt><dd>Continue / Save / Retry from the item screen without a second controller.</dd>
@@ -194,6 +194,20 @@ are gone</b>, and that shop closes for good. There are four kinds, and each keep
 <div class="two">{shot("img/shop_a.png", "Shop A: a raft, a potion, a sword.")}{shot("img/shop_c.png", "Shop C: wares for a growing hero.")}</div>
 <p>Until Link buys, the wares are worked out again each visit, so a shop you skipped may offer something better
 later.</p>
+</section>''')
+P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
+<h2>The Bomb Upgrade <img class="ico" src="img/sp_bombup.png" alt=""></h2>
+<div class="two">{shot("img/shop_bombup.png", "A bomb upgrade for sale.")}<div class="col">
+<p>A bomb with a plus: it lets Link carry <b>more bombs</b> and fills his bag. How many more is set by the seed,
+<b>2 to 6</b>, and every bomb upgrade in the game gives that many. Link can never carry more than <b>32</b>.</p>
+<p>The deck always holds one. Old men and shops offer it at the odds of any other item, and every shop and bomb
+seller asks the seed's price (60-90 rupees).</p></div></div>
+<ul>
+<li>Take one from an old man and the old men offer no more; buy one in a shop and the shops sell no more.</li>
+<li>The dungeons' bomb sellers give the seed's amount, at the seed's price.</li>
+<li>A shrine with nothing left for Link gives a bomb upgrade before it gives a red potion.</li>
+<li>With 32 bombs, no one offers one, and the sellers have nothing to sell.</li>
+</ul>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>The Triforce Caves</h2>
@@ -272,7 +286,8 @@ built from another quest's rooms and monsters. The status bar reads <b>SHRINE-A<
 <li>Every shrine has a <b>guardian</b>: any boss, from Aquamentus to Patra. Some need an item (bombs, the
 recorder, arrows).</li>
 <li>Beyond the guardian's shutter waits the shrine's <b>prize</b>, picked for Link's level when he takes it. Taking
-it fills his hearts and sends him back outside, as a triforce would.</li>
+it fills his hearts and sends him back outside, as a triforce would. With nothing left for him: a bomb upgrade,
+then a red potion.</li>
 <li>Doors are shutters or locked: bring keys, or buy them.</li>
 <li>The rooms beside the guardian roar while it lives.</li>
 </ul>

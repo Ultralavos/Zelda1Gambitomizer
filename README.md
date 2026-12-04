@@ -61,6 +61,12 @@ repeats), worked out at each visit, so offers change as Link levels up (nothing 
   book 4, blue ring 1; 8-triforce sword 30, bow 30, arrows 20, book 10, ring 5, magic key 5. All had: a red potion.
   Taking it empties the cave for good.
 - Secret caves: each size's amount rolled per seed: small 1-20, medium 20-45, large 51-150.
+- The bomb upgrade (`gambit/bombup.py`, item $28: the game's bomb with a white plus): + the seed's amount (2-6) of
+  most bombs, to 32, and the bag filled. Old men and shops at Legend of Link's odds (one from an old man: no more from
+  them; one from a shop: no more from the shops), at the seed's price (75 +-20%, every shop the same); one card in the
+  deck, always; a shrine with nothing left: a bomb upgrade, then a red potion. The levels' bomb sellers (Gambitomize
+  on) give the seed's amount at the seed's price (shown); with 32 bombs nothing is offered or sold. Drawn and taken
+  through gambit.relics' gate (installed with Relics off too); its flags in $0673 (saved).
 - No lag: it all runs once as a cave or the old man's room loads (a shop's loading frame measured 12,484 cycles of
   ~29,780; the frames and lag of entering a shop are the same as before). 1,256 bytes of bank 1.
 

@@ -4,9 +4,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from gambit import deck as D, rom as R
 from gambit.build import build
 
-for seed in range(300):                         # the deck: 1-10 unique cards, the rest filler, 20 in all
+for seed in range(300):                         # the deck: 1-10 unique cards, a bomb upgrade, the rest filler, 20
     d = D.make(seed)
-    uniq = [c for c in d["deck"] if c < D.FILL_KIND]
+    assert d["deck"].count(D.BU_KIND) == 1
+    uniq = [c for c in d["deck"] if c < D.FILL_KIND and c != D.BU_KIND]
     assert len(d["deck"]) == 20 and len(uniq) == d["n"] and 1 <= d["n"] <= 10
     from collections import Counter
     cnt = Counter(uniq)
@@ -60,6 +61,13 @@ for seed in range(100):
     got = [D.model(d9, recs, dealt, {0x6F: 0x22}, s, kinds) for s in range(20)]
     assert got.count(0x1A) == 9, got
     assert D.model(d9, [0] * 20, set(), {0x6F: 0xF0}, 0, kinds) != 0x1A
+    # (owner 2026-12-04) the bomb upgrade: dealt once (saved as $C0), never with 32 bombs
+    recs, dealt = [0] * 20, set()
+    got = [D.model(d9, recs, dealt, {0x6F: 0x22, 0x7C: 8}, s, kinds) for s in range(20)]
+    assert got.count(0x28) == 1 and recs.count(D.BU_REC) == 1, got
+    assert D.model(d9, recs, dealt, {0x7C: 8}, got.index(0x28), kinds) == 0x28
+    recs, dealt = [0] * 20, set()
+    assert 0x28 not in [D.model(d9, recs, dealt, {0x6F: 0x22, 0x7C: 32}, s, kinds) for s in range(20)]
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     for ow in ("gambit", "chaos", "1q", "2q"):

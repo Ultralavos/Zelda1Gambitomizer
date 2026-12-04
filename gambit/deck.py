@@ -7,6 +7,7 @@ repeats; an item listed twice can come twice: one card per tier):
    5 each  recorder, power bracelet, magic shield, book, wand, candle upgrade, arrow upgrade, ladder
    3 each  sword upgrade, ring upgrade
    1 each  arrow upgrade, ring upgrade, sword upgrade, magic key
+and (owner 2026-12-04) a bomb upgrade, always (gambit.bombup: none dealt while Link carries 32 bombs: it stays);
 then filler cards to 20 (each: blue potion 50%, bomb pack 20%, key 20%, 5 rupees 10%), all shuffled.
 
 The 20 spots: levels 1-8's item cellars (8) and heart container rooms (8), Level 1's boomerang room and Level 2's
@@ -27,7 +28,7 @@ shuffled); with all of them, a red potion.
 
 The heart containers of levels 1-8 and the coast become deck cards; the levels' stair items and the boomerangs too.
 
-Saved state (per file): a byte per spot (0 not reached, else $80 | its item) and the dealt cards' 20 bits, 23 bytes
+Saved state (per file): a byte per spot (0 not reached, else $80 | its item; the bomb upgrade $C0) and the dealt cards' 20 bits, 23 bytes
 in save RAM's unused page ($7F00 + 23 * file), kept at once. The inventory's unused byte $067B (saved with the file,
 cleared for a new file) bit 0 says the file's deck state is set up; until then the deal clears it first.
 
@@ -56,6 +57,8 @@ assert sum(w for _, w in ODDS) == 100
 FILLER = [(0x1F, 50), (0x00, 20), (0x19, 20), (0x0F, 10)]          # blue potion, bomb pack, key, 5 rupees
 FILL_KIND = 16                                                     # + the filler's index
 HC_KIND = FILL_KIND + len(FILLER)                                  # a heart container (leveling off: 9 of them)
+BU_KIND = 14                                                       # the bomb upgrade (gambit.bombup): one, always
+BU_REC = 0xC0                                                      # (its spot's saved byte)
 HEART_CARDS = 9
 SPOT_FALLBACK = [(0x00, 50), (0x19, 30), (0x0F, 20)]
 L9_KINDS = ["arrows", "sword", "ring", "magic key", "shield"]
@@ -89,8 +92,8 @@ def make(seed, hearts=0):
     n = r.randint(1, 10)
     unique = [K[name] for name in roll(ODDS, r)[:n]]
     filler = [FILL_KIND + r.choices(range(len(FILLER)), [w for _, w in FILLER])[0]
-              for _ in range(N_CARDS - n - hearts)]
-    deck = unique + [HC_KIND] * hearts + filler
+              for _ in range(N_CARDS - n - hearts - 1)]
+    deck = unique + [BU_KIND] + [HC_KIND] * hearts + filler
     r.shuffle(deck)
     fallback = [r.choices([c for c, _ in SPOT_FALLBACK], [w for _, w in SPOT_FALLBACK])[0] for _ in range(N_SPOTS)]
     l9 = [K[x] for x in L9_KINDS]
@@ -139,6 +142,7 @@ CI = 0x0194                         # (RAM) the card the deal is at
 def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     """The bank 5 routines and tables (labels: room, coast, armos5)."""
     allspots = level_spots + [(0, COAST_SCREEN, COAST), (0, armos_screen, 0)]
+    from . import bombup as BU
     a = Asm(org)
     # DEAL: X = the spot -> A = its item ($00 / $01 kept; X, Y not)
     a.label("deal").abs(0x8E, SPOT).b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
@@ -147,7 +151,10 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("clr").abs(0x99, SAVE).b(0xC8, 0xCA).br(0xD0, "clr")
     a.abs(0xAD, FLAG).b(0x09, 0x01).abs(0x8D, FLAG)
     a.label("set").b(0xA6, 0x16).abs(0xBD, "foffs").abs(0x8D, FOFF)
-    a.b(0x18).abs(0x6D, SPOT).b(0xA8).abs(0xB9, SAVE).br(0xF0, "fresh").b(0x29, 0x1F).abs(0x4C, "ret")
+    a.b(0x18).abs(0x6D, SPOT).b(0xA8).abs(0xB9, SAVE).br(0xF0, "fresh").b(0xC9, BU_REC).br(0xD0, "r_n")
+    a.b(0xA9, BU.CODE).br(0xD0, "r_b")
+    a.label("r_n").b(0x29, 0x1F)
+    a.label("r_b").abs(0x4C, "ret")
     a.label("fresh").b(0xA2, len(KINDS) - 1)                                  # AV = each kind's tier
     a.label("tl").abs(0x20, "tier").abs(0x9D, AV).b(0xCA).br(0x10, "tl")
     a.b(0xA2, N_SPOTS - 1)                                                    # less the spots' taken deck items
@@ -159,21 +166,25 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("kn").b(0xCA).br(0x10, "kl")
     # the deck, in order
     a.b(0xA9, 0x00).abs(0x8D, SKIP).abs(0x8D, CI)
-    a.label("cl").abs(0x20, "bit").abs(0x39, SAVE).br(0xD0, "cn")              # dealt already
+    a.label("cl").abs(0x20, "bit").abs(0x39, SAVE).br(0xD0, "cnt0")              # dealt already
     a.abs(0xAE, CI).abs(0xBD, "deck").b(0xC9, FILL_KIND).br(0x90, "uniq")
     a.br(0xF0, "fill")                                                         # a blue potion: anywhere
     a.b(0xC9, HC_KIND).br(0xD0, "nhc").abs(0xAD, 0x066F).b(0xC9, 0xF0).br(0x90, "fill")   # a heart container:
     a.abs(0x4C, "cn")                                                          # anywhere, below 16 (else left)
     a.label("nhc").abs(0xAC, SPOT).abs(0xB9, "kind").br(0x10, "fill")          # floor: not bombs, keys, rupees
-    a.abs(0xEE, SKIP).br(0xD0, "cn")
+    a.abs(0xEE, SKIP).br(0xD0, "cnt0")
     a.label("fill").abs(0xAE, CI).abs(0xBD, "deck").b(0x38, 0xE9, FILL_KIND, 0xA8).abs(0xB9, "fcode")
     a.abs(0x4C, "take")
-    a.label("uniq").b(0xA8).abs(0xB9, AV).br(0xF0, "keep")                    # removed: Link got one of its kind
-    a.b(0x38, 0xE9, 0x01).abs(0x99, AV).br(0xB0, "cn")
+    a.label("cnt0").abs(0x4C, "cn")                                           # (the branches' way to cn)
+    a.label("uniq").b(0xC9, BU_KIND).br(0xD0, "u_n").abs(0xAD, BU.MAX_BOMBS).b(0xC9, BU.MOST)   # the bomb upgrade:
+    a.br(0xB0, "cnt").b(0xA9, BU.CODE).abs(0x4C, "take")                     #  below 32 bombs
+    a.label("u_n").b(0xA8).abs(0xB9, AV).br(0xF0, "keep")                    # removed: Link got one of its kind
+    a.b(0x38, 0xE9, 0x01).abs(0x99, AV).br(0xB0, "cnt")
     a.label("keep").b(0xC0, K["ladder"]).br(0xD0, "use").abs(0xAE, SPOT).abs(0xBD, "kind")
-    a.b(0x29, COAST).br(0xF0, "use").abs(0xEE, SKIP).br(0xD0, "cn")            # the coast: not the ladder
-    a.label("use").b(0x98, 0xAA).abs(0x20, "brk").br(0xD0, "cn").abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "cn")
+    a.b(0x29, COAST).br(0xF0, "use").abs(0xEE, SKIP).br(0xD0, "cnt")            # the coast: not the ladder
+    a.label("use").b(0x98, 0xAA).abs(0x20, "brk").br(0xD0, "cnt").abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "cnt")
     a.b(0x18).abs(0x7D, "tbase").b(0xA8).abs(0xB9, "codes").abs(0x4C, "take")
+    a.label("cnt").abs(0x4C, "cn")                                            # (the branches' way to cn)
     a.label("cn").abs(0xEE, CI).abs(0xAD, CI).b(0xC9, N_CARDS).br(0xF0, "cn_e").abs(0x4C, "cl")
     a.label("cn_e")
     # nothing dealt: the deck empty (nothing skipped) -> the letter, if Link and the spots have none
@@ -185,7 +196,8 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("own").b(0x29, 0x3F).abs(0x4C, "store")
     a.label("take").abs(0x8D, CODE).abs(0x20, "bit").abs(0x19, SAVE).abs(0x99, SAVE).abs(0xAD, CODE)
     a.label("store").abs(0x8D, CODE).abs(0xAD, FOFF).b(0x18).abs(0x6D, SPOT).b(0xA8)
-    a.abs(0xAD, CODE).b(0x09, 0x80).abs(0x99, SAVE).abs(0xAD, CODE)
+    a.abs(0xAD, CODE).b(0xC9, BU.CODE).br(0xD0, "st_n").b(0xA9, BU_REC & 0x7F)
+    a.label("st_n").b(0x09, 0x80).abs(0x99, SAVE).abs(0xAD, CODE)
     a.label("ret").abs(0x8D, CODE).b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAD, CODE).b(0x60)
     # BIT: the card CI -> Y = its dealt byte, A = its bit (X used)
     a.label("bit").abs(0xAD, CI).b(0x4A, 0x4A, 0x4A, 0x18, 0x69, N_SPOTS).abs(0x6D, FOFF).b(0xA8)
@@ -298,7 +310,7 @@ def model(d, recs, dealt, inv, spot, kinds):
     """The reference deal (what DEAL does): recs (20 spot bytes), dealt (set of cards) changed in place; inv:
     {page-$06 address: value}, taken: inv['taken'] (spots whose item Link took). Returns the item code."""
     if recs[spot]:
-        return recs[spot] & 0x1F
+        return 0x28 if recs[spot] == BU_REC else recs[spot] & 0x1F
     tier = lambda k: inv.get(TIER_ADDR[k], 0) + (inv.get(0x75, 0) if k == K["boomerang"] else 0)
     av = [tier(k) for k in range(len(KINDS))]
     c2k = {c: k for k, cs in enumerate(CODES) for c in cs}
@@ -310,6 +322,11 @@ def model(d, recs, dealt, inv, spot, kinds):
     for c, card in enumerate(d["deck"]):
         if c in dealt:
             continue
+        if card == BU_KIND:
+            if inv.get(0x7C, 8) >= 32:
+                continue
+            got = 0x28
+            break
         if card == HC_KIND:
             if inv.get(0x6F, 0x22) >= 0xF0:
                 continue
@@ -341,5 +358,5 @@ def model(d, recs, dealt, inv, spot, kinds):
             got = BLUE_POTION
         else:
             got = kinds[spot] & 0x3F
-    recs[spot] = 0x80 | got
+    recs[spot] = BU_REC if got == 0x28 else 0x80 | got
     return got
