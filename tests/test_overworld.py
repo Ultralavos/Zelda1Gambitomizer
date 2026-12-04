@@ -92,5 +92,12 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             seen.add(tuple(d[O.B + s] >> 2 for s in got))
         assert len(seen) == 3, ow
     assert build(van, "random", "none", 7) in [build(van, ow, "none", 7) for ow in ("1q", "2q", "gambit", "chaos")]
+    # (owner 2026-12-03) Blue/Red Candle Changes off: no candle rule, the brown screens' own colors, blue markers
+    for ow in ("gambit", "1q"):
+        off = build(van, ow, "on", 4, candles="off")
+        assert O.candles_on(build(van, ow, "on", 4)) and not O.candles_on(off)
+        assert all(off[t + O.screen(n)] & 3 == van[t + O.screen(n)] & 3
+                   for t, pal in ((O.B, O.INNER_PALETTE), (O.A, O.BORDER_PALETTE)) for n in pal)
+        assert not any(m[3] == "red candle" for m in O.marks(off, 0 if ow == "gambit" else 1))
     print(var[-4:], "ok:", n1, n2, ng, "flags", {t: sum(t in f for f in fl.values()) for t in (O.Q1, O.Q2, O.GAMBIT)})
 

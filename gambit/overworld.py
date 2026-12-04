@@ -167,8 +167,9 @@ def palette_at(rom, s: int, col: int, row: int) -> int:
 
 def marks(rom, quest: int = 0) -> list:
     """The secrets that need an item: (screen, column, row, icon, the square's plain look). quest 0: the Gambit
-    overworld; 1 / 2: a quest's. A green bush needs the red candle (the candle rule, every overworld)."""
+    overworld; 1 / 2: a quest's. A green bush needs the red candle (the candle rule, when it is in)."""
     out = []
+    rule = candles_on(rom)
     for s in range(128):
         w = ways_in(rom, s, quest or 1, recorder_all=not quest)
         if not w:
@@ -179,16 +180,24 @@ def marks(rom, quest: int = 0) -> list:
                 for c in range(16):
                     for r in range(11):
                         if L[c][r] == sq:
-                            ic = icon or ("red candle" if palette_at(rom, s, c, r) == 2 else "blue candle")
+                            ic = icon or ("red candle" if palette_at(rom, s, c, r) == 2 and rule else "blue candle")
                             out.append((s, c, r, ic, PLAIN[sq]))
         if "recorder" in w:
             out.append((s, 6, 5, "recorder", L[6][5]))
     return out
 
 
-def brown_and_candles(rom: bytearray) -> None:
+def candles_on(rom: bytes) -> bool:
+    """The candle rule is in (Blue/Red Candle Changes: brown_and_candles)."""
+    return rom[R.off(4, BURN_CALL) + 1:R.off(4, BURN_CALL) + 3] != b"\x3F\x8F"
+
+
+def brown_and_candles(rom: bytearray, on: bool = True) -> None:
     """(Owner 2026-12-02: every overworld, the quests' too) the brown screens (INNER_PALETTE, BORDER_PALETTE) and
-    the candle rule (the blue burns only brown and white bushes)."""
+    the candle rule (the blue burns only brown and white bushes). (Owner 2026-12-03) Blue/Red Candle Changes off
+    (on: False): neither, the candles and the colors as vanilla."""
+    if not on:
+        return
     for n, p in INNER_PALETTE.items():
         rom[B + screen(n)] = rom[B + screen(n)] & 0xFC | p
     for n, p in BORDER_PALETTE.items():
@@ -255,7 +264,7 @@ def chaos_plan(van: bytes, rng) -> dict:
             "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec}
 
 
-def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None) -> None:
+def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candles: bool = True) -> None:
     """Change a vanilla ROM's overworld into the Gambit overworld (plan None) or another plan's (Chaos):
       first_quest  screens that keep the first quest's tables (the rest: the second quest's)
       designed / reworked  the designed secrets to build (DESIGNED / REWORKED entries)
@@ -314,7 +323,7 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None) -> Non
     for n, d in plan["dest"].items():               # where each drawn screen leads
         assert n in drawn and rom[B + screen(n)] >> 2, (n, "no entrance")
         rom[B + screen(n)] = d << 2 | rom[B + screen(n)] & 3
-    brown_and_candles(rom)
+    brown_and_candles(rom, candles)
     for n in plan["no_zora"]:
         rom[A + screen(n)] &= 0xF7
     # (owner 2026-12-02) only the drawn screens have a way in: every other screen's entrance goes, and its secret's

@@ -1,7 +1,8 @@
 """python3 -m gambit.build ROM.nes OUT.ips [OUT.nes] [--overworld 1q|2q|gambit|chaos|random]
     [--markers none|have|on|random] [--dungeons vanilla|own|all] [--leveling off|on] [--woodsword]
     [--start normal|easy|full|wood] [--dungeonset 1q|2q|shapes] [--shrines] [--items] [--enemies]
-    [--relics on|off|random] [--gambitomize on|off|random] [--majors off|items|intra|full|random] [--seed N]
+    [--relics on|off|random] [--gambitomize on|off|random] [--majors off|items|intra|full|random]
+    [--candles on|off|random] [--seed N]
     (every option but --overworld and --markers also takes random: --leveling random, --shrines random, ...)
     [--noflash] [--ctrl1] [--selectswap]
 
@@ -17,7 +18,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
-          enemies: bool = False, relics="on", gambitomize="on", majors="off") -> bytes:
+          enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -36,6 +37,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         onoff(v) for v in (woodsword, shrines, items, enemies, relics, gambitomize))
     from . import majors as MJ
     majors = pick(majors, MJ.MODES[1:]) if not gambitomize else "off"   # (owner 2026-12-03: Gambitomize off only)
+    candles = onoff(candles)            # (owner 2026-12-03: Blue/Red Candle Changes)
     from . import markers as M
     R.version(src)
     from . import space
@@ -47,17 +49,17 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         ow = rng.choice(OVERWORLDS[:4])
     mode = M.pick(markers, rng.random())
     if ow == "gambit":
-        overworld.gambit_base(out, None)
+        overworld.gambit_base(out, None, candles=candles)
     elif ow == "chaos":
-        overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng))
+        overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng), candles)
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest_option(out)
-        overworld.brown_and_candles(out)
+        overworld.brown_and_candles(out, candles)
     else:
         assert ow == "1q", ow
         overworld.check(out)
-        overworld.brown_and_candles(out)
+        overworld.brown_and_candles(out, candles)
     if gambitomize and ow == "2q":      # (owner 2026-12-03) the second quest's three extra candle shops: secrets
         for n, d in overworld.Q2_CANDLE_SECRETS.items():
             s = overworld.screen(n)
@@ -176,6 +178,10 @@ def main(argv):
     if "--relics" in argv:
         rel = argv[argv.index("--relics") + 1]
         args.remove(rel)
+    cd = "on"
+    if "--candles" in argv:
+        cd = argv[argv.index("--candles") + 1]
+        args.remove(cd)
     mj = "off"
     if "--majors" in argv:
         mj = argv[argv.index("--majors") + 1]
@@ -195,12 +201,12 @@ def main(argv):
     from . import player as P
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
-    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel, gambitomize=gz, majors=mj)
+    out = build(src, ow, mk, seed, dg, lvl, pl, woodsword=ws, start=st, dungeonset=dset, shrines=shr, items=itm, enemies=enm, relics=rel, gambitomize=gz, majors=mj, candles=cd)
     open(args[1], "wb").write(R.make_ips(src, out))
     if len(args) > 2:
         open(args[2], "wb").write(out)
     print(f"Gambitomizer {VERSION}: {R.version(src)}, overworld {ow}, "
-          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, relics {rel}, gambitomize {gz}, majors {mj}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
+          f"markers {mk}, dungeons {dset} {dg}{" shrines" if shr else ""}{" items" if itm else ""}{" enemies" if enm else ""}, leveling {lvl}, wood sword {"shuffled" if ws else "H8"}, start {st}, relics {rel}, gambitomize {gz}, majors {mj}, candles {cd}, seed {seed}, player {",".join(pl) or "-"}, {sum(a != b for a, b in zip(src, out))} bytes changed")
 
 
 if __name__ == "__main__":

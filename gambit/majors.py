@@ -178,7 +178,7 @@ class Overworld:
                 L = O.layout(self.rom, s)
                 green = any(L[c][r] == O.SQ_TREE and O.palette_at(self.rom, s, c, r) == 2
                             for c in range(16) for r in range(11))
-                if not green or I.RED_CANDLE in held:
+                if not green or I.RED_CANDLE in held or not O.candles_on(self.rom):
                     return True
         return False
 
