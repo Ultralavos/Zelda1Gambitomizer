@@ -27,6 +27,12 @@ Orange Gibdos (owner 2026-12-03, LoL's): from level 7 (8 containers' worth): 9 h
   the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20) and, lined up with Link (the
   walkers' own turn to face him: FACE), a charge at $68 (owner: faster than the Rope's $60) until it turns. Hook: the
   Gibdo's update (bank 4 $9B36, 12 cycles a Gibdo a frame below the level).
+Grey Gibdos (owner 2026-12-03): whenever Link has the red ring (any level) every Gibdo is grey (the Darkernut's
+  colors, palette 3: no clash with one), with the orange ones' health, walk and charge. Charging into Link with the
+  red ring on it explodes: its touch is the blast's 4 (the red ring's quarter: 1 heart), one of Link's own bombs
+  blasts where it stood (enemies in range hurt as by Link's bombs: 4, the immune not), the red ring becomes the
+  blue (the tunic sent alone: the game's own sends every palette and steps the mode), and it is gone: the room's
+  kill count as a death's, no XP, no drop.
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -90,6 +96,16 @@ RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: 
 GIBDO, GIBF = 0x30, 0x01BA
 GIB_AT, GIB_HP, GIB_XP = 7, 0x90, 3     # (XP on the Gibdo's)
 GIB_WALK, GIB_CHARGE = 0x28, 0x68       # (owner 2026-12-03: the Gibdo's $20 a bit faster; the Rope's charge $60)
+# (owner 2026-12-03) Grey Gibdos: whenever Link has the red ring (any level), the orange ones' health, walk and
+# charge, in the Darkernut's colors (palette 3: no clash with a Darkernut); charging into Link (with the red ring
+# still on) it explodes: its touch is the blast's (BOMB_DMG), one of Link's own bombs blasts where it stood (the
+# enemies in range hurt as by Link's bombs), the red ring becomes the blue (Link's tunic too), and it is gone
+# (the room's kill count as a death's; no XP, no drop).
+GIB_GREY = 2                            # GIBF: 1 orange, 2 grey
+RING_TUNIC, RING_TUNIC_BYTES = 0x7492, bytes.fromhex("a616ac6206b92573bc0eea990468")   # WRAM (bank 1 $AD02):
+# the game's tunic by the ring (its JMP $EA2B sends every palette and steps the mode: not called; its steps here)
+TUNICS, SLOT_OFF, SAVE_TUNIC, LINK_PAL = 0x7325, 0xEA0E, 0x6804, 0x6B92   # by the ring; save slot; saved; in use
+LINK_BOMBS = (0x10, 0x11)               # Link's bombs' object slots ($AC: $12 lit, $28 its fuse)
 GIB_AT_UPD, GIB_BYTES = 0x9B36, bytes.fromhex("a980206e80")   # bank 4: the Gibdo's update: LDA #$80 / JSR the walk
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")  # a shot's end
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
@@ -133,6 +149,7 @@ def init_code(org, rom) -> Asm:
     gfr = _wram(rom, FRAMES + GIBDO + 1)
     assert _wram(rom, FRAMES + GIBDO + 2) == gfr + 1, "one Gibdo frame"
     gpal = _wram(rom, PALT + gfr) & 0x03
+    gdmg = _wram(rom, DMG + GIBDO)
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
     a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
@@ -143,10 +160,18 @@ def init_code(org, rom) -> Asm:
     a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
     a.label("i_go").abs(0x4C, "go")
     a.label("i_n")
-    a.b(0xC9, ROPE).br(0xF0, "hd").b(0xC9, STALFOS).br(0xF0, "hd")
-    a.b(0xC9, OCT_SLOW).br(0xF0, "oc").b(0xC9, OCT_FAST).br(0xF0, "oc").b(0xC9, GIBDO).br(0xF0, "gb").b(0x60)
+    a.b(0xC9, ROPE).br(0xF0, "i_hd").b(0xC9, STALFOS).br(0xD0, "i_1")
+    a.label("i_hd").abs(0x4C, "hd")
+    a.label("i_1").b(0xC9, OCT_SLOW).br(0xF0, "i_oc").b(0xC9, OCT_FAST).br(0xD0, "i_2")
+    a.label("i_oc").abs(0x4C, "oc")
+    a.label("i_2").b(0xC9, GIBDO).br(0xF0, "gb").b(0x60)
     # (a Gibdo: GIBF, its health and its frame's palette by the level)
-    a.label("gb").abs(0x20, "lvl").b(0xC9, GIB_AT).br(0x90, "gb_n")
+    a.label("gb").abs(0xAD, RING).b(0xC9, 0x02).br(0xD0, "gb_o")
+    a.b(0xA9, GIB_HP).abs(0x9D, 0x0485).b(0xA9, GIB_GREY).abs(0x8D, GIBF)
+    a.abs(0xAD, PALT + gfr).b(0x09, 0x03).abs(0x8D, PALT + gfr).b(0x8A, 0x48)
+    _colors(a, BROWN_COLORS, "gy")
+    a.b(0x68, 0xAA, 0x60)
+    a.label("gb_o").abs(0x20, "lvl").b(0xC9, GIB_AT).br(0x90, "gb_n")
     a.b(0xA9, GIB_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, GIBF)
     a.abs(0xAD, PALT + gfr).b(0x29, 0xFC, 0x09, 0x02).abs(0x8D, PALT + gfr).b(0x60)
     a.label("gb_n").b(0xA9, 0x00).abs(0x8D, GIBF)
@@ -207,9 +232,26 @@ def init_code(org, rom) -> Asm:
     a.label("gi_o").b(0xB5, 0x98, 0x48).abs(0xBD, 0x03BC).b(0xC9, 0x20).br(0xD0, "gi_w")
     a.b(0xA9, GIB_WALK).abs(0x9D, 0x03BC)
     a.label("gi_w").b(0xA9, 0x80).abs(0x20, WALK).b(0x68).abs(0xBC, 0x03BC).b(0xC0, GIB_CHARGE + 1).br(0xF0, "gi_f")
-    a.b(0xD5, 0x98).br(0xF0, "gi_r").b(0xA9, GIB_WALK).abs(0x9D, 0x03BC)
+    a.b(0xD5, 0x98).br(0xF0, "gi_e").b(0xA9, GIB_WALK).abs(0x9D, 0x03BC).br(0xD0, "gi_e")
+    a.label("gi_f").b(0xA9, GIB_CHARGE).abs(0x9D, 0x03BC)
+    # (a grey one charging, the red ring on: its touch the blast's; touching Link, it explodes)
+    a.label("gi_e").abs(0xAD, GIBF).b(0xC9, GIB_GREY).br(0xD0, "gi_r").abs(0xAD, RING).b(0xC9, 0x02).br(0xD0, "gi_r")
+    a.abs(0xBD, 0x03BC).b(0xC9, GIB_CHARGE).br(0xD0, "gi_r")
+    a.b(0xA9, BOMB_DMG).abs(0x8D, DMG + GIBDO).abs(0xAD, HEARTS).b(0x48).abs(0x20, CHECK_COLLISIONS)
+    a.b(0xA9, gdmg).abs(0x8D, DMG + GIBDO).b(0x68).abs(0xCD, HEARTS).br(0xD0, "gx")
+    a.abs(0x4C, GIB_AT_UPD + 8)                                                   # (after its JSR CHECK_COLLISIONS)
     a.label("gi_r").abs(0x4C, GIB_AT_UPD + 5)
-    a.label("gi_f").b(0xA9, GIB_CHARGE).abs(0x9D, 0x03BC).abs(0x4C, GIB_AT_UPD + 5)
+    a.label("gx").b(0xA9, 0x01).abs(0x8D, RING).b(0x8A, 0x48)
+    a.abs(0xAD, TUNICS + 1).b(0xA6, 0x16).abs(0xBC, SLOT_OFF).abs(0x99, SAVE_TUNIC).abs(0x8D, LINK_PAL)   # blue
+    a.abs(0xAE, BUF)                                                              # (sprite palette 0's color 1 only)
+    for k, v in enumerate((0x3F, 0x11, 0x01)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4).b(0xA9, 0xFF).abs(0x9D, BUF + 5).b(0x8A, 0x18, 0x69, 0x04).abs(0x8D, BUF)
+    a.b(0x68, 0xAA)
+    a.b(0xA0, LINK_BOMBS[0]).abs(0xB9, 0x00AC).br(0xF0, "gx_b").b(0xA0, LINK_BOMBS[1])
+    a.label("gx_b").b(0xB5, 0x70).abs(0x99, 0x0070).b(0xB5, 0x84).abs(0x99, 0x0084)
+    a.b(0xA9, 0x12).abs(0x99, 0x00AC).b(0xA9, 0x01).abs(0x99, 0x0028)
+    a.abs(0xEE, 0x034F).abs(0x4C, 0xFEB1)                                         # (the kill count; gone)
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
@@ -312,6 +354,8 @@ def apply(rom: bytearray) -> dict:
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
     R.expect(rom, R.off(4, GIB_AT_UPD), GIB_BYTES, "the Gibdo's walk")
+    R.expect(rom, R.off(1, RING_TUNIC + 0x3870), RING_TUNIC_BYTES, "the tunic by the ring")
+    R.expect(rom, R.off(7, 0xEA2B), bytes.fromhex("a616bc0eeab904688d926b"), "the tunic sent")
     rom[R.off(4, GIB_AT_UPD):R.off(4, GIB_AT_UPD) + 3] = bytes([0x4C, L["gib"] & 0xFF, L["gib"] >> 8])
     R.expect(rom, R.off(4, SHOT_AT), SHOT_BYTES, "the walkers' shot")
     rom[R.off(4, SHOT_AT):R.off(4, SHOT_AT) + 3] = bytes([0x20, L["shot"] & 0xFF, L["shot"] >> 8])
