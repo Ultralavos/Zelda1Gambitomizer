@@ -1,0 +1,153 @@
+"""Enemy Mix (owner 2026-12-03: on / off / random): ZORA's enemy group shuffle (its Shuffle Enemy Groups with the
+overworld group and Level 9 in the deal) and its overworld monster shuffle, on the built game.
+
+ZORA's rules, unchanged (zora.generate.steps.shuffle_enemy_groups / shuffle_overworld_monsters):
+  - the sprite groups: dungeon groups 0 (levels 1, 2, 7), 1 (3, 5, 8), 2 (4, 6, 9) and the overworld's; the fifteen
+    that move (Zol, Goriyas, Darknuts, Vire, Pols Voice, Like Like, Wizzrobes, Wallmaster, Rope, Stalfos, Gibdo,
+    Lanmolas, Tektites, Lynels, Moblins: red and blue go together) are dealt into them, their tiles copied in;
+  - Lanmola, Wallmaster, Vire, Zol and Like Like never on the overworld; Wallmaster and Lanmola never together;
+    34 tiles a group (the overworld 36); each group a fighter (red Goriya, red Darknut, Gibdo, blue Wizzrobe, blue
+    Lynel, blue Moblin; Vire too while Zols are weak); a seed enemy in groups 1 and 2, every Zol room its;
+  - rooms, mixed lists and overworld screens redrawn from their groups; Lanmolas never in their barred layouts;
+  - the overworld's screens' monsters re-dealt among the screens; no blue Moblin on a power bracelet screen, no
+    Peahat or Leever on the screens ZORA bars, no Wizzrobe on its barred screens.
+Gambit's (owner 2026-12-03): the power bracelet rule covers every screen with a rock or a gravestone to push (their
+sprite palette 3 is the pushed block's: the blue Moblin's would change), found in the built game (gambit.overworld's
+ways in); ZORA's other barred screens follow their layouts (wherever Gambit or Chaos put them).
+
+How: the built game's first 128 KB read with ZORA's parser (codes it doesn't know read as a placeholder: written
+back the same in both writes below), the shuffles run on that world, and the world written twice (as read, and
+shuffled) with ZORA's serializer: only the bytes that differ go into the game. Nothing runs in play."""
+import contextlib
+import enum
+import random
+
+from . import rom as R
+
+
+class _Rng:
+    def __init__(self, tag):
+        self.r = random.Random(tag)
+
+    def below(self, n):
+        return self.r.randrange(n)
+
+    def choice(self, seq):
+        return seq[self.below(len(seq))]
+
+    def shuffle(self, items):
+        self.r.shuffle(items)
+
+
+@contextlib.contextmanager
+def _lenient():
+    """ZORA's enums read an unknown value as their first member (Gambit's own codes)."""
+    from . import dungeons as _D        # noqa: F401 (ZORA on the path)
+    import zora.model.enums as ZE
+    saved = []
+    for name in dir(ZE):
+        c = getattr(ZE, name)
+        if isinstance(c, type) and issubclass(c, enum.Enum) and c is not enum.Enum and len(c):
+            saved.append((c, c.__dict__.get("_missing_")))
+            first = list(c)[0]
+            c._missing_ = classmethod(lambda cls, v, f=first: f)
+    import zora.rom.parse.levels as ZL           # (a level whose flood fill misses its entrance, as Gambit's shuffles
+    owned = ZL._owned_cells                     #  can leave one: its entrance counted in; the rooms are read whole)
+
+    def lenient_owned(entrance, *args, **kw):
+        rooms, slots = owned(entrance, *args, **kw)
+        return (rooms if entrance in rooms else sorted([*rooms, entrance])), slots
+    ZL._owned_cells = lenient_owned
+    try:
+        yield
+    finally:
+        ZL._owned_cells = owned
+        for c, m in saved:
+            if m is None:
+                del c._missing_
+            else:
+                c._missing_ = m
+
+
+@contextlib.contextmanager
+def _constants(mods: dict):
+    """ZORA's module constants (the barred screens) for the call."""
+    old = {(m, k): getattr(m, k) for m, kv in mods.items() for k in kv}
+    for m, kv in mods.items():
+        for k, v in kv.items():
+            setattr(m, k, v)
+    try:
+        yield
+    finally:
+        for (m, k), v in old.items():
+            setattr(m, k, v)
+
+
+def _by_layout(van_codes: dict, gw, screens) -> frozenset:
+    """The built overworld's screens whose layout is one of the vanilla screens'."""
+    want = {van_codes[s] for s in screens}
+    return frozenset(s.screen_num for s in gw.overworld.screens if s.screen_code in want)
+
+
+def apply(out: bytearray, src: bytes, seed, special) -> dict:
+    """special: the screens with a rock or gravestone to push. Returns a report."""
+    from . import dungeons as _D        # noqa: F401 (ZORA on the path)
+    import zora.generate.steps.shuffle_enemy_groups as SEG
+    import zora.generate.steps.shuffle_overworld_monsters as OWM
+    from zora.generate.steps.group_banks import Staged
+    from zora.model.enums import Enemy, EnemySpriteSet
+    from zora.model.rooms import EnemySpec
+    from zora.rom.base_rom import remember_base_rom
+    from zora.rom.parse.rom_file import parse_rom
+    from zora.rom.serialize.rom_file import serialize_to_rom
+    remember_base_rom(bytes(src))
+    snap = bytearray(out[:R.HEADER + 8 * R.BANK_SIZE])
+    snap[4] = 8
+    snap = bytes(snap)
+    with _lenient():
+        base = serialize_to_rom(parse_rom(snap), snap)
+        gw = parse_rom(snap)
+        van = parse_rom(bytes(src))
+    van_codes = {s.screen_num: s.screen_code for s in van.overworld.screens}
+    rng = _Rng(f"gambitomizer {seed} enemy mix")
+    special = frozenset(special)
+    consts = {SEG: dict(BRACELET_SCREENS=special,
+                        WIZZROBE_BARRED_SCREENS=_by_layout(van_codes, gw, SEG.WIZZROBE_BARRED_SCREENS)),
+              OWM: dict(BRACELET_SCREENS=special,
+                        PEAHAT_BARRED_SCREENS=_by_layout(van_codes, gw, OWM.PEAHAT_BARRED_SCREENS),
+                        LEEVER_BARRED_SCREENS=_by_layout(van_codes, gw, OWM.LEEVER_BARRED_SCREENS))}
+    tiers = {EnemySpriteSet.A: 0, EnemySpriteSet.B: 1, EnemySpriteSet.C: 2}
+    goriya = next((lv for lv in gw.levels if any(r.room_num in lv.room_nums and r.enemy == Enemy.HUNGRY_GORIYA
+                                                  for r in lv.block.rooms)), None)
+    tier = tiers.get(goriya.enemy_sprite_set, 0) if goriya else 0
+    staged = Staged()
+    with _lenient(), _constants(consts):
+        moved = OWM.shuffle_overworld_monsters(gw, gw.overworld, rng)
+        deal, gtile, redrawn = SEG.shuffle_enemy_groups(gw.blocks, gw, tier, rng, gw.overworld,
+                                                        gw.enemies.hp[Enemy.ZOL], staged, True, False)
+        # (zora.generate.steps.shuffle_groups.apply_groups: the staged writes into the world)
+        for block, offset, data in staged.tiles:
+            gw.sprites.write_tile(block, offset, data)
+        for offset, value in sorted(staged.frames.items()):
+            gw.enemies.set_frame_bytes(offset, [value])
+        if staged.mixed_lists is not None:
+            gw.enemies.mixed_enemy_data = staged.mixed_lists
+        for screen in gw.overworld.screens:
+            if screen.screen_num in staged.overworld_monsters:
+                screen.enemy_spec = EnemySpec(enemy=staged.overworld_monsters[screen.screen_num])
+        if staged.item_carrier_operands is not None:
+            gw.item_carrier_operands = staged.item_carrier_operands
+        gw.overworld_wizzrobe_patch = staged.red_wizzrobe_overworld
+        gw.object_type_operand_873d = SEG.OBJECT_TYPE_OPERAND
+        new = serialize_to_rom(gw, snap)
+    changed = [i for i in range(len(snap)) if new[i] != base[i]]
+    # (never over a byte Gambit changed outside the levels' and the overworld's data (bank 6) and the sprites (bank
+    # 3): ZORA's code runs, the frames, the mixed lists and the item carriers must be the game's own there)
+    clash = [i for i in changed if (i - R.HEADER) // R.BANK_SIZE not in (3, 6) and out[i] != src[i]]
+    assert not clash, ("Enemy Mix over Gambit's bytes", [hex(i) for i in clash[:8]])
+    for i in changed:
+        out[i] = new[i]
+    groups = {g: [e.name for e in deal.members(g)] for g in sorted(deal.groups)}
+    return dict(groups=groups, seed=deal.seed.name, rooms=redrawn, bytes=len(changed), special=sorted(special),
+                overworld=[(s.screen_num, s.enemy_spec.enemy.name) for s in gw.overworld.screens
+                           if s.screen_num in staged.overworld_monsters])

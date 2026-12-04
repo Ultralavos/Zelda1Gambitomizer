@@ -18,7 +18,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
-          enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on") -> bytes:
+          enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -38,6 +38,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import majors as MJ
     majors = pick(majors, MJ.MODES[1:]) if not gambitomize else "off"   # (owner 2026-12-03: Gambitomize off only)
     candles = onoff(candles)            # (owner 2026-12-03: Blue/Red Candle Changes)
+    mix = onoff(mix)                    # (owner 2026-12-03: Enemy Mix)
     from . import markers as M
     R.version(src)
     from . import space
@@ -124,10 +125,17 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if gambitomize:                     # (off: no item deck)
         deck.apply(out, bytes(src), seed,   # (the item deck; after the dungeon shuffle; leveling off: 9
                    0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
+    push = overworld.push_screens(out, quest)
+    if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
+        from . import mix as MX
+        MX.apply(out, bytes(src), seed, push)
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN
         en = EN.apply(out, kill=leveling != "on")
+    elif mix:                           # (the blue Moblin's colors in a level)
+        from . import enemies as EN
+        EN.moblins_only(out)
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out, en, prize=shrines)

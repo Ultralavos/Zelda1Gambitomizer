@@ -43,6 +43,10 @@ Bomber Wizzrobes (owner 2026-12-03, LoL's): red Wizzrobes ($24, the teleporting 
   (at most 3 out, none within 16 px of another). Hooks: its visible time's count (bank 4 $A035) and its bomb / fire
   checks ($A052; the game's own below the level), the death's kill count (bank 7 $FCBD: gambit.leveling's, else
   KDEATH).
+Palette 3 on the overworld (owner 2026-12-03, with Enemy Mix): an enemy that sends the Darkernut's colors (or a
+  red Octorok taking the overworld's) keeps its own palette on a screen with a rock or gravestone to push (SPC: the
+  pushed block's type, object slot 11, is a rock or a gravestone: the fixed bank's $EA9A gave palette 3 its colors).
+  In a level a blue Moblin sends the Darkernut's colors (MB; moblins_only without New Enemies).
 Broken gear (owner 2026-12-03, as Legend of Link): the red ring a grey Gibdo broke, the magical sword a sword-eater
   ate, are marked in the file's flags (BROKE, saved): from then on only old men, shrines and shops give them back,
   past the end of their line (the red ring, then the magical sword: gambit.offers' bank 8 part); never the deck,
@@ -177,6 +181,31 @@ def _colors(a, src, tag):
     a.label(f"q_{tag}")
 
 
+MOBLIN = 0x03                           # (owner 2026-12-03, Enemy Mix) the blue Moblin: the Darkernut's colors in a level
+
+
+PUSHED = 0x035A                         # object slot 11's type: the screen's pushable block (the screen's draw)
+PUSH_TYPES = (0x62, 0x65, 0x66)         # a rock, gravestones: the fixed bank's $EA9A sends palette 3 their colors
+
+
+def spc_code(a) -> None:
+    """SPC: C set on an overworld screen with a rock or gravestone to push (its sprite palette 3 is the pushed
+    block's, owner 2026-12-03: a palette-3 enemy keeps its own palette there); X, Y kept."""
+    a.label("spc").b(0xA5, 0x10).br(0xD0, "sp_n").abs(0xAD, PUSHED)
+    for k, t in enumerate(PUSH_TYPES):
+        a.b(0xC9, t).br(0xF0, "sp_y")
+    a.label("sp_n").b(0x18, 0x60)
+    a.label("sp_y").b(0x38, 0x60)
+
+
+def moblin_code(a) -> None:
+    """MB (a blue Moblin's init, X): in a level, the Darkernut's colors to palette 3 (its own on the overworld)."""
+    a.label("mb").b(0xA5, 0x10).br(0xF0, "mb_r").b(0x8A, 0x48)
+    _colors(a, BROWN_COLORS, "mb")
+    a.b(0x68, 0xAA)
+    a.label("mb_r").b(0x60)
+
+
 def init_code(org, rom) -> Asm:
     first = _wram(rom, FRAMES + RED + 1)
     n = _wram(rom, FRAMES + BLUE + 1) - first
@@ -214,10 +243,12 @@ def init_code(org, rom) -> Asm:
     a.label("i_oc").abs(0x4C, "oc")
     a.label("i_2").b(0xC9, WIZ).br(0xF0, "wz").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
     a.label("i_3").b(0xC9, LIKE).br(0xD0, "i_4").abs(0x4C, "lk")
-    a.label("i_4").b(0x60)
+    a.label("i_4").b(0xC9, MOBLIN).br(0xD0, "i_5").abs(0x4C, "mb")
+    a.label("i_5").b(0x60)
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, WIZ_AT).br(0x90, "wz_n")
     a.b(0xA9, WIZ_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
+    a.abs(0x20, "spc").br(0xB0, "wq")                                             # (a push screen: its own)
     a.label("wp").abs(0xBD, PALT + wfirst).b(0x09, 0x03).abs(0x9D, PALT + wfirst).b(0xCA).br(0x10, "wp")
     _colors(a, BROWN_COLORS, "wz")
     a.b(0x68, 0xAA, 0x60)
@@ -236,6 +267,7 @@ def init_code(org, rom) -> Asm:
     # (a Gibdo: GIBF, its health and its frame's palette by the level)
     a.label("gb").abs(0xAD, RING).b(0xC9, 0x02).br(0xD0, "gb_o")
     a.b(0xA9, GIB_HP).abs(0x9D, 0x0485).b(0xA9, GIB_GREY).abs(0x8D, GIBF)
+    a.abs(0x20, "spc").br(0xB0, "gb_nat")                                         # (a push screen: its own)
     a.abs(0xAD, PALT + gfr).b(0x09, 0x03).abs(0x8D, PALT + gfr).b(0x8A, 0x48)
     _colors(a, BROWN_COLORS, "gy")
     a.b(0x68, 0xAA, 0x60)
@@ -243,10 +275,11 @@ def init_code(org, rom) -> Asm:
     a.b(0xA9, GIB_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, GIBF)
     a.abs(0xAD, PALT + gfr).b(0x29, 0xFC, 0x09, 0x02).abs(0x8D, PALT + gfr).b(0x60)
     a.label("gb_n").b(0xA9, 0x00).abs(0x8D, GIBF)
-    a.abs(0xAD, PALT + gfr).b(0x29, 0xFC, 0x09, gpal).abs(0x8D, PALT + gfr).b(0x60)
+    a.label("gb_nat").abs(0xAD, PALT + gfr).b(0x29, 0xFC, 0x09, gpal).abs(0x8D, PALT + gfr).b(0x60)
     # (a red Octorok: ROK, its health and its frames' palettes by the level)
     a.label("oc").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, OCT_AT).br(0x90, "oc_n")
     a.b(0xA9, OCT_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ROK).b(0xA2, on - 1)
+    a.abs(0x20, "spc").br(0xB0, "oq")                                             # (a push screen: red)
     a.label("op").abs(0xBD, PALT + ofirst).b(0x09, 0x03).abs(0x9D, PALT + ofirst).b(0xCA).br(0x10, "op")
     a.br(0x30, "oc_o")
     a.label("oc_n").b(0xA9, 0x00).abs(0x8D, ROK).b(0xA2, on - 1)
@@ -262,6 +295,7 @@ def init_code(org, rom) -> Asm:
     a.b(0xA9, 0x01).abs(0x8D, BRN)
     a.b(0xA9, BROWN_HP).abs(0x9D, 0x0485)
     a.b(0xA9, BROWN_DMG).abs(0x8D, DMG + RED).b(0xA2, n - 1)
+    a.abs(0x20, "spc").br(0xB0, "pr")                                             # (a push screen: red)
     a.label("pb").abs(0xBD, PALT + first).b(0x09, 0x03).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pb")
     _colors(a, BROWN_COLORS, "dk")
     a.abs(0x4C, "out")
@@ -441,13 +475,27 @@ def init_code(org, rom) -> Asm:
     # DRAW: frame A of the bomb item at [00] / [01], red
     a.label("draw").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0F, 0xA9, 0x02, 0x85, 0x04, 0x85, 0x05, 0xA0, 0x01)
     a.abs(0x4C, WRITE_ITEM_SPRITES)
+    spc_code(a)
+    moblin_code(a)
     a.label("cy").b(*CLOUD_Y)
     a.label("cx").b(*CLOUD_X)
     return a
 
 
+def moblins_only(rom: bytearray) -> None:
+    """(Enemy Mix without New Enemies) InitObject's health store: the blue Moblin's colors in a level, nothing else."""
+    a = Asm(space.next_free(rom, "bank4"))
+    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, MOBLIN).br(0xF0, "mb").b(0x60)
+    moblin_code(a)
+    assert space.alloc(rom, "bank4", a.bytes()) == a.org
+    R.expect(rom, R.off(7, INIT_AT), INIT_BYTES, "InitObject's STA ObjHP,X")
+    rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, a.org & 0xFF, a.org >> 8])
+
+
 def apply(rom: bytearray, kill: bool = True) -> dict:
     """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first)."""
+    R.expect(rom, R.off(7, 0xEA9A), bytes([0xAD, PUSHED & 0xFF, PUSHED >> 8, 0xC9, PUSH_TYPES[1], 0xF0, 0x28, 0xC9,
+                                          PUSH_TYPES[2], 0xF0, 0x06, 0xC9, PUSH_TYPES[0]]), "the pushed block's palette")
     a = init_code(space.next_free(rom, "bank4"), rom)
     assert space.alloc(rom, "bank4", a.bytes()) == a.org
     L = a.labels
@@ -465,7 +513,10 @@ def apply(rom: bytearray, kill: bool = True) -> dict:
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, L["init"] & 0xFF, L["init"] >> 8])
     for at in HARD_CHECKS:              # LDA HARD / BEQ (the game's target), its old BEQ after it
         o = R.off(4, at)
-        R.expect(rom, o, bytes.fromhex("a416b92d06f0"), "a second-quest check")
+        R.expect(rom, o, bytes.fromhex("a416b92d06"), "a second-quest check")
+        if rom[o + 5] == 0xD0:          # (the 2Q level set: always the second quest's way, gambit.dungeons)
+            continue
+        assert rom[o + 5] == 0xF0, hex(rom[o + 5])
         target = at + 7 + (rom[o + 6] ^ 0x80) - 0x80
         rom[o:o + 5] = bytes([0xAD, HARD & 0xFF, HARD >> 8, 0xF0, (target - (at + 5)) & 0xFF])
     R.expect(rom, R.off(4, WALK_AT), WALK_BYTES, "the Darknuts' walk")

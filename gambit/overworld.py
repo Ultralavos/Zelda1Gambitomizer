@@ -108,6 +108,14 @@ def layout(rom: bytes, s: int) -> list:
     return [column(rom, c) for c in rom[LAYOUTS + 16 * n:LAYOUTS + 16 * n + 16]]
 
 
+def push_screens(rom: bytes, quest: int) -> set:
+    """(owner 2026-12-03) The screens with a rock or a gravestone to push (in their layout, a way in or not): the
+    screen's draw keeps its type for the pushed block (object slot 11, $035A: $62 a rock, $65 / $66 a gravestone),
+    and the fixed bank's $EA9A then sends sprite palette 3 the block's colors (a palette-3 enemy's would change;
+    gambit.mix, gambit.enemies)."""
+    return {n for n in range(128) if {x for col in layout(rom, n) for x in col} & {SQ_ROCK, SQ_GRAVE}}
+
+
 def ways_in(rom: bytes, s: int, quest: int, recorder_all: bool = False) -> list:
     """How the screen's entrance is reached in a quest (1 or 2): any of open, waterfall, bomb, candle, bracelet
     (a rock to push), grave (a gravestone to push), armos, recorder. Empty: no entrance."""
