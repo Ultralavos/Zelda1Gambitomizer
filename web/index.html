@@ -19,6 +19,11 @@
   select, input[type=text] { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line);
                              background: var(--bg); color: var(--text); font: inherit; }
   input[type=file] { color: var(--muted); max-width: 100%; }
+  a { color: var(--accent); }
+  label[data-tip] { position: relative; }
+  label[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 0; top: 100%; z-index: 5; max-width: 22rem;
+    margin-top: 2px; padding: 6px 9px; border-radius: 6px; background: #222833; color: #e8ecf3; border: 1px solid #3a4352;
+    font-size: .8rem; font-weight: normal; line-height: 1.3; box-shadow: 0 4px 14px rgba(0,0,0,.35); pointer-events: none; }
   .hint { color: var(--muted); font-size: .85rem; margin: 2px 0 0; }
   button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 6px; border: 0; cursor: pointer;
            background: var(--accent); color: #1a1500; }
@@ -42,29 +47,27 @@
 <main>
   <h1>Zelda 1 <span>Gambitomizer</span></h1>
   <div id="version">Loading...</div>
-  <p class="hint"><a href="tracker/" target="gambit-tracker" rel="noopener" onclick="const w = window.open(this.href, 'gambit-tracker', 'popup,width=1280,height=900'); if (w) { w.focus(); return false; }">Tracker</a> (opens in its own window): items, XP, relics, the old men, the overworld (Gambit, 1Q, 2Q or Chaos) and the dungeon maps, saved in your browser.</p>
+  <p class="hint"><a href="tracker/" target="gambit-tracker" rel="noopener" onclick="const w = window.open(this.href, 'gambit-tracker', 'popup,width=1280,height=900'); if (w) { w.focus(); return false; }">Tracker</a></p>
 
   <section>
     <h2>Your ROM</h2>
     <input type="file" id="rom" accept=".nes">
-    <p id="rominfo" class="hint">The Legend of Zelda (USA), PRG0 or PRG1. It stays on your computer: the game is built here, in the page.</p>
+    <p id="rominfo" class="hint">Legend of Zelda (USA), PRG0 or PRG1. Stays on your computer.</p>
   </section>
 
   <section>
     <h2>Seed and flags</h2>
-    <label>Seed
+    <label data-tip="Blank: a random seed.">Seed
       <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off"></label>
-    <label>Flags
-      <div class="row nowrap"><input type="text" id="flags" autocomplete="off" spellcheck="false" aria-describedby="flags-hint">
+    <label data-tip="Your options as letters. Paste to load someone's, Copy to share yours.">Flags
+      <div class="row nowrap"><input type="text" id="flags" autocomplete="off" spellcheck="false">
         <button id="copy-flags" class="secondary" type="button">Copy</button></div></label>
-    <p id="flags-hint" class="hint">These letters are Gambitomize and the options in the first two tabs. Paste someone's flags here to use their options; share yours with Copy. The seed is separate, and the Player options never change the flags. Random: the seed picks.</p>
-    <label>Gambitomize
+    <label data-tip="Item deck, Choose Wisely old men, level-based shops, triforce caves and hints, seeded prices.">Gambitomize
       <select id="gambitomize">
         <option value="on" selected>On</option>
         <option value="off">Off</option>
         <option value="random">Random</option>
       </select></label>
-    <p class="hint">Gambitomize: the item deck, the Choose Wisely old men, the level-based shops, the triforce caves and their hints, the seed's prices and secret amounts. Off: the shops, the sword caves, the hint folk and the levels' old men as the game has them, and no item deck.</p>
   </section>
 
   <section>
@@ -74,7 +77,7 @@
       <button class="tab" role="tab" id="tab-player" aria-selected="false" data-panel="panel-player">Player</button>
     </div>
     <div id="panel-world" role="tabpanel">
-    <label>Overworld
+    <label data-tip="Gambit's map, either quest's, or Chaos (a new one each seed).">Overworld
       <select id="overworld">
         <option value="gambit" selected>Gambit</option>
         <option value="1q">1st Quest</option>
@@ -82,34 +85,33 @@
         <option value="chaos">Chaos</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Blue/Red Candle Changes
+    <label data-tip="Blue candle burns only brown and white bushes; red burns all.">Blue/Red Candle Changes
       <select id="candles">
         <option value="on" selected>On</option>
         <option value="off">Off</option>
         <option value="random">Random</option>
       </select></label>
-    <p class="hint">Blue/Red Candle Changes: the blue candle burns only brown and white bushes, the red one every bush, and a few screens' bushes are brown. Off: the candles work as in the game (the red candle's fire deals 1 again) and those screens keep their own colors.</p>
-    <label>Dungeon Quest
+    <label data-tip="The levels' designs: 1st quest, 2nd quest or random shapes.">Dungeon Quest
       <select id="dungeonset">
         <option value="1q" selected>1st Quest</option>
         <option value="2q">2nd Quest</option>
         <option value="shapes">Random Shapes</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Dungeon Room Shuffle
+    <label data-tip="Shuffle rooms within each level, or across all levels.">Dungeon Room Shuffle
       <select id="dungeons">
         <option value="vanilla" selected>Vanilla</option>
         <option value="own">Own Dungeon</option>
         <option value="all">All Dungeons</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Shuffle Dungeon Items
+    <label data-tip="Move the items around inside each level.">Shuffle Dungeon Items
       <select id="items">
         <option value="off" selected>Off</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Major Item Shuffle
+    <label data-tip="Gambitomize off only. Deals the major items (and hearts) over their spots; always beatable.">Major Item Shuffle
       <select id="majors">
         <option value="off" selected>Off</option>
         <option value="items">Items Only</option>
@@ -117,22 +119,20 @@
         <option value="full">Full</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Enemy Mix
+    <label data-tip="ZORA's enemy group shuffle, overworld and Level 9 included.">Enemy Mix
       <select id="mix">
         <option value="off" selected>Off</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <p class="hint">Enemy Mix (ZORA's rules): the enemies are dealt among the three dungeon groups and the overworld, Level 9 included, and every room and screen draws from its group; Lanmolas, Wallmasters, Vires, Zols and Like Likes never leave the dungeons; the overworld screens' monsters are shuffled too. No blue Moblin on a screen with a rock or gravestone to push; in the levels blue Moblins wear the Darkernut's black, blue and red.</p>
-    <p id="majors-hint" class="hint">Major Item Shuffle (Gambitomize off only): Items Only deals both boomerangs, the bow, raft, ladder, power bracelet, recorder, wand, red candle, magic key, book, red ring, silver arrows and the coast's heart over their spots; Intra Dungeon also, 50/50 per level, swaps its heart with one of its cellars; Full adds the 8 levels' hearts. A logic check makes sure every item can be reached.</p>
-    <label>Markers
+    <label data-tip="Mark secret spots on the map: never, once you have the item, or always.">Markers
       <select id="markers">
         <option value="none" selected>None</option>
         <option value="have">When you have the item</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Start Screen
+    <label data-tip="Where Link starts: Easy 51 screens, Full 90, or the wood sword cave.">Start Screen
       <select id="start">
         <option value="normal" selected>Normal</option>
         <option value="easy">Easy</option>
@@ -140,51 +140,46 @@
         <option value="wood">Wood Sword Screen</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Wood Sword Shuffle
+    <label data-tip="The wood sword cave moves to a cave open from the start.">Wood Sword Shuffle
       <select id="woodsword">
         <option value="off" selected>Off</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <p class="hint">Wood Sword Shuffle: the wood sword cave goes to a random cave that is open from the start (Armos stairs included) and that Link can walk to; that cave's contents go to H8. Start Screen: Easy picks one of 51 start screens, Full one of 90, Wood Sword Screen starts at the wood sword cave. A new start screen has no enemies, and Link can always walk from it to the wood sword cave.</p>
     </div>
     <div id="panel-mech" role="tabpanel" hidden>
-    <label>Leveling
+    <label data-tip="Kills give XP; 50 XP is a heart container.">Leveling
       <select id="leveling">
         <option value="off" selected>Off</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Shrines
+    <label data-tip="Four shrines (A-D) with prizes.">Shrines
       <select id="shrines">
         <option value="off" selected>Off</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <label>New Enemies
+    <label data-tip="Enemies grow tougher as Link does: Darkernuts, Bombamentus and more.">New Enemies
       <select id="enemies">
         <option value="off" selected>Off</option>
         <option value="on">On</option>
         <option value="random">Random</option>
       </select></label>
-    <label>Relics
+    <label data-tip="Two potion shops sell relics; Link holds three.">Relics
       <select id="relics">
         <option value="on" selected>On</option>
         <option value="off">Off</option>
         <option value="random">Random</option>
       </select></label>
-    <p class="hint">New Enemies: some enemies grow stronger as Link does (his heart containers, plus 1 for the white sword, 2 for the magical sword, 1 for the blue ring, 2 for the red ring): at 9 the red Darknuts become Darkernuts (tougher, in black, blue and red, and they stop and throw swords in rooms of 3 monsters or fewer); at 12 Aquamentus turns bone gray (Bombamentus) and its shots are red bombs.</p>
-    <p class="hint">Relics: two potion shops become relic shops, one relic from each tier; Link holds three at most. Off: no relic shops, and the book gives the wand its fire again.</p>
-    <p class="hint">Every build has fast text.</p>
     </div>
     <div id="panel-player" role="tabpanel" hidden>
-      <label class="check"><input type="checkbox" id="opt-noflash" data-player="noflash">
-        <span>Reduce flashing<small>No grey flash from bombs, no flash from the Triforce of Power, a level's end or the ending.</small></span></label>
-      <label class="check"><input type="checkbox" id="opt-ctrl1" data-player="ctrl1">
-        <span>Up + A on controller 1<small>On the item screen, Up + A on controller 1 opens Continue / Save / Retry (vanilla: controller 2).</small></span></label>
-      <label class="check"><input type="checkbox" id="opt-selectswap" data-player="selectswap">
-        <span>Select swaps the B item<small>Select moves the B item to the next one instead of pausing.</small></span></label>
-      <p class="hint">Player options don't change the seed's game. Your choices are remembered in this browser.</p>
+      <label class="check" data-tip="No grey flash from bombs, no flash from the Triforce of Power, a level's end or the ending."><input type="checkbox" id="opt-noflash" data-player="noflash">
+        <span>Reduce flashing</span></label>
+      <label class="check" data-tip="On the item screen, Up + A on controller 1 opens Continue / Save / Retry (vanilla: controller 2)."><input type="checkbox" id="opt-ctrl1" data-player="ctrl1">
+        <span>Up + A on controller 1</span></label>
+      <label class="check" data-tip="Select moves the B item to the next one instead of pausing."><input type="checkbox" id="opt-selectswap" data-player="selectswap">
+        <span>Select swaps the B item</span></label>
     </div>
   </section>
 

@@ -90,7 +90,7 @@ FLAG_IDS.forEach((id) => $(id).addEventListener("change", showFlags));
 function majorsAllowed() {
   const on = $("gambitomize").value === "on";
   $("majors").disabled = on;
-  $("majors-hint").classList.toggle("bad", on && $("majors").value !== "off");
+  $("majors").classList.toggle("bad", on && $("majors").value !== "off");
 }
 $("gambitomize").addEventListener("change", majorsAllowed);
 $("majors").addEventListener("change", majorsAllowed);
