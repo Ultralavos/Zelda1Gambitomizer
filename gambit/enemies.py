@@ -37,6 +37,12 @@ Sword-eater Like Likes (owner 2026-12-03): whenever Link has the magical sword (
   exactly, a walk of $30 (the game's $20); holding Link, on the frame a Like Like eats the magic shield (its $60th)
   it explodes as a grey Gibdo does instead (its touch the blast's 4, Link let go) and the magical sword becomes the
   white; the shield is kept. Hook: the shield's eating (bank 4 $9D34, once a hold).
+Bomber Wizzrobes (owner 2026-12-03, LoL's): red Wizzrobes ($24, the teleporting ones) from level 12 (13 containers'
+  worth): 12 health, sprite palette 3 (the level's own colors), 16 XP; bombs don't hurt them, the candles' fire does
+  (blue 4 a hit, red kills); DROP_AT into its visible time it leaves a red bomb where it stands, and one as it dies
+  (at most 3 out, none within 16 px of another). Hooks: its visible time's count (bank 4 $A035) and its bomb / fire
+  checks ($A052; the game's own below the level), the death's kill count (bank 7 $FCBD: gambit.leveling's, else
+  KDEATH).
 Broken gear (owner 2026-12-03, as Legend of Link): the red ring a grey Gibdo broke, the magical sword a sword-eater
   ate, are marked in the file's flags (BROKE, saved): from then on only old men, shrines and shops give them back,
   past the end of their line (the red ring, then the magical sword: gambit.offers' bank 8 part); never the deck,
@@ -126,6 +132,20 @@ LINK_BOMBS = (0x10, 0x11)               # Link's bombs' object slots ($AC: $12 l
 LIKE, LKF = 0x17, 0x01BB
 LIKE_SPEED = 0x30                       # (owner: 50% faster; the game's $20)
 EAT_AT, EAT_BYTES = 0x9D34, bytes.fromhex("a9008d7606")    # bank 4: the Like Like's $60th frame: the shield eaten
+# (owner 2026-12-03, LoL's) Bomber Wizzrobes: red Wizzrobes ($24, the teleporting ones) from level 12 (13
+# containers' worth): 12 health, sprite palette 3 (the level's own colors), 16 XP; bombs don't hurt them, the
+# candles' fire does (blue 4 a hit, red kills); DROP_AT into its visible time (4 frames before it fades) it leaves
+# a red bomb (type $29: lit $30 frames, then the blast that hurts only Link) where it stands, and one as it dies;
+# at most 3 red bombs out, none within 16 px of another.
+WIZ, WIZF = 0x24, 0x01BC
+WIZ_AT, WIZ_HP, WIZ_XP = 12, 0xC0, 16
+DROP_AT, WIZ_MASK = 0x84, 0xDE          # (the game's mask $F6: fire now hurts ($20), bombs don't ($08))
+WIZ_BLUE, WIZ_RED = 0x40, 0xFF          # the candles' fire
+WDROP_AT, WDROP_BYTES = 0xA035, bytes.fromhex("b5acc9b0")                    # bank 4: its visible time's count
+WCHK_AT, WCHK_BYTES = 0xA052, bytes.fromhex("a01020dc7ca01120dc7c")        # its bomb / fire checks
+CHECK_BF, COLLIDE, HIT, KNOCK, CANDLE = 0x7CDC, 0x7DFB, 0x7C16, 0x7E26, 0x065B   # (WRAM; the candle)
+FIND_EMPTY, SET_TYPE = 0xFEBB, 0xFEB3
+KILL_AT, KILL_BYTES = 0xFCBD, bytes.fromhex("bd4f03c911f003ee4f03")      # bank 7: the death's kill count
 GIB_AT_UPD, GIB_BYTES = 0x9B36, bytes.fromhex("a980206e80")   # bank 4: the Gibdo's update: LDA #$80 / JSR the walk
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")  # a shot's end
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
@@ -175,6 +195,9 @@ def init_code(org, rom) -> Asm:
     assert ln == 4, ln
     lpal = _wram(rom, PALT + lfirst) & 0x03
     ldmg = _wram(rom, DMG + LIKE)
+    wfirst = _wram(rom, FRAMES + WIZ + 1)
+    assert _wram(rom, FRAMES + WIZ + 2) - wfirst == 4
+    wpal = _wram(rom, PALT + wfirst) & 0x03
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
     a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
@@ -189,7 +212,16 @@ def init_code(org, rom) -> Asm:
     a.label("i_hd").abs(0x4C, "hd")
     a.label("i_1").b(0xC9, OCT_SLOW).br(0xF0, "i_oc").b(0xC9, OCT_FAST).br(0xD0, "i_2")
     a.label("i_oc").abs(0x4C, "oc")
-    a.label("i_2").b(0xC9, GIBDO).br(0xF0, "gb").b(0xC9, LIKE).br(0xF0, "lk").b(0x60)
+    a.label("i_2").b(0xC9, WIZ).br(0xF0, "wz").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
+    a.label("i_3").b(0xC9, LIKE).br(0xD0, "i_4").abs(0x4C, "lk")
+    a.label("i_4").b(0x60)
+    # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
+    a.label("wz").abs(0x20, "lvl").b(0xC9, WIZ_AT).br(0x90, "wz_n")
+    a.b(0xA9, WIZ_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
+    a.label("wp").abs(0xBD, PALT + wfirst).b(0x09, 0x03).abs(0x9D, PALT + wfirst).b(0xCA).br(0x10, "wp").b(0x68, 0xAA, 0x60)
+    a.label("wz_n").b(0xA9, 0x00).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
+    a.label("wq").abs(0xBD, PALT + wfirst).b(0x29, 0xFC, 0x09, wpal).abs(0x9D, PALT + wfirst).b(0xCA).br(0x10, "wq")
+    a.b(0x68, 0xAA, 0x60)
     # (a Like Like: LKF, its speed, its frames' palettes and colors by the sword)
     a.label("lk").abs(0xAD, SWORD).b(0xC9, 0x03).br(0xD0, "lk_n")
     a.b(0xA9, 0x01).abs(0x8D, LKF).b(0xA9, LIKE_SPEED).abs(0x9D, 0x03BC).b(0x8A, 0x48).b(0xA2, ln - 1)
@@ -305,6 +337,40 @@ def init_code(org, rom) -> Asm:
     a.abs(0x20, "lvl").b(0xC9, AQUA_AT).br(0x90, "am_r")
     a.b(0xA9, BOMB).abs(0x9D, 0x034F).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no weapon checks)
     a.label("am_r").b(0x60)
+    # WDROP (a red Wizzrobe's visible time, X; the game's LDA $AC,X / CMP #$B0 after): a Bomber's red bomb at DROP_AT
+    a.label("wdrop").abs(0xAD, WIZF).br(0xF0, "wd_r").b(0xB5, 0xAC, 0xC9, DROP_AT).br(0xD0, "wd_r")
+    a.abs(0x20, "wbomb")
+    a.label("wd_r").b(0xB5, 0xAC, 0xC9, 0xB0, 0x60)
+    # WCHK (its bomb / fire checks, X): the game's; a Bomber's the fire only, blue 4, red kills
+    a.label("wchk").abs(0xAD, WIZF).br(0xD0, "wc_u").b(0xA0, 0x10).abs(0x20, CHECK_BF).b(0xA0, 0x11).abs(0x4C, CHECK_BF)
+    a.label("wc_u").b(0xA9, WIZ_MASK).abs(0x9D, 0x04B2).b(0xA0, 0x10).abs(0x20, "wfire").b(0xA0, 0x11)
+    a.label("wfire").b(0x84, 0x00).abs(0xB9, 0x00AC).b(0xC9, 0x20).br(0x90, "wf_r")          # (a fire: $20 and up)
+    a.b(0xA9, 0x20, 0x85, 0x09).abs(0xAD, CANDLE).b(0xC9, 0x02, 0xA9, WIZ_BLUE).br(0x90, "wf_d").b(0xA9, WIZ_RED)
+    a.label("wf_d").b(0x85, 0x07, 0xA9, 0x0E, 0x85, 0x0D)
+    a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x08, 0x85, 0x04).abs(0xB9, 0x0084).b(0x18, 0x69, 0x08, 0x85, 0x05)
+    a.b(0xA5, 0x0D).abs(0x20, COLLIDE).br(0xF0, "wf_r").abs(0x20, HIT)
+    a.abs(0xBD, 0x04B2).b(0x25, 0x09).br(0xD0, "wf_r").abs(0x20, KNOCK)
+    a.label("wf_r").b(0x60)
+    # WDEATH (the death's kill count, X): a Bomber leaves a red bomb as it dies
+    a.label("wdeath").abs(0xBD, 0x034F).b(0xC9, WIZ).br(0xD0, "wb_r").abs(0xAD, WIZF).br(0xF0, "wb_r")
+    # WBOMB (X the Wizzrobe): a red bomb at its feet; at most 3 out, none within 16 px of another (X, Y kept)
+    a.label("wbomb").b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("wb_l").abs(0xB9, 0x034F).b(0xC9, BOMB).br(0xD0, "wb_n").b(0xE6, 0x0E)
+    a.b(0xB5, 0x70, 0x18, 0x69, 0x04, 0x38).abs(0xF9, 0x0070).abs(0x20, "abs").b(0xC9, 0x10).br(0xB0, "wb_n")
+    a.b(0xB5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "abs").b(0xC9, 0x10).br(0x90, "wb_x")
+    a.label("wb_n").b(0x88).br(0xD0, "wb_l")
+    a.b(0xA5, 0x0E, 0xC9, 0x03).br(0xB0, "wb_x")
+    a.abs(0x20, FIND_EMPTY).br(0xF0, "wb_x")                                        # (Y: an empty slot)
+    a.b(0x8A, 0x48, 0x98, 0xAA, 0xA9, BOMB).abs(0x20, SET_TYPE)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0x95, 0xAC)                                # (no spawn cloud; state 0)
+    a.b(0x68, 0xA8, 0x94, 0x98)                                                    # (its owner)
+    a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x04, 0x95, 0x70).abs(0xB9, 0x0084).b(0x95, 0x84)
+    a.b(0x98, 0xAA)
+    a.label("wb_x").b(0x68, 0xA8)
+    a.label("wb_r").b(0x60)
+    # KDEATH (leveling off: the death's own kill count after WDEATH)
+    a.label("kdeath").abs(0x20, "wdeath").abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "kd_r").abs(0xEE, 0x034F)
+    a.label("kd_r").b(0x60)
     # SHOT (the walkers' shot, once a shot; X the shooter, the new shot's slot $59): a hard red Octorok's rock is
     # a red bomb (ROCKB)
     a.label("shot").abs(0x20, SPAWN).br(0x90, "sh_r").b(0xA4, 0x59).abs(0xB9, 0x034F).b(0xC9, ROCK).br(0xD0, "sh_s")
@@ -378,10 +444,21 @@ def init_code(org, rom) -> Asm:
     return a
 
 
-def apply(rom: bytearray) -> dict:
+def apply(rom: bytearray, kill: bool = True) -> dict:
+    """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first)."""
     a = init_code(space.next_free(rom, "bank4"), rom)
     assert space.alloc(rom, "bank4", a.bytes()) == a.org
     L = a.labels
+    for at, old, lab in ((WDROP_AT, WDROP_BYTES, "wdrop"), (WCHK_AT, WCHK_BYTES, "wchk")):
+        R.expect(rom, R.off(4, at), old, "the red Wizzrobe's " + lab)
+        new = bytes([0x20, L[lab] & 0xFF, L[lab] >> 8])
+        if len(old) > 4:                # (past it: a JMP to the game's next instruction)
+            new += bytes([0x4C, (at + len(old)) & 0xFF, (at + len(old)) >> 8])
+        new += b"\xEA" * (len(old) - len(new) if len(old) <= 4 else 0)
+        rom[R.off(4, at):R.off(4, at) + len(new)] = new
+    if kill:
+        R.expect(rom, R.off(7, KILL_AT), KILL_BYTES, "the death's kill count")
+        rom[R.off(7, KILL_AT):R.off(7, KILL_AT) + 10] = bytes([0x20, L["kdeath"] & 0xFF, L["kdeath"] >> 8]) + b"\xEA" * 7
     R.expect(rom, R.off(7, INIT_AT), INIT_BYTES, "InitObject's STA ObjHP,X")
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, L["init"] & 0xFF, L["init"] >> 8])
     for at in HARD_CHECKS:              # LDA HARD / BEQ (the game's target), its old BEQ after it

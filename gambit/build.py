@@ -127,7 +127,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN
-        en = EN.apply(out)
+        en = EN.apply(out, kill=leveling != "on")
     if leveling == "on":
         from . import leveling as LV
         LV.apply(out, en, prize=shrines)

@@ -76,6 +76,8 @@ ICON = ("........",
 def kill_code(org: int, enemies=None) -> Asm:
     """enemies: gambit.enemies' labels (its new enemies' XP)."""
     a = Asm(org)
+    if enemies:                                                 # (gambit.enemies: a Bomber Wizzrobe's last bomb)
+        a.abs(0x20, enemies["wdeath"])
     a.b(0x98, 0x48)                                             # TYA / PHA
     a.abs(0xBD, 0x034F).b(0xC9, TABLE_SIZE).br(0x90, "known").abs(0x4C, "orig")
     a.label("known").b(0xA8)                                    # TAY
@@ -86,7 +88,7 @@ def kill_code(org: int, enemies=None) -> Asm:
         from . import enemies as EN                             #  Aquamentus' own, by the level enemies see)
         a.b(0xC0, EN.ROPE).br(0xF0, "e_hd").b(0xC0, EN.STALFOS).br(0xF0, "e_hd")
         a.b(0xC0, EN.OCT_SLOW).br(0xF0, "e_oc").b(0xC0, EN.OCT_FAST).br(0xF0, "e_oc")
-        a.b(0xC0, EN.GIBDO).br(0xF0, "e_gb")
+        a.b(0xC0, EN.GIBDO).br(0xF0, "e_gb").b(0xC0, EN.WIZ).br(0xF0, "e_wz")
         a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
         a.abs(0x20, enemies["lvl"]).b(0xC9, EN.AQUA_AT).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")
@@ -95,6 +97,7 @@ def kill_code(org: int, enemies=None) -> Asm:
         a.label("e_hd").abs(0xAD, EN.HARD).br(0xF0, "e_t").b(0xA9, EN.HARD_XP).br(0xD0, "e_n")   # (second quest's)
         a.label("e_oc").abs(0xAD, EN.ROK).br(0xF0, "e_t").b(0xA9, EN.OCT_XP).br(0xD0, "e_n")
         a.label("e_gb").abs(0xAD, EN.GIBF).br(0xF0, "e_t").b(0xA9, VALUES[EN.GIBDO] + EN.GIB_XP).br(0xD0, "e_n")
+        a.label("e_wz").abs(0xAD, EN.WIZF).br(0xF0, "e_t").b(0xA9, EN.WIZ_XP).br(0xD0, "e_n")
         a.label("e_t").abs(0xB9, "table")
         a.label("e_n").b(0x09, 0x00)                            # (the flags: N for a boss)
     a.br(0x10, "calc")                                          # not a boss
