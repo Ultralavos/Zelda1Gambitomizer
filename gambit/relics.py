@@ -79,9 +79,11 @@ EXCLUSIVE = ("divining rod", "boomstick")
 # BOOK WHEN YOU'RE LEVEL N" (N 8-12 a seed; Link's level: his heart containers); at level N with the book: one relic
 # of each tier not seen yet (in its line, Link may have it) at half price; one bought (Link may then hold 4), the
 # others are gone, the book turns blue (it does nothing with relics on) and he thanks Link from then on.
+# (owner 2026-12-04) Later relics may be ones he can't write into the book: give them a flag his pick skips.
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
 OLD_MAN = 0x6A
 BOOK_Q, THANKS_Q = 0x26, 0x27           # two quotes past the game's 38 (QUOTE_LDY)
+INSCRIBE_Q = 0x28                       # (owner 2026-12-04) his words with the relics out: a third
 QUOTE_LDY = 0x8834                      # bank 1: LDY $0415 / LDA $8000,Y (the quote's pointer)
 SHOT_DONE = 0xF411                      # (fixed) LDX #$0E / JMP: the shot ends
 FIRE_HOOK = 0xB588                      # bank 1 (WRAM $7D18): a bomb's or flame's hit: JSR $7C16 (the damage, $07)
@@ -725,11 +727,11 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8) -> None:
     a.label("bk_p").abs(0x8D, VAL).abs(0xBD, 0x6A7E).b(0x29, 0xC0).abs(0x0D, VAL).abs(0x9D, 0x6A7E)
     a.abs(0xEE, TT).abs(0xAD, TT).b(0xC9, TIERS).br(0xD0, "bk_t")
     a.b(0xA9, 0xFF).abs(0x8D, OFFER + 3)
-    # his words: the thanks once the book is his; else shop A's (YOU CAN ONLY BUY ONE) with wares; else the ask
+    # his words: the thanks once the book is his; else, with wares, the inscription's (owner 2026-12-04); else the ask
     a.abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xF0, "bk_a").b(0xA9, 2 * THANKS_Q).br(0xD0, "bk_q")
     a.label("bk_a").abs(0xAD, OFFER).abs(0x2D, OFFER + 1).abs(0x2D, OFFER + 2).b(0xC9, 0xFF)
     a.br(0xD0, "bk_s").b(0xA9, 2 * BOOK_Q).br(0xD0, "bk_q")
-    a.label("bk_s").b(0xA9, 2 * SHOP_QUOTE)
+    a.label("bk_s").b(0xA9, 2 * INSCRIBE_Q)
     a.label("bk_q").abs(0x8D, 0x0415).abs(0xAC, SAVY).b(0x60)
     # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
     # tier's first ware is the other shop's)
@@ -776,7 +778,8 @@ def place(rom: bytearray, quest: int, rng) -> list:
 
 
 def _book_words(rom: bytearray, level: int) -> None:
-    """The book old man's two quotes, past the game's 38 (BOOK_Q, THANKS_Q). The game reads a quote's pointer from
+    """The book old man's three quotes, past the game's 38 (BOOK_Q, THANKS_Q, INSCRIBE_Q: owner 2026-12-04, with
+    the relics out at half price "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK."). The game reads a quote's pointer from
     the table at $8000 (LDY $0415 / LDA $8000,Y / STA $00 / INY / LDA $8000,Y / STA $01: QUOTE_LDY); that LDY
     becomes JSR QSEL, which for ours sets $00/$01 itself and goes on past the reads. Bank 1's room, best fit."""
     from .offers import words
@@ -786,20 +789,23 @@ def _book_words(rom: bytearray, level: int) -> None:
     after = QUOTE_LDY + 14
     regions = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07")
 
-    def qsel(org, ask, thanks):
+    def qsel(org, ask, thanks, ins):
         q = Asm(org)
-        q.b(0xAC, 0x15, 0x04, 0xC0, 2 * BOOK_Q).br(0xF0, "q_a").b(0xC0, 2 * THANKS_Q).br(0xF0, "q_t").b(0x60)
-        for lab, t in (("q_a", ask), ("q_t", thanks)):
+        q.b(0xAC, 0x15, 0x04, 0xC0, 2 * BOOK_Q).br(0xF0, "q_a").b(0xC0, 2 * THANKS_Q).br(0xF0, "q_t")
+        q.b(0xC0, 2 * INSCRIBE_Q).br(0xF0, "q_i").b(0x60)
+        for lab, t in (("q_a", ask), ("q_t", thanks), ("q_i", ins)):
             q.label(lab).b(0xA9, t & 0xFF, 0x85, 0x00, 0xA9, t >> 8, 0x85, 0x01, 0x68, 0x68).abs(0x4C, after)
         return q
     ask = words(["BRING ME A BOOK AT", f"LEVEL {level}."])
+    ins = words(["CHOOSE THE ENCHANTMENT", "FOR ME TO INSCRIBE", "IN YOUR BOOK."])
     for thanks in (words(["THANKS FOR THE BOOK."]), words(["THANK YOU!"])):
-        need = sorted([len(ask), len(thanks), len(qsel(0, 0, 0).bytes())], reverse=True)
+        need = sorted([len(ask), len(thanks), len(ins), len(qsel(0, 0, 0, 0).bytes())], reverse=True)
         rooms = sorted((space.REGIONS[r][2] - space.next_free(rom, r) for r in regions), reverse=True)
         if all(n <= r for n, r in zip(need, rooms)):
             break
-    at = space.best_fit(rom, regions, {"ask": ask, "thanks": thanks, "qsel": bytes(len(qsel(0, 0, 0).bytes()))})
-    code = qsel(at["qsel"], at["ask"], at["thanks"]).bytes()
+    at = space.best_fit(rom, regions, {"ask": ask, "thanks": thanks, "ins": ins,
+                                       "qsel": bytes(len(qsel(0, 0, 0, 0).bytes()))})
+    code = qsel(at["qsel"], at["ask"], at["thanks"], at["ins"]).bytes()
     rom[b1(at["qsel"]):b1(at["qsel"]) + len(code)] = code
     rom[b1(QUOTE_LDY):b1(QUOTE_LDY) + 3] = bytes([0x20, at["qsel"] & 0xFF, at["qsel"] >> 8])
 
