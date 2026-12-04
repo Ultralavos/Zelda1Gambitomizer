@@ -8,7 +8,7 @@ Guards (LoL's): from level 15 (as enemies see it), Ganon calls up Level 9's stro
 The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own room (its monster $3E), he fights
   alone (no guards), drawn in one pose (the front one, tiles $E0-$E7). Each sword hit that doesn't turn him brown
   sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair, then
-  Aquamentus, and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
+  the seed's second (owner 2026-12-04: Aquamentus or the three-headed Gleeok, 50/50: second()), and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
   frames the game's; a helper waits until its tiles are all in). While it
   lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Helpers give
   no XP and drop nothing, and don't count as kills.
@@ -31,6 +31,8 @@ GHP, GCNT, GKILL, CP, CM = 0x014C, 0x014D, 0x014E, 0x014F, 0x0150   # his health
 GROOM, TL, TH, SPT = 0x0151, 0x0152, 0x0153, 0x0154   # the guards' room, timer, kind
 MK = 0x0110                             # per slot (12): a called-up monster / a helper
 GANON, LANMOLA, AQUA = 0x3E, 0x3B, 0x3D
+GLEEOK, GLEEOK_HEAD = 0x44, 0x46        # (owner 2026-12-04) the three-headed Gleeok (its heads: $46)
+GLEEOK_TILES = ((0xC0, 0, 32), (0xEE, 46, 2))   # (its block's tiles: dest, first, count; BOSS_B's)
 GUARDS_AT, FIRST, PERIOD, MAX = 15, 60, 580, 3
 LEAVE, HOLD = 32, 30
 NODROP = 0x5D                           # (a type the death code doesn't count: no XP, no drops)
@@ -40,7 +42,14 @@ PAL_NORMAL = (0x0F, 0x16, 0x2C, 0x3C)   # his sprite palette (3) as his own code
 HP = {LANMOLA: 0x20, GANON: 0xF0}
 ATTR = {LANMOLA: 0x41, GANON: 0x81}
 SKIP_AT, SKIP_BYTES = 0xACE9, bytes.fromhex("20e4ae")   # bank 4: Ganon's collision check
-SET_B, BOSS_A, BOSS_C = 0x9A9B, 0x9FDB, 0xA7DB          # bank 3: enemy set B (the Lanmola's), Aquamentus', Ganon's
+SET_B, BOSS_A, BOSS_B, BOSS_C = 0x9A9B, 0x9FDB, 0xA3DB, 0xA7DB   # bank 3: enemy set B (the Lanmola's), the boss
+                                                                # blocks: Aquamentus', the Gleeok's, Ganon's
+
+
+def second(seed) -> int:
+    """(owner 2026-12-04) the seed's second helper: Aquamentus or the three-headed Gleeok, 50/50."""
+    import random
+    return GLEEOK if random.Random(f"gambitomizer {seed} ganon helper").random() < 0.5 else AQUA
 LEVEL_SETS = 0x8000                     # bank 3: each level's enemy set (2 bytes a level)
 UPDATE_TABLE = 0xFBB4
 STRONG_EXCL = (0x12, 0x27)              # Vires never; Wallmasters last
@@ -68,12 +77,17 @@ def rank_table() -> list:
     return out
 
 
-def code8(a, rom: bytearray, src: bytes, lanmola: bool) -> None:
+def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA) -> None:
     """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME)."""
     from . import enemies2 as E2
     lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
-    normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 30))]
-    hard = ([(0x9E, _tiles(src, 3, SET_B, 4))] if lanmola else []) + [(0xC0, _tiles(src, 3, BOSS_A, 20))]
+    normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 32))]
+    if helper == GLEEOK:                # (its fireballs' two at $EE: Ganon's own back after)
+        normal.append((0xEE, _tiles(rom, 3, BOSS_C + 16 * 46, 2)))
+        second = [(d, _tiles(src, 3, BOSS_B + 16 * f, n)) for d, f, n in GLEEOK_TILES]
+    else:
+        second = [(0xC0, _tiles(src, 3, BOSS_A, 20))]
+    hard = ([(0x9E, _tiles(src, 3, SET_B, 4))] if lanmola else []) + second
     # GAN (Ganon's update, E2.ESLOT his slot): the hard fight, else the guards
     a.label("gan").abs(0xAE, E2.ESLOT).abs(0x20, "Ghard").br(0x90, "Gguards").b(0x60)
     a.label("Gguards").abs(0x20, "lvl").b(0xC9, GUARDS_AT).br(0xB0, "Gg_on").b(0x60)
@@ -155,7 +169,8 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool) -> None:
     a.abs(0xEE, CP).b(0x60)
     # HFRAME (the fight's room, every frame): helpers marked (a dying one: no XP, not counted); the states
     a.label("Ghframe").b(0xA0, 0x0B)
-    a.label("Gh_m").abs(0xB9, 0x034F).b(0xC9, LANMOLA).br(0xF0, "Gh_my").b(0xC9, AQUA).br(0xD0, "Gh_mn")
+    a.label("Gh_m").abs(0xB9, 0x034F).b(0xC9, LANMOLA).br(0xF0, "Gh_my").b(0xC9, helper).br(0xF0, "Gh_my")
+    a.b(0xC9, GLEEOK_HEAD).br(0xD0, "Gh_mn")                               # (the Gleeok's heads too)
     a.label("Gh_my").b(0xA9, 0x01).abs(0x99, MK).abs(0xB9, 0x0405).b(0x29, 0x10).br(0xF0, "Gh_mn")
     a.b(0xA9, NODROP).abs(0x99, 0x034F)
     a.label("Gh_mn").b(0x88).br(0xD0, "Gh_m")
@@ -167,9 +182,9 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool) -> None:
     a.abs(0xAD, 0x034F).abs(0x8D, GKILL).abs(0xAD, 0x034E).abs(0x8D, GCNT)
     if lanmola:
         a.abs(0xAD, HCN).b(0x4A, 0xA9, LANMOLA).br(0x90, "Gf_t")
-    a.b(0xA9, AQUA)
+    a.b(0xA9, helper)
     a.label("Gf_t").abs(0x20, "Gsp").b(0xA9, 0x01).abs(0x8D, MK + 1).abs(0xEE, HCN).abs(0x8D, HST).b(0x60)
-    a.label("Gf_al").abs(0xAD, HTM).br(0xD0, "Gf_a0").abs(0xAD, 0x0350).b(0xC9, AQUA).br(0xD0, "Gf_a0")
+    a.label("Gf_al").abs(0xAD, HTM).br(0xD0, "Gf_a0").abs(0xAD, 0x0350).b(0xC9, helper).br(0xD0, "Gf_a0")
     a.abs(0xAD, 0x0406).br(0xD0, "Gf_a0").abs(0xEE, HTM).abs(0x20, "Gf_pal")
     a.label("Gf_a0").b(0xA0, 0x0B)
     a.label("Gf_l").abs(0xB9, MK).br(0xF0, "Gf_n").abs(0xB9, 0x034F).br(0xD0, "Gf_r")

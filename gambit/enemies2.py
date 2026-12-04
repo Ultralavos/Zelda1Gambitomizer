@@ -123,7 +123,7 @@ def _pals(a, tag, first, n, pal, keep=True):
     a.b(0x88).br(0x10, tag)
 
 
-def bank8(org: int, rom, src: bytes, lanmola: bool) -> Asm:
+def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     from . import ganon as G
     mf, mn = _frames(rom, RED_MOBLIN)
     mpal = [_wram(rom, PALT + mf + k) for k in range(mn)]
@@ -222,7 +222,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool) -> Asm:
     # ARM: WRAM $6E1D's start a JMP to FRAME's stub (nothing a frame otherwise)
     a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
     a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
-    G.code8(a, rom, src, lanmola)
+    G.code8(a, rom, src, lanmola, helper)
     # GOR (the charging slot's update, ESLOT): RES 1 the charge has it (its own update skipped), 0 its own
     a.label("gor8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
     a.abs(0xAD, 0x066C).b(0x15, 0x3D).br(0xD0, "g_r")                       # (the clock / stunned: still)
@@ -391,12 +391,12 @@ def common_stubs(org: int) -> Asm:
 REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d")
 
 
-def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
+def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D) -> dict:
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan"},
-              lambda org: bank8(org, rom, src, True))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
+              lambda org: bank8(org, rom, src, True, helper))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     makers = blobs(L)
     at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()})
