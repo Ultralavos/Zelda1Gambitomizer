@@ -8,7 +8,8 @@ Guards (LoL's): from level 15 (as enemies see it), Ganon calls up Level 9's stro
 The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own room (its monster $3E), he fights
   alone (no guards), drawn in one pose (the front one, tiles $E0-$E7). Each sword hit that doesn't turn him brown
   sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair, then
-  Aquamentus, and so on (with Enemy Mix, whose groups move the Lanmola's tiles: Aquamentus each time). While it
+  Aquamentus, and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
+  frames the game's; a helper waits until its tiles are all in). While it
   lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Helpers give
   no XP and drop nothing, and don't count as kills.
   Their tiles: the room's sprite patterns don't have them; the driver sends them a tile a frame (the tile buffer,

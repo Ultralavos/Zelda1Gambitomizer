@@ -396,7 +396,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False) -> dict:
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan"},
-              lambda org: bank8(org, rom, src, not mix))
+              lambda org: bank8(org, rom, src, True))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
+              #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     makers = blobs(L)
     at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()})
     out = {}
