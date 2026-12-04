@@ -23,6 +23,10 @@ Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 7 (8 c
   moves, drawn as a bomb), blasting as Bombamentus' do on a wall, the room's edge, Link or his shield (its touch 4,
   the blast's). Hooks: the walkers' shot (bank 4 $8832, once a shot), a rock's draw ($832A: the game's loop of four
   INC $00 made an add, so a rock costs fewer cycles than the game's), a shot's end ($833B, once a shot).
+Orange Gibdos (owner 2026-12-03, LoL's): from level 7 (8 containers' worth): 9 health, the red enemies' palette (2:
+  the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20) and, lined up with Link (the
+  walkers' own turn to face him: FACE), a charge at $68 (owner: faster than the Rope's $60) until it turns. Hook: the
+  Gibdo's update (bank 4 $9B36, 12 cycles a Gibdo a frame below the level).
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -80,6 +84,13 @@ OCT_AT, OCT_HP, OCT_XP = 7, 0x40, 12
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
+# (owner 2026-12-03, LoL's) Orange Gibdos from level 7 (8 containers' worth): 9 health, the red enemies' palette
+# (2: the levels' red, orange, white), a quicker walk, and lined up with Link (the walkers' own turn to face him) a
+# charge, faster than the Rope's, until it turns.
+GIBDO, GIBF = 0x30, 0x01BA
+GIB_AT, GIB_HP, GIB_XP = 7, 0x90, 3     # (XP on the Gibdo's)
+GIB_WALK, GIB_CHARGE = 0x28, 0x68       # (owner 2026-12-03: the Gibdo's $20 a bit faster; the Rope's charge $60)
+GIB_AT_UPD, GIB_BYTES = 0x9B36, bytes.fromhex("a980206e80")   # bank 4: the Gibdo's update: LDA #$80 / JSR the walk
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")  # a shot's end
 BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
 BROWN_XP = 2                            # (on the blue Darknut's)
@@ -119,6 +130,9 @@ def init_code(org, rom) -> Asm:
     on = _wram(rom, FRAMES + OCT_BLUE + 1) - ofirst
     assert ofirst == _wram(rom, FRAMES + OCT_FAST + 1) and on == 6, (ofirst, on)
     opal = _wram(rom, PALT + ofirst) & 0x03
+    gfr = _wram(rom, FRAMES + GIBDO + 1)
+    assert _wram(rom, FRAMES + GIBDO + 2) == gfr + 1, "one Gibdo frame"
+    gpal = _wram(rom, PALT + gfr) & 0x03
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
     a.label("lvl").abs(0xAD, SWORD).br(0xF0, "l0").b(0x38, 0xE9, 0x01)
@@ -126,9 +140,17 @@ def init_code(org, rom) -> Asm:
     a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18).abs(0x6D, LVT).b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
     a.label("l1").b(0x60)
     # INIT (InitObject's health store; X the object, [00] its type)
-    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "go").b(0xC9, AQUA).br(0xF0, "go")
+    a.label("init").abs(0x9D, 0x0485).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
+    a.label("i_go").abs(0x4C, "go")
+    a.label("i_n")
     a.b(0xC9, ROPE).br(0xF0, "hd").b(0xC9, STALFOS).br(0xF0, "hd")
-    a.b(0xC9, OCT_SLOW).br(0xF0, "oc").b(0xC9, OCT_FAST).br(0xF0, "oc").b(0x60)
+    a.b(0xC9, OCT_SLOW).br(0xF0, "oc").b(0xC9, OCT_FAST).br(0xF0, "oc").b(0xC9, GIBDO).br(0xF0, "gb").b(0x60)
+    # (a Gibdo: GIBF, its health and its frame's palette by the level)
+    a.label("gb").abs(0x20, "lvl").b(0xC9, GIB_AT).br(0x90, "gb_n")
+    a.b(0xA9, GIB_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, GIBF)
+    a.abs(0xAD, PALT + gfr).b(0x29, 0xFC, 0x09, 0x02).abs(0x8D, PALT + gfr).b(0x60)
+    a.label("gb_n").b(0xA9, 0x00).abs(0x8D, GIBF)
+    a.abs(0xAD, PALT + gfr).b(0x29, 0xFC, 0x09, gpal).abs(0x8D, PALT + gfr).b(0x60)
     # (a red Octorok: ROK, its health and its frames' palettes by the level)
     a.label("oc").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, OCT_AT).br(0x90, "oc_n")
     a.b(0xA9, OCT_HP).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ROK).b(0xA2, on - 1)
@@ -166,7 +188,7 @@ def init_code(org, rom) -> Asm:
     a.label("w_p").abs(0x20, WALK).b(0xA9, RED_SPEED, 0x85, 0x01).abs(0x4C, PAUSE)
     # FACE (the walkers' turn to face Link, lined up with him: STY ObjDir,X / LDA $18,X; any walker, only then):
     # a Darkernut stops to throw - no sword out, at most 2 pausing
-    a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, RED).br(0xD0, "f_r").abs(0xAD, BRN).br(0xF0, "f_r")
+    a.label("face").b(0x94, 0x98).abs(0xBD, 0x034F).b(0xC9, RED).br(0xD0, "f_g").abs(0xAD, BRN).br(0xF0, "f_r")
     a.abs(0xBD, 0x0451).br(0xD0, "f_r")                                           # (pausing already)
     a.b(0x98, 0x48, 0xA9, 0x00, 0x85, 0x0E).abs(0x8D, LVT).b(0xA0, 0x0B)       # ($0E: pausing; LVT: monsters)
     a.label("f_l").abs(0xB9, 0x034F).br(0xF0, "f_c").b(0xC9, SWORD_SHOT).br(0xF0, "f_n")
@@ -177,6 +199,17 @@ def init_code(org, rom) -> Asm:
     a.b(0xA5, 0x0E, 0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
     a.label("f_n").b(0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
+    # (an orange Gibdo charges: the speed + 1 marks the charge's first frame for GIB)
+    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_r").abs(0xAD, GIBF).br(0xF0, "f_r")
+    a.b(0xA9, GIB_CHARGE + 1).abs(0x9D, 0x03BC).br(0xD0, "f_r")
+    # GIB (the Gibdo's update, X): an orange one walks at GIB_WALK; charging (FACE), at GIB_CHARGE until it turns
+    a.label("gib").abs(0xAD, GIBF).br(0xD0, "gi_o").b(0xA9, 0x80).abs(0x20, WALK).abs(0x4C, GIB_AT_UPD + 5)
+    a.label("gi_o").b(0xB5, 0x98, 0x48).abs(0xBD, 0x03BC).b(0xC9, 0x20).br(0xD0, "gi_w")
+    a.b(0xA9, GIB_WALK).abs(0x9D, 0x03BC)
+    a.label("gi_w").b(0xA9, 0x80).abs(0x20, WALK).b(0x68).abs(0xBC, 0x03BC).b(0xC0, GIB_CHARGE + 1).br(0xF0, "gi_f")
+    a.b(0xD5, 0x98).br(0xF0, "gi_r").b(0xA9, GIB_WALK).abs(0x9D, 0x03BC)
+    a.label("gi_r").abs(0x4C, GIB_AT_UPD + 5)
+    a.label("gi_f").b(0xA9, GIB_CHARGE).abs(0x9D, 0x03BC).abs(0x4C, GIB_AT_UPD + 5)
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
@@ -278,6 +311,8 @@ def apply(rom: bytearray) -> dict:
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "the Stalfos' pause")
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
+    R.expect(rom, R.off(4, GIB_AT_UPD), GIB_BYTES, "the Gibdo's walk")
+    rom[R.off(4, GIB_AT_UPD):R.off(4, GIB_AT_UPD) + 3] = bytes([0x4C, L["gib"] & 0xFF, L["gib"] >> 8])
     R.expect(rom, R.off(4, SHOT_AT), SHOT_BYTES, "the walkers' shot")
     rom[R.off(4, SHOT_AT):R.off(4, SHOT_AT) + 3] = bytes([0x20, L["shot"] & 0xFF, L["shot"] >> 8])
     R.expect(rom, R.off(4, RDRAW_AT), RDRAW_BYTES, "a rock's draw")

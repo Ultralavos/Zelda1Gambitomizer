@@ -16,8 +16,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         for at in EN.HARD_CHECKS:       # (the second quest's Ropes and Stalfos: LDA HARD / BEQ)
             assert on[R.off(4, at):R.off(4, at) + 3] == bytes([0xAD, EN.HARD & 0xFF, EN.HARD >> 8])
             assert off[R.off(4, at):R.off(4, at) + 5] == bytes.fromhex("a416b92d06")
-        for at, old in ((EN.SHOT_AT, EN.SHOT_BYTES), (EN.RDRAW_AT, EN.RDRAW_BYTES), (EN.REND_AT, EN.REND_BYTES)):
-            assert on[R.off(4, at)] in (0x20, 0x4C) and off[R.off(4, at):R.off(4, at) + len(old)] == old   # (red Octoroks)
+        for at, old in ((EN.SHOT_AT, EN.SHOT_BYTES), (EN.RDRAW_AT, EN.RDRAW_BYTES), (EN.REND_AT, EN.REND_BYTES),
+                        (EN.GIB_AT_UPD, EN.GIB_BYTES)):
+            assert on[R.off(4, at)] in (0x20, 0x4C) and off[R.off(4, at):R.off(4, at) + len(old)] == old   # (red Octoroks, Gibdos)
         assert on[R.off(1, EN.DMG + 0x3870 + EN.ROCKB)] == EN.BOMB_DMG
         assert R.apply_ips(van, R.make_ips(van, on)) == on
     print(var, "ok")
