@@ -4,7 +4,7 @@ frame: an enemy changes as it is made (InitObject), never in a routine that runs
 The level enemies see (LVL, 0-15): Link's heart containers - 1, + 1 for the white sword, + 2 for the magical sword
 (the wood sword adds nothing), + 1 for the blue ring, + 2 for the red ring (owner 2026-12-02); 15 at most.
 
-Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from level 8 (9 containers' worth):
+Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from level 9 (10 containers' worth; owner 2026-12-04):
   - 10 health (red: 4), the red Darknut's speed, 2 on touch (red: 1, blue: 2), XP: the blue's + 2
     (gambit.leveling);
   - (owner 2026-12-02) when it turns to face Link (lined up with him: the walkers' own turn) it stops and throws a
@@ -17,7 +17,7 @@ Darkernut (owner 2026-12-02; LoL's Brown Darknut): every red Darknut ($0B) from 
   Below that each red Darknut's init puts the red ones back (frames palette 2, its damage).
 Ropes and Stalfos (owner 2026-12-03, LoL's): from level 5 (6 containers' worth) the second quest's: the Rope's 4
   health and flashing colors, the Stalfos' thrown swords; XP 8 (gambit.leveling).
-Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 7 (8 containers' worth): 4 health, the
+Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 8 (9 containers' worth; owner 2026-12-04): 4 health, the
   overworld's blue Moblin's colors (owner: their frames $1B-$20 on sprite palette 3, the blue Moblin's and the Zora's
   there: no colors sent), XP 12; their rocks are red bombs (type $54, unused in the game: the rock's own update and
   moves, drawn as a bomb), blasting as Bombamentus' do on a wall, the room's edge, Link or his shield (its touch 4,
@@ -101,11 +101,11 @@ RED, BLUE, AQUA, BOMB = 0x0B, 0x0C, 0x3D, 0x29
 ROPE, STALFOS, HARD = 0x28, 0x2A, 0x01B8
 HARD_AT, HARD_XP = 5, 8
 HARD_CHECKS = (0x92C7, 0x9348, 0x9388)  # bank 4: the Rope's health, the Rope's colors, the Stalfos' throw
-# (owner 2026-12-03, LoL's) Red Octoroks (both speeds) from level 7 (8 containers' worth): 4 health, the overworld's
+# (owner 2026-12-03, LoL's) Red Octoroks (both speeds) from level 8 (9 containers' worth; owner 2026-12-04): 4 health, the overworld's
 # blue Moblin's colors (sprite palette 3 there: the Zora's too), their rocks red bombs (type ROCKB, unused in the
 # game: the rock's own update, drawn as a bomb, blasting as the bombs above at a wall, at Link or on his shield).
 OCT_SLOW, OCT_FAST, OCT_BLUE, ROCK, ROCKB, ROK = 0x07, 0x08, 0x09, 0x53, 0x54, 0x01B9
-OCT_AT, OCT_HP, OCT_XP = 7, 0x40, 12
+OCT_AT, OCT_HP, OCT_XP = 8, 0x40, 12           # (owner 2026-12-04: one level later, Lv9)
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
@@ -153,7 +153,7 @@ FIND_EMPTY, SET_TYPE = 0xFEBB, 0xFEB3
 KILL_AT, KILL_BYTES = 0xFCBD, bytes.fromhex("bd4f03c911f003ee4f03")      # bank 7: the death's kill count
 GIB_AT_UPD, GIB_BYTES = 0x9B36, bytes.fromhex("a980206e80")   # bank 4: the Gibdo's update: LDA #$80 / JSR the walk
 REND_AT, REND_BYTES = 0x833B, bytes.fromhex("bd4f03c955f007c956f003ce4c034cb1fe")  # a shot's end
-BROWN_AT, BROWN_HP, BROWN_DMG = 8, 0xA0, 2
+BROWN_AT, BROWN_HP, BROWN_DMG = 9, 0xA0, 2      # (owner 2026-12-04: one level later, Lv10)
 BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
 AQUA_AT, AQUA_HP, AQUA_XP, BOMB_DMG = 11, 0x80, 5, 0x04

@@ -370,9 +370,9 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <table class="grid lvl">
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
-<tr><td>8</td><td>Red Octoroks, Red Moblins, Gibdos, Zols</td></tr>
-<tr><td>9</td><td>Red Darknuts</td></tr>
-<tr><td>10</td><td>Dodongos</td></tr>
+<tr><td>8</td><td>Red Moblins, Gibdos</td></tr>
+<tr><td>9</td><td>Red Octoroks, Zols</td></tr>
+<tr><td>10</td><td>Red Darknuts, Dodongos</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus</td></tr>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
 <tr><td>16</td><td>Ganon</td></tr>
@@ -380,15 +380,15 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 </section>''')
 
 ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret, "?"; its level)
-    ("Octorok", ["octo_red", "octo_blue"], [("octo_up", "Lv8")]),
+    ("Octorok", ["octo_red", "octo_blue"], [("octo_up", "Lv9")]),
     ("Moblin", ["moblin_red", "moblin_blue"], [("moblin_up", "Lv8")]),
     ("Stalfos", ["stalfos"], [("stalfos_up", "Lv6")]),
     ("Rope", ["rope"], [("rope_up", "Lv6")]),
     ("Keese", ["keese"], [("keese_up", "Lv6")]),
-    ("Zol and Gel", ["zol", "gel"], [("zol_up", "Lv8")]),
+    ("Zol and Gel", ["zol", "gel"], [("zol_up", "Lv9")]),
     ("Gibdo", ["gibdo"], [("gibdo_up", "Lv8"), (None, "?")]),
     ("Like Like", ["likelike"], [(None, "?")]),
-    ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv9")]),
+    ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv10")]),
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),

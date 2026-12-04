@@ -26,7 +26,7 @@ Keese (LoL's): blue and black Keese in a level from level 5 (6 containers' worth
   3 (the level's, the black ones' already), each kill in the room (at most KEESE_CAP) speeds the rest up (a quarter
   of their own speed more a kill), a bite costs 1 heart and a rupee (none to take: 2 hearts), XP 7. Hooks: the
   Keese's flight (bank 4 $8489: JSR $84A1 -> KFLY), HARM.
-Zols and Gels (LoL's): from level 7 (8 containers' worth): Zols 4 health, red (palette 2); Gels 2; a Gel a Zol
+Zols and Gels (LoL's): from level 8 (9 containers' worth; owner 2026-12-04): Zols 4 health, red (palette 2); Gels 2; a Gel a Zol
   splits into becomes a Zol after GEL_TIME frames, with 2 health gaining 1 every ZOL_REGEN frames up to 4; such a
   Zol's death doesn't count toward the room's kills (as split Zols never do). Hooks: the split (bank 4 $8520: its
   new Gel's state), the Gels' and Zols' updates (UpdateObject's entries for $13 and $14), the death's kill count
@@ -79,7 +79,7 @@ KFLY_AT, KFLY_BYTES = 0x8489, bytes.fromhex("20a184")   # bank 4: the Keese's fl
 KFLY = 0x84A1
 
 ZOL, GEL, GEL2 = 0x13, 0x14, 0x15
-ZOL_AT, ZOL_HP, GEL_HP = 7, 0x40, 0x20
+ZOL_AT, ZOL_HP, GEL_HP = 8, 0x40, 0x20     # (owner 2026-12-04: one level later, Lv9)
 GEL_TIME, ZOL_REGEN = 240, 15
 SPLIT_AT, SPLIT_BYTES = 0x8520, bytes.fromhex("a90099ac00")    # bank 4: the split's new Gel: state 0
 ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
