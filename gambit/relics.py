@@ -160,6 +160,15 @@ SWORD_DAMAGE, SWORD_BASE = 0x7D26, (0x10, 0x20, 0x40)   # WRAM: the swords' dama
 BOX_ROW0 = 14                           # the item screen's RELICS box: nametable rows 14-17, left of the B box
 BANKS = [b for b in range(R.BANKS - 1) if b != 7]
 FN_TOV, FN_PIC1, FN_SHOP, FN_TAKE, FN_RSHOP = 1, 2, 3, 4, 5
+FN_RDECK, FN_RSHR = 0x19, 0x1A          # (owner 2026-12-04) a relic for a deck spot / Level 9's stair; a shrine's prize
+# (owner 2026-12-04) Relics beyond the shops (Relics on): the deck's relic card the first of tier 1's line Link may
+# have (gone from the line as it is dealt: the spot keeps it); the levels' old men the first of tier 2's, a shrine's
+# prize tier 3's (gambit.offers' "relic" odds; shown: gone from the line, a shrine's kept in its prize room's
+# memory, the low nibble: its 3 solid sides' door bits, never set); Level 9's other stair tier 3's first (only
+# shown). Never once Link holds 3 (the book's not counted); none from the old men once he took one from them.
+RELIC_SLOT, FLOOR_SLOT = 1, 3           # the picture slots: an old man's or a shrine's relic; a deck spot's
+OLD_MAN_RELIC = 0x04                    # gambit.bombup.FLAGS bit 2: a relic taken from an old man
+LABELS = {}                             # (bank 8's routines' labels, for gambit.offers' OK8)
 WARE, GONE = 3, 1
 VISITED = (0x08, 0x10)                  # STATE[4]: shop 1, 2 has locked its wares
 TAKE_SRC, TAKE_BYTES = 0x6C11, bytes.fromhex("aabda472")   # (file) bank 1's copy of TakeItem's $7391: TAX / LDA $72A4,X
@@ -343,7 +352,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     from . import bombup as BU
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw"}
+    fns = {FN_RDECK: "rdeck", FN_RSHR: "rshr", FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw"}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -432,6 +441,29 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
     _shop_take(a, seed_relics, book_level, bombs, prize)
+    # RCAP: C set when Link holds 3 relics, the book's not counted (Y kept, X lost)
+    a.label("rcap").b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, CNT).b(0xA0, NREL - 1)
+    a.label("rc_l").abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "rc_n").abs(0xEE, CNT)
+    a.label("rc_n").b(0x88).br(0x10, "rc_l").abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xF0, "rc_b").abs(0xCE, CNT)
+    a.label("rc_b").b(0x68, 0xA8).abs(0xAD, CNT).b(0xC9, 0x03, 0x60)
+    # RGET: A = tier (0-2), Y = picture slot, F1: 0 only look, else take it out of the line -> A = the first of the
+    # tier's line (in it, Link may have it) and OFFER[slot] it, or $FF (Link holds 3; none) (X lost, Y kept)
+    a.label("rget").abs(0x8C, F2).abs(0x8D, TT).abs(0x20, "rcap").br(0xB0, "rg_none")
+    a.abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8, 0xA9, PER_TIER).abs(0x8D, TMPK)
+    a.label("rg_l").abs(0x20, "state").br(0xD0, "rg_n").abs(0x20, "preq").br(0x90, "rg_n")
+    a.b(0x98).abs(0xAE, F2).abs(0x9D, OFFER).abs(0xAD, F1).br(0xF0, "rg_r").b(0xA9, GONE).abs(0x20, "setst")
+    a.label("rg_r").b(0x98).abs(0xAC, F2).b(0x60)
+    a.label("rg_n").b(0xC8).abs(0xCE, TMPK).br(0xD0, "rg_l")
+    a.label("rg_none").b(0xA9, 0xFF).abs(0xAC, F2).b(0x60)
+    # RDECK (gate; argument: the tier, + $80 to take it out of the line): the relic for the floor slot, or $FF
+    a.label("rdeck").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0x29, 0x80).abs(0x8D, F1).abs(0xBD, 0x0105)
+    a.b(0x29, 0x03, 0xA0, FLOOR_SLOT).abs(0x20, "rget").b(0xBA).abs(0x9D, 0x0105).b(0x68, 0xA8, 0x60)
+    # RSHR (gate, a shrine's prize room loading): the relic it keeps (its memory's low nibble: 1 + the relic) as
+    # its prize: RELIC + RELIC_SLOT back, else 0
+    a.label("rshr").b(0x98, 0x48, 0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48).abs(0xAD, 0x6BAF).b(0x85, 0x00)
+    a.abs(0xAD, 0x6BB0).b(0x85, 0x01).abs(0xAC, 0x6BAE).b(0xB1, 0x00, 0x29, 0x0F).br(0xF0, "rs_0")
+    a.b(0x38, 0xE9, 0x01).abs(0x8D, OFFER + RELIC_SLOT).b(0xA9, RELIC + RELIC_SLOT)
+    a.label("rs_0").b(0xBA).abs(0x9D, 0x0107).b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x68, 0xA8, 0x60)
     # SWORD (each TurnOffVideo: after bank 1's WRAM copy, which a level's load makes again; a relic taken): the WRAM
     # tables the owned relics change: the swords' damage, +1 ($10) each with Sword Mastery
     a.label("sword")
@@ -678,10 +710,7 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     # SHOP: argument = the relic shop (0/1), TMPO = 3 * the cave: its wares (locked the first visit) and prices into
     # the cave table, OFFER[0-2]; the argument back $FF instead when Link holds 3 relics (it is shop D then)
     a.label("shop").b(0xBA).abs(0xBD, 0x0104).abs(0x8D, CURSH).abs(0x8C, SAVY)
-    a.b(0xA9, 0x00).abs(0x8D, CNT).b(0xA0, NREL - 1)
-    a.label("c_l").abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "c_n").abs(0xEE, CNT)
-    a.label("c_n").b(0x88).br(0x10, "c_l")
-    a.abs(0xAD, CNT).b(0xC9, 0x03).br(0x90, "c_ok")
+    a.abs(0x20, "rcap").br(0x90, "c_ok")                     # (owner 2026-12-04: the book's not counted)
     a.b(0xA9, 0xFF).abs(0x8D, CURSH).b(0xBA).abs(0x9D, 0x0104).abs(0xAC, SAVY).b(0x60)
     a.label("c_ok").abs(0xAE, CURSH).abs(0xBD, "vbit").abs(0x2D, S4).br(0xD0, "wares")
     a.abs(0xBD, "vbit").abs(0x0D, S4).abs(0x8D, S4)
@@ -741,11 +770,18 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
     # tier's first ware is the other shop's)
     # (gambit.bombup: the bomb upgrade's draw and take)
-    BU.bank8(a, bombs, prize)
-    a.label("take").b(0xBA).abs(0xBD, 0x0104).b(0xC9, BU.CODE).br(0xD0, "k_rel").abs(0x4C, "btake")
+    BU.bank8(a, bombs)
+    a.label("take").b(0xBA)
+    if prize is not None:               # (gambit.shrines: its prize taken (a relic, a bomb upgrade) -> out as the triforce)
+        a.abs(0xAD, prize).abs(0xDD, 0x0104).br(0xD0, "k_np").abs(0x20, 0xED94).b(0xBA)
+        a.label("k_np")
+    a.abs(0xBD, 0x0104).b(0xC9, BU.CODE).br(0xD0, "k_rel").abs(0x4C, "btake")
     a.label("k_rel").b(0x38, 0xE9, RELIC, 0xAA).abs(0x8C, SAVY)
     a.abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xD0, "k_go").abs(0x4C, "k_x")
     a.label("k_go").b(0xA8, 0xA9, OWNED).abs(0x20, "setst").abs(0x20, "sword")
+    a.b(0xA5, 0x10).br(0xF0, "k_om").abs(0xAD, 0x0350).b(0xC9, 0x6B).br(0xD0, "k_om")      # (an old man's: no more
+    a.abs(0xAD, BU.FLAGS).b(0x09, OLD_MAN_RELIC).abs(0x8D, BU.FLAGS)                      #  from the old men)
+    a.label("k_om")
     pair = [seed_relics.index(n) for n in EXCLUSIVE if n in seed_relics]
     if len(pair) == 2:                                      # (one of the pair taken: the other gone for good)
         for me, other in (pair, pair[::-1]):
@@ -846,6 +882,8 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     from .overworld import candles_on
     a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom), bombs, prize)
     assert space.alloc(rom, "bank8", a.bytes()) == org
+    LABELS.clear()
+    LABELS.update(a.labels)
     for fns, make in _EXT.pop(id(rom), []):         # (gambit.offers' and the like: their FNs in the dispatcher)
         e = make(space.next_free(rom, "bank8"))
         assert space.alloc(rom, "bank8", e.bytes()) == e.org

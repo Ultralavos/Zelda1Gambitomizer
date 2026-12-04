@@ -59,6 +59,8 @@ FILL_KIND = 16                                                     # + the fille
 HC_KIND = FILL_KIND + len(FILLER)                                  # a heart container (leveling off: 9 of them)
 BU_KIND = 14                                                       # the bomb upgrade (gambit.bombup): one, always
 BU_REC = 0xC0                                                      # (its spot's saved byte)
+RL_KIND = 15                                                       # (owner 2026-12-04, Relics on) a relic: tier 1's
+RL_REC = 0xE0                                                      #  first (gambit.relics' RGET); saved $E0 | it
 HEART_CARDS = 9
 SPOT_FALLBACK = [(0x00, 50), (0x19, 30), (0x0F, 20)]
 L9_KINDS = ["arrows", "sword", "ring", "magic key", "shield"]
@@ -85,15 +87,15 @@ def roll(weights, r):
     return [weights[i][0] for _, i in sorted(keyed)]
 
 
-def make(seed, hearts=0):
+def make(seed, hearts=0, relics=False):
     """The seed's deck (card kinds), the spots' filler, Level 9's order and red-potion cellar (0 / 1). hearts: heart
     container cards (leveling off: 9, the heart containers leveling would give)."""
     r = random.Random(f"gambitomizer {seed} deck")
     n = r.randint(1, 10)
     unique = [K[name] for name in roll(ODDS, r)[:n]]
     filler = [FILL_KIND + r.choices(range(len(FILLER)), [w for _, w in FILLER])[0]
-              for _ in range(N_CARDS - n - hearts - 1)]
-    deck = unique + [BU_KIND] + [HC_KIND] * hearts + filler
+              for _ in range(N_CARDS - n - hearts - 1 - relics)]
+    deck = unique + [BU_KIND] + [RL_KIND] * relics + [HC_KIND] * hearts + filler
     r.shuffle(deck)
     fallback = [r.choices([c for c, _ in SPOT_FALLBACK], [w for _, w in SPOT_FALLBACK])[0] for _ in range(N_SPOTS)]
     l9 = [K[x] for x in L9_KINDS]
@@ -139,11 +141,32 @@ def flag_addr(level, room):
 CI = 0x0194                         # (RAM) the card the deal is at
 
 
-def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
-    """The bank 5 routines and tables (labels: room, coast, armos5)."""
+def c2k_table() -> bytes:
+    """Each item code's card kind ($FF none)."""
+    c2k = [0xFF] * 32
+    for k, cs in enumerate(CODES):
+        for c in cs:
+            c2k[c] = k
+    return bytes(c2k)
+
+
+FN_DEAL = 0x1B                          # (gambit.relics' gate) DEAL in bank 8
+
+
+def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None, relics=False, part=5):
+    """part 5: the bank 5 routines and tables (labels: room, coast, armos5; DEAL through the gate); part 8: DEAL and
+    its tables in bank 8 (owner 2026-12-04: bank 5's room ran out; label deal8, the gate's)."""
     allspots = level_spots + [(0, COAST_SCREEN, COAST), (0, armos_screen, 0)]
-    from . import bombup as BU
+    from . import bombup as BU, relics as RL
     a = Asm(org)
+    if part == 5:                       # DEAL: X = the spot -> A = its item, bank 8's
+        a.label("deal").b(0x8A, 0xA2, FN_DEAL).abs(0x4C, RL.GATE)
+        _routines5(a, d, level_spots, l9, shrine, roar, relics)
+        _tables(a, d, allspots, level_spots, 5)
+        return a
+    # DEAL8 (the gate's; argument the spot): DEAL's item back (Y kept)
+    a.label("deal8").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0xAA).abs(0x20, "deal").b(0xBA).abs(0x9D, 0x0105)
+    a.b(0x68, 0xA8, 0x60)
     # DEAL: X = the spot -> A = its item ($00 / $01 kept; X, Y not)
     a.label("deal").abs(0x8E, SPOT).b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
     a.abs(0xAD, FLAG).b(0x4A).br(0xB0, "set")                                 # a new file: clear its state
@@ -153,12 +176,15 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("set").b(0xA6, 0x16).abs(0xBD, "foffs").abs(0x8D, FOFF)
     a.b(0x18).abs(0x6D, SPOT).b(0xA8).abs(0xB9, SAVE).br(0xF0, "fresh").b(0xC9, BU_REC).br(0xD0, "r_n")
     a.b(0xA9, BU.CODE).br(0xD0, "r_b")
-    a.label("r_n").b(0x29, 0x1F)
+    a.label("r_n").b(0xC9, RL_REC).br(0x90, "r_n2").b(0x29, 0x0F).abs(0x8D, RL.OFFER + RL.FLOOR_SLOT)   # (a relic)
+    a.b(0xA9, RL.RELIC + RL.FLOOR_SLOT).br(0xD0, "r_b")
+    a.label("r_n2").b(0x29, 0x1F)
     a.label("r_b").abs(0x4C, "ret")
     a.label("fresh").b(0xA2, len(KINDS) - 1)                                  # AV = each kind's tier
     a.label("tl").abs(0x20, "tier").abs(0x9D, AV).b(0xCA).br(0x10, "tl")
     a.b(0xA2, N_SPOTS - 1)                                                    # less the spots' taken deck items
     a.label("kl").b(0x8A, 0x18).abs(0x6D, FOFF).b(0xA8).abs(0xB9, SAVE).br(0xF0, "kn")
+    a.b(0xC9, BU_REC).br(0xB0, "kn")                                          # (a bomb upgrade, a relic: no kind)
     a.b(0x29, 0x1F, 0xA8).abs(0xB9, "c2k").br(0x30, "kn").abs(0x8D, CODE)
     a.abs(0xBD, "flo").b(0x85, 0x00).abs(0xBD, "fhi").b(0x85, 0x01).b(0xA0, 0x00, 0xB1, 0x00, 0x29, 0x10)
     a.br(0xF0, "kn").abs(0x8E, TX).abs(0xAE, CODE).abs(0xBD, AV).br(0xF0, "kr").abs(0xDE, AV)
@@ -176,7 +202,10 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("fill").abs(0xAE, CI).abs(0xBD, "deck").b(0x38, 0xE9, FILL_KIND, 0xA8).abs(0xB9, "fcode")
     a.abs(0x4C, "take")
     a.label("cnt0").abs(0x4C, "cn")                                           # (the branches' way to cn)
-    a.label("uniq").b(0xC9, BU_KIND).br(0xD0, "u_n").abs(0xAD, BU.MAX_BOMBS).b(0xC9, BU.MOST)   # the bomb upgrade:
+    a.label("uniq").b(0xC9, RL_KIND).br(0xD0, "u_b")                          # a relic: tier 1's first (taken
+    a.b(0xA9, 0x80, 0xA2, RL.FN_RDECK).abs(0x20, RL.GATE).b(0xC9, 0xFF).br(0xF0, "cnt")   #  out of its line)
+    a.b(0x85, 0x01, 0xA9, RL.RELIC + RL.FLOOR_SLOT).abs(0x4C, "take")
+    a.label("u_b").b(0xC9, BU_KIND).br(0xD0, "u_n").abs(0xAD, BU.MAX_BOMBS).b(0xC9, BU.MOST)   # the bomb upgrade:
     a.br(0xB0, "cnt").b(0xA9, BU.CODE).abs(0x4C, "take")                     #  below 32 bombs
     a.label("u_n").b(0xA8).abs(0xB9, AV).br(0xF0, "keep")                    # removed: Link got one of its kind
     a.b(0x38, 0xE9, 0x01).abs(0x99, AV).br(0xB0, "cnt")
@@ -196,12 +225,19 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("own").b(0x29, 0x3F).abs(0x4C, "store")
     a.label("take").abs(0x8D, CODE).abs(0x20, "bit").abs(0x19, SAVE).abs(0x99, SAVE).abs(0xAD, CODE)
     a.label("store").abs(0x8D, CODE).abs(0xAD, FOFF).b(0x18).abs(0x6D, SPOT).b(0xA8)
-    a.abs(0xAD, CODE).b(0xC9, BU.CODE).br(0xD0, "st_n").b(0xA9, BU_REC & 0x7F)
+    a.abs(0xAD, CODE).b(0xC9, BU.CODE).br(0xD0, "st_r").b(0xA9, BU_REC & 0x7F).br(0xD0, "st_n")
+    a.label("st_r").b(0xC9, RL.RELIC + RL.FLOOR_SLOT).br(0xD0, "st_n").b(0xA5, 0x01, 0x09, RL_REC & 0x7F)
     a.label("st_n").b(0x09, 0x80).abs(0x99, SAVE).abs(0xAD, CODE)
     a.label("ret").abs(0x8D, CODE).b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAD, CODE).b(0x60)
     # BIT: the card CI -> Y = its dealt byte, A = its bit (X used)
     a.label("bit").abs(0xAD, CI).b(0x4A, 0x4A, 0x4A, 0x18, 0x69, N_SPOTS).abs(0x6D, FOFF).b(0xA8)
     a.abs(0xAD, CI).b(0x29, 0x07, 0xAA).abs(0xBD, "bits").b(0x60)
+    _helpers(a)
+    _tables(a, d, allspots, level_spots, 8)
+    return a
+
+
+def _helpers(a) -> None:
     # BRK: X = a kind -> Z clear when it is gear a monster broke (gambit.enemies.BROKE: the deck never gives it back)
     from .enemies import BROKE, BROKE_RING, BROKE_SWORD
     a.label("brk").b(0xE0, K["sword"]).br(0xD0, "bk_r").abs(0xAD, BROKE).b(0x29, BROKE_SWORD, 0x60)
@@ -211,6 +247,11 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.label("tier").abs(0xBC, "taddr").abs(0xB9, 0x0600).b(0xE0, K["boomerang"]).br(0xD0, "tr")
     a.b(0x18).abs(0x6D, 0x0675)
     a.label("tr").b(0x60)
+
+
+def _routines5(a, d, level_spots, l9, shrine, roar, relics) -> None:
+    from . import relics as RL
+    _helpers(a)
     # ROOM (bank 5 $B849; Y = the room): a spot's item, else the table's (with its "nothing" step); X, Y kept
     a.label("room").abs(0x8C, ROOMY).b(0x8A, 0x48)
     if roar:                            # (gambit.roar: -ROAR- on the status bar)
@@ -227,6 +268,10 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "rs")
     a.b(0xC0, l9[d["l9_red"]]).br(0xD0, "r9").b(0xA9, RED_POTION).br(0xD0, "rx")
     a.label("r9").b(0xC0, l9[1 - d["l9_red"]]).br(0xD0, "plain")
+    if relics:                          # (owner 2026-12-04) first a relic: tier 3's first, shown (Link takes it or not)
+        a.b(0xA9, 0x02, 0xA2, RL.FN_RDECK).abs(0x20, RL.GATE).b(0xC9, 0xFF).br(0xF0, "r9n")
+        a.b(0xA9, RL.RELIC + RL.FLOOR_SLOT).abs(0x4C, "rx")
+        a.label("r9n")
     a.b(0xA0, 0x00)                                                            # Level 9's list
     a.label("ll").abs(0x8C, TX).abs(0xBE, "l9list").abs(0x20, "brk").br(0xD0, "ln")
     a.abs(0x20, "tier").abs(0xDD, "tmax").br(0xB0, "ln")
@@ -248,41 +293,42 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None):
     a.b(0xA2, N_SPOTS - 1).abs(0x20, "deal").b(0x85, 0xAB).br(0x10, "ad")
     a.label("at").b(0xA9, 0x14, 0x85, 0xAB)
     a.label("ad").b(0x68, 0xA8, 0x68, 0xAA, 0x60)
-    # tables
-    c2k = [0xFF] * 32
-    for k, cs in enumerate(CODES):
-        for c in cs:
-            c2k[c] = k
+
+
+def _tables(a, d, allspots, level_spots, part) -> None:
     tb, flat = [], []
     for cs in CODES:
         tb.append(len(flat))
         flat += cs
     kinds = [lvl_kind | fb for (_, _, lvl_kind), fb in zip(allspots, d["fallback"])]
     fl = [flag_addr(lv, rm) for lv, rm, _ in allspots]
-    a.label("foffs").b(0, 23, 46)
-    a.label("bits").b(*[1 << i for i in range(8)])
-    a.label("c2k").b(*c2k)
     a.label("taddr").b(*TIER_ADDR)
     a.label("tmax").b(*[len(c) for c in CODES])
     a.label("tbase").b(*tb)
     a.label("codes").b(*flat)
+    if part == 5:
+        a.label("slv").b(*[lv for lv, _, _ in level_spots])
+        a.label("sroom").b(*[rm for _, rm, _ in level_spots])
+        a.label("l9list").b(*d["l9"])
+        return
+    a.label("foffs").b(0, 23, 46)
+    a.label("bits").b(*[1 << i for i in range(8)])
+    a.label("c2k").b(*c2k_table())
     a.label("fcode").b(*[c for c, _ in FILLER], HEART_CONTAINER)
     a.label("deck").b(*d["deck"])
     a.label("kind").b(*kinds)
     a.label("flo").b(*[x & 0xFF for x in fl])
     a.label("fhi").b(*[x >> 8 for x in fl])
-    a.label("slv").b(*[lv for lv, _, _ in level_spots])
-    a.label("sroom").b(*[rm for _, rm, _ in level_spots])
-    a.label("l9list").b(*d["l9"])
-    return a
 
 
-def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q", shrine=None, roar=None) -> dict:
+def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q", shrine=None, roar=None, relics=False) -> dict:
     """The deck's routines and hooks (after the dungeon shuffle); shrine: gambit.shrines.apply's (its prize)."""
-    d = make(seed, hearts)
+    d = make(seed, hearts, relics)
     level_spots, l9 = spots(src, bytes(rom), dset)
     armos = rom[R.off(4, ARMOS_TABLE)]
-    a = code(space.next_free(rom, "bank5b"), d, level_spots, l9, armos, shrine, roar)
+    a = code(space.next_free(rom, "bank5b"), d, level_spots, l9, armos, shrine, roar, relics)
+    from . import relics as RL         # (DEAL in bank 8, placed with the gate's routines)
+    RL.extend(rom, {FN_DEAL: "deal8"}, lambda org: code(org, d, level_spots, l9, armos, shrine, roar, relics, 8))
     assert space.alloc(rom, "bank5b", a.bytes()) == a.org
     L = a.labels
     R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "the room's item load")
@@ -310,7 +356,7 @@ def model(d, recs, dealt, inv, spot, kinds):
     """The reference deal (what DEAL does): recs (20 spot bytes), dealt (set of cards) changed in place; inv:
     {page-$06 address: value}, taken: inv['taken'] (spots whose item Link took). Returns the item code."""
     if recs[spot]:
-        return 0x28 if recs[spot] == BU_REC else recs[spot] & 0x1F
+        return 0x28 if recs[spot] == BU_REC else 0x27 if recs[spot] >= RL_REC else recs[spot] & 0x1F
     tier = lambda k: inv.get(TIER_ADDR[k], 0) + (inv.get(0x75, 0) if k == K["boomerang"] else 0)
     av = [tier(k) for k in range(len(KINDS))]
     c2k = {c: k for k, cs in enumerate(CODES) for c in cs}
@@ -322,6 +368,11 @@ def model(d, recs, dealt, inv, spot, kinds):
     for c, card in enumerate(d["deck"]):
         if c in dealt:
             continue
+        if card == RL_KIND:              # (a relic: the model deals one while inv["relic"], its index)
+            if inv.get("relic") is None:
+                continue
+            got = 0x27
+            break
         if card == BU_KIND:
             if inv.get(0x7C, 8) >= 32:
                 continue
@@ -358,5 +409,5 @@ def model(d, recs, dealt, inv, spot, kinds):
             got = BLUE_POTION
         else:
             got = kinds[spot] & 0x3F
-    recs[spot] = BU_REC if got == 0x28 else 0x80 | got
+    recs[spot] = BU_REC if got == 0x28 else (RL_REC | inv["relic"]) if got == 0x27 else 0x80 | got
     return got

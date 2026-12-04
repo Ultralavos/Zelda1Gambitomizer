@@ -30,6 +30,15 @@ ZORA's dungeon walk: Gohma bow, Digdogger recorder, Ganon bow + silver arrows, m
 triforces) swaps a spot Link can't reach with another until all are reached.
 The book old man (relics on; a third potion shop): "BRING ME A BOOK AT LEVEL N" (N 8-12); at that level with the
 book, one relic of each tier not seen yet at half price; Link may then hold 4, and the book turns blue.
+Relics beyond the shops (relics on, Gambitomize on; owner 2026-12-04): the deck one relic card (tier 1's first Link
+may have, kept by its spot), the levels' old men a "relic" among their odds (tier 2's first; 1-3 +5, 4 +5, 5 +5,
+6 +10, 7 +10, 8 +20, 9-12 +25 taken evenly from the items above 5, 13-16 always first; declined: that relic gone;
+one taken: no more from the old men), the shrines' prizes the same odds (tier 3's first, first in the top table;
+shown: kept in the prize room's memory until taken), Level 9's other stair tier 3's first. None while Link holds 3
+(the book's not counted; the shops too). The blue book's odds are the red book's.
+Test names (alpha; `gambit/leveling.py` NAMES, once a file at its first room): LAVOS (magical sword, 8 bombs, red
+candle, recorder, raft, power bracelet) and GANNON! (250 rupees, 16 full hearts, the 8 triforces, red ring, recorder,
+bow, silver arrows, magical sword, power bracelet, raft, 8 bombs, red candle, wand).
 
 Every option: in each first-quest level, the hint old man closest to the entrance (Level 7: F12; Level 9: A7, not
 the gatekeeper) says "CHOOSE WISELY" and offers two items; Link takes one, the other vanishes (none left: a red potion).

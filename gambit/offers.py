@@ -69,7 +69,9 @@ ITEMS = [
     ("magic key", 0x0B, (MAGIC_KEY, 0, 1), None),
     ("wood sword", 0x01, (SWORD, 0, 1), None),       # (no odds: the white sword's lower tier)
     ("bomb upgrade", 0x28, (MAX_BOMBS, 0, 32), None),   # (gambit.bombup: below 32 bombs; one from an old man / a
-]                                                    #  shop: no more from them, OK8)
+                                                     #  shop: no more from them, OK8)
+    ("relic", 0x25, ANY, None),                      # (owner 2026-12-04, Relics on: gambit.relics' picture slot 1;
+]                                                    #  which relic, and whether any: OK8)
 NAMES = [i[0] for i in ITEMS]
 # the second conditions (1-3): the magic boomerang (has the boomerang), the boomerang (no magic one), silver (the bow)
 COND2 = {"boomerang": (MAGIC_BOOMERANG, 0, 1), "magic boomer": (BOOMERANG, 1, 0), "silver arrows": (BOW, 1, 0)}
@@ -78,7 +80,7 @@ PRICES = {"key": 20, "bomb pack": 5, "bait": 20, "pity heart": 10, "arrows": 40,
           "blue candle": 40, "red candle": 80, "boomerang": 40, "magic boomer": 50, "power bracelet": 50, "raft": 50,
           "ladder": 75, "recorder": 75, "bow": 80, "wand": 125, "white sword": 150, "magical sword": 225,
           "magic shield": 50, "blue ring": 150, "red ring": 225, "red book": 75, "magic key": 200, "wood sword": 50,
-          "bomb upgrade": 75}
+          "bomb upgrade": 75, "relic": 1}   # (the relic: never in a shop's line)
 BANDS = 14                              # levels 1-3, 4, 5, ..., 16
 KINDS = 5                               # the old men, shops A-D
 SHOP_TYPES = range(0x77, 0x7B)          # shops A-D ($6A + cave $0D-$10)
@@ -107,15 +109,45 @@ CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range
          "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
 
 
-def table():
-    """{level label: {item: (old men, shop)}}, Legend of Link's odds out of 100, without LEFT_OUT."""
+# (owner 2026-12-04) Relics on: a relic among the old men's odds (the column for Link's level: taken from these
+# items, out of 100). 13-16: always first in the line (RELIC_TOP). 9-12: RELIC_EVEN taken evenly from the items
+# above 5.
+RELIC_ODDS = {"1-3": {"boomerang": -5}, "4": {"bait": -3, "bomb upgrade": -2},
+              "5": {"power bracelet": -2, "raft": -2, "boomerang": -1}, "6": {"white sword": -5, "wand": -5},
+              "7": {"recorder": -2, "ladder": -2, "bow": -2, "white sword": -3, "wand": -1},
+              "8": {"white sword": -5, "bow": -5, "ladder": -5, "recorder": -5}}
+RELIC_EVEN, RELIC_EVEN_AT, RELIC_TOP = 25, ("9", "10", "11", "12"), ("13", "14", "15", "16")
+
+
+def table(relics: bool = False):
+    """{level label: {item: (old men, shop)}}, Legend of Link's odds out of 100, without LEFT_OUT; the blue book's
+    odds the red book's (owner 2026-12-04). relics: the old men's relic odds (RELIC_ODDS; "relic" 100 at RELIC_TOP:
+    first in the line)."""
     rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(HERE, "data", "old_men_shops.tsv")) if l.strip()]
     head = rows[0][1:]
     out = {}
     for r in rows[1:]:
         cells = {n: tuple(int(x) for x in c.split("-")) for n, c in zip(head, r[1:])}
         assert sum(v[0] for v in cells.values()) == 100 and sum(v[1] for v in cells.values()) == 100, r[0]
-        out[r[0]] = {n: v for n, v in cells.items() if n not in LEFT_OUT}
+        bb = cells["blue book"]
+        cells["red book"] = (cells["red book"][0] + bb[0], cells["red book"][1] + bb[1])
+        row = {n: v for n, v in cells.items() if n not in LEFT_OUT}
+        if relics:
+            lab, men = r[0], {n: v[0] for n, v in row.items()}
+            if lab in RELIC_ODDS:
+                for n, d in RELIC_ODDS[lab].items():
+                    men[n] += d
+                men["relic"] = -sum(RELIC_ODDS[lab].values())
+            elif lab in RELIC_EVEN_AT:
+                big = sorted((n for n, v in men.items() if v > 5), key=lambda n: (-men[n], n))
+                for k, n in enumerate(big):
+                    men[n] -= RELIC_EVEN // len(big) + (1 if k < RELIC_EVEN % len(big) else 0)
+                men["relic"] = RELIC_EVEN
+            else:
+                men["relic"] = 100
+            assert all(v >= 0 for v in men.values()) and (sum(men.values()) == 100 or lab in RELIC_TOP), lab
+            row = {n: (men.get(n, 0), row.get(n, (0, 0))[1]) for n in list(row) + ["relic"]}
+        out[r[0]] = row
     assert list(out) == ["1-3"] + [str(h) for h in range(4, 17)]
     assert set(n for row in out.values() for n in row) <= set(NAMES)
     return out
@@ -126,14 +158,20 @@ def roll(weights, r):
     return sorted([k for k, w in weights.items() if w > 0], key=lambda k: -r.random() ** (1 / weights[k]))
 
 
-def lines(seed):
+def top(line, lab, relics=True):
+    """(Relics on) at RELIC_TOP the relic first."""
+    return ["relic"] + [n for n in line if n != "relic"] if relics and lab in RELIC_TOP else line
+
+
+def lines(seed, relics: bool = False):
     """[kind][band] -> item names: kind 0 the old men, 1-4 shops A-D."""
-    t = table()
+    t = table(relics)
     out = []
     for kind in range(KINDS):
         r = random.Random(f"gambitomizer {seed} offers {kind}")
         col = 0 if kind == 0 else 1
-        out.append([roll({k: v[col] for k, v in t[lab].items()}, r) for lab in t])
+        out.append([top(roll({k: v[col] for k, v in t[lab].items()}, r), lab, relics) if col == 0 else
+                    roll({k: v[col] for k, v in t[lab].items()}, r) for lab in t])
     return out
 
 
@@ -143,16 +181,19 @@ def lines(seed):
 SHRINE_AS = {"blue candle": "red candle", "red candle": "red candle", "white sword": "magical sword",
              "magical sword": "magical sword", "blue ring": "red ring", "red ring": "red ring",
              "arrows": "silver arrows", "silver arrows": "silver arrows", "wand": "wand", "bow": "bow",
-             "magic key": "magic key"}
+             "magic key": "magic key", "relic": "relic"}
 SHRINE_TOP = {"red ring": 25, "magical sword": 25, "silver arrows": 25, "magic key": 25}
 
 
-def shrine_lines(seed):
-    t, r = table(), random.Random(f"gambitomizer {seed} shrines")
-    out = [roll(SHRINE_TOP, r)]
+def shrine_lines(seed, relics: bool = False):
+    """(owner 2026-12-04, Relics on) the relic by the old men's odds; in the top table (14-16) always first."""
+    t, r = table(relics), random.Random(f"gambitomizer {seed} shrines")
+    out = [(["relic"] if relics else []) + roll(SHRINE_TOP, r)]
     for h in range(1, 14):
         line = []
-        for n in roll({k: v[0] for k, v in t[str(h + 3)].items()}, r):
+        lab = str(h + 3)
+        for n in top(roll({k: v[0] for k, v in t[lab].items()}, r), lab) if relics else \
+                roll({k: v[0] for k, v in t[lab].items()}, r):
             if n in SHRINE_AS and SHRINE_AS[n] not in line:
                 line.append(SHRINE_AS[n])
         out.append(line)
@@ -404,6 +445,9 @@ def bank8(org, tri, pr=None):
     ring, then the magical sword); never a triforce cave."""
     from .enemies import BROKE, BROKE_RING, BROKE_SWORD
     i_rr, i_ms, i_bu = NAMES.index("red ring"), NAMES.index("magical sword"), NAMES.index("bomb upgrade")
+    i_rl = NAMES.index("relic")
+    from . import relics as RL
+    from .shrines import SHRINE
     from . import bombup as BU
     a = Asm(org)
     # TRI8 (InitCave, a triforce cave; Y = the cave, kept): its words, its prize in the middle place
@@ -421,7 +465,19 @@ def bank8(org, tri, pr=None):
     a.b(0xA9, 0x00).abs(0x99, PRICE_RAM + 1).abs(0xAC, SY).b(0x60)
     # OK8 (PICK's item found, the argument its index): broken gear: $FF (not in the line)
     # (the bomb upgrade: an old man's taken, no more from the old men (in a level); a shop's, from the shops)
-    a.label("ok8").b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_bu).br(0xD0, "k_nb").b(0xA5, 0x10).br(0xF0, "k_bs")
+    # (owner 2026-12-04, Relics on: the "relic": a shrine's the first of tier 3's line, kept in its prize room's
+    # memory; an old man's tier 2's, none once Link took one from them; gone from the line once shown)
+    a.label("ok8").b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rl).br(0xD0, "k_nr").b(0x98, 0x48, 0xA9, 0x01)
+    a.abs(0x8D, RL.F1).abs(0xAD, SHRINE).br(0xD0, "k_rs").abs(0xAD, BU.FLAGS).b(0x29, RL.OLD_MAN_RELIC)
+    a.br(0xD0, "k_rn").b(0xA9, 0x01).br(0xD0, "k_rg")
+    a.label("k_rs").b(0xA9, 0x02)
+    a.label("k_rg").b(0xA0, RL.RELIC_SLOT).abs(0x20, RL.LABELS["rget"]).b(0xC9, 0xFF).br(0xF0, "k_rn")
+    a.abs(0xAE, SHRINE).br(0xF0, "k_rx").b(0x18, 0x69, 0x01, 0x48)                 # (a shrine's: 1 + it kept)
+    a.abs(0xAD, 0x6BAF).b(0x85, 0x00).abs(0xAD, 0x6BB0).b(0x85, 0x01).abs(0xAC, 0x6BAE)
+    a.b(0xB1, 0x00, 0x29, 0xF0).abs(0x8D, RL.VAL).b(0x68).abs(0x0D, RL.VAL).b(0x91, 0x00)
+    a.label("k_rx").b(0x68, 0xA8, 0x60)
+    a.label("k_rn").b(0x68, 0xA8, 0xBA).abs(0x4C, "k_n")
+    a.label("k_nr").b(0xC9, i_bu).br(0xD0, "k_nb").b(0xA5, 0x10).br(0xF0, "k_bs")
     a.b(0xA9, BU.OLD_MAN_BIT).br(0xD0, "k_bf")
     a.label("k_bs").b(0xA9, BU.SHOP_BIT)
     a.label("k_bf").abs(0x2D, BU.FLAGS).br(0xD0, "k_n").b(0x60)
@@ -593,16 +649,17 @@ def wood_prices(seed):
     return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
 
 
-def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None, gambit: bool = True) -> dict:
+def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None, gambit: bool = True,
+          relics: bool = False) -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
     shrines, their prize lines are kind 5 (lines 70-83). gambit False (Gambitomize off, owner 2026-12-03): the shops,
     the sword caves, the hint folk and the secret amounts as vanilla; the engine only for the shrines' prizes, the
     smuggler and the relic shops."""
-    ls, pr = lines(seed), prices(seed)
+    ls, pr = lines(seed, relics), prices(seed)
     if not gambit:
         wood = "off"
     if shrines:
-        ls.append(shrine_lines(seed))
+        ls.append(shrine_lines(seed, relics))
     b1 = lambda x: R.off(1, x)
     # the quotes: the four shops' words over the old ones
     for q, w in (zip(SHOP_QUOTES, WORDS) if gambit else ()):

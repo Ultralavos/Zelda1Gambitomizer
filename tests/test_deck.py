@@ -7,6 +7,8 @@ from gambit.build import build
 for seed in range(300):                         # the deck: 1-10 unique cards, a bomb upgrade, the rest filler, 20
     d = D.make(seed)
     assert d["deck"].count(D.BU_KIND) == 1
+    dr = D.make(seed, 0, True)                  # (Relics on: one relic card)
+    assert dr["deck"].count(D.RL_KIND) == 1 and d["deck"].count(D.RL_KIND) == 0 and len(dr["deck"]) == 20
     uniq = [c for c in d["deck"] if c < D.FILL_KIND and c != D.BU_KIND]
     assert len(d["deck"]) == 20 and len(uniq) == d["n"] and 1 <= d["n"] <= 10
     from collections import Counter

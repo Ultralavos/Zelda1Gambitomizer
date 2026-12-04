@@ -146,19 +146,32 @@ LAVOS_BIT = 0x08                                            # the file's flags (
 LAVOS_ITEMS = ((0x0657, 3), (0x0658, 8), (0x065B, 2), (0x065C, 1), (0x0660, 1), (0x0665, 1))
 # (owner 2026-12-02, for testing, temporary) a file named LAVOS starts with the magical sword, 8 bombs, the red
 # candle, the recorder, the raft and the power bracelet (given at its first room or screen load; once a file)
+# (owner 2026-12-04, alpha) GANNON!: 250 rupees, 16 hearts (full), the 8 triforces, the red ring, the recorder, the
+# bow and silver arrows, the magical sword, the power bracelet, the raft, 8 bombs, the red candle and the wand
+GANNON_NAME = (0x10, 0x0A, 0x17, 0x17, 0x18, 0x17, 0x29, 0x24)   # "GANNON! "
+GANNON_ITEMS = ((0x066D, 250), (0x066F, 0xFF), (0x0670, 0xFF), (0x0671, 0xFF), (0x0662, 2), (0x065C, 1),
+                (0x065A, 1), (0x0659, 2), (0x0657, 3), (0x0665, 1), (0x0660, 1), (0x0658, 8), (0x065B, 2),
+                (0x065F, 1))
+NAMES = ((LAVOS_NAME, LAVOS_ITEMS), (GANNON_NAME, GANNON_ITEMS))
 
 
 def lavos_code(org: int) -> Asm:
-    """(bank 5) LAVOS's items, once a file (X kept)."""
+    """(bank 5) the test names' items (NAMES), once a file (X kept)."""
     a = Asm(org)
-    a.abs(0xAD, 0x067B).b(0x29, LAVOS_BIT).br(0xD0, "x")
-    a.abs(0xAD, 0x067B).b(0x09, LAVOS_BIT).abs(0x8D, 0x067B).b(0x8A, 0x48, 0xA2, len(LAVOS_NAME) - 1)
-    a.label("l").abs(0xBD, 0x0638).abs(0xDD, "n").br(0xD0, "p").b(0xCA).br(0x10, "l")
-    for at, v in LAVOS_ITEMS:
-        a.b(0xA9, v).abs(0x8D, at)
-    a.label("p").b(0x68, 0xAA)
-    a.label("x").b(0x60)
-    a.label("n").b(*LAVOS_NAME)
+    a.abs(0xAD, 0x067B).b(0x29, LAVOS_BIT).br(0xF0, "go").b(0x60)
+    a.label("go").abs(0xAD, 0x067B).b(0x09, LAVOS_BIT).abs(0x8D, 0x067B).b(0x8A, 0x48)
+    for k, (name, items) in enumerate(NAMES):
+        a.b(0xA2, len(name) - 1)
+        a.label(f"l{k}").abs(0xBD, 0x0638).abs(0xDD, f"n{k}").br(0xD0, f"p{k}").b(0xCA).br(0x10, f"l{k}")
+        for at, v in items:
+            a.b(0xA9, v).abs(0x8D, at)
+        if (0x0662, 2) in items:        # (the red ring's tunic, as TakeItem sets it: the file's palette copy, the
+            a.b(0xA6, 0x16).abs(0xAC, 0x0662).abs(0xB9, 0x7325).abs(0xBC, 0xEA0E)   #  room's; then its write)
+            a.abs(0x99, 0x6804).abs(0x8D, 0x6B92).b(0xA9, 0x18, 0x85, 0x14)
+        a.label(f"p{k}")
+    a.b(0x68, 0xAA, 0x60)
+    for k, (name, _) in enumerate(NAMES):
+        a.label(f"n{k}").b(*name)
     return a
 
 

@@ -115,7 +115,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         MJ.shuffle(DG.LAST, out, majors, random.Random(f"gambitomizer {seed} majors"))
         DG.write(out, DG.LAST, dungeonset)
     eng = offers.apply(out, seed, shrines,   # (Gambitomize: the shops, prices, secret amounts; old men's items;
-                       "hearts" if leveling == "on" else "taken", secret, gambitomize)   #  the wood sword cave's shop)
+                       "hearts" if leveling == "on" else "taken", secret, gambitomize,   #  the wood sword cave's
+                       relics)                                                          #  shop; Relics: the relic odds)
     if gambitomize:                     # (off: the levels' old men as vanilla)
         oldman.apply(out, moved, eng["labels"], men)
     shrine = None
@@ -130,7 +131,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         LV.hearts_to_potions(out, bytes(src), dungeonset)
     if gambitomize:                     # (off: no item deck)
         deck.apply(out, bytes(src), seed,   # (the item deck; after the dungeon shuffle; leveling off: 9
-                   0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk)   #  heart containers)
+                   0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk,   #  heart
+                   relics)                                                                      #  containers)
     push = overworld.push_screens(out, quest)
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
         from . import mix as MX

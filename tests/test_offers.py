@@ -23,6 +23,19 @@ for seed in range(20):                          # the lines: every listed item o
         assert all(round(p * 0.8) <= pr[n] <= round(p * 1.2) for n, p in OF.PRICES.items())
     am = OF.secrets(seed)
     assert all(lo <= am[c] <= hi for c, (lo, hi) in OF.SECRETS.items())
+# (owner 2026-12-04) Relics on: the relic among the old men's odds (each level's column 100, 13-16 first in line);
+# none in the shops' lines; the shrines' top table first; the blue book's odds the red book's
+t0, t1 = OF.table(), OF.table(True)
+for lab in t1:
+    if lab not in OF.RELIC_TOP:
+        assert sum(v[0] for v in t1[lab].values()) == 100 and t1[lab]["relic"][0] > 0, lab
+    assert [v[1] for n, v in t1[lab].items() if n != "relic"] == [v[1] for v in t0[lab].values()]
+assert t0["16"]["red book"][0] == 5 and "blue book" not in t0["16"]
+for seed in range(10):
+    ls = OF.lines(seed, True)
+    assert all(ls[0][OF.band(lv)][0] == "relic" for lv in range(13, 17))
+    assert not any("relic" in line for kind in ls[1:] for line in kind)
+    assert OF.shrine_lines(seed, True)[0][0] == "relic" and "relic" not in OF.shrine_lines(seed)[0]
 # the reference: a higher tier without the lower gives the lower; owned ones skipped; no repeats
 ls = OF.lines(1)
 inv = {OF.SWORD: 0, OF.CANDLE: 0}

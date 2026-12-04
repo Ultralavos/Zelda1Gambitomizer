@@ -354,7 +354,10 @@ def place(rom: bytearray, quest: int, rng) -> dict:
 
 
 def _alloc5(rom, a_make):
-    for reg in ("bank5d", "bank5e", "bank5", "columns", "bank5b"):   # (bank5b last: gambit.deck takes most of it later)
+    """(owner 2026-12-04: bank 5 is all but full) the smallest region it fits, bank5b last (gambit.deck takes most
+    of it later)."""
+    room = lambda r: space.REGIONS[r][2] - space.next_free(rom, r)
+    for reg in sorted(("bank5d", "bank5e", "bank5", "columns"), key=room) + ["bank5b"]:
         org = space.next_free(rom, reg)
         a = a_make(org)
         bank, lo, hi = space.REGIONS[reg]
@@ -468,7 +471,8 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
     rom[R.off(5, LABEL_HOOK):R.off(5, LABEL_HOOK) + 5] = bytes([0x4C, L & 0xFF, L >> 8, 0xEA, 0xEA])
     # bank 1: the prize (Link's level: line L, 14-16 line 0), through the fixed bank
     p = Asm(space.next_free(rom, "bank1"))
-    p.label("p").abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
+    from .relics import GATE, FN_RSHR    # (owner 2026-12-04: a relic it keeps is its prize, gambit.relics' RSHR)
+    p.label("p").b(0xA9, 0x00, 0xA2, FN_RSHR).abs(0x20, GATE).br(0xD0, "pn").abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
     p.label("pl").b(0x18, 0x69, 5 * BANDS, 0xA2, 0x01).abs(0x20, eng["pick"])
     # (owner 2026-12-04) nothing left: a bomb upgrade below 32 bombs (gambit.bombup), else a red potion
     from . import bombup as BU

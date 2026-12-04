@@ -88,16 +88,12 @@ def picture(rom: bytearray) -> None:
     assert rom[ENTRY_FILE] == 0x34, hex(rom[ENTRY_FILE])
 
 
-def bank8(a: Asm, n: int, prize=None) -> None:
-    """(gambit.relics' routines, bank 8) bdraw (FN CODE) and btake (TAKE's start: the argument CODE; Y kept). prize:
-    gambit.shrines' PRIZE (a shrine's prize taken: out as the triforce, its fixed-bank $ED94: nothing banked)."""
+def bank8(a: Asm, n: int) -> None:
+    """(gambit.relics' routines, bank 8) bdraw (FN CODE) and btake (TAKE's start: the argument CODE; Y kept; a
+    shrine's prize: TAKE has sent Link out first)."""
     a.label("bdraw").abs(0xAD, ENTRY).b(0x48, 0xA9, TILE).abs(0x8D, ENTRY)
     a.b(0xA9, 0x00).abs(0x20, DRAW_ITEM).b(0x68).abs(0x8D, ENTRY).b(0x60)
-    a.label("btake")
-    if prize is not None:
-        a.abs(0xAD, prize).b(0xC9, CODE).br(0xD0, "bt_p").abs(0x20, 0xED94)
-        a.label("bt_p")
-    a.abs(0xAD, MAX_BOMBS).b(0x18, 0x69, n, 0xC9, MOST + 1).br(0x90, "bt_n").b(0xA9, MOST)
+    a.label("btake").abs(0xAD, MAX_BOMBS).b(0x18, 0x69, n, 0xC9, MOST + 1).br(0x90, "bt_n").b(0xA9, MOST)
     a.label("bt_n").abs(0x8D, MAX_BOMBS).abs(0x8D, BOMBS)
     a.b(0xA5, 0x10).br(0xD0, "bt_lv").abs(0xAD, 0x0350).b(0xC9, 0x77).br(0x90, "bt_x").b(0xC9, 0x7B).br(0xB0, "bt_x")
     a.b(0xA9, SHOP_BIT).br(0xD0, "bt_set")

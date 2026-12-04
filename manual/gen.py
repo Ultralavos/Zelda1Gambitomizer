@@ -323,11 +323,28 @@ P(f'''<section class="page"><h1 class="band">RELICS</h1>
 <p><b>Relics</b> are charms that change how Link fights. Two caves on the overworld are <b>relic shops</b>. Each
 shows one relic of each tier: <b>buy one, and the others there are gone</b>. The two shops never show the same
 relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
-<p>Link can hold <b>three</b>. Once he has three, a relic shop sells ordinary wares, as a better shop would.</p>
+<p>Link can hold <b>three</b> (the book's doesn't count). Once he has three, a relic shop sells ordinary wares, as a
+better shop would.</p>
 <h2>The Book Old Man</h2>
 <p>A third cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
 says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He offers a relic of each tier, at
 <b>half price</b>. The book turns blue and carries that relic's power, a fourth beside the three Link can hold.</p>
+</section>''')
+P(f'''<section class="page"><h1 class="band">RELICS (CONT.)</h1>
+<h2>Relics Beyond the Shops</h2>
+<p>With Gambitomize on, relics turn up in the dungeons too. Each place gives the <b>first</b> relic of its tier that
+Link could use and hasn't been shown yet:</p>
+<table class="grid">
+<tr><th>Where</th><th>Tier</th><th>How</th></tr>
+<tr><td>The item deck</td><td>1</td><td>One card. Its spot keeps the relic until Link takes it.</td></tr>
+<tr><td>Choose Wisely old men</td><td>2</td><td>A relic is one of the things they may offer: rare at low levels, more
+likely as Link grows, and always first from level 13. Take the other item and that relic is gone (another may
+come later). Take a relic from an old man and the old men offer no more.</td></tr>
+<tr><td>Shrine prizes</td><td>3</td><td>By the same odds, always first in the top table. Once a shrine shows one,
+that relic stays its prize until Link takes it.</td></tr>
+<tr><td>Level 9's item staircase</td><td>3</td><td>First, before the rest of its list.</td></tr>
+</table>
+<div class="hint"><b>HINT</b> No one offers a relic while Link holds three. The book's relic doesn't count.</div>
 </section>''')
 
 tiers = {1: [], 2: [], 3: []}
