@@ -6,7 +6,8 @@ Rules of the build:
 
 - The instruction booklet (`manual/gen.py` -> `web/manual/`, linked from the page) is kept up to date: anything a
   player would notice gets its words there, and it is made again with every version (`python3 manual/gen.py`;
-  `tests/test_web.py` checks).
+  `tests/test_web.py` checks). Kept out of it (owner's secrets): the letter, and Ganon's hard fight (magical sword
+  and red ring: Lanmolas and the seed's Aquamentus or Gleeok).
 - Everything is decided when the ROM is built. The game only reads tables.
 - Not a frame of lag more than the vanilla game.
 - Both ROM versions from the start. No ROM is ever committed: the build makes a patch from the player's own ROM.
