@@ -8,6 +8,8 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
   bank 5 $9BD8-$9C07 (48 bytes)     layouts 124-126 (heap 0's old place, once it has moved: gambit.columns)
   bank 1 $B760-$BF4F (2032 bytes)  bank 1's routines ("bank1")
   bank 4 $B480-$BEFF (2688 bytes)  bank 4's routines ("bank4"; $BF00-$BF28: ZORA's overworld Wizzrobe code, gambit.mix)
+  bank 4 $AFBA-$AFFF (70 bytes)     $FF after an RTS, free in both ROMs and never ZORA's ("bank4e": gambit.enemies2;
+                                    owner 2026-12-05, the Darkernut Patra)
   bank 4 $A895-$A8BF, $9B01-$9B1F, $9087-$909F  more of bank 4's ("bank4b"-"bank4d": gambit.enemies2; free in both
                                     ROMs and never ZORA's, checked 2026-12-04 over 36 Enemy Mix builds)
   banks 0-6 $BF2F-$BF4F (33 bytes)  the switchable banks' common room (gambit.enemies2's harm stub, in each: WRAM
@@ -28,7 +30,7 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
 from . import rom as R
 
 REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF2F), "bank5b": (5, 0xAC2A, 0xB000), "bank1": (1, 0xB760, 0xBF2F), "bank4": (4, 0xB480, 0xBF00), "fixed": (7, 0xFFC0, 0xFFEB),
-           "bank4b": (4, 0xA895, 0xA8C0), "bank4c": (4, 0x9B01, 0x9B20), "bank4d": (4, 0x9087, 0x90A0),
+           "bank4b": (4, 0xA895, 0xA8C0), "bank4c": (4, 0x9B01, 0x9B20), "bank4d": (4, 0x9087, 0x90A0), "bank4e": (4, 0xAFBA, 0xB000),
            "bank1b": (1, 0x9EC4, 0xA000), "bank1c": (1, 0x8CAE, 0x8D00),
            "bank1d": (1, 0xA423, 0xA500), "bank1e": (1, 0xBFC0, 0xBFD0),
            "q01": (1, 0x8077, 0x80A1), "q07": (1, 0x8152, 0x8179), "bank3": (3, 0xAC00, 0xBF2F),

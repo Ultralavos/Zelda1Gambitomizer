@@ -35,6 +35,8 @@ MAP = {
     (0x017B, 1): ("enemies2", "D1ROOM: the dark room"),
     (0x017C, 1): ("enemies2", "D1KILL: the room's kills before the Keese"),
     (0x017D, 1): ("enemies2", "MANF: the plum Manhandla (3) on"),
+    (0x011C, 1): ("enemies2", "PATF: the Darkernut Patra (1) on"),
+    (0x011D, 1): ("enemies2", "PTIME: its beams' timer"),
     (0x017E, 1): ("enemies2", "MPREV: the Keese it let out last seen"),
     (0x017F, 1): ("enemies2", "MBITE: their bites since"),
     (0x0174, 2): ("leveling", "TMP"),

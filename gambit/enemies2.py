@@ -88,7 +88,8 @@ ZOL_AT, ZOL_HP, GEL_HP = 8, 0x40, 0x20     # (owner 2026-12-04: one level later,
 GEL_TIME, ZOL_REGEN = 240, 15
 SPLIT_AT, SPLIT_BYTES = 0x8520, bytes.fromhex("a90099ac00")    # bank 4: the split's new Gel: state 0
 ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
-# (owner 2026-12-04, LoL's blue Dodongo) from level 9 (10 containers' worth; Boss Levels moves it): blue (palette 1),
+# (owner 2026-12-04, LoL's blue Dodongo) from level 9 (10 containers' worth; Boss Levels moves it): bone grey (owner
+# 2026-12-05: the red bombs' family; palette 3, GREY's colors; was blue, palette 1),
 # a red bomb (gambit.enemies' WBOMB; DOD_BOMBS out at a time: 2 lagged with 3 Dodongos and Link's sword) each time it turns; Link's bombs still stun it and it still eats
 # them (two kill it), its own never stun it (the stun checks Link's bomb slot only); stunned, the sword can't hurt
 # it, only the wand's stab (slot $12 at $30 and up: the rod) can. Hooks (bank 4, only Dodongos'): its state update
@@ -150,6 +151,17 @@ MIMM = D1SAVE                           # (never in the plum Digdogger's room) t
 MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
 MDIE_AT, MDIE_BYTES = 0xA279, bytes.fromhex("ee830360")        # bank 4: a head gone (INC its speed-up / RTS)
 MPAL_AT, MPAL_BYTES = 0xA2F6, bytes.fromhex("298009012088 79".replace(" ", ""))   # its draw: AND #$80 / ORA #1
+# (owner 2026-12-05) the Darkernut Patra (both: $47, $48) from Lv13 (PAT_AT; Boss Levels moves it): the Darkernut's
+# colors on its center (frame PAT_FRAME's palette: 3) and its eyes (their draw's palette: OPAL, 2 | PATF); every
+# PAT_T frames (not on the clock) its center fires the red Wizzrobe's beam - one for each two of its 8 eyes gone: the
+# first at Link (the way he's nearer to lined up), then the opposite way, then across (PAT_DIRS). The game's own
+# MakeBeam ($B180, bank 4) done again in bank 8 (PFIRE); the timer in its center's update (PTICK: the armed play
+# frame's own cost lagged its 8-eye phase, already at the game's limit).
+PATRA, ORBIT, PAT_AT, PAT_T, PAT_FRAME = (0x47, 0x48), (0x25, 0x26), 12, 120, 200
+PATF, PTIME = 0x011C, 0x011D
+OPAL_AT, OPAL_BYTES = 0xAC71, bytes.fromhex("208679")     # bank 4: an eye's draw (JSR $7986: palette 2)
+PTICK_AT, PAT_UPD = 0xAB66, 0xABAE                         # bank 4: its center's update's JSR $ABAE
+PAT_DIRS = (1, 2, 4, 8, 2, 1, 4, 8, 4, 8, 1, 2, 8, 4, 1, 2)   # (first R, L, D, U: then the opposite, then across)
 CAVE_FLAME, FLAME_FRAME, KEESE_FRAME = 0x40, 8, 130   # (the cave flame's frame, the Keese's first)
 DSTATE_AT, DSTATE = 0x98A9, 0x98BD
 DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
@@ -212,7 +224,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("i_0").b(0xA5, 0x00)
     for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
                    (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod"), (DIG, "dig"), (DMINI, "dmini"),
-                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh"), (DIG1, "dig1"), (MANH, "man")):
+                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh"), (DIG1, "dig1"), (MANH, "man"),
+                   (PATRA[0], "pat"), (PATRA[1], "pat")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
@@ -248,8 +261,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("gel").b(0xA9, 0x00).abs(0x9D, ZMARK).abs(0x20, "lvl").b(0xC9, SC.lv("zol", ZOL_AT)).br(0x90, "ge_n")
     a.b(0xA9, SC.hp(GEL, GEL_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ZOLF).b(0x60)
     a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
-    # (a Dodongo: DODF, blue at DOD_AT)
-    a.label("dod").abs(0x20, "lvl").b(0xC9, SC.lv("dodongo", DOD_AT), 0xA9, 0x00, 0x2A).abs(0x8D, DODF).b(0x60)
+    # (a Dodongo: DODF, at DOD_AT bone grey (owner 2026-12-05: the red bombs' family, the grey Digdogger's colors))
+    a.label("dod").abs(0x20, "lvl").b(0xC9, SC.lv("dodongo", DOD_AT), 0xA9, 0x00, 0x2A).abs(0x8D, DODF).br(0xF0, "dd_r")
+    a.abs(0x4C, "grey")
+    a.label("dd_r").b(0x60)
     # (the grey Digdogger: DIGF, the first volley after the statues' shortest wait, its colors, the frame armed)
     a.label("dig").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
     a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, STATUE_TIMES[0], 0x85, 0x27).abs(0xAD, USED_FLUTE).abs(0x8D, DFLUTE)
@@ -265,6 +280,12 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.b(0xC9, SC.lv("manhandla", MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
     a.b(0xA9, SC.hp(MANH, MAN_HP)).abs(0x9D, 0x0485).abs(0x20, "purple").abs(0x4C, "arm")
     a.label("mn_n").b(0x60)
+    # (the Darkernut Patra: PATF 1, its center's frame in palette 3, its colors, the timer, the frame armed)
+    ppal = _wram(rom, PALT + PAT_FRAME)
+    a.label("pat").b(0xA9, 0x00).abs(0x8D, PATF).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "lvl")
+    a.b(0xC9, SC.lv("patra", PAT_AT)).br(0x90, "pt_n").b(0xA9, 0x01).abs(0x8D, PATF).b(0xA9, PAT_T).abs(0x8D, PTIME)
+    a.b(0xA9, (ppal & 0xFC) | 0x03).abs(0x8D, PALT + PAT_FRAME).abs(0x4C, "brown")
+    a.label("pt_n").b(0x60)
     a.label("dmini").abs(0xAD, DIGF).br(0xF0, "dm_r")                              # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
@@ -319,7 +340,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     # y), state 1
     # (FN_BAT for a Gohma, its shot just made: BAT_N bats waiting, in pairs BAT_GAP frames apart; BAT_MAX out at most)
     a.label("bspawn").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, BAT).br(0xF0, "bs_b")
-    a.b(0xC9, GOHMAS[0]).br(0xF0, "bs_gh").b(0xC9, GOHMAS[1]).br(0xF0, "bs_gh").b(0xC9, MANH).br(0xD0, "bs_mk")
+    a.b(0xC9, PATRA[0]).br(0xF0, "bs_pa").b(0xC9, PATRA[1]).br(0xD0, "bs_np")
+    a.label("bs_pa").abs(0x4C, "pfire")
+    a.label("bs_np").b(0xC9, GOHMAS[0]).br(0xF0, "bs_gh").b(0xC9, GOHMAS[1]).br(0xF0, "bs_gh").b(0xC9, MANH).br(0xD0, "bs_mk")
     a.b(0x8A, 0xA8).abs(0x4C, "bfrom")                                      # (a Manhandla head's shot: a bat)
     a.label("bs_mk").b(0xB5, 0x70, 0x85, 0x02, 0xB5, 0x84, 0x85, 0x03)      # (a head gone: its Keese)
     a.b(0xA9, D1_IMMUNE).abs(0x8D, MIMM).b(0xA9, MAN_KEESE).abs(0x4C, "kspawn")
@@ -439,6 +462,34 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("mf_s").b(0xA5, 0x0E).abs(0x8D, MPREV).b(0xA9, 0x00).abs(0x8D, MBITE)
     a.b(0xA5, 0x0E, 0x05, 0x0F).br(0xD0, "mf_r").abs(0x8D, MANF)
     a.label("mf_r").b(0x60)
+    # PFR (the play frame, PATF): no center, off; else (n = the eyes gone / 2, not 0; not on the clock) every PAT_T
+    # frames n beams from it
+    # PFIRE (FN_BAT from its center's update, ESLOT: PTIME out): n = its eyes gone / 2; not 0 (not on the clock): n
+    # beams from it; the timer again
+    a.label("pfire").b(0xA9, PAT_T).abs(0x8D, PTIME).abs(0xAE, ESLOT).b(0x86, 0x0D, 0xA9, 0x00, 0x85, 0x0F, 0xA0, 0x0B)
+    a.label("pf_l").abs(0xB9, 0x034F).b(0xC9, ORBIT[0]).br(0xF0, "pf_o").b(0xC9, ORBIT[1]).br(0xD0, "pf_n")
+    a.label("pf_o").b(0xE6, 0x0F)
+    a.label("pf_n").b(0x88).br(0xD0, "pf_l")
+    a.b(0xA9, 0x08, 0x38, 0xE5, 0x0F).br(0xB0, "pf_g").b(0xA9, 0x00)   # (gone: 8 - left)
+    a.label("pf_g").b(0x4A, 0x85, 0x0F).br(0xD0, "pf_c1")
+    a.label("pf_r0").b(0x60)
+    a.label("pf_c1").abs(0xAD, 0x066C).br(0xD0, "pf_r0")
+    # (the first way: at Link, the way he's nearer to lined up; $0E its row of PAT_DIRS)
+    a.b(0xA6, 0x0D, 0xA5, 0x70, 0x38, 0xF5, 0x70, 0x08).abs(0x20, "babs").b(0x85, 0x0A, 0x28, 0xA9, 0x00)
+    a.br(0xB0, "pf_x").b(0xA9, 0x04)
+    a.label("pf_x").b(0x85, 0x0E, 0xA5, 0x84, 0x38, 0xF5, 0x84, 0x08).abs(0x20, "babs").b(0x85, 0x0B, 0x28, 0xA9, 0x08)
+    a.br(0xB0, "pf_y").b(0xA9, 0x0C)
+    a.label("pf_y").b(0x85, 0x09, 0xA5, 0x0A, 0xC5, 0x0B).br(0xB0, "pf_w").b(0xA5, 0x09, 0x85, 0x0E)
+    a.label("pf_w")
+    a.b(0xA9, 0x00, 0x85, 0x0B)                                                         # ($0B: k)
+    a.label("pf_k").b(0xA5, 0x0E, 0x18, 0x65, 0x0B, 0xA8).abs(0xB9, "pdirs").b(0x85, 0x0C)
+    a.abs(0x20, 0xFEBB).br(0xF0, "pf_r").abs(0xAD, 0x034C).b(0xC9, 0x04).br(0xB0, "pf_r").abs(0xEE, 0x034C)
+    a.b(0x98, 0xAA, 0xA9, 0x59).abs(0x20, 0xFEB3).b(0xA9, 0x10, 0x95, 0xAC, 0xA9, 0x00, 0x95, 0x28)
+    a.b(0xA5, 0x0C, 0x95, 0x98, 0xA4, 0x0D).abs(0xB9, 0x0070).b(0x95, 0x70).abs(0xB9, 0x0084).b(0x95, 0x84)
+    a.b(0xA9, 0x04).abs(0x8D, 0x0604)                                                  # (the Wizzrobe's sound)
+    a.b(0xE6, 0x0B, 0xA5, 0x0B, 0xC5, 0x0F).br(0x90, "pf_k")
+    a.label("pf_r").b(0x60)
+    a.label("pdirs").b(*PAT_DIRS)
     # KSPAWN: A Keese (the game's own, as its init makes them; leveled, plum: palette 3) at $02 / $03, each its own way
     # out (D1CNT counts down; X lost)
     a.label("kspawn").abs(0x8D, D1CNT)
@@ -654,8 +705,8 @@ def blobs(L: dict, L4=None) -> dict:
         a.label("dhit").abs(0xAD, DODF).br(0xD0, "dh_b").b(0xA0, 0x0D).abs(0x4C, SWORD_HIT)
         a.label("dh_b").b(0xA5, 0xAC + ROD_SLOT, 0xC9, 0x30).br(0x90, "dh_r").b(0xA0, ROD_SLOT).abs(0x4C, ROD_HIT)
         a.label("dh_r").b(0x60)
-        # DPAL (its draw's palette): the level's; a blue one's palette 1
-        a.label("dpal").abs(0x20, LEVEL_PAL).abs(0xAD, DODF).br(0xF0, "dp_r").b(0xA9, 0x01, 0x85, 0x04, 0x85, 0x05)
+        # DPAL (its draw's palette): the level's; a grey one's palette 3 (its colors there)
+        a.label("dpal").abs(0x20, LEVEL_PAL).abs(0xAD, DODF).br(0xF0, "dp_r").b(0xA9, 0x03, 0x85, 0x04, 0x85, 0x05)
         a.label("dp_r").b(0x60)
         return a
 
@@ -709,6 +760,10 @@ def blobs(L: dict, L4=None) -> dict:
         a.label("mdie").abs(0xEE, 0x0383).abs(0xAD, MANF).br(0xF0, "md_r").abs(0x4C, L4g())
         a.label("md_r").b(0x60)
         a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0x0D, MANF).b(0x60)
+        a.label("opal").b(0xA9, 0x02).abs(0x0D, PATF).abs(0x4C, 0x7988)   # (OPAL: the Patra's eyes: 2, Darkernut 3)
+        # PTICK (its center's update, X): Darkernut, its beams' timer; out: bank 8's PFIRE (lag: not armed a frame)
+        a.label("ptick").abs(0xAD, PATF).br(0xF0, "pk_o").abs(0xCE, PTIME).br(0xD0, "pk_o").abs(0x20, L4g())
+        a.label("pk_o").abs(0x4C, PAT_UPD)
         return a
 
     return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh, "man": man}
@@ -727,7 +782,7 @@ def common_stubs(org: int) -> Asm:
     return a
 
 
-REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d")
+REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d", "bank4e")
 
 
 def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D) -> dict:
@@ -756,7 +811,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         o = R.off(7, UPDATE_TABLE) + 2 * t
         assert rom[o] | rom[o + 1] << 8 == old, (hex(t), hex(rom[o] | rom[o + 1] << 8))
         rom[o:o + 2] = bytes([out[lab] & 0xFF, out[lab] >> 8])
-    # the Dodongos (blue: DSTATE, DHIT, DPAL)
+    # the Dodongos (grey: DSTATE, DHIT, DPAL)
     R.expect(rom, R.off(4, DSTATE_AT), bytes([0x20, DSTATE & 0xFF, DSTATE >> 8]), "the Dodongo's state update")
     rom[R.off(4, DSTATE_AT):R.off(4, DSTATE_AT) + 3] = J(0x20, "dstate")
     R.expect(rom, R.off(4, DHIT_AT), DHIT_BYTES, "the stunned Dodongo's sword check")
@@ -772,7 +827,9 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     R.expect(rom, R.off(4, GPAL_AT), GPAL_BYTES, "the Gohma's palette")
     rom[R.off(4, GPAL_AT):R.off(4, GPAL_AT) + 3] = J(0x4C, "gpal")
     for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"), (MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),   # ($A27C's RTS stays: a branch's)
-                          (MPAL_AT, MPAL_BYTES, J(0x20, "mpal") + b"\xEA" + MPAL_BYTES[4:])):
+                          (MPAL_AT, MPAL_BYTES, J(0x20, "mpal") + b"\xEA" + MPAL_BYTES[4:]),
+                          (OPAL_AT, OPAL_BYTES, J(0x20, "opal")),
+                          (PTICK_AT, bytes([0x20, PAT_UPD & 0xFF, PAT_UPD >> 8]), J(0x20, "ptick"))):
         R.expect(rom, R.off(4, at_), old, "the Manhandla")
         rom[R.off(4, at_):R.off(4, at_) + len(old)] = new
     o = R.off(7, UPDATE_TABLE) + 2 * BAT

@@ -204,6 +204,20 @@ ever). Its minis have 10 health and Link's bombs don't hurt them. gambit.enemies
 play frame (DFR); DIGF $0172, DFLUTE $0173. Lag: none measured (the minis, six red bombs and Link's sword: 26,107
 cycles at most, the game's own 20,916).
 
+Boss families (owner 2026-12-05): bone grey bosses drop red bombs (the grey Digdogger, and the Dodongo that turns
+at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum bosses send the purple fire bats
+(the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
+Darkernut Gohma, the Darkernut Patra). More variations may come.
+
+Darkernut Patra (owner 2026-12-05, New Enemies): both Patras from Lv13 (Boss Levels moves it), the Darkernut's colors
+(palette 3: its center's frame 200 and its eyes' draw, OPAL). Every 120 frames (not on the clock) its center fires the
+red Wizzrobe's beam (4 hearts) - one for each two of its 8 eyes gone: 2 gone, 1 at Link (the way he's nearer to lined
+up); 4 gone, 2 (and the opposite way); 6, 3 (and across); all 8, all four ways. The game's MakeBeam done again in bank
+8 (PFIRE, through BSPAWN's FN); the timer in its center's update (PTICK, bank 4 "bank4e" $AFBA-$AFFF, a free run
+found for it): armed every play frame, the 8-eye phase - already at the game's limit - lagged more. PATF $011C,
+PTIME $011D. Lag: the game's own Patra lags here (over 8 runs of 3,000 frames: $47 96 frames, $48 37); the Darkernut
+one 91 and 33.
+
 Plum Manhandla (owner 2026-12-05, New Enemies): from Lv11 (Boss Levels moves it), in the purple Gohma's colors
 (palette 3: its draw's palette from MANF). Each head 6 health; a head's fireball is a purple Gohma bat instead
 (straight at Link from that head, unkillable, a purple flame where it hits him; 6 out at most); a head dying lets
