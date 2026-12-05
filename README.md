@@ -209,6 +209,12 @@ at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum 
 (the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
 Darkernut Gohma, the Darkernut Patra, the Darkernut Dodongo, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
 
+Boss forms built only as picked (owner 2026-12-05, 0.201; always on with New Enemies): gambit.enemies2.FORMS lists
+each boss's forms; the seed draws each boss's on its own (variants: "gambitomizer {seed} form {boss}"), and only the
+picked forms' code, hooks and checks go in (the Dodongo: the grey one's wand-only stun hook, or the Darkernut one's
+fire-stun hook; its shot fixed at build time). tests/test_space.py builds every form with every bank-4 option on and
+asserts 24 bytes of "bank4" left at worst (now: grey Dodongo 24, Darkernut 46).
+
 Fixed 0.200: the bats' bank 8 function (0.194's FN_BAT) had $24, the relic pictures' slot 0 draw's own number in the
 gate's table; it is $29 now, and gambit.relics' extend asserts a number is free before it takes it. To make room in
 bank 4 (full with every option on, 14 bytes left at worst over a sweep of options and seeds), a leveled Dodongo's
