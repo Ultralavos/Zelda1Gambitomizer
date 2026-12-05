@@ -169,7 +169,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import ganon as GN
     GN.top_bank8(out)                   # (always: his shutters open as the Triforce of Power is touched)
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
-               SR.PRIZE if shrines else None)                                              #  8-14; the seed's relics)
+               SR.PRIZE if shrines else None, gambitomize)                                 #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
         BU.sellers(out, BU.amount(seed), BU.price(seed))
     GN.top_shutters(out)

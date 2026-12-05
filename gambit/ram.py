@@ -16,6 +16,8 @@ MAP = {
     (0x0160, 3): ("offers", "P: the shop's picks"),
     (0x0163, 1): ("offers", "KIND: the shop's kind"),
     (0x0164, 1): ("offers", "WOOD: this cave is the wood shop"),
+    (0x016A, 2): ("relics", "HASTE, BARGAIN: the Gem of Haste, the Ring of Bargaining owned (WRAM_POKES)"),
+    (0x016C, 4): ("offers", "BARGAIN's sum, remainder, count (as a shop loads)"),
     (0x0166, 1): ("shrines", "SHRINE: 1-4 in a shrine"),
     (0x0167, 1): ("shrines", "PRIZE: the prize room's item"),
     (0x0168, 1): ("roar", "ROARF: ROAR is up"),
@@ -62,7 +64,8 @@ MAP = {
                   "an old man; bits 4-7 gambit.hard's LOST (the heart containers given, * $10)"),
     (0x067B, 1): ("deck/shrines/letter/secret/player", "the file's flags (saved): bit 0 deck, 1 shrines, 2 potion shops "
                   "open, 3 LAVOS's items given, 5-6 the red ring / magical sword broken (gambit.enemies), 7 ON (gambit.secret: the four prizes taken)"),
-    (0x7F00, 69): ("deck", "23 bytes a file (save RAM)"),
+    (0x7F00, 69): ("deck", "23 bytes a file (save RAM; the last one's high nibble: the Ring of Bargaining's purchases, "
+                           "gambit.relics.BARGAIN_SAVE)"),
     (0x7F45, 186): ("shrines", "62 bytes a file (save RAM)"),
 }
 

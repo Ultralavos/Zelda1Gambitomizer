@@ -29,7 +29,7 @@ def ic(name, alt=""):
 
 
 # ---------------- cover
-cover_icons = "".join(f'<img src="../tracker/img/rel_{i:02d}.png" alt="">' for i in range(15)) + "".join(
+cover_icons = "".join(f'<img src="../tracker/img/rel_{i:02d}.png" alt="">' for i in range(len(RL.CATALOG))) + "".join(
     ic(n) for n in ("sword3", "boom2", "candle2", "bow", "arrow2", "ring2", "wand", "book1", "recorder", "raft",
                     "ladder", "bracelet", "magickey", "potion2", "triforce", "xp1", "heart",
                     "bait", "map", "compass"))
@@ -377,6 +377,9 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Sword Emblem": "Every sword hits 1 harder.",
     "Beam Emblem": "The sword shoots its beam at any health, not just full.",
     "Blue Candle Charger": "The blue candle burns as often as you like, not once a screen.",
+    "Mystical Map": "The moment Link takes it, he has every level's map, Level 9's and the shrines' too.",
+    "Gem of Haste": "Link walks faster the more rupees he carries: half again as fast with 100, more than twice with 255. Spending them slows him down.",
+    "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
 
@@ -400,6 +403,8 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Bow Emblem": "Arrows +2 damage", "Stone of the Broken Shield": "Darknuts can't block",
     "Symbol of Holy Fire": "Fire burns the undead double", "Stone of Ghoma": "Bombs hurt Gohma",
     "Beam Emblem": "Sword beam at any health",
+    "Mystical Map": "Every map, shrines too", "Gem of Haste": "Rupees make Link faster",
+    "Ring of Bargaining": "Each purchase: -10% after",
 }
 
 
@@ -413,7 +418,7 @@ P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE</h1>
 ''' + "".join(f'<h2>Tier {t}</h2><div class="gls">{glance(tiers[t])}</div>' for t in (1, 2, 3)) + '''
 </section>''')
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
-<p class="small0">Prices vary by seed within the range shown.</p>
+<p class="small0">Prices vary by seed within the range shown. Each seed has five relics of each tier.</p>
 <h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1])}</div>
 </section>''')
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>

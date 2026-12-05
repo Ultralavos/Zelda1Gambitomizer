@@ -75,6 +75,11 @@ NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
 FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4, FN_FIRE, FN_BOOM = 7, 8, 9, 10, 11, 12, 13
 SKULL, RODPAL = 0x01B6, 0x01B7          # RAM (WRAM_POKES): Skull Ring owned 1; the wand's palette bit (0: the rod)
+HASTE, BARGAIN = 0x016A, 0x016B         # RAM (WRAM_POKES; 0 when not in the seed): Gem of Haste, Ring of Bargaining owned
+SPEED_AT, SPEED_BYTES = 0xB366, bytes.fromhex("a9608500")   # bank 5 InitLinkSpeed: LDA #$60 / STA $00
+BARGAIN_SAVE = 0x7F16                   # (+ 23 * the file) gambit.deck's last dealt-cards byte: its high nibble the
+BARGAIN_FILE = (0, 23, 46)              #  ring's purchases (0-9; the deck's 20 cards use bits 0-3)
+FLAG_RELICS = {"gem of haste": HASTE, "ring of bargaining": BARGAIN}
 BUBBLE_HIT, BUBBLE_BYTES = 0x845F, bytes.fromhex("a506f0")   # bank 4 UpdateBubble: LDA $06 / BEQ exit / LDA $034F,X
 ROD_PAL_HOOK, ROD_PAL_BYTES = 0xF7E6, bytes.fromhex("09014cf2f7")   # (fixed, bank 5 in) the wand in the hand: ORA #1
 ROD_SHOT_HOOK, ROD_SHOT_BYTES = 0xF816, bytes.fromhex("e012d040")   # (fixed, bank 5 in) the wand's stab: the shot
@@ -155,6 +160,8 @@ WRAM_POKES = {
     # the status bar's heart drawing ($A73E, WRAM $6ECE: STA $0529, as BIT with the relic) among it)
     "sword beams": [(0x6ECE, 0x8D, 0x2C), (0x0529, 0x00, 0x01)],
     "skull ring": [(SKULL, 0x00, 0x01)],
+    "gem of haste": [(HASTE, 0x00, 0x01)],
+    "ring of bargaining": [(BARGAIN, 0x00, 0x01)],
     # (the stab, WRAM $7D6D: LDA #$20 / STA $07, $10 with the rod; the wand in the hand in Link's colors)
     "divining rod": [(0x7D6D, 0x20, 0x10), (RODPAL, 0x01, 0x00)],
 }
@@ -245,6 +252,16 @@ PICTURES = {
     "boomstick": ["3..3..3.", ".3.3.3..", "3.111.3.", ".12221..", ".12111..", "3.111.3.", ".3.2.3..", "...2....",
                   "...2....", "...2....", "...2....", "...2....", "...2....", "........", "........", "........"],
     # (owner 2026-12-03, his drawing) +1 over a boomerang
+    # (owner 2026-12-04) a scroll map, its path to an X
+    "mystical map": ["........", ".222222.", "21333312", ".233332.", ".231332.", ".233132.", ".231332.", ".213332.",
+                     ".233312.", ".231312.", ".233132.", ".231312.", ".233332.", "21333312", ".222222.", "........"],
+    # (owner 2026-12-04) a cut gem, speed streaks under it
+    "gem of haste": ["........", "........", "..1111..", ".133221.", "13322221", "11111111", ".122221.", "..1221..",
+                     "...11...", "........", "333.33..", "........", ".33.333.", "........", "33..33..", "........"],
+    # (owner 2026-12-04) a ring with a rupee on top
+    "ring of bargaining": ["...1....", "..131...", ".13311..", ".13111..", ".13111..", ".11111..", "..111...",
+                           "...1....", "..222...", ".2...2..", "2.....2.", "2.....2.", "2.....2.", ".2...2..",
+                           "..222...", "........"],
     "boomerang mastery": ['.2...2..', '222..2..', '.2...2..', '........', '.....22.', '....22..', '...22...', '...22...', '...22...', '...22...', '....22..', '.....22.', '........', '........', '........', '........'],
 }
 # name: (tier 1-3, base price, sprite palette, what Link needs before it is offered)
@@ -264,6 +281,9 @@ CATALOG = {
     "holy fire": (1, 60, 2, "candle"),              # (Legend of Link's, owner's take: the undead)
     "stone of ghoma": (2, 110, 2, "bombs"),
     "sword beams": (3, 220, 1, "sword"),            # (Legend of Link's)
+    "mystical map": (1, 75, 2, None),               # (owner 2026-12-04; Legend of Link's map master)
+    "gem of haste": (2, 100, 1, None),              # (owner 2026-12-04; ZORA's rupee speed)
+    "ring of bargaining": (3, 200, 2, None),        # (owner 2026-12-04)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -283,6 +303,7 @@ NAMES = {
     "divining rod": "Divining Rod",
     "boomstick": "Boomstick",
 }
+NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining"})
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
     "key hoarder": "each small key Link picks up counts as two",
@@ -297,6 +318,9 @@ EFFECTS = {
     "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice), and they don't resist them",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
     "sword beams": "the sword shoots its beam at any health",
+    "mystical map": "every level's map, the shrines' too",
+    "gem of haste": "Link walks faster the more rupees he carries",
+    "ring of bargaining": "each regular shop purchase after it takes 10% off every later one (to 10 rupees at least); the wood shop gets it too",
     "skull ring": "bubbles can't touch Link",
     "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
     "boomstick": "the wand's shot ends in a bomb's blast (walls, monsters)",
@@ -314,11 +338,12 @@ def picture(rows) -> bytes:
     return tile(rows[:8]) + tile(rows[8:])
 
 
-def pick(rng) -> list:
-    """The seed's relics: index i = 5 * (tier - 1) + its place in the tier's line; None where the tier runs out."""
+def pick(rng, exclude=()) -> list:
+    """The seed's relics: index i = 5 * (tier - 1) + its place in the tier's line; None where the tier runs out.
+    exclude: names left out (Gambitomize off: the Ring of Bargaining, whose shops aren't there)."""
     out = [None] * NREL
     for t in range(1, TIERS + 1):
-        names = sorted(n for n, c in CATALOG.items() if c[0] == t)
+        names = sorted(n for n, c in CATALOG.items() if c[0] == t and n not in exclude)
         rng.shuffle(names)
         for k, n in enumerate(names[:PER_TIER]):
             out[PER_TIER * (t - 1) + k] = n
@@ -485,6 +510,9 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
         for at, off, on in pokes:
             a.b(0xA9, off).abs(0x8D, at)
         a.label(f"wp_x_{name}")
+    for name, flag in FLAG_RELICS.items():                  # (not in the seed: the flag 0, the stack page uncleared)
+        if name not in seed_relics:
+            a.b(0xA9, 0x00).abs(0x8D, flag)
     a.abs(0xAC, SAVY).b(0x60)
     # BOMB (a bomb's blast by a locked door, gambit.relics' bank 5 check): with Bombsmith, the door's type comes
     # back as a bomb hole's (the blast opens it; the door opens as a key opens it: its type is still locked)
@@ -793,6 +821,10 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
         for me, other in (pair, pair[::-1]):
             a.b(0xC0, me).br(0xD0, f"k_e{me}").b(0x98, 0x48, 0xA0, other, 0xA9, GONE).abs(0x20, "setst")
             a.b(0x68, 0xA8).label(f"k_e{me}")
+    if "mystical map" in seed_relics:                       # (owner 2026-12-04: every level's map; the shrines show
+        a.b(0xC0, seed_relics.index("mystical map")).br(0xD0, "k_m").b(0xA9, 0xFF).abs(0x8D, 0x0668)   # their host's)
+        a.abs(0xAD, 0x066A).b(0x09, 0x01).abs(0x8D, 0x066A)                                           # (Level 9's: bit 0)
+        a.label("k_m")
     if "divining rod" in seed_relics:                       # (the Divining Rod: every level's compass)
         a.b(0xC0, seed_relics.index("divining rod")).br(0xD0, "k_c").b(0xA9, 0xFF).abs(0x8D, 0x0667)
         a.label("k_c")
@@ -868,14 +900,14 @@ def extend(rom, fns: dict, make) -> None:
     _EXT.setdefault(id(rom), []).append((fns, make))
 
 
-def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None) -> dict:
+def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None, gambit: bool = True) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
     False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
     relic shops (gambit.build places none), no relics' hooks: the book's fire, the submenu, the take as vanilla."""
     import random
     from .shrines import _alloc5
     rng = rng or random.Random(0)
-    seed_relics = pick(rng) if enabled else [None] * NREL
+    seed_relics = pick(rng, () if gambit else ("ring of bargaining",)) if enabled else [None] * NREL
     for b in BANKS:
         o = R.off(b, DRAW)
         blk = block(b)
@@ -891,11 +923,13 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     LABELS.clear()
     LABELS.update(a.labels)
     from . import hard as HD
-    if HD.HARD["on"]:
+    if HD.HARD["on"] or "ring of bargaining" in seed_relics:
+        ring = "ring of bargaining" in seed_relics
+
         def hmake(org):
             h = Asm(org)
             h.labels["take"] = LABELS["take"]
-            HD.bank8(h)
+            HD.bank8(h, HD.HARD["on"], ring)
             return h
         _EXT.setdefault(id(rom), []).append(({HD.FN_EFF: "eff8", HD.FN_TAKEALL: "takeall"}, hmake))
     for fns, make in _EXT.pop(id(rom), []):         # (gambit.offers' and the like: their FNs in the dispatcher)
@@ -916,7 +950,9 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     t = Asm(space.next_free(rom, "fixed"))
     from . import hard as HD
     from .enemies2 import RES
-    if HD.HARD["on"]:                   # (gambit.hard: every item to bank 8's TAKEALL; RES 1: a relic's, TakeItem left)
+    takeall = HD.HARD["on"] or "ring of bargaining" in seed_relics
+    if takeall:                         # (gambit.hard, the Ring of Bargaining: every item to bank 8's TAKEALL; RES 1: a
+                                        #  relic's, TakeItem left)
         t.b(0xA2, HD.FN_TAKEALL).abs(0x20, GATE).abs(0xAE, RES).br(0xD0, "out")
     else:
         t.b(0xC9, RELIC).br(0xB0, "rel")
@@ -925,12 +961,21 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     else:
         assert old == TAKE_BYTES, old.hex()
         t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
-    if HD.HARD["on"]:
+    if takeall:
         t.label("out").b(0x68, 0x68, 0x60)
     else:
         t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
     tk = space.alloc(rom, "fixed", t.bytes())
     rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, tk & 0xFF, tk >> 8, 0xEA])
+    if "gem of haste" in seed_relics:   # (owner 2026-12-04) InitLinkSpeed's $60: with the gem, $60 + rupees / 2 (ZORA's)
+        def haste(org):
+            g = Asm(org)
+            g.abs(0xAD, HASTE).br(0xF0, "h_n").abs(0xAD, 0x066D).b(0x4A, 0x18, 0x69, 0x60, 0x85, 0x00, 0x60)
+            g.label("h_n").b(0xA9, 0x60, 0x85, 0x00, 0x60)
+            return g
+        hs = _alloc5(rom, haste).org
+        R.expect(rom, R.off(5, SPEED_AT), SPEED_BYTES, "InitLinkSpeed's $60")
+        rom[R.off(5, SPEED_AT):R.off(5, SPEED_AT) + 4] = bytes([0x20, hs & 0xFF, hs >> 8, 0xEA])
     if not enabled:
         j = Asm(space.next_free(rom, "bank4"))
         j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)

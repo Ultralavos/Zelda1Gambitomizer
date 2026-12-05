@@ -130,6 +130,14 @@ he dies (through his room only by a bomb wall of his). The Triforce of Power (al
 touches it and are drawn through the fanfare (the game used to open them after it, and the fanfare's palette record
 kept the door tiles from being drawn).
 
+Relics added (owner 2026-12-04; each tier now six, a seed deals five): the Mystical Map (tier 1, 75: every level's
+map as it's taken, $0668 and Level 9's bit 0 of $066A; the shrines show their host's), the Gem of Haste (tier 2,
+100: InitLinkSpeed's $60 becomes ZORA's $60 + rupees / 2, bank 5 $B366, its flag HASTE from the relics' WRAM
+pokes), the Ring of Bargaining (tier 3, 200; Gambitomize only: each regular shop purchase after it (shops A-D, not
+the wood shop nor a relic shop; counted in TakeItem through gambit.hard's TAKEALL, 9 at most, kept in gambit.deck's
+save byte's high nibble) takes 10% off every later regular-shop price and the wood shop's: price * (10 - K) / 10,
+rounded up, 10 at least; a price of 10 or less as it is).
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

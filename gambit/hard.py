@@ -47,23 +47,38 @@ def level_hi(a: Asm) -> None:
         a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)
 
 
-def bank8(a: Asm) -> None:
-    """EFF8 (FN_EFF) and TAKEALL (FN_TAKEALL), with gambit.relics' routines (its 'take' label)."""
+def bank8(a: Asm, hard: bool = True, ring: bool = False) -> None:
+    """EFF8 (FN_EFF) and TAKEALL (FN_TAKEALL), with gambit.relics' routines (its 'take' label). hard: Hard Mode's
+    heart; ring: the Ring of Bargaining's purchases counted (gambit.relics)."""
     from .enemies2 import RES
+    from . import relics as RL
+    from .offers import SHOP_TYPES, WOOD
     a.label("eff8")
     eff(a)
     a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RES).b(0x60)
-    # TAKEALL: the argument the item. From the Choose wisely old man (in a level, the take-any old man), a heart
-    # container given first (any item: a relic, a bomb upgrade too); then a relic or a bomb upgrade: RES 1, on to
-    # TAKE (TakeItem left); else RES 0 (TakeItem goes on)
-    a.label("takeall").b(0xA5, 0x10).br(0xF0, "ta_x").abs(0xAD, 0x0350).b(0xC9, TAKE_ANY).br(0xD0, "ta_x")
-    a.abs(0xAD, HEARTS).b(0xC9, 0x10).br(0x90, "ta_x")                  # (one container: none to give)
-    a.b(0x38, 0xE9, 0x10).abs(0x8D, HEARTS)                              # a container fewer
-    a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RES)                           # (RES: the new containers - 1)
-    a.abs(0xAD, HEARTS).b(0x29, 0x0F).abs(0xCD, RES).br(0x90, "ta_l").br(0xF0, "ta_l")
-    a.abs(0xAD, HEARTS).b(0x29, 0xF0).abs(0x0D, RES).abs(0x8D, HEARTS)  # (the hearts filled: no more than them)
-    a.b(0xA9, 0xFF).abs(0x8D, 0x0670)
-    a.label("ta_l").abs(0xAD, LOST).b(0xC9, 0xF0).br(0xB0, "ta_x").b(0x18, 0x69, 0x10).abs(0x8D, LOST)
+    # TAKEALL: the argument the item. Hard Mode: from the Choose wisely old man (in a level, the take-any old man), a
+    # heart container given first (any item: a relic, a bomb upgrade too). The Ring of Bargaining (owned): a regular
+    # shop's (the overworld, shops A-D, not the wood shop nor a relic shop: CURSH $FF) one purchase more (9 at most).
+    # Then a relic or a bomb upgrade: RES 1, on to TAKE (TakeItem left); else RES 0 (TakeItem goes on)
+    a.label("takeall")
+    if hard:
+        a.b(0xA5, 0x10).br(0xF0, "ta_r").abs(0xAD, 0x0350).b(0xC9, TAKE_ANY).br(0xD0, "ta_r")
+        a.abs(0xAD, HEARTS).b(0xC9, 0x10).br(0x90, "ta_r")                  # (one container: none to give)
+        a.b(0x38, 0xE9, 0x10).abs(0x8D, HEARTS)                              # a container fewer
+        a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RES)                           # (RES: the new containers - 1)
+        a.abs(0xAD, HEARTS).b(0x29, 0x0F).abs(0xCD, RES).br(0x90, "ta_l").br(0xF0, "ta_l")
+        a.abs(0xAD, HEARTS).b(0x29, 0xF0).abs(0x0D, RES).abs(0x8D, HEARTS)  # (the hearts filled: no more than them)
+        a.b(0xA9, 0xFF).abs(0x8D, 0x0670)
+        a.label("ta_l").abs(0xAD, LOST).b(0xC9, 0xF0).br(0xB0, "ta_r").b(0x18, 0x69, 0x10).abs(0x8D, LOST)
+    a.label("ta_r")
+    if ring:
+        a.abs(0xAD, RL.BARGAIN).br(0xF0, "ta_x").b(0xA5, 0x10).br(0xD0, "ta_x").abs(0xAD, 0x0350)
+        a.b(0xC9, SHOP_TYPES[0]).br(0x90, "ta_x").b(0xC9, SHOP_TYPES[-1] + 1).br(0xB0, "ta_x")
+        a.abs(0xAD, WOOD).br(0xD0, "ta_x").abs(0xAD, RL.CURSH).br(0x10, "ta_x")
+        a.b(0xA6, 0x16).abs(0xBD, "ta_f").b(0xAA).abs(0xBD, RL.BARGAIN_SAVE).b(0xC9, 0x90).br(0xB0, "ta_x")
+        a.b(0x18, 0x69, 0x10).abs(0x9D, RL.BARGAIN_SAVE)
     a.label("ta_x").b(0xBA).abs(0xBD, 0x0104).b(0xC9, 0x24).br(0x90, "ta_n").b(0xA9, 0x01).abs(0x8D, RES)
     a.abs(0x4C, "take")
     a.label("ta_n").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
+    if ring:
+        a.label("ta_f").b(*RL.BARGAIN_FILE)

@@ -105,6 +105,7 @@ P, KIND = 0x0160, 0x0163
 N, WANT, BP, LEFT, CUR, T, TS, T1 = 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0C
 FN_TRI, FN_OK, FN_EOL, FN_PRICE = 14, 15, 16, 17   # (bank 8, through gambit.relics' gate: bank 1 is full)
 FN_TREQ = 0x1F                                     # (gambit.hard: the cave's take test in bank 8)
+FN_DISC = 0x20                                     # (the Ring of Bargaining: the wood shop's prices)
 SY, T3, T4, TP = 0x03, 0x06, 0x07, 0x08            # (the shop, after PICK: $03 is InitCave's, written after us)
 CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24, ",": 0x28,
          "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
@@ -367,6 +368,7 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
         a.b(0xA2, 3 * (WOOD_KEEPER - 0x6A), 0xA0, 0x00)                         # X: shop A's place, Y: the ware
         a.label("wl").abs(0xBD, WARES).b(0x29, 0xC0).abs(0x19, "w_it").abs(0x9D, WARES)
         a.abs(0xB9, "w_pr").abs(0x9D, PRICE_RAM).b(0xE8, 0xC8, 0xC0, 0x03).br(0xD0, "wl")
+        a.b(0xA2, FN_DISC).abs(0x20, GATE)                                     # (the Ring of Bargaining's price)
         a.b(0xA0, WOOD_KEEPER - 0x6A, 0x60)                                      # (Y kept: the cave, shop A's)
         a.label("nw")
     a.abs(0xAD, 0x0350)
@@ -545,8 +547,31 @@ def bank8(org, tri, pr=None):
     a.label("e_x").b(0x68, 0xA8, 0x60)
     # PRICE8 (SHOP's wares, the argument kind * items + the item): its price (owner 2026-12-04: the table moved out
     # of bank 1 for room; Y kept)
-    a.label("price8").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0xA8).abs(0xB9, "price").abs(0x9D, 0x0105)
+    a.label("price8").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0xA8).abs(0xB9, "price").abs(0x20, "bargain")
+    a.b(0xBA).abs(0x9D, 0x0105)
     a.b(0x68, 0xA8, 0x60)
+    # DISC8 (the wood shop's wares, after bank 1 put its prices in): each through BARGAIN (it counts no purchase)
+    a.label("disc8").b(0x98, 0x48, 0xA0, 0x02)
+    a.label("dc_l").abs(0xB9, PRICE_RAM + 3 * (WOOD_KEEPER - 0x6A)).abs(0x20, "bargain")
+    a.abs(0x99, PRICE_RAM + 3 * (WOOD_KEEPER - 0x6A)).b(0x88).br(0x10, "dc_l").b(0x68, 0xA8, 0x60)
+    # BARGAIN (A = a price -> A; X lost, Y kept; owner 2026-12-04): with the Ring of Bargaining, K purchases since
+    # (gambit.relics' BARGAIN_SAVE nibble): the price * (10 - K) / 10, rounded up, 10 at least (one already 10 or
+    # less as it is)
+    from .relics import BARGAIN, BARGAIN_SAVE, BARGAIN_FILE
+    BP0, BP1, BR, BK = 0x016C, 0x016D, 0x016E, 0x016F
+    a.label("bargain").b(0x48).abs(0xAD, BARGAIN).br(0xF0, "bg_p").b(0x68, 0xC9, 0x0B).br(0xB0, "bg_go").b(0x60)
+    a.label("bg_p").b(0x68, 0x60)
+    a.label("bg_go").b(0x48).b(0xA6, 0x16).abs(0xBD, "bg_f").b(0xAA).abs(0xBD, BARGAIN_SAVE)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A).br(0xF0, "bg_p").b(0x49, 0xFF, 0x38, 0x69, 0x0A).abs(0x8D, BK)   # 10 - K
+    a.b(0xA9, 0x09).abs(0x8D, BP0).b(0xA9, 0x00).abs(0x8D, BP1)                   # (+ 9: rounded up)
+    a.label("bg_m").b(0x68, 0x48, 0x18).abs(0x6D, BP0).abs(0x8D, BP0).br(0x90, "bg_c").abs(0xEE, BP1)
+    a.label("bg_c").abs(0xCE, BK).br(0xD0, "bg_m").b(0x68)
+    a.b(0xA9, 0x00).abs(0x8D, BR).b(0xA2, 0x10)                                     # / 10 (16 shifts)
+    a.label("bg_d").abs(0x0E, BP0).abs(0x2E, BP1).abs(0x2E, BR).abs(0xAD, BR).b(0x38, 0xE9, 0x0A).br(0x90, "bg_s")
+    a.abs(0x8D, BR).abs(0xEE, BP0)
+    a.label("bg_s").b(0xCA).br(0xD0, "bg_d").abs(0xAD, BP0).b(0xC9, 0x0A).br(0xB0, "bg_r").b(0xA9, 0x0A)
+    a.label("bg_r").b(0x60)
+    a.label("bg_f").b(*BARGAIN_FILE)
     a.label("price").b(*[pr[k][n] for k in range(4) for n in NAMES] if pr else [0])
     ents = tri[0][2] + tri[1][2]
     a.label("tq").b(*[2 * q for q in TRI_QUOTES])
@@ -758,7 +783,8 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     assert space.alloc(rom, "bank1", bytes(code)) == a.org
     from . import relics as RL         # (bank 8's part, placed with the gate's routines)
     from . import hard as HD
-    fns = {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8", FN_PRICE: "price8", **({FN_TREQ: "treq8"} if HD.HARD["on"] else {})}
+    fns = {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8", FN_PRICE: "price8", FN_DISC: "disc8",
+           **({FN_TREQ: "treq8"} if HD.HARD["on"] else {})}
     RL.extend(rom, fns, lambda org: bank8(org, tri, pr))
     R.expect(rom, b1(QUOTE_STORE), b"\x8D\x15\x04", "InitCave's quote store")
     s = a.labels["shop"]

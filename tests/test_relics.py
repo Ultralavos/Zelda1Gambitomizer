@@ -28,6 +28,9 @@ assert len(RL.PLACES) >= RL.NREL and len(set(bits)) == len(bits) and all(sh <= 6
 assert not {(0x0669, 0), (0x066A, 0)} & set(bits)
 from gambit import ram as RAM
 assert all(any(a <= at < a + n and who == "relics" for (a, n), (who, _) in RAM.MAP.items()) for at, _ in RL.PLACES)
+# (owner 2026-12-04) six a tier, five dealt; the Ring of Bargaining never with Gambitomize off
+assert all(sum(c[0] == t for c in RL.CATALOG.values()) == 6 for t in (1, 2, 3))
+assert all("ring of bargaining" not in RL.pick(random.Random(k), ("ring of bargaining",)) for k in range(30))
 assert set(RL.NAMES) == set(RL.CATALOG) == set(RL.PICTURES) == set(RL.EFFECTS)
 for n, rows in RL.PICTURES.items():
     assert n in RL.CATALOG and len(RL.picture(rows)) == 32
@@ -55,7 +58,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert out[R.off(8, 0x8000)] == 0xBD                # the dispatcher: LDA hi,X
             # TakeItem's copy: JSR to the relic check (fixed bank), which goes on to the old check or the old bytes
             tk = out[RL.TAKE_SRC + 1] | out[RL.TAKE_SRC + 2] << 8
-            assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] == bytes([0xC9, RL.RELIC])
+            from gambit import hard as HD   # (Hard Mode or the Ring of Bargaining: every item through TAKEALL)
+            assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] in (bytes([0xC9, RL.RELIC]),
+                                                                           bytes([0xA2, HD.FN_TAKEALL]))
             # a bomb's door check goes through bank 5's check (Bombsmith); 
             b = out[fx(RL.BOMB_HOOK) + 1] | out[fx(RL.BOMB_HOOK) + 2] << 8
             assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x8E, RL.TMPX & 0xFF, 0x01])
