@@ -145,7 +145,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                     z = next(c for c, r in rs.items() if r.enemy == Enemy.THE_KIDNAPPED)
                     gr, zr = rs[g], rs[z]
                     assert gr.item_info.is_dark and gr.room_action == RoomAction.LAST_BOSS and l9.boss_room == g
-                    assert all(gr.walls[sd] in (D.SOLID, D.SHUTTER) for sd in D.Side)
+                    assert all(gr.walls[sd] in (D.SOLID, D.SHUTTER, WallType.BOMB_HOLE) for sd in D.Side)
                     assert all(zr.walls[sd] != D.SHUTTER for sd in D.Side)
                     assert any(zr.walls[sd] != D.SOLID and D.neighbor(z, sd) in rs for sd in D.zelda_sides(zr.layout_code))
                     gates = [(c, sd) for c, r in rs.items() if c != g for sd in D.Side
@@ -161,7 +161,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                         assert not [c for c, r in rs.items() if c != g and r.room_action == RoomAction.LAST_BOSS]
                     before = {c: D._Trial(r.room_type, dict(D._sides(r))) for c, r in rs.items()}
                     for sd in D.Side:
-                        before[g].walls[sd] = D.SOLID
+                        if before[g].walls[sd] != WallType.BOMB_HOLE:
+                            before[g].walls[sd] = D.SOLID
                     for c, r in rs.items():
                         if c != g and r.room_action == RoomAction.LAST_BOSS:
                             for sd in D.Side:

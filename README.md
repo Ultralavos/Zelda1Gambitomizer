@@ -122,11 +122,11 @@ caves are dealt over them at random by the seed, but the wood sword cave stays a
 and Ganon Must Be Beaten, `gambit.dungeons.ganon_zelda`): `no`, as above. Otherwise Level 9's Ganon and Zelda (their
 monsters, item and trigger) move to any room of the level but the way in, the gate, a person's, a push block's or a
 stair room, on a layout ZORA allows them; the room's own go to theirs. Ganon keeps his dark, his Triforce of Power
-and his trigger: every door of his is a shutter his side. Zelda's room needs a door on land (the ladder crossing one square of water) that reaches the spot
+and his trigger: every door of his is a shutter his side, but a bomb wall, which stays (a way past him alive). Zelda's room needs a door on land (the ladder crossing one square of water) that reaches the spot
 Link must stand on to reach her (x $70-$80, y $95). Linked: every way into Zelda's room is a shutter of the room
 before it, its only one, opened by the Triforce of Power (its trigger LAST_BOSS; Ganon's own room may be that room).
-Unlinked: Zelda's doors open; Ganon need not be beaten. Every room but his (and, linked, hers) is reached without
-going through his room. The Triforce of Power (always, owner 2026-12-04): his shutters start opening the frame Link
+Unlinked: Zelda's doors open; Ganon need not be beaten. Every room but his (and, linked, hers) is reached before
+he dies (through his room only by a bomb wall of his). The Triforce of Power (always, owner 2026-12-04): his shutters start opening the frame Link
 touches it and are drawn through the fanfare (the game used to open them after it, and the fanfare's palette record
 kept the door tiles from being drawn).
 

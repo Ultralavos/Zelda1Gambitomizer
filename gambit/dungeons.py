@@ -956,8 +956,8 @@ def ganon_zelda(world, rng, mode: str) -> None:
                 be that room (his shutters)
       unlinked  Zelda only off ZELDA_BARRED_WITHOUT_FIGHT (ZORA's Force Ganon Fight off); her doors open; Ganon need not
                 die
-    Every room but his (and, linked, hers) reached without passing through his room; every room left again with
-    everything open. The rooms they leave: their shutters open."""
+    Every room but his (and, linked, hers) reached before he dies: through his room only by a bomb wall of his
+    (owner 2026-12-04: kept, his other doors shutters); every room left again with everything open. The rooms they leave: their shutters open."""
     from zora.generate.steps.shuffle_dungeon_monsters import (GANON_BAD_LAYOUTS, ZELDA_BAD_LAYOUTS,
                                                               ZELDA_BARRED_WITHOUT_FIGHT, PUSH_BLOCK_BIT)
     from zora.model.rooms import SecretInfo
@@ -1010,8 +1010,8 @@ def ganon_zelda(world, rng, mode: str) -> None:
             for sd in Side:
                 if walls[c][sd] == SHUTTER:
                     walls[c][sd] = OPEN
-        for sd in Side:                     # Ganon's doors: shutters, his side
-            if _passable(walls, g, sd, rooms):
+        for sd in Side:                     # Ganon's doors: shutters, his side (owner 2026-12-04: a bomb wall stays
+            if _passable(walls, g, sd, rooms) and walls[g][sd] != WallType.BOMB_HOLE:   # one: a way past him alive)
                 walls[g][sd] = SHUTTER
         for sd in Side:                     # Zelda's: open, her side
             if walls[z][sd] == SHUTTER:
@@ -1040,7 +1040,8 @@ def ganon_zelda(world, rng, mode: str) -> None:
         # Link's walks: before Ganon dies (his room a dead end, the gates shut), then with everything open
         before = {c: _Trial(rooms[c].room_type, dict(walls[c])) for c in rooms}
         for sd in Side:
-            before[g].walls[sd] = SOLID
+            if before[g].walls[sd] != WallType.BOMB_HOLE:
+                before[g].walls[sd] = SOLID
         for n, sd in gated:
             before[n].walls[sd] = SOLID
         got = _reach(before, links, e)
