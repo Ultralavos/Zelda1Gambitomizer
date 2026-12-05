@@ -34,7 +34,7 @@ def sound_of(enemy):
 def set_levels(world, dark: bool = True) -> None:
     """Every level: no sounds but next to Level 9's boss room (Ganon's). dark False: no dark rooms either (Random
     Shapes, owner 2026-12-02), but Ganon's: his stays dark until Link holds up the Triforce of Power, as in the game
-    (owner 2026-12-04)."""
+    (owner 2026-12-04; lit, the game never ends Link's Triforce hold as his fight starts: Link frozen)."""
     from zora.model.enums import BossSound, RoomType, Side
     from zora.model.room_grid import neighbor
     for level in world.levels:

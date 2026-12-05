@@ -275,6 +275,12 @@ def write(out: bytearray, world, dset: str = "1q") -> None:
     from zora.rom.layout import LEVEL_INFO_ADDRESS, LEVEL_INFO_SIZE
     from zora.rom.serialize.levels import encode_level_block, _serialize_level_info
     fix_spots(world)
+    # (owner 2026-12-04) Ganon's room must stay dark: lit, the game never ends Link's Triforce hold as the fight
+    # starts (Link frozen; Random Shapes' lit rooms did it before 0.168)
+    for lv in world.levels:
+        for r in lv.rooms:
+            if r.room_type == RoomType.GANON_ROOM and r.room_num in lv.room_nums:
+                assert r.item_info.is_dark, "Ganon's room lit"
     code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
     for slot, block in zip(slots(dset), world.blocks):
         enc = encode_level_block(block, code)
