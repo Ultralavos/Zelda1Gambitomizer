@@ -81,7 +81,7 @@ BARGAIN_SAVE = 0x7F16                   # (+ 23 * the file) gambit.deck's last d
 BARGAIN_FILE = (0, 23, 46)              #  ring's purchases (0-9; the deck's 20 cards use bits 0-3)
 EMBER, REGEN = 0x0165, 0x0171         # RAM (WRAM_POKES; 0 when not in the seed): Ember Hourglass, Regeneration Stone
 FLAG_RELICS = {"gem of haste": HASTE, "ring of bargaining": BARGAIN, "ember hourglass": EMBER, "regeneration stone": REGEN}
-FN_HEAL = 0x21                          # bank 8: a quarter heart (the Vampiric Boomerang, the Regeneration Stone)
+FN_HEAL, FN_QSEL = 0x21, 0x22                          # bank 8: a quarter heart (the Vampiric Boomerang, the Regeneration Stone)
 # (owner 2026-12-05) the Vampiric Boomerang: HandleMonsterDied's INC WorldKillCount (bank 1 $B4E6, run from WRAM
 # $7C76) becomes, while it's owned (WRAM pokes), JSR VAMP: bank 1's free $B751 (WRAM $7EE1): the INC, and with the
 # boomerang's slot ($0F, Y) the heal, through bank 1's free $ADFA (WRAM $758A: LDX #FN_HEAL / JMP GATE), X kept
@@ -894,37 +894,51 @@ def place(rom: bytearray, quest: int, rng) -> list:
     return picks
 
 
-def _book_words(rom: bytearray, level: int) -> None:
+def _book_words(rom: bytearray, level: int, table=None) -> None:
     """The book old man's three quotes, past the game's 38 (BOOK_Q, THANKS_Q, INSCRIBE_Q: owner 2026-12-04, with
     the relics out at half price "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK."). The game reads a quote's pointer from
     the table at $8000 (LDY $0415 / LDA $8000,Y / STA $00 / INY / LDA $8000,Y / STA $01: QUOTE_LDY); that LDY
-    becomes JSR QSEL, which for ours sets $00/$01 itself and goes on past the reads. Bank 1's room, best fit."""
+    becomes JSR QSEL, which for ours has $00/$01 set and goes on past the reads. The words in bank 1's room, best
+    fit; (owner 2026-12-05: bank 1 all but full with Shrines) the choice in bank 8 (FN_QSEL, through the gate: X
+    kept by the stub). table: the dispatcher's (lo, hi) label addresses in bank 8."""
     from .offers import words
     b1 = lambda x: R.off(1, x)
     R.expect(rom, b1(QUOTE_LDY), bytes([0xAC, 0x15, 0x04, 0xB9, 0x00, 0x80, 0x85, 0x00, 0xC8, 0xB9, 0x00, 0x80,
                                         0x85, 0x01]), "the quote's pointer read")
     after = QUOTE_LDY + 14
     regions = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07")
+    from .enemies2 import RES
 
-    def qsel(org, ask, thanks, ins):
+    def stub(org):                      # (bank 1) X kept; RES 1: ours, $00/$01 set, on past the reads
         q = Asm(org)
-        q.b(0xAC, 0x15, 0x04, 0xC0, 2 * BOOK_Q).br(0xF0, "q_a").b(0xC0, 2 * THANKS_Q).br(0xF0, "q_t")
-        q.b(0xC0, 2 * INSCRIBE_Q).br(0xF0, "q_i").b(0x60)
-        for lab, t in (("q_a", ask), ("q_t", thanks), ("q_i", ins)):
-            q.label(lab).b(0xA9, t & 0xFF, 0x85, 0x00, 0xA9, t >> 8, 0x85, 0x01, 0x68, 0x68).abs(0x4C, after)
+        q.b(0x8A, 0x48, 0xA2, FN_QSEL).abs(0x20, GATE).b(0x68, 0xAA).abs(0xAD, RES).br(0xF0, "q_n")
+        q.b(0x68, 0x68).abs(0x4C, after)
+        q.label("q_n").b(0xAC, 0x15, 0x04, 0x60)
         return q
     ask = words(["BRING ME A BOOK AT", f"LEVEL {level}."])
     ins = words(["CHOOSE THE ENCHANTMENT", "FOR ME TO INSCRIBE", "IN YOUR BOOK."])
     for thanks in (words(["THANKS FOR THE BOOK."]), words(["THANK YOU!"])):
-        need = sorted([len(ask), len(thanks), len(ins), len(qsel(0, 0, 0, 0).bytes())], reverse=True)
+        need = sorted([len(ask), len(thanks), len(ins), len(stub(0).bytes())], reverse=True)
         rooms = sorted((space.REGIONS[r][2] - space.next_free(rom, r) for r in regions), reverse=True)
         if all(n <= r for n, r in zip(need, rooms)):
             break
-    at = space.best_fit(rom, regions, {"ask": ask, "thanks": thanks, "ins": ins,
-                                       "qsel": bytes(len(qsel(0, 0, 0, 0).bytes()))})
-    code = qsel(at["qsel"], at["ask"], at["thanks"], at["ins"]).bytes()
+    at = space.best_fit(rom, regions, {"ask": ask, "thanks": thanks, "ins": ins, "qsel": bytes(len(stub(0).bytes()))})
+    code = stub(at["qsel"]).bytes()
     rom[b1(at["qsel"]):b1(at["qsel"]) + len(code)] = code
     rom[b1(QUOTE_LDY):b1(QUOTE_LDY) + 3] = bytes([0x20, at["qsel"] & 0xFF, at["qsel"] >> 8])
+    # bank 8: QSEL8 (RES 1 and $00/$01 for our three quotes; else RES 0)
+    q8 = Asm(space.next_free(rom, "bank8"))
+    q8.label("qsel8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAD, 0x0415)
+    for k, (qn, lab) in enumerate(((BOOK_Q, "ask"), (THANKS_Q, "thanks"), (INSCRIBE_Q, "ins"))):
+        t = at[lab]
+        q8.b(0xC9, 2 * qn).br(0xD0, f"q8_{k}").b(0xA9, t & 0xFF, 0x85, 0x00, 0xA9, t >> 8, 0x85, 0x01)
+        q8.abs(0xEE, RES).b(0x60).label(f"q8_{k}")
+    q8.b(0x60)
+    assert space.alloc(rom, "bank8", q8.bytes()) == q8.org
+    lo, hi = table
+    e = q8.labels["qsel8"] - 1
+    rom[R.off(8, lo) + FN_QSEL] = e & 0xFF
+    rom[R.off(8, hi) + FN_QSEL] = e >> 8
 
 
 _EXT = {}
@@ -1059,7 +1073,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, j.org & 0xFF, j.org >> 8])
         return dict(labels=a.labels, relics=seed_relics, prices=prices, size=len(a.bytes()), book_level=book_level)
     if len(shops) > 2:                              # (the book old man's cave there)
-        _book_words(rom, book_level)
+        _book_words(rom, book_level, (a.labels["flo"], a.labels["fhi"]))
     R.expect(rom, R.off(7, TOV_HOOK), TOV_BYTES, "TurnOffVideo")
     rom[R.off(7, TOV_HOOK):R.off(7, TOV_HOOK) + 8] = bytes([0xA9, 0x00, 0x8D, 0x01, 0x20, 0x4C, TOV & 0xFF, TOV >> 8])
 

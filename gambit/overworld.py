@@ -573,7 +573,8 @@ DESIGNED = {
     "E1": ("grave", 6, 5, 0x11),        # (2026-12-02) "F7 push and remove the ghini spawn from that one"
 }
 # Decided, not built yet (owner):
-#   Shrines (2026-12-03): each at a set screen, not dealt (the letter cave is shrine C):
+#   Shrines (2026-12-03): each at a set screen, not dealt (the letter cave is shrine C: built 2026-12-05, the
+#   screens dealt now):
 #            1q   A C8   B G5   C A15 (the letter's)   D D4
 #            2q   A C10  B G5   C B2 (the letter's)    D D4
 #        Gambit   A E16  B G5   C G6 (the letter's)    D E1
@@ -622,23 +623,37 @@ def quiet_graves(rom: bytearray, graves) -> None:
     if not graves:
         return
     from . import space
+    from .asm import Asm
+    from .relics import GATE, extend
+    from .enemies2 import RES
     R.expect(rom, R.off(1, GHINI_CALL), b"\x20\xBB\xFE", "the tile object's FindEmptyMonsterSlot")
     table = b"".join(bytes([s, c * 16, 0x40 + r * 16]) for s, c, r in graves) + b"\xFF"
-    code = lambda a, t: bytes([
-        0xA0, 0x00,                                  # LDY #0
-        0xB9, t & 0xFF, t >> 8, 0xC9, 0xFF, 0xF0, 0x2C,      # loop: LDA T,Y / CMP #$FF / BEQ none
-        0xC5, 0xEB, 0xD0, 0x23,                      # CMP $EB (the screen) / BNE next
-        0xA5, 0x00, 0x38, 0xF9, (t + 1) & 0xFF, (t + 1) >> 8, 0xB0, 0x04, 0x49, 0xFF, 0x69, 0x01,
-        0xC9, 0x10, 0xB0, 0x13,                      # |x - grave x| >= 16: next
-        0xA5, 0x01, 0x38, 0xF9, (t + 2) & 0xFF, (t + 2) >> 8, 0xB0, 0x04, 0x49, 0xFF, 0x69, 0x01,
-        0xC9, 0x18, 0xB0, 0x03,                      # |y - grave y| >= 24: next
-        0xA9, 0x00, 0x60,                            # LDA #0 / RTS: no slot, no Ghini
-        0xC8, 0xC8, 0xC8, 0xD0, 0xCD,                # next: INY x3 / BNE loop
-        0x4C, 0xBB, 0xFE])                           # none listed: JMP FindEmptyMonsterSlot
-    n = len(code(0, 0))
-    a = space.alloc(rom, "bank1", code(0, 0) + table)
-    rom[R.off(1, a):R.off(1, a) + n] = code(a, a + n)
-    rom[R.off(1, GHINI_CALL + 1):R.off(1, GHINI_CALL + 3)] = bytes([a & 0xFF, a >> 8])
+
+    def grave8(org):                    # (owner 2026-12-05: bank 1 all but full) the test in bank 8: RES 0 a quiet
+        a = Asm(org)                    #  grave's (no Ghini), else 1
+        a.label("grave8").b(0xA9, 0x00).abs(0x8D, RES).b(0xA0, 0x00)
+        a.label("g_lp").abs(0xB9, "g_t").b(0xC9, 0xFF).br(0xF0, "g_go").b(0xC5, 0xEB).br(0xD0, "g_nx")
+        a.b(0xA5, 0x00, 0x38).abs(0xF9, "g_t1").br(0xB0, "g_x").b(0x49, 0xFF, 0x69, 0x01)
+        a.label("g_x").b(0xC9, 0x10).br(0xB0, "g_nx")                    # |x - grave x| >= 16: next
+        a.b(0xA5, 0x01, 0x38).abs(0xF9, "g_t2").br(0xB0, "g_y").b(0x49, 0xFF, 0x69, 0x01)
+        a.label("g_y").b(0xC9, 0x18).br(0xB0, "g_nx").b(0x60)            # |y - grave y| >= 24: next; else quiet
+        a.label("g_nx").b(0xC8, 0xC8, 0xC8).br(0xD0, "g_lp")
+        a.label("g_go").abs(0xEE, RES).b(0x60)
+        a.label("g_t").b(*table[:1])
+        a.labels["g_t1"] = a.labels["g_t"] + 1
+        a.labels["g_t2"] = a.labels["g_t"] + 2
+        a.b(*table[1:])
+        return a
+    extend(rom, {FN_GRAVE: "grave8"}, grave8)
+    # bank 1: X kept (the gate loses it), Y set by the game's own; quiet: Z (A 0)
+    stub = lambda org: bytes([0x8A, 0x48, 0xA2, FN_GRAVE, 0x20, GATE & 0xFF, GATE >> 8, 0x68, 0xAA,
+                              0xAD, RES & 0xFF, RES >> 8, 0xD0, 0x01, 0x60, 0x4C, 0xBB, 0xFE])
+    at = space.alloc(rom, "bank1", stub(0))     # (bank1b-d: the words that need them later)
+    rom[R.off(1, at):R.off(1, at) + len(stub(0))] = stub(at)
+    rom[R.off(1, GHINI_CALL + 1):R.off(1, GHINI_CALL + 3)] = bytes([at & 0xFF, at >> 8])
+
+
+FN_GRAVE = 0x23                         # (gambit.relics' gate)
 
 
 def recorder(rom: bytearray, screens) -> None:

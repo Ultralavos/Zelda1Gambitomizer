@@ -155,6 +155,15 @@ heart rooms hold the deck's item (a box for it); each level's item stairs as its
 2, two in Level 8; 2Q its own); the dungeon map's and side column's windows open above the pointer, the overworld's
 too.
 
+Shrines and the letter cave (owner 2026-12-03, built 2026-12-05): with Shrines on, the letter cave (the old man who
+gives the letter) is shrine C, so the letter comes only from the deck; the other three shrines are potion shops as
+before. A dealt overworld with a second letter cave makes that one a potion shop. The book old man's cave (a potion shop
+the relics take) was left out whenever Shrines took the potion shops it needed; now there is one more, so his quote
+selection moved to bank 8 (FN_QSEL $22, a 17-byte stub in bank 1 keeps X), and the designed graves' Ghini test too
+(FN_GRAVE $23, an 18-byte stub), freeing bank 1 room for his words. Tracker: the UG choice (an upgrade) wherever a
+relic can be, Relics on (the deck's spots: its relic card, tier 1; the old men; the shrines' prizes); with leveling on
+the heart rooms' boxes are empty (no heart picture).
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

@@ -50,5 +50,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             assert R.apply_ips(van, R.make_ips(van, out)) == out
             dest = lambda rom: [rom[O.B + s] >> 2 for s in range(128) if O.ways_in(rom, s, q, True)]
             assert sorted(d for d in dest(out) if d in SR.DESTS) == list(SR.DESTS)
-            assert dest(out).count(SR.POTION_SHOP) == dest(plain).count(SR.POTION_SHOP) - 5   # (and the smuggler's hint)
+            # (owner 2026-12-05) the letter cave is shrine C (a second one a potion shop): no letter cave left
+            lt = dest(plain).count(SR.LETTER_CAVE)
+            assert lt and SR.LETTER_CAVE not in dest(out)
+            assert dest(out).count(SR.POTION_SHOP) == dest(plain).count(SR.POTION_SHOP) - 4 + (lt - 1)   # (and the smuggler's hint)
     print(var, "ok")

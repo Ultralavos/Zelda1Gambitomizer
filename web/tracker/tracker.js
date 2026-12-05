@@ -323,6 +323,9 @@ $("up-all").addEventListener("change", renderUps);
 // (owner 2026-11-28) Upgrade mix: beside the upgrades (was the dungeons' UG button): an UG choice in the item spots'
 // pickers (old men, item stairs, floor items, prizes, the coast and caves)
 S.ug = false;                              // (Gambit: no relics in the item spots)
+// (owner 2026-12-05) Relics on: the UG choice wherever the game can put a relic (the deck's spots: its relic card,
+// tier 1's; the old men; the shrines' prizes)
+const UGON = () => S.ug || OPT("rel");
 $("ws").addEventListener("change", (e) => { S.ws = e.target.checked; save(); renderAll(); });
 // (owner 2026-12-03) the seed's options: Gambitomized (the old men; no heart rooms), Heart shuffle (Gambitomize off:
 // the heart rooms hold the deck's items), Shrines, Relics (off: their panels, tabs and marks gone)
@@ -552,7 +555,7 @@ function cvGrid(p, k, done) {
     grid.append(b);
   };
   for (const [img, name] of ARMOS_OPTS) add(img, name);
-  if (S.ug) UPGRADES.forEach((name, i) => { if ((S.ups[i] || 0) !== 2 || c.img === `up:${i}`) add(`up:${i}`, name); });
+  if (UGON()) UPGRADES.forEach((name, i) => { if ((S.ups[i] || 0) !== 2 || c.img === `up:${i}`) add(`up:${i}`, name); });
   const undo = el("button", { type: "button", className: "wide quiet", textContent: "↺ Undo item", title: "No item marked" });
   undo.onclick = (e) => { e.stopPropagation(); revoke("cv:" + k); delete S.cv[k]; save(); done(); renderAll(); };
   p.append(el("div", { className: "psub", textContent: "Item: click seen · right-click taken" }), grid, el("div", { className: "prow" }, [undo]));
@@ -773,7 +776,7 @@ function openArmos(s, cell) {
     b.onclick = () => pick(img);
     grid.append(b);
   }
-  if (S.ug) {                                      // (Upgrade mix: the upgrade card)
+  if (UGON()) {                                    // (Upgrade mix: the upgrade card)
     const b = el("button", { type: "button", className: "omi ug" + (UPI(S.owArm[s]) ? " sel" : ""), title: "An upgrade", textContent: "UG" });
     b.onclick = (e) => {                           // (the upgrades, in this picker: right-click also marks it bought)
       e.stopPropagation(); grid.replaceChildren();
@@ -1066,7 +1069,7 @@ function openOMRoom(n, cell) {
     b.onclick = () => { o.item = img; o.found = true; grant("om:" + n, img); save(); closeRoomItems(); renderAll(); };
     grid.append(b);
   }
-  if (S.ug) grid.append(ugButton(cell, `Level ${n} old man`, 0, o.item,
+  if (UGON()) grid.append(ugButton(cell, `Level ${n} old man`, -1, o.item,
     (img, lit) => { o.item = img; o.found = true; grant("om:" + n, img, lit); save(); }));
   const none = el("button", { type: "button", className: "wide quiet", textContent: "Nothing taken" });
   none.onclick = () => { o.item = null; o.found = true; revoke("om:" + n); save(); closeRoomItems(); renderAll(); };
@@ -1434,7 +1437,7 @@ function sidePick(btn, title, opts, cur, pick, clear, tier = null) {
     b.onclick = () => { pick(img); closeRoomItems(); };
     grid.append(b);
   }
-  if (S.ug && tier !== null) grid.append(ugButton(btn, title, tier, cur, pick));
+  if (UGON() && tier !== null) grid.append(ugButton(btn, title, tier, cur, pick));
   const none = el("button", { type: "button", className: "wide quiet", textContent: "Clear" });
   none.onclick = () => { clear(); closeRoomItems(); };
   p.append(grid, el("div", { className: "prow" }, [none]));
@@ -1539,17 +1542,17 @@ function renderSide() {
         [icon("heart", got ? "" : "dimicon")], () => {
           sd.pot = got ? null : "heart"; S.hearts = Math.max(1, Math.min(16, (S.hearts || 3) + (got ? -1 : 1))); save();
         });
-    } else sbtn("pot" + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
-      sd.pot ? [icon(sd.pot)] : [icon("heart", "dimicon")], (b) => sidePick(b, "Heart room: what was it?", ARMOS_OPTS, sd.pot,
+    } else sbtn((S.lev && !sd.pot ? "blank" : "pot") + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
+      sd.pot ? [icon(sd.pot)] : S.lev ? [] : [icon("heart", "dimicon")], (b) => sidePick(b, "Heart room: what was it?", ARMOS_OPTS, sd.pot,
         (img, lit) => { sd.pot = img; grant(`side:${k}:pot`, img, lit); save(); },
-        () => { sd.pot = null; revoke(`side:${k}:pot`); save(); }, 1));
+        () => { sd.pot = null; revoke(`side:${k}:pot`); save(); }, 0));   // (leveling on: an empty box, no hearts)
     const slot = (arr, i, opts, title, stairs) => {
       const v = sd[arr][i];
       // (owner 2026-11-28) a found item replaces the box's picture and fills it
       const kids = v ? [icon(v)] : stairs ? [stairArt()] : [];
       sbtn((stairs ? "st" : "blank") + (v ? " on filled" : ""), title + (v ? ": " + optName(opts, v) : ""), kids, (b) =>
         sidePick(b, title, opts, v, (img, lit) => { sd[arr][i] = img; grant(`side:${k}:${arr}:${i}`, img, lit); save(); },
-          () => { sd[arr][i] = null; revoke(`side:${k}:${arr}:${i}`); save(); }, 1));
+          () => { sd[arr][i] = null; revoke(`side:${k}:${arr}:${i}`); save(); }, 0));
     };
     const [nst, flr] = layoutOf(lv);                                     // (the map's set: LAYOUT)
     if (flr) slot("box", 0, ARMOS_OPTS, lv === 1 ? "Boomerang room (the deck's item)" : "Magical boomerang room (the deck's item)");

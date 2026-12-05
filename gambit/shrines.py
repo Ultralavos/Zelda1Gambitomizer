@@ -43,6 +43,7 @@ from .dungeons import (E, N, OPEN, S, SOLID, SHUTTER, W, Enemy, Item, RoomAction
 
 DESTS = (0x0A, 0x0B, 0x0C, 0x0D)
 POTION_SHOP = 0x1A
+LETTER_CAVE = 0x18                      # (the old man who gives the letter)
 SHRINE, PRIZE = 0x0166, 0x0167          # RAM (the stack page's unused bottom)
 NO_PRIZE = 0xFF                         # PRIZE's "none": no item's code (0 is the bombs': a bomb pack taken was the prize)
 FLAGS_BASE, CELLS = 0x7F45, 62          # each file's shrine room memory (save RAM, after gambit.deck's $7F00-$7F44)
@@ -344,11 +345,19 @@ def roars(shrines) -> None:
 
 
 def place(rom: bytearray, quest: int, rng) -> dict:
-    """Four of the overworld's potion shops become shrines A-D. {letter: screen}."""
+    """Shrines A-D: the letter cave (the old man who gives it: owner 2026-12-03, built 2026-12-05) becomes shrine C,
+    the letter's only from the deck then; the rest are the overworld's potion shops (all four without a letter
+    cave). {letter: screen}."""
     from .overworld import B, ways_in, name
     shops = [s for s in range(128) if rom[B + s] >> 2 == POTION_SHOP and ways_in(rom, s, quest, True)]
-    assert len(shops) >= 4, len(shops)
-    picks = rng.sample(shops, 4)
+    letter = [s for s in range(128) if rom[B + s] >> 2 == LETTER_CAVE and ways_in(rom, s, quest, True)]
+    assert len(shops) >= 4 - min(1, len(letter)), len(shops)
+    picks = rng.sample(shops, 4 - min(1, len(letter)))
+    if letter:
+        picks.insert(2, rng.choice(letter))
+        for s in letter[:]:             # (a dealt overworld can have two: the other a potion shop)
+            if s != picks[2]:
+                rom[B + s] = (rom[B + s] & 0x03) | (POTION_SHOP << 2)
     for k, s in enumerate(picks):
         rom[B + s] = (rom[B + s] & 0x03) | (DESTS[k] << 2)
     return {"ABCD"[k]: name(s) for k, s in enumerate(picks)}
