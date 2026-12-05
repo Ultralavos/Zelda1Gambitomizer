@@ -207,7 +207,7 @@ cycles at most, the game's own 20,916).
 Boss families (owner 2026-12-05): bone grey bosses drop red bombs (the grey Digdogger, and the Dodongo that turns
 at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum bosses send the purple fire bats
 (the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
-Darkernut Gohma, the Darkernut Patra). More variations may come.
+Darkernut Gohma, the Darkernut Patra, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
 
 Darkernut Patra (owner 2026-12-05, New Enemies): both Patras from Lv13 (Boss Levels moves it), the Darkernut's colors
 (palette 3: its center's frame 200 and its eyes' draw, OPAL). Every 120 frames (not on the clock) its center fires the
