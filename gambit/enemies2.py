@@ -103,7 +103,9 @@ DODONGOS, DOD_AT, DODF, DOD_BOMBS = (0x31, 0x32), 9, 0x01BD, 1
 DSMK_AT, DSMK_BYTES = 0x99EB, bytes.fromhex("c920b00b")     # bank 4: the bomb check's CMP #$20 / BCS (no blast)
 
 
-FORMS = {"dodongo": ("grey", "dark")}    # (owner 2026-12-05) each boss's forms; the seed picks one (New Enemies on)
+FORMS = {"dodongo": ("grey", "dark"),      # (owner 2026-12-05) each boss's forms; the seed picks one (New Enemies on)
+         "aquamentus": ("grey", "plum")}    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
+DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
 
 def variants(seed) -> dict:
@@ -185,6 +187,23 @@ DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
 DPAL_AT, LEVEL_PAL = (0x9A84, 0x9AF0), 0x9AFB
 SWORD_HIT, ROD_HIT, ROD_SLOT = 0x7D29, 0x7D5F, 0x12
 ATTR = 0xFAEF                           # bank 7: each type's attribute ($04BF)
+# (owner 2026-12-05) the plum Aquamentus, the seed's other form (gambit.enemies' Bombamentus the grey), from Lv10
+# (AQP_AT; Boss Levels moves it): the purple Gohma's colors, 12 health; each volley (its timer, the game's) 3 purple
+# Gohma bats from its mouth at Link, fanned as its fireballs (+-AQ_FAN on y; BAT_MAX out at most). At half health
+# (its health at or under AQP_HP / 2) it vanishes (its slot a still BAT, state 3, as the plum Digdogger's mini) and the
+# room goes dark: AQ_KEESE real purple Keese one at a time (AQ_GAP frames apart, the first AQ_FIRST in) at random
+# spots 48 px or more from Link (immune their first AQ_YOUNG frames), a bite 2 hearts and a flame, as the plum
+# Digdogger's; each one killed speeds the rest up a quarter of their speed (KFLY: AQK, AQ_CAP kills at most: twice);
+# their kills don't count in the room's memory. All dead: the lights back, it appears again with the health it had,
+# and from then every AQ_EDGE frames one Gohma bat from a random spot on the room's edge flies at Link (the Gohma's
+# own way). Link gone from the room in the dark: the lights back, off (the room's memory: it alive, full health).
+# Not with Ganon (his helper: the game's). Hooks (bank 4, the plum seeds' only): its volley ($97F9's JSR $982F, the
+# first of three: ASHOT -> bank 8's AQV), the Keese's speed-up count (KFLY's LDA $034F: KC). Bank 8: its init (AQP),
+# the armed play frame (AFR).
+AQF, AQK, AQN, AQT, AQI = 0x011E, 0x011F, 0x013C, 0x013D, 0x013E
+AQUA, AQP_AT, AQP_HP, AQ_KEESE, AQ_CAP = 0x3D, 9, 0xC0, 6, 4
+AQ_GAP, AQ_FIRST, AQ_YOUNG, AQ_EDGE, AQ_FAN, AQ_NEAR = 60, 30, 20, 120, 0x80, 0x30
+ASHOT_AT, ASHOT_BYTES = 0x97F9, bytes.fromhex("202f98")   # bank 4: Aquamentus' volley's first shot
 
 
 def _wram(rom, addr) -> int:
@@ -209,7 +228,8 @@ def _pals(a, tag, first, n, pal, keep=True):
 
 
 def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None, groups: bool = False) -> Asm:
-    var = var or {"dodongo": "grey"}
+    var = {**DEFAULT_FORMS, **(var or {})}
+    plum = var["aquamentus"] == "plum"
     from . import ganon as G
     mf, mn = _frames(rom, RED_MOBLIN)
     # (owner 2026-12-05: the overworld's boulders, Peahats, Zoras and old men went blue) the next type's frames are
@@ -235,7 +255,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     from . import enemies as EN
     a = Asm(org)
     lvl_code(a)
-    EN.init8_code(a, rom)               # (gambit.enemies' kinds first; the rest on to E2INIT)
+    EN.init8_code(a, rom, plum)         # (gambit.enemies' kinds first; the rest on to E2INIT)
     # E2INIT (ESLOT the object, $00 its type)
     a.label("e2init").abs(0xAE, ESLOT)
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
@@ -304,6 +324,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.b(0xC9, SC.lv("patra", PAT_AT)).br(0x90, "pt_n").b(0xA9, 0x01).abs(0x8D, PATF).b(0xA9, PAT_T).abs(0x8D, PTIME)
     a.b(0xA9, (ppal & 0xFC) | 0x03).abs(0x8D, PALT + PAT_FRAME).abs(0x4C, "brown")
     a.label("pt_n").b(0x60)
+    if plum:
+        _aqua8(a, G)
     a.label("dmini").abs(0xAD, DIGF).br(0xF0, "dm_r")                              # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
@@ -358,6 +380,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # y), state 1
     # (FN_BAT for a Gohma, its shot just made: BAT_N bats waiting, in pairs BAT_GAP frames apart; BAT_MAX out at most)
     a.label("bspawn").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, BAT).br(0xF0, "bs_b")
+    if plum:
+        a.b(0xC9, AQUA).br(0xD0, "bs_na").abs(0x4C, "aqv")
+        a.label("bs_na")
     a.b(0xC9, PATRA[0]).br(0xF0, "bs_pa").b(0xC9, PATRA[1]).br(0xD0, "bs_np")
     a.label("bs_pa").abs(0x4C, "pfire")
     a.label("bs_np").b(0xC9, GOHMAS[0]).br(0xF0, "bs_gh").b(0xC9, GOHMAS[1]).br(0xF0, "bs_gh").b(0xC9, MANH).br(0xD0, "bs_mk")
@@ -574,6 +599,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("h_x").b(0xBA).abs(0xAD, RES).abs(0x9D, 0x0104).b(0x60)     # (the answer: the gate's A)
     a.label("h_k").b(0xC9, KEESE).br(0xF0, "h_ky").b(0xC9, KEESE2).br(0xD0, "h_r")
     a.label("h_ky").abs(0xAD, D1F).b(0xC9, 0x02).br(0xF0, "h_kb")      # (the plum bosses': 2, a flame)
+    if plum:
+        a.abs(0xAD, AQF).b(0xC9, 0x02).br(0xF0, "h_kb")
     a.abs(0xAD, MANF).br(0xF0, "h_kz").abs(0xEE, MBITE)
     a.label("h_kb")
     a.b(0xA9, BAT).abs(0x9D, 0x034F).b(0xA9, 0x02, 0x95, 0xAC, 0xA9, FLAME_T, 0x95, 0x28)
@@ -587,8 +614,14 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
     a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
     a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
-    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr2").abs(0x20, "mfr")
-    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF).br(0xD0, "fr3")
+    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr1g").abs(0x20, "mfr")
+    a.label("fr1g")
+    if plum:
+        a.abs(0xAD, AQF).br(0xF0, "fr2").abs(0x20, "afr")
+    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF)
+    if plum:
+        a.abs(0x0D, AQF)
+    a.br(0xD0, "fr3")
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
@@ -642,6 +675,74 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     return a
 
 
+def _aqua8(a, G) -> None:
+    """The plum Aquamentus' bank 8 code (the plum seeds' only): AQP its init, AQV its volley, AFR its phases."""
+    half = SC.hp(AQUA, AQP_HP) // 2
+    # AQP (gambit.enemies' init for Aquamentus, X it; out to its OUT): not with Ganon; from AQP_AT, 12 health, its
+    # colors, the frame armed
+    a.label("aqp").b(0xA9, 0x00).abs(0x8D, AQF).abs(0x8D, AQK).b(0xA5, 0x10).br(0xF0, "aqp_o")
+    a.abs(0xAD, G.GFLAG).br(0xD0, "aqp_o").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT)).br(0x90, "aqp_o")
+    a.b(0xA9, 0x01).abs(0x8D, AQF).abs(0x8E, D1SLOT).b(0xA9, SC.hp(AQUA, AQP_HP)).abs(0x9D, 0x0485)
+    a.abs(0x20, "purple").abs(0x20, "arm")
+    a.label("aqp_o").abs(0x4C, "out")
+    # AQV (FN_BAT from its volley, ESLOT it): 3 bats from it at Link, the 2nd and 3rd fanned (+-AQ_FAN on y)
+    a.label("aqv").b(0xA9, 0x00).abs(0x8D, AQI)
+    a.label("av_l").abs(0xAE, ESLOT).abs(0xAC, ESLOT).abs(0x20, "bfrom").abs(0xEC, ESLOT).br(0xF0, "av_r")
+    a.abs(0xAD, AQI).br(0xF0, "av_n").b(0xC9, 0x01).br(0xF0, "av_u")
+    a.abs(0xBD, 0x0444).b(0x38, 0xE9, AQ_FAN).abs(0x9D, 0x0444).abs(0xBD, 0x0437).b(0xE9, 0x00).abs(0x9D, 0x0437)
+    a.abs(0x4C, "av_n")
+    a.label("av_u").abs(0xBD, 0x0444).b(0x18, 0x69, AQ_FAN).abs(0x9D, 0x0444).abs(0xBD, 0x0437).b(0x69, 0x00).abs(0x9D, 0x0437)
+    a.label("av_n").abs(0xEE, AQI).abs(0xAD, AQI).b(0xC9, 0x03).br(0x90, "av_l")
+    a.label("av_r").abs(0xAE, ESLOT).b(0x60)
+    # AFR (the play frame, AQF): 1 the fight (half health: the dark), 2 the dark, 3 back (the edge bats)
+    a.label("afr").abs(0xAE, D1SLOT).abs(0xAD, AQF).b(0xC9, 0x02).br(0xD0, "af_13").abs(0x4C, "af_2")
+    a.label("af_13").abs(0xBD, 0x034F).b(0xC9, AQUA).br(0xF0, "af_on")
+    a.label("af_off").b(0xA9, 0x00).abs(0x8D, AQF).abs(0x8D, AQK).b(0x60)               # (gone: off)
+    a.label("af_on").abs(0xAD, AQF).b(0xC9, 0x01).br(0xD0, "af_3")
+    a.abs(0xBD, 0x0485).br(0xF0, "af_r").b(0xC9, half + 1).br(0xB0, "af_r")             # (dying; above half)
+    a.abs(0x8D, D1SAVE).b(0xA9, BAT).abs(0x9D, 0x034F).b(0xA9, 0x03, 0x95, 0xAC)          # (vanished: a still BAT)
+    a.abs(0xAD, KILLS).abs(0x8D, D1KILL).b(0xA5, 0xEB).abs(0x8D, D1ROOM)
+    a.b(0xA9, 0x00).abs(0x8D, AQN).abs(0x8D, AQK).b(0xA9, AQ_FIRST).abs(0x8D, AQT).b(0xA9, 0x02).abs(0x8D, AQF)
+    a.b(0xA9, D1_DARK).abs(0x4C, "dpal")
+    a.label("af_r").b(0x60)
+    a.label("af_3").abs(0xAD, 0x066C).br(0xD0, "af_r").abs(0xCE, AQT).br(0xD0, "af_r").b(0xA9, AQ_EDGE).abs(0x8D, AQT)
+    # (an edge bat: BAT_MAX out at most; the Gohma's bats' own start)
+    a.b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("ae_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "ae_n").b(0xE6, 0x0E)
+    a.label("ae_n").b(0x88).br(0xD0, "ae_l").b(0xA5, 0x0E, 0xC9, BAT_MAX).br(0xB0, "af_r")
+    a.abs(0x20, 0xFEBB).br(0xF0, "af_r").b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405)
+    a.abs(0x4C, "bs_go")
+    # (the dark: Link gone, the lights back, off; the kills pinned; the Keese counted (young: immune), statue fire gone)
+    a.label("af_2").b(0xA5, 0xEB).abs(0xCD, D1ROOM).br(0xF0, "af_in")
+    a.b(0xA9, 0x00).abs(0x8D, AQF).abs(0x8D, AQK).abs(0x4C, "dpal")
+    a.label("af_in").abs(0xAD, D1KILL).abs(0x8D, KILLS).b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0D)
+    a.abs(0xAD, AQT).b(0xC9, AQ_GAP - AQ_YOUNG).br(0x90, "af_y").b(0xA9, 0x20, 0x85, 0x0D)
+    a.label("af_y").b(0xA0, 0x0B)
+    a.label("af_kl").abs(0xB9, 0x034F).b(0xC9, KEESE).br(0xD0, "af_kf").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04BF).b(0x29, 0xDF, 0x05, 0x0D).abs(0x99, 0x04BF).abs(0x4C, "af_kn")
+    a.label("af_kf").b(0xC9, 0x55).br(0xD0, "af_kn").b(0xA9, 0x00).abs(0x99, 0x034F)
+    a.label("af_kn").b(0x88).br(0xD0, "af_kl")
+    a.abs(0xAD, AQN).b(0x38, 0xE5, 0x0E).br(0xB0, "af_d").b(0xA9, 0x00)                 # (killed: made - left)
+    a.label("af_d").b(0xC9, AQ_CAP + 1).br(0x90, "af_c").b(0xA9, AQ_CAP)
+    a.label("af_c").abs(0x8D, AQK)
+    a.abs(0xAD, AQN).b(0xC9, AQ_KEESE).br(0xB0, "af_all")
+    a.abs(0xAD, 0x066C).br(0xD0, "af_dk").abs(0xCE, AQT).br(0xD0, "af_dk")
+    a.b(0xA5, 0x1A, 0x29, 0x7F, 0x18, 0x69, 0x30, 0x85, 0x02)                           # (x $30-$AF,
+    a.b(0xA5, 0x1B, 0x29, 0x3F, 0x18, 0x69, 0x70, 0x85, 0x03)                           #  y $70-$AF)
+    a.b(0xA5, 0x02, 0x38, 0xE5, 0x70).abs(0x20, "babs").b(0xC9, AQ_NEAR).br(0xB0, "af_sp")
+    a.b(0xA5, 0x03, 0x38, 0xE5, 0x84).abs(0x20, "babs").b(0xC9, AQ_NEAR).br(0xB0, "af_sp")
+    a.b(0xA9, 0x01).abs(0x8D, AQT).br(0xD0, "af_dk")                                     # (near Link: next frame)
+    a.label("af_sp").b(0xA9, AQ_GAP).abs(0x8D, AQT).abs(0xEE, AQN).b(0xA9, 0x01).abs(0x20, "kspawn")
+    a.label("af_dk").b(0xA5, 0x15, 0x29, 0x1F).br(0xD0, "af_r2").b(0xA9, D1_DARK).abs(0x4C, "dpal")
+    a.label("af_r2").b(0x60)
+    a.label("af_all").b(0xA5, 0x0E).br(0xD0, "af_dk")
+    # (all made and dead: it again, with the health it had; the lights)
+    a.abs(0xAE, D1SLOT).b(0xA9, AQUA).abs(0x9D, 0x034F).abs(0xAD, D1SAVE).abs(0x9D, 0x0485).b(0xA9, 0x00, 0x95, 0xAC)
+    a.abs(0xAD, ATTR + AQUA).abs(0x9D, 0x04BF).b(0xA9, 0x40, 0x95, 0x28)
+    a.b(0xA9, 0x00).abs(0x8D, AQK).b(0xA9, 0x03).abs(0x8D, AQF).b(0xA9, AQ_EDGE).abs(0x8D, AQT)
+    a.b(0xA9, 0x00).abs(0x4C, "dpal")
+
+
 def blobs(L: dict, L4=None, var=None) -> dict:
     """The bank 4 hooks, each its own blob (placed in bank 4's free runs): name -> make(org) -> Asm."""
     from .relics import GATE
@@ -687,7 +788,8 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         # (KEESE_CAP at most), then its own flight
         a = Asm(org)
         a.label("kfly").abs(0xAD, KEESEF).br(0xF0, "k_o").abs(0xBD, 0x034F).b(0xC9, KEESE_RED).br(0xF0, "k_o")
-        a.abs(0xAD, 0x034F).br(0xF0, "k_o").b(0xC9, KEESE_CAP).br(0x90, "k_c").b(0xA9, KEESE_CAP)
+        a.abs(0x20, "kc") if aplum else a.abs(0xAD, 0x034F)    # (the plum Aquamentus' dark: its own count)
+        a.br(0xF0, "k_o").b(0xC9, KEESE_CAP).br(0x90, "k_c").b(0xA9, KEESE_CAP)
         a.label("k_c").b(0x85, 0x02).abs(0xBD, 0x041F).b(0x29, 0xE0, 0x4A, 0x4A, 0x85, 0x03).br(0xF0, "k_o")
         a.label("k_lp").abs(0xBD, KMARK).b(0x18, 0x65, 0x03).abs(0x9D, KMARK).br(0x90, "k_nx")
         a.b(0xB5, 0x98, 0x4A).br(0x90, "k_1").b(0xF6, 0x70)
@@ -696,6 +798,9 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         a.label("k_3").b(0x4A).br(0x90, "k_nx").b(0xD6, 0x84)
         a.label("k_nx").b(0xC6, 0x02).br(0xD0, "k_lp")
         a.label("k_o").abs(0x4C, KFLY)
+        if aplum:
+            a.label("kc").abs(0xAD, AQK).br(0xD0, "kc_r").abs(0xAD, 0x034F)
+            a.label("kc_r").b(0x60)
         return a
 
     def zol(org):
@@ -722,8 +827,9 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         a.label("death").abs(0x8E, ESLOT).b(0xA2, FN_DEATH).abs(0x20, GATE).abs(0xAE, ESLOT).abs(0x4C, L["wdeath"])
         return a
 
-    var = var or {"dodongo": "grey"}
+    var = {**DEFAULT_FORMS, **(var or {})}
     dark = var["dodongo"] == "dark"
+    aplum = var["aquamentus"] == "plum"
 
     def dod(org):
         from . import enemies as EN
@@ -808,9 +914,19 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         a.label("pk_o").abs(0x4C, PAT_UPD)
         return a
 
+    def aq(org):
+        a = Asm(org)
+        # ASHOT (its volley's first shot, X it): plum, out of the volley (its other two shots too) to bank 8's AQV;
+        # else the game's fireball
+        a.label("ashot").abs(0xAD, AQF).br(0xF0, "as_o").b(0x68, 0x68).abs(0x4C, L4g())
+        a.label("as_o").b(0xA9, 0x55).abs(0x4C, 0x82AF)
+        return a
+
     out = {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh, "man": man}
     if dark:
         out["dsmk"] = dsmk      # (the Darkernut Dodongo's only)
+    if aplum:
+        out["aq"] = aq          # (the plum Aquamentus' only; after the Gohmas': GSHOT's way into bank 8)
     return out
 
 
@@ -885,6 +1001,10 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     o = R.off(7, UPDATE_TABLE) + 2 * BAT
     assert rom[o:o + 2] == rom[R.off(7, UPDATE_TABLE) + 2 * 0x69:R.off(7, UPDATE_TABLE) + 2 * 0x69 + 2], "BAT unused"
     rom[o:o + 2] = bytes([out["bat"] & 0xFF, out["bat"] >> 8])
+    R.expect(rom, R.off(4, ASHOT_AT), ASHOT_BYTES, "Aquamentus' volley")
+    R.expect(rom, R.off(4, ASHOT_AT + 8), ASHOT_BYTES, "Aquamentus' volley")
+    if "ashot" in out:                                  # (the plum form's)
+        rom[R.off(4, ASHOT_AT):R.off(4, ASHOT_AT) + 3] = J(0x20, "ashot")
     assert _wram(rom, FRAMES + KEESE + 1) == KEESE_FRAME and _wram(rom, FRAMES + CAVE_FLAME + 1) == FLAME_FRAME
     rom[R.off(1, FRAMES + BAT + 1 + 0x3870)] = KEESE_FRAME
     rom[R.off(1, DMG + BAT + 0x3870)] = BAT_DMG

@@ -3,7 +3,7 @@ option that puts code in bank 4 on, each boss form the seed can pick (gambit.ene
 MARGIN bytes of "bank4" left, so a new form or feature too big for it fails here, not in a player's seed."""
 import os, sys, itertools
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from gambit import space, enemies2 as E2
+from gambit import space, enemies2 as E2, enemies as EN, rom as R
 from gambit.build import build
 
 MARGIN = 24
@@ -29,8 +29,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         E2.variants = lambda seed, p=pick: p
         for seed, ow, dset in ((0, "gambit", "1q"), (1, "chaos", "2q"), (2, "gambit", "shapes")):
             left.clear()
-            build(van, ow, "none", seed, "all", "on", dungeonset=dset, shrines=True, items=True, enemies=True,
-                  mix="on", hard="on")
+            out = build(van, ow, "none", seed, "all", "on", dungeonset=dset, shrines=True, items=True, enemies=True,
+                        mix="on", hard="on")
+            # (owner 2026-12-05) each Aquamentus form's own hooks only: the plum's volley, the grey's shot
+            plum = pick["aquamentus"] == "plum"
+            assert (out[R.off(4, E2.ASHOT_AT):R.off(4, E2.ASHOT_AT) + 3] != E2.ASHOT_BYTES) == plum, pick
+            assert plum or out[R.off(4, EN.AIM_AT):R.off(4, EN.AIM_AT) + 3] != EN.AIM_BYTES[:3], pick   # (the relics'
+            #  ember hourglass hooks it too)
             k = tuple(sorted(pick.items()))
             worst[k] = min(worst.get(k, 1 << 16), left["now"])
 E2.variants = real

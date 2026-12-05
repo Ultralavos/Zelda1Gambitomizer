@@ -206,8 +206,20 @@ cycles at most, the game's own 20,916).
 
 Boss families (owner 2026-12-05): bone grey bosses drop red bombs (the grey Digdogger, and the Dodongo that turns
 at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum bosses send the purple fire bats
-(the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
+(the purple Gohma, the plum Digdogger, the plum Manhandla, the plum Aquamentus); Darkernut bosses fire the red Wizzrobe's beam (the
 Darkernut Gohma, the Darkernut Patra, the Darkernut Dodongo, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
+
+Plum Aquamentus (owner 2026-12-05; `gambit/enemies2.py` AQP, AQV, AFR): Aquamentus' second form (the seed picks the
+grey Bombamentus or it, each boss its own draw: the Dodongo's picks are unchanged), from Lv10, 12 health, the purple
+Gohma's colors. Each volley is 3 purple Gohma bats from its mouth at Link, fanned as its fireballs. At half health it
+vanishes and the room goes dark: 6 real purple Keese one at a time (a second apart, at random spots 48 px or more
+from Link, immune their first 20 frames), a bite 2 hearts and a flame; each one killed speeds the rest up a quarter
+(twice their speed at most). Their kills don't count in the room's memory. All dead: the lights come back and it
+appears again with the health it had; from then a bat also flies at Link from a random spot on the room's edge
+every 2 s. Not with Ganon (his helper is the game's). Bank 4 cost: its volley's hook and the Keese's count (24
+bytes), the plum seeds' only; the grey Bombamentus' shot code is left out of them. Checked in the emulator (PRG0,
+PRG1): the fan, the dark, the Keese's speed-up count, its return at the health it had, the edge bats; no lag frame in
+any phase (5-6 bats out with it).
 
 Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
 Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads

@@ -102,7 +102,7 @@ def kill_code(org: int, enemies=None) -> Asm:
         a.br(0xD0, "e_n").b(0xA9, BOSS | E2.GOH_XP[E2.GOHMAS[0]]).br(0xD0, "e_n")
         a.label("e_4")
         a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
-        a.abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("aquamentus", EN.AQUA_AT)).br(0x90, "e_t")
+        a.abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("aquamentus", (enemies or {}).get("aqua_at", EN.AQUA_AT))).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")
         a.label("e_dk").abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("darknut", EN.BROWN_AT)).br(0x90, "e_t")
         a.b(0xA9, VALUES[EN.BLUE] + EN.BROWN_XP).br(0xD0, "e_n")

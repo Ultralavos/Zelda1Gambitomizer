@@ -220,7 +220,7 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init8_code(a, rom) -> None:
+def init8_code(a, rom, plum: bool = False) -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -325,7 +325,11 @@ def init8_code(a, rom) -> None:
     a.b(0xA9, red_dmg).abs(0x8D, DMG + RED).b(0xA2, n - 1)
     a.label("pr").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, red_pal).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pr")
     a.abs(0x4C, "out")
-    a.label("aq").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
+    if plum:                            # (owner 2026-12-05: the seed's plum form, gambit.enemies2's AQP)
+        a.label("aq").abs(0x4C, "aqp")
+    else:
+        a.label("aq")
+    a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
     a.b(0xA9, SC.hp(0x3D, AQUA_HP)).abs(0x9D, 0x0485)
     _colors(a, AQUA_COLORS, "aq")
     a.abs(0x4C, "out")
@@ -335,7 +339,17 @@ def init8_code(a, rom) -> None:
     moblin_code(a)
 
 
-def init_code(org, rom) -> Asm:
+def _aim(a) -> None:
+    a.label("aim").b(0xA9, 0x10, 0x95, 0xAC, 0x95, 0x28).b(0xA0, 0x0B)
+    a.label("am_l").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xF0, "am_a").b(0x88).br(0xD0, "am_l").b(0x60)
+    a.label("am_a").b(0xB5, 0x70, 0x38).abs(0xF9, 0x0070).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")   # its own
+    a.b(0xB5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")             # shot (32 px)
+    a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "am_r")
+    a.b(0xA9, BOMB).abs(0x9D, 0x034F).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no weapon checks)
+    a.label("am_r").b(0x60)
+
+
+def init_code(org, rom, plum: bool = False) -> Asm:
     first = _wram(rom, FRAMES + RED + 1)
     n = _wram(rom, FRAMES + BLUE + 1) - first
     red_dmg = _wram(rom, DMG + RED)
@@ -440,13 +454,9 @@ def init_code(org, rom) -> Asm:
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:
     # BOMB moves it as UpdateFireball does)
-    a.label("aim").b(0xA9, 0x10, 0x95, 0xAC, 0x95, 0x28).b(0xA0, 0x0B)
-    a.label("am_l").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xF0, "am_a").b(0x88).br(0xD0, "am_l").b(0x60)
-    a.label("am_a").b(0xB5, 0x70, 0x38).abs(0xF9, 0x0070).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")   # its own
-    a.b(0xB5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")             # shot (32 px)
-    a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "am_r")
-    a.b(0xA9, BOMB).abs(0x9D, 0x034F).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no weapon checks)
-    a.label("am_r").b(0x60)
+    if not plum:                        # (the plum form's seeds: none, its room for the plum's hooks)
+        _aim(a)
+
     # WDROP (a red Wizzrobe's visible time, X; the game's LDA $AC,X / CMP #$B0 after): a Bomber's red bomb at DROP_AT
     a.label("wdrop").abs(0xAD, WIZF).br(0xF0, "wd_r").b(0xB5, 0xAC, 0xC9, DROP_AT).br(0xD0, "wd_r")
     a.abs(0x20, "wbomb")
@@ -577,11 +587,12 @@ def moblins_only(rom: bytearray) -> None:
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, a.org & 0xFF, a.org >> 8])
 
 
-def apply(rom: bytearray, kill: bool = True) -> dict:
-    """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first)."""
+def apply(rom: bytearray, kill: bool = True, plum: bool = False) -> dict:
+    """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first); plum: the seed's
+    Aquamentus the plum one (gambit.enemies2: no Bombamentus' shot here)."""
     R.expect(rom, R.off(7, 0xEA9A), bytes([0xAD, PUSHED & 0xFF, PUSHED >> 8, 0xC9, PUSH_TYPES[1], 0xF0, 0x28, 0xC9,
                                           PUSH_TYPES[2], 0xF0, 0x06, 0xC9, PUSH_TYPES[0]]), "the pushed block's palette")
-    a = init_code(space.next_free(rom, "bank4"), rom)
+    a = init_code(space.next_free(rom, "bank4"), rom, plum)
     assert space.alloc(rom, "bank4", a.bytes()) == a.org
     L = a.labels
     for at, old, lab in ((WDROP_AT, WDROP_BYTES, "wdrop"), (WCHK_AT, WCHK_BYTES, "wchk")):
@@ -610,7 +621,10 @@ def apply(rom: bytearray, kill: bool = True) -> dict:
     rom[R.off(4, FACE_AT):R.off(4, FACE_AT) + 4] = bytes([0x20, L["face"] & 0xFF, L["face"] >> 8, 0xEA])
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "the Stalfos' pause")
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
-    rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
+    if not plum:
+        rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
+    from .enemies2 import AQP_AT                # (the threshold gambit.leveling's XP goes by)
+    L["aqua_at"] = AQP_AT if plum else AQUA_AT
     R.expect(rom, R.off(4, HEAD_SHOT_AT), HEAD_SHOT_BYTES, "the flying Gleeok head's shot")
     R.expect(rom, R.off(4, MAKE_BEAM), bytes.fromhex("20bbfef037a500"), "the Wizzrobe's beam made")
     assert rom[R.off(1, DMG + 0x3870 + BEAM)] == 4, "the beam's damage"

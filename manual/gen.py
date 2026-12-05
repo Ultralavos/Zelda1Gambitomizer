@@ -457,7 +457,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols</td></tr>
-<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger</td></tr>
+<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus</td></tr>
 <tr><td>11</td><td>Manhandla</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra</td></tr>
@@ -477,7 +477,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv10")]),
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
-    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),
+    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10")]),
