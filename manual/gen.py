@@ -416,7 +416,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>10</td><td>Red Darknuts, Dodongos</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus</td></tr>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
-<tr><td>16</td><td>Ganon</td></tr>
+<tr><td>14</td><td>Ganon</td></tr>
 </table>
 </section>''')
 

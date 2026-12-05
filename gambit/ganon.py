@@ -1,7 +1,7 @@
 """Ganon's guards and his hard fight (owner 2026-12-04: Legend of Link's, on the New Enemies option; bank 8 through
 gambit.relics' gate, as gambit.enemies2).
 
-Guards (LoL's): from level 15 (as enemies see it), Ganon calls up Level 9's strongest ordinary monster (by the XP
+Guards (LoL's): from Link's Lv14 (owner 2026-12-04; was 16), Ganon calls up Level 9's strongest ordinary monster (by the XP
   table, from the monsters Level 9's rooms have: no bosses, Lanmolas, Patras, traps or Vires; a tie not a
   Wallmaster) in a cloud of smoke FIRST frames into the fight and every PERIOD after while fewer than MAX are alive.
   They drop nothing, and they die when he does.
@@ -33,7 +33,7 @@ MK = 0x0110                             # per slot (12): a called-up monster / a
 GANON, LANMOLA, AQUA = 0x3E, 0x3B, 0x3D
 GLEEOK, GLEEOK_HEAD = 0x44, 0x46        # (owner 2026-12-04) the three-headed Gleeok (its heads: $46)
 GLEEOK_TILES = ((0xC0, 0, 32), (0xEE, 46, 2))   # (its block's tiles: dest, first, count; BOSS_B's)
-GUARDS_AT, FIRST, PERIOD, MAX = 15, 60, 580, 3
+GUARDS_AT, FIRST, PERIOD, MAX = 13, 60, 580, 3   # (LVL: Link's level - 1; owner 2026-12-04: Lv14, was Lv16)
 LEAVE, HOLD = 32, 30
 NODROP = 0x5D                           # (a type the death code doesn't count: no XP, no drops)
 FIND_EMPTY, SET_TYPE = 0xFEBB, 0xFEB3
