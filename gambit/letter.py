@@ -115,6 +115,7 @@ def apply(rom: bytearray, bribe: bool = True) -> dict:
                            (SHOW, SHOW_BYTES, jsr(a("show")))):
         R.expect(rom, b1(addr), old, f"bank 1 ${addr:04X}")
         rom[b1(addr):b1(addr) + len(old)] = new
+    _keep_open(rom)
     if not bribe:
         return {k: a(k) for k in at}
     b5 = R.off(5, 0x8000)
@@ -126,3 +127,31 @@ def apply(rom: bytearray, bribe: bool = True) -> dict:
     u = _alloc5(rom, lambda org: useb(org, use_item)).org      # (bank 5's first region with room)
     rom[j:j + 3] = jsr(u)
     return dict({k: a(k) for k in at}, useb=u)
+
+
+# (owner 2026-12-05) Coming back into the guard's room through his shutter (from the north) with him gone, the
+# game closes it behind Link (bank 5 $8820: the door behind him, JSR $7013, AND the open doors -> $55, closed in
+# turn) and nothing opens it again: Level 9's room above its start room (LevelInfo's StartRoomId, $6BAD), with all
+# 8 pieces or bribed (its item bit), closes none.
+BEHIND = bytes.fromhex("a598855320137025ee8555")   # (LDA $98 / STA $53 / JSR $7013 / AND $EE / STA $55)
+START_ROOM = 0x6BAD
+
+
+def _keep_open(rom: bytearray) -> None:
+    from .shrines import _alloc5
+    b5 = R.off(5, 0x8000)
+    hit = rom.find(BEHIND, b5, b5 + 0x4000)
+    assert hit > 0 and rom.find(BEHIND, hit + 1, b5 + 0x4000) < 0, "the door behind Link"
+
+    def make(org):
+        k = Asm(org)
+        k.label("behind").abs(0x20, 0x7013).b(0x48, 0x98, 0x48)
+        k.b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "keep")
+        k.abs(0xAD, START_ROOM).b(0x38, 0xE9, 0x10, 0xC5, 0xEB).br(0xD0, "keep")
+        k.abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "none")
+        k.b(0xA4, 0xEB).abs(0xB9, L9_FLAGS).b(0x29, 0x10).br(0xD0, "none")
+        k.label("keep").b(0x68, 0xA8, 0x68, 0x60)
+        k.label("none").b(0x68, 0xA8, 0x68, 0xA9, 0x00, 0x60)
+        return k
+    org = _alloc5(rom, make).org
+    rom[hit + 4:hit + 7] = bytes([0x20, org & 0xFF, org >> 8])
