@@ -59,7 +59,13 @@ def lvl_code(a, lvt, sword, ring, hearts) -> None:
         a.label("l_t").b(0x0A).br(0x90, "l_n").abs(0xEE, lvt)
         a.label("l_n").b(0xC9, 0x00).br(0xD0, "l_t").abs(0xAD, lvt)
     else:
-        a.label("lvl").abs(0xAD, hearts).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, lvt)
+        from . import hard as HD
+        a.label("lvl")
+        if HD.HARD["on"] and hearts == HD.HEARTS:      # (gambit.hard: the hearts given still count)
+            HD.eff(a)
+        else:
+            a.abs(0xAD, hearts)
+        a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, lvt)
         a.abs(0xAD, sword).b(0xC9, 0x03).br(0x90, "l_s").abs(0xEE, lvt)
         a.label("l_s").abs(0xAD, ring).b(0xC9, 0x02).br(0x90, "l_r").abs(0xEE, lvt)
         a.label("l_r").abs(0xAD, lvt)

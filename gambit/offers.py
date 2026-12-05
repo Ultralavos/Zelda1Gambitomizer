@@ -104,6 +104,7 @@ HEARTS = 0x066F
 P, KIND = 0x0160, 0x0163
 N, WANT, BP, LEFT, CUR, T, TS, T1 = 0x04, 0x05, 0x06, 0x08, 0x09, 0x0A, 0x0B, 0x0C
 FN_TRI, FN_OK, FN_EOL, FN_PRICE = 14, 15, 16, 17   # (bank 8, through gambit.relics' gate: bank 1 is full)
+FN_TREQ = 0x1F                                     # (gambit.hard: the cave's take test in bank 8)
 SY, T3, T4, TP = 0x03, 0x06, 0x07, 0x08            # (the shop, after PICK: $03 is InitCave's, written after us)
 CHARS = {**{str(d): d for d in range(10)}, **{chr(65 + i): 10 + i for i in range(26)}, " ": 0x24, ",": 0x28,
          "!": 0x29, "'": 0x2A, ".": 0x2C, "?": 0x2E, "-": 0x2F}
@@ -380,18 +381,23 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     # a triforce cave (Y = the cave; kept): TRI8 in bank 8
     a.label("tri").b(0xA2, FN_TRI).abs(0x4C, GATE)
     # TRI (the cave's take: C set when Link has the triforces it asks for; X kept)
-    a.label("trireq").b(0x8A, 0x48, 0xA2, 0x08, 0xA0, 0x00).abs(0xAD, 0x0671)
-    a.label("tc").b(0x4A).br(0x90, "tn").b(0xC8)
-    a.label("tn").b(0xCA).br(0xD0, "tc").b(0x68, 0xAA)
-    a.abs(0xAD, 0x0350).b(0xC9, TRI_TYPES[0]).br(0xF0, "t4").b(0xC0, tri[1][0], 0x60)
-    a.label("t4").b(0xC0, tri[0][0], 0x60)
+    from . import hard as HD
+    if HD.HARD["on"]:                   # (gambit.hard: bank 8's TREQ8, the Choose wisely old man's 4 hearts too)
+        from .enemies2 import RES
+        a.label("trireq").b(0x8A, 0x48, 0xA2, FN_TREQ).abs(0x20, GATE).b(0x68, 0xAA).abs(0xAD, RES).b(0xC9, 0x01, 0x60)
+    else:
+        a.label("trireq").b(0x8A, 0x48, 0xA2, 0x08, 0xA0, 0x00).abs(0xAD, 0x0671)
+        a.label("tc").b(0x4A).br(0x90, "tn").b(0xC8)
+        a.label("tn").b(0xCA).br(0xD0, "tc").b(0x68, 0xAA)
+        a.abs(0xAD, 0x0350).b(0xC9, TRI_TYPES[0]).br(0xF0, "t4").b(0xC0, tri[1][0], 0x60)
+        a.label("t4").b(0xC0, tri[0][0], 0x60)
     a.label("s_yes")                    # (gambit.relics: a relic shop's wares: A = 0, done; else the type to go on with)
     a.b(0xA2, FN_RSHOP).abs(0x20, GATE).br(0xD0, "s_go").b(0x60)
     a.label("s_go")
     a.b(0x38, 0xE9, SHOP_TYPES[0]).abs(0x8D, KIND)                           # kind 0-3
     a.b(0xAA).abs(0xBD, "qid").abs(0x8D, 0x0415)                             # its words
     a.abs(0x8C, SY)
-    a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)                            # level - 1
+    HD.level_hi(a)                                                           # level - 1
     a.abs(0xAE, KIND).b(0xE0, 0x03).br(0xD0, "s_lv").b(0xC9, 0x0F).br(0xB0, "s_lv").b(0x69, 0x01)   # D: + 1
     a.label("s_lv").b(0xC9, 0x03).br(0x90, "s_b0").b(0xE9, 0x02).br(0xB0, "s_bd")
     a.label("s_b0").b(0xA9, 0x00)
@@ -429,7 +435,11 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
         if wood["when"] == "taken":
             a.abs(0x20, 0x7314).br(0xF0, "wc_n")                                 # (Z set: not taken yet)
         else:                                                                    # 9 heart containers ($8x)
-            a.abs(0xAD, HEARTS).b(0xC9, 0x80).br(0x90, "wc_n")
+            if HD.HARD["on"]:
+                HD.level_hi(a)
+                a.b(0xC9, 0x08).br(0x90, "wc_n")
+            else:
+                a.abs(0xAD, HEARTS).b(0xC9, 0x80).br(0x90, "wc_n")
         a.b(0xA9, WOOD_KEEPER).abs(0x8D, 0x0350).b(0xA9, 0x01).abs(0x8D, WOOD)
         a.b(0x68, 0x68).abs(0x4C, 0x85F9)
         a.label("wc_n").b(0xA9, WOOD_CAVE)
@@ -467,7 +477,42 @@ def bank8(org, tri, pr=None):
     # (the bomb upgrade: an old man's taken, no more from the old men (in a level); a shop's, from the shops)
     # (owner 2026-12-04, Relics on: the "relic": a shrine's the first of tier 3's line, kept in its prize room's
     # memory; an old man's tier 2's, none once Link took one from them; gone from the line once shown)
-    a.label("ok8").b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rl).br(0xD0, "k_nr").b(0x98, 0x48, 0xA9, 0x01)
+    from . import hard as HD
+    if HD.HARD["on"]:
+        from .enemies2 import RES
+        # TREQ8 (gambit.hard; the cave's take test, bank 1's TRI): RES 1 when Link may take it: the Choose wisely
+        # old man's (the take-any old man) with 4 heart containers or more; a triforce cave's with its pieces
+        a.label("treq8").abs(0xAD, 0x0350).b(0xC9, HD.TAKE_ANY).br(0xD0, "tq_t").abs(0xAD, HEARTS).b(0xC9, 0x30)
+        a.br(0xB0, "tq_y").br(0x90, "tq_s")
+        a.label("tq_t").b(0xA2, 0x00).abs(0xAD, 0x0671).br(0xF0, "tq_c")
+        a.label("tq_l").b(0x4A).br(0x90, "tq_n").b(0xE8)
+        a.label("tq_n").b(0xC9, 0x00).br(0xD0, "tq_l")
+        a.label("tq_c").abs(0xAD, 0x0350).b(0xC9, TRI_TYPES[0]).br(0xF0, "tq_4").b(0xE0, tri[1][0] if tri else 0)
+        a.br(0xB0, "tq_y").br(0x90, "tq_s")
+        a.label("tq_4").b(0xE0, tri[0][0] if tri else 0).br(0xB0, "tq_y")
+        a.label("tq_s").b(0xA9, 0x00).br(0xF0, "tq_r")
+        a.label("tq_y").b(0xA9, 0x01)
+        a.label("tq_r").abs(0x8D, RES).b(0x60)
+        # HSHOP (OK8's start, a shop's: the overworld, not a shrine): the white sword and the blue ring from 4
+        # triforce pieces; the red ring, the magical sword and the silver arrows with all 8 ($FF: not here)
+        a.label("hshop").b(0xA5, 0x10).br(0xD0, "hs_x").abs(0xAD, SHRINE).br(0xD0, "hs_x")
+        a.abs(0xBD, 0x0104)
+        for nm in ("red ring", "magical sword", "silver arrows"):
+            a.b(0xC9, NAMES.index(nm)).br(0xF0, "hs_8")
+        for nm in ("white sword", "blue ring"):
+            a.b(0xC9, NAMES.index(nm)).br(0xF0, "hs_4")
+        a.br(0xD0, "hs_x")
+        a.label("hs_8").abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "hs_x").br(0xD0, "hs_no")
+        a.label("hs_4").b(0x98, 0x48, 0xA0, 0x00).abs(0xAD, 0x0671)
+        a.label("hs_l").b(0x4A).br(0x90, "hs_n").b(0xC8)
+        a.label("hs_n").b(0xC9, 0x00).br(0xD0, "hs_l").b(0xC0, 0x04, 0x68, 0xA8).br(0xB0, "hs_x")
+        a.label("hs_no").b(0xA9, 0xFF).abs(0x9D, 0x0104)
+        a.label("hs_x").b(0x60)
+    a.label("ok8")
+    if HD.HARD["on"]:
+        a.b(0xBA).abs(0x20, "hshop").b(0xBA).abs(0xBD, 0x0104).b(0xC9, 0xFF).br(0xD0, "ok_go").b(0x60)
+        a.label("ok_go")
+    a.b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rl).br(0xD0, "k_nr").b(0x98, 0x48, 0xA9, 0x01)
     a.abs(0x8D, RL.F1).abs(0xAD, SHRINE).br(0xD0, "k_rs").abs(0xAD, BU.FLAGS).b(0x29, RL.OLD_MAN_RELIC)
     a.br(0xD0, "k_rn").b(0xA9, 0x01).br(0xD0, "k_rg")
     a.label("k_rs").b(0xA9, 0x02)
@@ -487,7 +532,12 @@ def bank8(org, tri, pr=None):
     a.label("k_n").b(0xA9, 0xFF).abs(0x9D, 0x0104)
     a.label("k_x").b(0x60)
     # EOL8 (PICK's line run out): the broken gear Link lacks, the red ring then the magical sword, while picks remain
-    a.label("eol8").b(0x98, 0x48)
+    a.label("eol8")
+    if HD.HARD["on"]:                   # (gambit.hard: a shop's broken gear only with all 8 pieces)
+        a.b(0xA5, 0x10).br(0xD0, "eo_g").abs(0xAD, SHRINE).br(0xD0, "eo_g").abs(0xAD, 0x0671).b(0xC9, 0xFF)
+        a.br(0xF0, "eo_g").b(0x60)
+        a.label("eo_g")
+    a.b(0x98, 0x48)
     for bit, inv, have, idx in ((BROKE_RING, 0x0662, 1, i_rr), (BROKE_SWORD, 0x0657, 2, i_ms)):
         a.b(0xA5, N, 0xC5, WANT).br(0xB0, "e_x").abs(0xAD, BROKE).b(0x29, bit).br(0xF0, f"e_{idx}")
         a.abs(0xAD, inv).b(0xC9, have).br(0xD0, f"e_{idx}").b(0xA9, idx, 0xA4, N).abs(0x99, P).b(0xE6, N)
@@ -707,7 +757,9 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     code[a.labels["dhi"] - a.org + 1] = d >> 8
     assert space.alloc(rom, "bank1", bytes(code)) == a.org
     from . import relics as RL         # (bank 8's part, placed with the gate's routines)
-    RL.extend(rom, {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8", FN_PRICE: "price8"}, lambda org: bank8(org, tri, pr))
+    from . import hard as HD
+    fns = {FN_TRI: "tri8", FN_OK: "ok8", FN_EOL: "eol8", FN_PRICE: "price8", **({FN_TREQ: "treq8"} if HD.HARD["on"] else {})}
+    RL.extend(rom, fns, lambda org: bank8(org, tri, pr))
     R.expect(rom, b1(QUOTE_STORE), b"\x8D\x15\x04", "InitCave's quote store")
     s = a.labels["shop"]
     rom[b1(QUOTE_STORE):b1(QUOTE_STORE) + 3] = bytes([0x20, s & 0xFF, s >> 8])

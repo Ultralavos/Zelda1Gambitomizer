@@ -19,7 +19,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
-          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no") -> bytes:
+          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -46,6 +46,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     elmode = pick(elmode, HL.LEVEL_MODES)   # (owner 2026-12-04: Enemy Level-Up, Normal or Progression)
     from .dungeons import GZ_MODES
     ganonzelda = pick(ganonzelda, GZ_MODES)     # (owner 2026-12-04: Shuffle Ganon and Zelda: no, linked, unlinked)
+    from . import hard as HD            # (owner 2026-12-04: Hard Mode, Gambitomize only)
+    HD.HARD["on"] = onoff(hard) and gambitomize
     HL.configure(seed, ehp, elv, bhp, blv, elmode)
     from . import markers as M
     R.version(src)
@@ -236,7 +238,7 @@ def main(argv):
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
     sc = {}
-    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])

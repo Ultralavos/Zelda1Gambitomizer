@@ -76,13 +76,15 @@ ICON = ("........",
 
 def kill_code(org: int, enemies=None) -> Asm:
     """enemies: gambit.enemies' labels (its new enemies' XP)."""
+    from . import hard as HD
     a = Asm(org)
     if enemies:                                                 # (gambit.enemies: a Bomber Wizzrobe's last bomb)
         a.abs(0x20, enemies["wdeath"])
     a.b(0x98, 0x48)                                             # TYA / PHA
     a.abs(0xBD, 0x034F).b(0xC9, TABLE_SIZE).br(0x90, "known").abs(0x4C, "orig")
     a.label("known").b(0xA8)                                    # TAY
-    a.abs(0xAD, HEARTS).b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")   # sixteen containers: no XP
+    HD.hearts(a)
+    a.b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")                    # sixteen containers: no XP
     a.label("val").abs(0xB9, "table").br(0xD0, "val2").abs(0x4C, "orig")   # LDA table,Y: nothing
     a.label("val2")
     if enemies:                                                 # (gambit.enemies: a Darkernut's, a blue
@@ -109,14 +111,17 @@ def kill_code(org: int, enemies=None) -> Asm:
         a.label("e_n").b(0x09, 0x00)                            # (the flags: N for a boss)
     a.br(0x10, "calc")                                          # not a boss
     a.b(0x29, 0x7F).br(0x10, "add")                             # a boss: flat
-    a.label("calc").abs(0x8D, TMP).abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)   # n = containers - 1
+    a.label("calc").abs(0x8D, TMP)
+    HD.hearts(a)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A)                                         # n = containers - 1
     a.b(0x49, 0xFF, 0x18).abs(0x6D, TMP)                        # value + ~n = value - containers
     a.br(0x90, "orig").br(0xF0, "orig")                         # 0 or less: nothing
     a.label("add").b(0x18).abs(0x6D, XP).abs(0x8D, XP)
     a.label("again").abs(0xAD, XP).b(0xC9, PER_HEART).br(0x90, "done")
     a.b(0xE9, PER_HEART).abs(0x8D, XP)                          # (carry set) XP -= 50
     a.b(0x8A, 0x48, 0xA9, HEART_CONTAINER).abs(0x20, TAKE_ITEM).b(0x68, 0xAA)   # a heart container
-    a.abs(0xAD, HEARTS).b(0xC9, 0xF0).br(0x90, "again")         # (a boss's 30 can be more than one)
+    HD.hearts(a)
+    a.b(0xC9, 0xF0).br(0x90, "again")                                   # (a boss's 30 can be more than one)
     a.b(0xA9, 0x00).abs(0x8D, XP)                               # sixteen: XP stays 0
     a.label("done").abs(0x20, "draw")
     a.label("orig").b(0x68, 0xA8)                               # PLA / TAY

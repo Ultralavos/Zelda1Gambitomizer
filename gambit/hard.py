@@ -1,0 +1,69 @@
+"""Hard Mode (owner 2026-12-04; Gambitomize only).
+
+  old men   the Choose wisely old men say "PICK ONE AND / GIVE ME A HEART!": taking either item costs Link a heart
+            container for good (never below one). Everything that reads his level still counts it: LOST (the
+            hearts given, saved) is added back wherever the build reads his heart containers for a level - the
+            level enemies see, leveling's XP and its sixteen, the old men's and shops' lines, the shrines' prizes,
+            the book's level, the deck's heart containers, the wood shop's nine
+  shops     the white sword and the blue ring only once Link holds 4 triforce pieces; the red ring, the magical
+            sword and the silver arrows only with all 8 (gambit.offers' OK8 and EOL8; the old men, the shrines and
+            the secret caves as before)
+
+How: LOST is bits 4-7 of gambit.bombup's FLAGS byte ($0673, saved: bombup keeps bits 0-2), the hearts given times
+$10, so a level read is $066F + LOST (to $FF at most). Bank 8 and bank 4 code reads it inline (EFF); bank 1, all but
+full, through gambit.relics' gate (FN_EFF: RES = the containers - 1, as $066F >> 4). The heart is taken in TakeItem:
+gambit.relics' fixed-bank check sends every item through the gate (FN_TAKEALL: a relic or a bomb upgrade to TAKE as
+before; else, in a level from the take-any old man ($0350 $6B, the Choose wisely old men), the heart)."""
+from .asm import Asm
+
+HARD = {"on": False}
+LOST = 0x0673                           # (bits 4-7; gambit.bombup's FLAGS keeps bits 0-2)
+HEARTS = 0x066F
+FN_EFF, FN_TAKEALL = 0x1D, 0x1E
+WORDS = ["PICK ONE AND", "GIVE ME A HEART!"]
+TAKE_ANY = 0x6B
+
+
+def eff(a: Asm) -> None:
+    """A = Link's heart byte with the hearts he gave counted (high nibble), $FF at most."""
+    a.abs(0xAD, LOST).b(0x29, 0xF0, 0x18).abs(0x6D, HEARTS).b(0x90, 0x02, 0xA9, 0xFF)
+
+
+def hearts(a: Asm) -> None:
+    """LDA $066F, or with Hard Mode the level's byte (EFF)."""
+    if HARD["on"]:
+        eff(a)
+    else:
+        a.abs(0xAD, HEARTS)
+
+
+def level_hi(a: Asm) -> None:
+    """(Bank 1) A = $066F >> 4, with Hard Mode the hearts given counted (X lost, Y kept: bank 8 through the gate)."""
+    if HARD["on"]:
+        from .relics import GATE
+        from .enemies2 import RES
+        a.b(0xA2, FN_EFF).abs(0x20, GATE).abs(0xAD, RES)
+    else:
+        a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)
+
+
+def bank8(a: Asm) -> None:
+    """EFF8 (FN_EFF) and TAKEALL (FN_TAKEALL), with gambit.relics' routines (its 'take' label)."""
+    from .enemies2 import RES
+    a.label("eff8")
+    eff(a)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RES).b(0x60)
+    # TAKEALL: the argument the item. From the Choose wisely old man (in a level, the take-any old man), a heart
+    # container given first (any item: a relic, a bomb upgrade too); then a relic or a bomb upgrade: RES 1, on to
+    # TAKE (TakeItem left); else RES 0 (TakeItem goes on)
+    a.label("takeall").b(0xA5, 0x10).br(0xF0, "ta_x").abs(0xAD, 0x0350).b(0xC9, TAKE_ANY).br(0xD0, "ta_x")
+    a.abs(0xAD, HEARTS).b(0xC9, 0x10).br(0x90, "ta_x")                  # (one container: none to give)
+    a.b(0x38, 0xE9, 0x10).abs(0x8D, HEARTS)                              # a container fewer
+    a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RES)                           # (RES: the new containers - 1)
+    a.abs(0xAD, HEARTS).b(0x29, 0x0F).abs(0xCD, RES).br(0x90, "ta_l").br(0xF0, "ta_l")
+    a.abs(0xAD, HEARTS).b(0x29, 0xF0).abs(0x0D, RES).abs(0x8D, HEARTS)  # (the hearts filled: no more than them)
+    a.b(0xA9, 0xFF).abs(0x8D, 0x0670)
+    a.label("ta_l").abs(0xAD, LOST).b(0xC9, 0xF0).br(0xB0, "ta_x").b(0x18, 0x69, 0x10).abs(0x8D, LOST)
+    a.label("ta_x").b(0xBA).abs(0xBD, 0x0104).b(0xC9, 0x24).br(0x90, "ta_n").b(0xA9, 0x01).abs(0x8D, RES)
+    a.abs(0x4C, "take")
+    a.label("ta_n").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)

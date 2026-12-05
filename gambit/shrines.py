@@ -473,7 +473,10 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
     # bank 1: the prize (Link's level: line L, 14-16 line 0), through the fixed bank
     p = Asm(space.next_free(rom, "bank1"))
     from .relics import GATE, FN_RSHR    # (owner 2026-12-04: a relic it keeps is its prize, gambit.relics' RSHR)
-    p.label("p").b(0xA9, 0x00, 0xA2, FN_RSHR).abs(0x20, GATE).br(0xD0, "pn").abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
+    from . import hard as HD
+    p.label("p").b(0xA9, 0x00, 0xA2, FN_RSHR).abs(0x20, GATE).br(0xD0, "pn")
+    HD.level_hi(p)
+    p.b(0x18, 0x69, 0x01, 0xC9, 14).br(0x90, "pl").b(0xA9, 0x00)
     p.label("pl").b(0x18, 0x69, 5 * BANDS, 0xA2, 0x01).abs(0x20, eng["pick"])
     # (owner 2026-12-04) nothing left: a bomb upgrade below 32 bombs (gambit.bombup), else a red potion
     from . import bombup as BU

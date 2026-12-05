@@ -46,14 +46,15 @@ def apply(rom: bytearray, moved: dict = None, eng: dict = None, men: dict = None
     moved = moved or {}
     men = men or {lv: room_num(n) for lv, n in ROOMS.items()}
     from . import offers as OF
+    from . import hard as HD
     b1 = lambda a: R.off(1, a)
     # the words: in place of quote $13's
     p = rom[b1(QUOTES) + 2 * QUOTE] | rom[b1(QUOTES) + 2 * QUOTE + 1] << 8
     old_end = p
     while not (rom[b1(old_end)] & 0xC0) == 0xC0:
         old_end += 1
-    new = words(WORDS)
-    assert len(new) <= old_end + 1 - p
+    new = OF.words(HD.WORDS) if HD.HARD["on"] else words(WORDS)    # (gambit.hard: the hearts' words)
+    assert len(new) <= old_end + 1 - p, (len(new), old_end + 1 - p)
     rom[b1(p):b1(p) + len(new)] = new
     vanilla = {lv: rom[b1(TABLE) + 2 * lv] | rom[b1(TABLE) + 2 * lv + 1] << 8 for lv in ROOMS}
 
@@ -65,7 +66,8 @@ def apply(rom: bytearray, moved: dict = None, eng: dict = None, men: dict = None
             a.b(0xA5, 0xEB, 0xC9, room).br(0xD0, f"v{lv}").abs(0x4C, "choice")         # not his room
             a.label(f"v{lv}").abs(0x4C, vanilla[lv])
         # the choice: the old men's line for Link's level (gambit.offers' PICK): two items, none: a red potion
-        a.label("choice").abs(0x8E, SAVE_X).abs(0xAD, 0x066F).b(0x4A, 0x4A, 0x4A, 0x4A)
+        a.label("choice").abs(0x8E, SAVE_X)
+        HD.level_hi(a)
         a.b(0xC9, 0x03).br(0x90, "b0").b(0xE9, 0x02).br(0xB0, "bd")
         a.label("b0").b(0xA9, 0x00)
         a.label("bd").b(0xA2, 0x02).abs(0x20, eng["pick"])
@@ -76,7 +78,7 @@ def apply(rom: bytearray, moved: dict = None, eng: dict = None, men: dict = None
         a.label("d_go").b(0xA9, TAKE_ANY).abs(0x8D, 0x0350)
         a.b(0xA2, 0x02).label("sv").abs(0xBD, WARES).b(0x48).abs(0xBD, PRICES).b(0x48)
         a.b(0xA9, 0x00).abs(0x9D, PRICES).b(0xCA).br(0x10, "sv")
-        a.b(0xA5, T0).abs(0x8D, WARES).b(0xA9, NONE).abs(0x8D, WARES + 1).b(0xA5, T1, 0x09, 0x40).abs(0x8D, WARES + 2)
+        a.b(0xA5, T0, *((0x09, 0x40) if HD.HARD["on"] else ())).abs(0x8D, WARES).b(0xA9, NONE).abs(0x8D, WARES + 1).b(0xA5, T1, 0x09, 0x40).abs(0x8D, WARES + 2)
         a.abs(0xAE, SAVE_X).abs(0x20, INIT_CAVE)
         a.b(0xA2, 0x00).label("rs").b(0x68).abs(0x9D, PRICES).b(0x68).abs(0x9D, WARES).b(0xE8, 0xE0, 0x03)
         a.br(0xD0, "rs").b(0xA9, 2 * QUOTE).abs(0x8D, 0x0415).abs(0xAE, SAVE_X).b(0x60)

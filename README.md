@@ -130,6 +130,14 @@ he dies (through his room only by a bomb wall of his). The Triforce of Power (al
 touches it and are drawn through the fanfare (the game used to open them after it, and the fanfare's palette record
 kept the door tiles from being drawn).
 
+`--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
+say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
+can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count
+wherever the build reads Link's containers for a level: the level enemies see, leveling's XP and its sixteen, the old
+men's and shops' lines, the shrines' prizes, the book's level, the deck's heart containers, the wood shop's nine.
+Shops: the white sword and the blue ring only with 4 triforce pieces; the red ring, the magical sword and the silver
+arrows (and the broken gear's return) only with all 8.
+
 `--leveling on` (the basics of Legend of Link's experience hearts; its heart containers stand in for the take-any
 caves': the overworld's four take-any caves become a medium secret, two small secrets and a money making game, in an
 order the seed shuffles. Leveling off: the take-any caves stay, and the item deck gets 9 heart container cards,

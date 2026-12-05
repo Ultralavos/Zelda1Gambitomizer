@@ -752,7 +752,10 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     a.label("book").abs(0x8C, SAVY).b(0xA9, 0x02).abs(0x8D, CURSH).b(0xA9, OLD_MAN).abs(0x8D, 0x0350)
     a.b(0xA9, 0x00).abs(0x8D, TT)
     a.label("bk_t").b(0xA9, 0xFF).abs(0x8D, F1).abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xD0, "bk_w")
-    a.abs(0xAD, BOOK).br(0xF0, "bk_w").abs(0xAD, 0x066F).b(0xC9, (book_level - 1) << 4).br(0x90, "bk_w")
+    a.abs(0xAD, BOOK).br(0xF0, "bk_w")
+    from . import hard as HD
+    HD.hearts(a)
+    a.b(0xC9, (book_level - 1) << 4).br(0x90, "bk_w")
     a.abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8, 0xA9, PER_TIER).abs(0x8D, TMPK)
     a.label("bk_l").abs(0x20, "state").br(0xD0, "bk_n").abs(0x20, "preq").br(0x90, "bk_n").abs(0x8C, F1).br(0xB0, "bk_w")
     a.label("bk_n").b(0xC8).abs(0xCE, TMPK).br(0xD0, "bk_l")
@@ -762,8 +765,8 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     a.abs(0xAD, TT).b(0x18, 0x69, RELIC).br(0xD0, "bk_p")
     a.label("bk_0").b(0xA9, 0x00).abs(0x9D, 0x6ABA).b(0xA9, 0x3F)
     a.label("bk_p").abs(0x8D, VAL).abs(0xBD, 0x6A7E).b(0x29, 0xC0).abs(0x0D, VAL).abs(0x9D, 0x6A7E)
-    a.abs(0xEE, TT).abs(0xAD, TT).b(0xC9, TIERS).br(0xD0, "bk_t")
-    a.b(0xA9, 0xFF).abs(0x8D, OFFER + 3)
+    a.abs(0xEE, TT).abs(0xAD, TT).b(0xC9, TIERS).br(0xF0, "bk_e").abs(0x4C, "bk_t")
+    a.label("bk_e").b(0xA9, 0xFF).abs(0x8D, OFFER + 3)
     # his words: the thanks once the book is his; else, with wares, the inscription's (owner 2026-12-04); else the ask
     a.abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xF0, "bk_a").b(0xA9, 2 * THANKS_Q).br(0xD0, "bk_q")
     a.label("bk_a").abs(0xAD, OFFER).abs(0x2D, OFFER + 1).abs(0x2D, OFFER + 2).b(0xC9, 0xFF)
@@ -887,6 +890,14 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     assert space.alloc(rom, "bank8", a.bytes()) == org
     LABELS.clear()
     LABELS.update(a.labels)
+    from . import hard as HD
+    if HD.HARD["on"]:
+        def hmake(org):
+            h = Asm(org)
+            h.labels["take"] = LABELS["take"]
+            HD.bank8(h)
+            return h
+        _EXT.setdefault(id(rom), []).append(({HD.FN_EFF: "eff8", HD.FN_TAKEALL: "takeall"}, hmake))
     for fns, make in _EXT.pop(id(rom), []):         # (gambit.offers' and the like: their FNs in the dispatcher)
         e = make(space.next_free(rom, "bank8"))
         assert space.alloc(rom, "bank8", e.bytes()) == e.org
@@ -903,13 +914,21 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     # first, when it is there)
     old = bytes(rom[TAKE_SRC:TAKE_SRC + 4])
     t = Asm(space.next_free(rom, "fixed"))
-    t.b(0xC9, RELIC).br(0xB0, "rel")
+    from . import hard as HD
+    from .enemies2 import RES
+    if HD.HARD["on"]:                   # (gambit.hard: every item to bank 8's TAKEALL; RES 1: a relic's, TakeItem left)
+        t.b(0xA2, HD.FN_TAKEALL).abs(0x20, GATE).abs(0xAE, RES).br(0xD0, "out")
+    else:
+        t.b(0xC9, RELIC).br(0xB0, "rel")
     if old == bytes([0x20, 0x42, 0xFF, 0xEA]):
         t.abs(0x4C, 0xFF42)
     else:
         assert old == TAKE_BYTES, old.hex()
         t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
-    t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
+    if HD.HARD["on"]:
+        t.label("out").b(0x68, 0x68, 0x60)
+    else:
+        t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
     tk = space.alloc(rom, "fixed", t.bytes())
     rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, tk & 0xFF, tk >> 8, 0xEA])
     if not enabled:

@@ -195,7 +195,10 @@ def code(org, d, level_spots, l9, armos_screen, shrine=None, roar=None, relics=F
     a.label("cl").abs(0x20, "bit").abs(0x39, SAVE).br(0xD0, "cnt0")              # dealt already
     a.abs(0xAE, CI).abs(0xBD, "deck").b(0xC9, FILL_KIND).br(0x90, "uniq")
     a.br(0xF0, "fill")                                                         # a blue potion: anywhere
-    a.b(0xC9, HC_KIND).br(0xD0, "nhc").abs(0xAD, 0x066F).b(0xC9, 0xF0).br(0x90, "fill")   # a heart container:
+    from . import hard as HD
+    a.b(0xC9, HC_KIND).br(0xD0, "nhc")
+    HD.hearts(a)
+    a.b(0xC9, 0xF0).br(0x90, "fill")                                          # a heart container:
     a.abs(0x4C, "cn")                                                          # anywhere, below 16 (else left)
     a.label("nhc").abs(0xAC, SPOT).abs(0xB9, "kind").br(0x10, "fill")          # floor: not bombs, keys, rupees
     a.abs(0xEE, SKIP).br(0xD0, "cnt0")

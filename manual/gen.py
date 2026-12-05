@@ -134,6 +134,10 @@ P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dt>Leveling</dt><dd>Enemies give experience; every 50 XP is a heart container. Page @@LV@@.</dd>
 <dt>Shrines</dt><dd>Four small dungeons, A-D, each with a guardian and a prize. Page @@SH@@.</dd>
 <dt>New Enemies</dt><dd>Enemies change as Link grows stronger. Page @@EN@@.</dd>
+<dt>Hard Mode</dt><dd>Gambitomize only. The Choose Wisely old men say "Pick one and give me a heart!": whichever
+item Link takes costs him a heart container for good, and he can't take one with 3 or fewer. Enemies, old men and
+shops still count the hearts he gave. Shops hold back the white sword and blue ring until Link has 4 triforce pieces,
+and the red ring, magical sword and silver arrows until he has all 8.</dd>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
 <dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
 anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
