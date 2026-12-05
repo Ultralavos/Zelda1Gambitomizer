@@ -177,6 +177,10 @@ count was read as up to the next type's first frame, and the next type's frames 
 overworld object's after the Moblin's (boulders, Peahats, Zoras, old men...) turned blue until a weaker one reset
 them. Its own 4 now (the blue Moblin's count).
 
+-ROAR- (owner 2026-12-05): it was set from gambit.deck's room routine, which the game skips in a room whose item
+bit is set (a room come back to, or entered up out of stairs), and which isn't there with Gambitomize off: no
+-ROAR- there. It runs from the room's item setup now (bank 5 $B842's JSR $7314, the taken-bit test), every room.
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

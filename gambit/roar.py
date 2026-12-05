@@ -7,7 +7,9 @@ level's boss (its level information's boss room) lives (bank 5 $9328, CheckBossS
           sounds share their rooms' item bytes: set again after every shuffle.)
   -ROAR-  (for players who can't hear it) while a room roars, the status bar's -LIFE- reads -ROAR-: as a dungeon
           room's item is set up (gambit.deck's room routine, once per room) the game's own test is made again and
-          ROAR (or LIFE back) goes into the tile buffer. A level's status bar is drawn from its template (-LIFE-) as
+          ROAR (or LIFE back) goes into the tile buffer - (owner 2026-12-05) from the room item setup's taken-bit
+          test, every room (the deck's routine is skipped in a room whose item bit is set: one come back to, or
+          out of stairs: no -ROAR- there before). A level's status bar is drawn from its template (-LIFE-) as
           it starts and ends. Nothing on an ordinary frame."""
 from dataclasses import replace
 
@@ -62,6 +64,9 @@ def apply(rom: bytearray) -> int:
     bits: ROAR, else LIFE back if ROAR is up. Returns its address."""
     def make(org):
         a = Asm(org)
+        # (owner 2026-12-05) from the room's item setup (bank 5 $B842: JSR $7314, the item's taken bit), every room:
+        # gambit.deck's room routine is skipped where the item bit is set (a room come back to, out of stairs)
+        a.label("boss").b(0xA4, 0xEB).abs(0x20, "chk").abs(0x4C, 0x7314)
         a.label("chk").b(0xA5, 0x10).br(0xD0, "lv").b(0x60)
         a.label("lv").b(0x98, 0x48, 0x8A, 0x48, 0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
         a.abs(0xAD, 0x6BAF).b(0x85, 0x00).abs(0xAD, 0x6BB0).b(0x85, 0x01)
@@ -78,4 +83,13 @@ def apply(rom: bytearray) -> int:
         a.label("words").b(*ROAR, *LIFE)
         return a
     from .shrines import _alloc5
-    return _alloc5(rom, make).labels["chk"]
+    labels = _alloc5(rom, make).labels
+    b5 = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
+    k = b5.find(ITEM_SETUP)
+    assert k >= 0 and b5.count(ITEM_SETUP) == 1, "the room's item setup"
+    at = R.off(5, 0x8000) + k + 4
+    rom[at:at + 3] = bytes([0x20, labels["boss"] & 0xFF, labels["boss"] >> 8])
+    return labels["chk"]
+
+
+ITEM_SETUP = bytes.fromhex("a510f047201473d01ca4eb")   # (bank 5 $B83E: LDA $10 / BEQ / JSR $7314 / BNE / LDY $EB)

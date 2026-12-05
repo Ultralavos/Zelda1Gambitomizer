@@ -131,14 +131,14 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         SR.roars(plan)
         shrine = SR.apply(out, plan, grid, dungeonset, eng["labels"], secret["spot"])
     from . import roar
-    roar_chk = roar.apply(out)          # (always: -ROAR- on the status bar)
+    roar.apply(out)                     # (always: -ROAR- on the status bar, from the room's item setup)
     from . import deck
     if not gambitomize and leveling == "on":   # (owner 2026-12-03: no deck, leveling's containers: blue potions)
         from . import leveling as LV
         LV.hearts_to_potions(out, bytes(src), dungeonset)
     if gambitomize:                     # (off: no item deck)
         deck.apply(out, bytes(src), seed,   # (the item deck; after the dungeon shuffle; leveling off: 9
-                   0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, roar_chk,   #  heart
+                   0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, None,       #  heart
                    relics)                                                                      #  containers)
     push = overworld.push_screens(out, quest)
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
