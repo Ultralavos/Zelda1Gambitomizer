@@ -414,7 +414,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>8</td><td>Red Moblins, Gibdos</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos</td></tr>
-<tr><td>12</td><td>Blue Goriyas, Aquamentus</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok</td></tr>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>

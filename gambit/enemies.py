@@ -51,6 +51,9 @@ Broken gear (owner 2026-12-03, as Legend of Link): the red ring a grey Gibdo bro
   ate, are marked in the file's flags (BROKE, saved): from then on only old men, shrines and shops give them back,
   past the end of their line (the red ring, then the magical sword: gambit.offers' bank 8 part); never the deck,
   Level 9's cellar, a triforce cave or the secret's take-any.
+Beam Gleeok (owner 2026-12-04): the Gleeok from level 11 (Lv12): a flying head (cut off) shoots the red Wizzrobe's
+  beam (type $59, 4 damage) straight up, down, left or right at Link instead of a fireball; the heads on their necks
+  keep their fireballs. Hook: the flying head's shot (bank 4 $A48F: HSHOT, once a shot).
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
   - 8 health (vanilla 6), drawn bone gray (owner 2026-12-03: sprite palette 3, its own: $00 $10 $30), XP: + 5;
   - its fireballs are red bombs: drawn as a bomb, and on reaching Link (12 px) or the room's edge each blasts as
@@ -158,6 +161,12 @@ BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
 AQUA_AT, AQUA_HP, AQUA_XP, BOMB_DMG = 11, 0x80, 5, 0x04
 AQUA_COLORS = (0x00, 0x10, 0x30)        # (owner 2026-12-03) bone gray: shade, body, highlight (its bombs stay red)
+# (owner 2026-12-04) the Gleeok from Link's Lv12: a flying head (one cut off) shoots the red Wizzrobe's beam (type
+# $59, its 4 damage) instead of a fireball, straight up, down, left or right at Link; the heads on their necks keep
+# their fireballs. Hook: the flying head's shot (bank 4 $A48F, once a shot), the Ganon fight's Gleeok's too.
+GLEE_AT = 11
+HEAD_SHOT_AT, HEAD_SHOT_BYTES = 0xA48F, bytes.fromhex("a95620af82")
+FIREBALL, BEAM, MAKE_SHOT, MAKE_BEAM, CLOCK = 0x56, 0x59, 0x82AF, 0xB180, 0x066C
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)    # the other three clouds' offsets (two sets, + 6)
 CLOUD_X = (0xF9, 0x0E, 0x07, 0, 0, 0, 0x07, 0xF3, 0xF9)
 
@@ -530,6 +539,19 @@ def init_code(org, rom) -> Asm:
     # DRAW: frame A of the bomb item at [00] / [01], red
     a.label("draw").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0F, 0xA9, 0x02, 0x85, 0x04, 0x85, 0x05, 0xA0, 0x01)
     a.abs(0x4C, WRITE_ITEM_SPRITES)
+    # HSHOT (a flying Gleeok head's shot, X the head): below GLEE_AT the game's fireball; from it the red
+    # Wizzrobe's beam (none while the clock stops time), straight at Link along the longer of the two distances
+    a.label("hshot").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
+    a.b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
+    a.label("hs_b").abs(0xAD, CLOCK).br(0xD0, "hs_r").b(0x8A, 0x48, 0xA9, BEAM, 0x85, 0x00).abs(0x20, MAKE_BEAM)
+    a.b(0x68, 0xAA).br(0x90, "hs_r").b(0xA9, 0x04).abs(0x8D, 0x0604)                  # (the Wizzrobe's sound)
+    a.b(0xA5, 0x70, 0x38, 0xF5, 0x70, 0x08).abs(0x20, "abs").b(0x85, 0x01, 0xA9, 0x01, 0x28).br(0xB0, "hs_x")
+    a.b(0xA9, 0x02)
+    a.label("hs_x").b(0x85, 0x02, 0xA5, 0x84, 0x38, 0xF5, 0x84, 0x08).abs(0x20, "abs").b(0x85, 0x03, 0xA9, 0x04, 0x28)
+    a.br(0xB0, "hs_y").b(0xA9, 0x08)
+    a.label("hs_y").b(0xA4, 0x01, 0xC4, 0x03).br(0x90, "hs_s").b(0xA5, 0x02)
+    a.label("hs_s").b(0xA4, 0x59).abs(0x99, 0x0098)
+    a.label("hs_r").b(0x60)
     a.label("cy").b(*CLOUD_Y)
     a.label("cx").b(*CLOUD_X)
     return a
@@ -579,6 +601,10 @@ def apply(rom: bytearray, kill: bool = True) -> dict:
     R.expect(rom, R.off(4, PAUSE), bytes.fromhex("a50148a000bdf004"), "the Stalfos' pause")
     R.expect(rom, R.off(4, AIM_AT), AIM_BYTES, "UpdateFireball's aim")
     rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
+    R.expect(rom, R.off(4, HEAD_SHOT_AT), HEAD_SHOT_BYTES, "the flying Gleeok head's shot")
+    R.expect(rom, R.off(4, MAKE_BEAM), bytes.fromhex("20bbfef037a500"), "the Wizzrobe's beam made")
+    assert rom[R.off(1, DMG + 0x3870 + BEAM)] == 4, "the beam's damage"
+    rom[R.off(4, HEAD_SHOT_AT):R.off(4, HEAD_SHOT_AT) + 5] = bytes([0x20, L["hshot"] & 0xFF, L["hshot"] >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(4, GIB_AT_UPD), GIB_BYTES, "the Gibdo's walk")
     R.expect(rom, R.off(1, RING_TUNIC + 0x3870), RING_TUNIC_BYTES, "the tunic by the ring")
     R.expect(rom, R.off(4, EAT_AT), EAT_BYTES, "the Like Like's eating")

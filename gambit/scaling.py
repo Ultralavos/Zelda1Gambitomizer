@@ -9,7 +9,7 @@ even types the high one; $10 a point, 0-15 points) and every health gambit.enemi
 Never the Dodongos (bombs, not health, beat them) nor Ganon (owner 2026-12-04). The slow and fast Octoroks roll
 apart (owner 2026-12-04).
 Levels: each New Enemies kind's offset (-k..k) moves the level it changes at (the level enemies see: LVL 0-15 =
-Link's level - 1; kept to Lv3-16). The bosses with levels: Aquamentus, the Dodongos (Ganon's guards and his fight never move).
+Link's level - 1; kept to Lv3-16). The bosses with levels: Aquamentus, the Dodongos, the Gleeok (Ganon's guards and his fight never move).
 Normal: every byte as before. Nothing runs in play: the values are the build's."""
 import random
 
@@ -31,7 +31,7 @@ BOSS_HP = {"gohma_blue": (0x33,), "gohma_red": (0x34,), "digdogger_3": (0x38,), 
            "digdogger_mini": (0x18,), "manhandla": (0x3C,), "aquamentus": (0x3D,), "gleeok": (0x42, 0x43, 0x44, 0x45),
            "gleeok_head": (0x46,), "patra": (0x47, 0x48), "patra_eye": (0x26,)}   # (no Dodongos $31 $32, no Ganon $3E)
 ENEMY_LV = ("ropes_stalfos", "octorok_slow", "octorok_fast", "gibdo", "wizzrobe", "darknut", "moblin", "goriya", "keese", "zol")
-BOSS_LV = ("aquamentus", "dodongo")
+BOSS_LV = ("aquamentus", "dodongo", "gleeok")     # (sorted: a new kind last keeps the others' draws)
 
 CUR = {"hp": {}, "lv": {}, "prog": False}   # the build's offsets: type -> health points, kind -> levels; Progression
 
