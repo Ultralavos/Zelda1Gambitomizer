@@ -57,6 +57,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     HL.configure(seed, ehp, elv, bhp, blv, elmode)
     from . import markers as M
     R.version(src)
+    src = R.GAME_HEADER + bytes(src[R.HEADER:])     # (owner 2026-12-05: the game's own header, whatever the ROM's)
     if R.custom(src):                   # (owner 2026-12-04: custom graphics: the tiles the game never draws blank)
         src = R.blank_unused(src)
     from . import space

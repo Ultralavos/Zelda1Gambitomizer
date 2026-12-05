@@ -42,7 +42,7 @@ CHUTE_H, CHUTE_V = RoomType.HORIZONTAL_CHUTE_ROOM, RoomType.VERTICAL_CHUTE_ROOM
 
 def parse(src: bytes):
     from zora.rom.parse.rom_file import parse_rom
-    return parse_rom(src)
+    return parse_rom(src)               # (the player's own: the levels' palettes, Link's colors in them, are written back)
 
 
 def prepare(world, dset: str):

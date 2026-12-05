@@ -323,7 +323,8 @@ end and the ending's), Up + A on controller 1 (the item screen's Continue / Save
 Custom graphics (owner 2026-12-04, as Legend of Link): a ROM whose only changes are in the sprite pattern blocks,
 the background and title pattern blocks and Link's colors (`gambit/rom.py` SPRITE_BLOCKS, BG_BLOCKS,
 LINK_COLOR_BYTES) and, as ZORA (owner 2026-12-05), the misc tiles, the dungeon door faces and Zelda's thank-you
-(LOOK_BYTES; the build writes none) is taken, PRG0 or PRG1, whatever its header says (the page puts the game's own
+(LOOK_BYTES; the build writes none), and Link's tunic in the palettes too (a Startropics hack recolors him there; ZORA
+is handed the ROM with the palettes' Link colors the clean game's, `rom.for_zora`) is taken, PRG0 or PRG1, whatever its header says (the page puts the game's own
 header on, or adds one); the tiles blank in the clean ROM are blanked again (the build's own
 pictures go there; markers are drawn from the ROM's own tiles), and the page checks the same.
 

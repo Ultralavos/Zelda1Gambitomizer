@@ -10,10 +10,10 @@ const KNOWN = {   // SHA-1 of the ROM without its 16-byte header
 // LINK_COLOR_BYTES; offsets here without the header) is taken: with those bytes zeroed it is clean PRG0 or PRG1
 const GFX_BYTES = [[32895, 1792], [53595, 1824], [55419, 544], [55963, 544], [56507, 256], [56763, 544], [57307, 1024],
   [58331, 1024], [59355, 1024], [34687, 1792], [49435, 2080], [51515, 2080], [19892, 2304], [22196, 2064],
-  [41607, 3], [27541, 3], [103189, 2], [103441, 2], [103693, 2], [103945, 2], [104197, 2], [104449, 2], [104701, 2],
-  [104953, 2], [105205, 2], [105457, 2], [38244, 2], [105709, 2], [105713, 2], [105717, 2],
+  [41607, 3], [27541, 3], [103188, 3], [103440, 3], [103692, 3], [103944, 3], [104196, 3], [104448, 3], [104700, 3],
+  [104952, 3], [105204, 3], [105456, 3], [38243, 3], [105708, 3], [105712, 3], [105716, 3],
   [36479, 224], [90094, 240], [43353, 38]];   // (owner 2026-12-05, as ZORA: misc tiles, door faces, the thank-you)
-const MASKED = { "5857f9e310507810b81ff04549985eb3ff3ef29f": "PRG0", "1062c01ab3734e7703c8a85ed935581066273a2b": "PRG1" };
+const MASKED = { "02fd3de86a0d37981ef535b05d01a27dd50ed575": "PRG0", "f008141f40563355bd33963222d93b35560e0cab": "PRG1" };
 // Link's tunic colors (the Player tab), "" = the ROM's own
 const TUNIC_CHOICES = [["", "From your ROM"], ["29", "Green"], ["1A", "Dark green"], ["2A", "Lime"], ["2C", "Teal"],
   ["21", "Sky blue"], ["32", "Light blue"], ["12", "Blue"], ["02", "Navy"], ["13", "Purple"], ["24", "Violet"],

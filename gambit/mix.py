@@ -136,7 +136,7 @@ def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None) -> dict:
     from zora.rom.base_rom import remember_base_rom
     from zora.rom.parse.rom_file import parse_rom
     from zora.rom.serialize.rom_file import serialize_to_rom
-    remember_base_rom(bytes(src))
+    remember_base_rom(R.for_zora(src))     # (a ROM ZORA's check takes: gambit.rom)
     snap = bytearray(out[:R.HEADER + 8 * R.BANK_SIZE])
     snap[4] = 8
     snap = bytes(snap)

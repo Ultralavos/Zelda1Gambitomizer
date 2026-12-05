@@ -4,6 +4,7 @@ and IPS patches. Every table and routine the build touches is checked against th
 import hashlib
 
 HEADER = 0x10
+GAME_HEADER = bytes.fromhex("4e45531a080012000000000000000000")    # (iNES: 8 PRG banks, MMC1, battery)
 BANK_SIZE = 0x4000
 SHA1 = {"dab79c84934f9aa5db4e7dad390e5d0c12443fa2": "PRG0",
         "3701381a82fc7d52b2dd3e8892047b30a114ab43": "PRG1"}
@@ -20,14 +21,14 @@ SPRITE_BLOCKS = tuple((16 + o, n) for o, n in ((32895, 1792), (53595, 1824), (55
 BG_BLOCKS = ((16 + 0x877F, 0x700), (16 + 0xC11B, 0x820), (16 + 0xC93B, 0x820), (16 + 0x4DB4, 0x900),
              (16 + 0x56B4, 0x810))           # (the title's last tile: $FF, bank 1's free run where gambit.space's bank1b starts)
 TUNIC_COPIES = (41623, 27557)           # the three tunic colors (no ring, blue ring, red ring), twice
-LINK_COLOR_BYTES = tuple((o, 3) for o in TUNIC_COPIES) + tuple(
-    (o, 2) for o in (103205, 103457, 103709, 103961, 104213, 104465, 104717, 104969, 105221, 105473, 38260,
+LINK_COLOR_BYTES = tuple((o, 3) for o in TUNIC_COPIES) + tuple(     # (owner 2026-12-05: the palettes' tunic too)
+    (o - 1, 3) for o in (103205, 103457, 103709, 103961, 104213, 104465, 104717, 104969, 105221, 105473, 38260,
                      105725, 105729, 105733))
 # (owner 2026-12-05, as ZORA's graphics_free) the look-only data a graphics hack may change too: CommonMiscPatterns,
 # the dungeon door faces (four directions of five faces of 12 tile numbers) and Zelda's thank-you; the build writes none
 LOOK_BYTES = ((16 + 36479, 224), (16 + 0x15FEE, 240), (16 + 0xA959, 38))
-MASKED_SHA1 = {"5857f9e310507810b81ff04549985eb3ff3ef29f": "PRG0",    # (the ROM data with those bytes zeroed,
-               "1062c01ab3734e7703c8a85ed935581066273a2b": "PRG1"}    # header left out; web/app.js MASKED)
+MASKED_SHA1 = {"02fd3de86a0d37981ef535b05d01a27dd50ed575": "PRG0",    # (the ROM data with those bytes zeroed,
+               "f008141f40563355bd33963222d93b35560e0cab": "PRG1"}    # header left out; web/app.js MASKED)
 # the tiles blank in the clean ROMs in the sprite blocks and the common background (the build puts its pictures
 # there; a custom ROM's are blanked first: the game never draws them): (block's file offset, ((tile, count), ...))
 BLANK_TILES = {v: ((32911, ((28, 2), (63, 1))), (53611, ((46, 1), (48, 1))), (55435, ((0, 2),)), (57323, ((8, 1),)),
@@ -40,6 +41,19 @@ def _masked(rom: bytes) -> bytes:
     for o, n in SPRITE_BLOCKS + BG_BLOCKS + LINK_COLOR_BYTES + LOOK_BYTES:
         m[o:o + n] = bytes(n)
     return bytes(m[HEADER:])
+
+
+# (owner 2026-12-05) the palettes' Link colors as both clean ROMs have them: ZORA (gambit.mix, gambit.bossgroups) reads
+# the game from a ROM its own check takes, which a ROM with Link recolored in the palettes isn't
+VANILLA_LINK_PALETTES = {103204: bytes.fromhex("292717"), 103456: bytes.fromhex("292717"), 103708: bytes.fromhex("292717"), 103960: bytes.fromhex("293717"), 104212: bytes.fromhex("292717"), 104464: bytes.fromhex("292717"), 104716: bytes.fromhex("292717"), 104968: bytes.fromhex("292717"), 105220: bytes.fromhex("292717"), 105472: bytes.fromhex("292717"), 38259: bytes.fromhex("293717"), 105724: bytes.fromhex("292707"), 105728: bytes.fromhex("222707"), 105732: bytes.fromhex("262707")}
+
+
+def for_zora(rom: bytes) -> bytes:
+    """The ROM ZORA is told is the player's: the game's header, the palettes' Link colors the clean ROM's (look only)."""
+    m = bytearray(GAME_HEADER + bytes(rom[HEADER:]))
+    for o, b in VANILLA_LINK_PALETTES.items():
+        m[o:o + len(b)] = b
+    return bytes(m)
 
 
 def version(rom: bytes) -> str:
