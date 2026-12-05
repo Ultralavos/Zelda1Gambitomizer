@@ -450,7 +450,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <table class="grid lvl">
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
-<tr><td>8</td><td>Red Moblins, Gibdos</td></tr>
+<tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok</td></tr>
@@ -474,6 +474,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10")]),
+    ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8")]),
     ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
 ]
 

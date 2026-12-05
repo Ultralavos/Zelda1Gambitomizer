@@ -193,6 +193,14 @@ relics Link doesn't own (the one bought is his, the shop X'd out); one Level and
 numbers or letters; Chaos's coast mark opens the coast item's window; the deck's spots in a level (heart room,
 boomerang rooms, item stairs, Level 9's stairs): click seen (grey, left there), right-click got.
 
+Grey Digdogger (owner 2026-12-05, New Enemies; Legend of Link's Bomb Digdogger as the owner made it): the Digdogger
+that splits in 3, from Lv8 (Boss Levels moves it), bone grey; while it or any of its minis is in the room, three red
+bombs on the squares (Link's, two north or south of it, two east or west) on the statues' timer (80, 96, 128 or 240
+frames at random: the room's timer $27, idle in its fight) and whenever the recorder is played (it still splits as
+ever). Its minis have 10 health and Link's bombs don't hurt them. gambit.enemies2's E2INIT ($38, $18) and the armed
+play frame (DFR); DIGF $0172, DFLUTE $0173. Lag: none measured (the minis, six red bombs and Link's sword: 26,107
+cycles at most, the game's own 20,916).
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

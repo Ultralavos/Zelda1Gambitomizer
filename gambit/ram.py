@@ -25,6 +25,8 @@ MAP = {
     (0x0169, 1): ("secret", "SALE_N: the pieces this visit sells"),
     (0x0170, 1): ("oldman", "SAVE_X"),
     (0x0171, 1): ("relics", "REGEN: the Regeneration Stone owned (WRAM_POKES)"),
+    (0x0172, 1): ("enemies2", "DIGF: a grey Digdogger's fight on"),
+    (0x0173, 1): ("enemies2", "DFLUTE: UsedFlute as last seen"),
     (0x0174, 2): ("leveling", "TMP"),
     (0x0180, 20): ("deck", "SPOT, FOFF, CODE, SKIP, TX, ROOMY, AV (14)"),
     (0x0194, 1): ("deck", "CI: the card the deal is at"),

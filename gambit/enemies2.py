@@ -95,6 +95,16 @@ ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
 # ($98A9's JSR $98BD: DSTATE), its stunned hit check ($99A0: LDY #$0D / JMP $7D29, the sword's: DHIT), its draw's
 # palette ($9A84, $9AF0: JSR $9AFB: DPAL).
 DODONGOS, DOD_AT, DODF, DOD_BOMBS = (0x31, 0x32), 9, 0x01BD, 1
+# (owner 2026-12-05, LoL's Bomb Digdogger as the owner made it) the Digdogger that splits in 3 ($38) from level 7 (8
+# containers' worth; Boss Levels moves it): bone grey (Bombamentus' colors, sprite palette 3: its and its minis'),
+# and while it or any of its minis ($18: 10 health, Link's bombs don't hurt them) is in the room, three red bombs
+# (gambit.enemies' type $29: lit, then the blast, 4 to Link only) on the squares: Link's, two squares north or south
+# of it, two east or west; on a statue's timer (the game's: 80, 96, 128 or 240 frames at random, $27, the room's own
+# timer, idle in its fight) and each time the recorder is played (UsedFlute $051B set: its split as ever). How:
+# its init (E2INIT) arms the play frame (FRAME: DFR, nothing a frame otherwise, gone with the last of them).
+DIG, DMINI, DIG_AT, DIG_HP, DMINI_HP = 0x38, 0x18, 7, None, 0xA0
+DIGF, DFLUTE, USED_FLUTE, DIG_MAX = 0x0172, 0x0173, 0x051B, 6
+STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (bank 4 $8639: the statues' reloads)
 DSTATE_AT, DSTATE = 0x98A9, 0x98BD
 DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
 DPAL_AT, LEVEL_PAL = (0x9A84, 0x9AF0), 0x9AFB
@@ -153,7 +163,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
     a.label("i_0").b(0xA5, 0x00)
     for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
-                   (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod")):
+                   (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod"), (DIG, "dig"), (DMINI, "dmini")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
@@ -191,6 +201,56 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
     # (a Dodongo: DODF, blue at DOD_AT)
     a.label("dod").abs(0x20, "lvl").b(0xC9, SC.lv("dodongo", DOD_AT), 0xA9, 0x00, 0x2A).abs(0x8D, DODF).b(0x60)
+    # (the grey Digdogger: DIGF, the first volley after the statues' shortest wait, its colors, the frame armed)
+    a.label("dig").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
+    a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, STATUE_TIMES[0], 0x85, 0x27).abs(0xAD, USED_FLUTE).abs(0x8D, DFLUTE)
+    a.abs(0x20, "grey").abs(0x4C, "arm")
+    a.label("dg_n").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
+    a.label("dmini").abs(0xAD, DIGF).br(0xF0, "dm_r")                              # (its minis: 10 health, no bombs)
+    a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
+    a.label("dm_r").b(0x60)
+    # DFR (the play frame, DIGF): none of them left: off; the clock: nothing; the recorder just played, or the
+    # timer out: a volley and the timer again
+    a.label("dfr").b(0xA0, 0x0B)
+    a.label("df_l").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xF0, "df_on").b(0xC9, DMINI).br(0xF0, "df_on")
+    a.b(0x88).br(0xD0, "df_l").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
+    a.label("df_on").abs(0xAD, 0x066C).br(0xF0, "df_go").b(0x60)
+    a.label("df_go")
+    a.abs(0xAE, USED_FLUTE).abs(0xAD, DFLUTE).abs(0x8E, DFLUTE).br(0xD0, "df_t").b(0xE0, 0x00).br(0xD0, "df_v")
+    a.label("df_t").b(0xA5, 0x27).br(0xF0, "df_v").b(0x60)
+    a.label("df_v").b(0xA5, 0x18, 0x29, 0x03, 0xA8).abs(0xB9, "dtimes").b(0x85, 0x27)
+    a.b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x06)                     # Link's square: x
+    a.b(0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x85, 0x07)   # and y
+    a.b(0xA5, 0x06, 0x85, 0x02, 0xA5, 0x07, 0x85, 0x03).abs(0x20, "rb")            # 1: his
+    a.b(0xA5, 0x07, 0x24, 0x19).br(0x30, "df_s")                                   # 2: north (or south)
+    a.b(0xC9, 0x7D).br(0x90, "df_s2").b(0xE9, 0x20).br(0xB0, "df_y")
+    a.label("df_s").b(0xC9, 0xAE).br(0xB0, "df_n2").b(0x69, 0x20).br(0x90, "df_y")
+    a.label("df_s2").b(0x69, 0x20).br(0x90, "df_y")
+    a.label("df_n2").b(0xE9, 0x20)
+    a.label("df_y").b(0x85, 0x03, 0xA5, 0x06, 0x85, 0x02).abs(0x20, "rb")
+    a.b(0xA5, 0x06, 0x24, 0x1A).br(0x30, "df_e")                                   # 3: west (or east)
+    a.b(0xC9, 0x40).br(0x90, "df_e2").b(0xE9, 0x20).br(0xB0, "df_x")
+    a.label("df_e").b(0xC9, 0xB1).br(0xB0, "df_w2").b(0x69, 0x20).br(0x90, "df_x")
+    a.label("df_e2").b(0x69, 0x20).br(0x90, "df_x")
+    a.label("df_w2").b(0xE9, 0x20)
+    a.label("df_x").b(0x85, 0x02, 0xA5, 0x07, 0x85, 0x03).abs(0x20, "rb")
+    a.label("df_r").b(0x60)
+    # RB: a red bomb on the square at $02 / $03 (DIG_MAX out at most; X, $06 / $07 kept)
+    a.label("rb").b(0xA9, 0x00, 0x85, 0x04, 0xA0, 0x0B)
+    a.label("rb_l").abs(0xB9, 0x034F).b(0xC9, 0x29).br(0xD0, "rb_n").b(0xE6, 0x04)
+    a.label("rb_n").b(0x88).br(0xD0, "rb_l").b(0xA5, 0x04, 0xC9, DIG_MAX).br(0xB0, "rb_r")
+    a.abs(0x20, 0xFEBB).br(0xF0, "rb_r").b(0x8A, 0x48, 0x98, 0xAA, 0xA9, 0x29).abs(0x20, 0xFEB3)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0x95, 0xAC, 0x95, 0x98)
+    a.b(0xA5, 0x02, 0x18, 0x69, 0x04, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84, 0x68, 0xAA)
+    a.label("rb_r").b(0x60)
+    a.label("dtimes").b(*STATUE_TIMES)
+    # GREY: Bombamentus' colors to sprite palette 3 (once a frame; X kept)
+    from .enemies import AQUA_COLORS
+    a.label("grey").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "gy_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + AQUA_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("gy_r").b(0x60)
     # BROWN: the Darkernut's colors to sprite palette 3 (once a frame; X kept)
     a.label("brown").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "br_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
     for k, v in enumerate((0x3F, 0x1D, 0x03) + BROWN_COLORS):
@@ -219,8 +279,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     # FRAME (WRAM $6E1D's start while ARMed: the play frame, before the buttons are copied): the stun (no buttons),
     # gambit.ganon's driver; neither: the WRAM routine back as it was
     a.label("frame").abs(0xAD, STUN).br(0xF0, "fr1").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA)
-    a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr2").abs(0x20, "drv")
-    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).br(0xD0, "fr3")
+    a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
+    a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr2").abs(0x20, "dfr")
+    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).br(0xD0, "fr3")
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
