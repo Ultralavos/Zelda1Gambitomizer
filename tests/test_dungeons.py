@@ -77,6 +77,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 assert D._reach(tr, dl, b.entrance_room) == set(rooms), (mode, seed, b.level_num)
                 assert D._back(tr, dl, b.entrance_room), (mode, seed, b.level_num)
                 man = moved.get(b.level_num, {}).get(men[b.level_num], men[b.level_num])
+                if b.level_num == 9:            # (owner 2026-12-04) the way in: only the open door north
+                    ew = rooms[b.entrance_room].walls
+                    assert (ew[D.E], ew[D.W], ew[D.N]) == (D.SOLID, D.SOLID, D.OPEN), (mode, seed)
                 assert rooms[man].is_person and rooms[man].enemy in D.ELDERS, (mode, seed, b.level_num)
         g = build(van, dungeons=mode, seed=3, dungeonset="2q")
         assert R.apply_ips(van, R.make_ips(van, g)) == g
@@ -112,6 +115,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # (owner 2026-12-04) his room: dark until the Triforce of Power, its shutters opened by it (LAST_BOSS)
             gr = next(x for x in l9.rooms if x.room_type == RoomType.GANON_ROOM and x.room_num in l9.room_nums)
             assert gr.item_info.is_dark and gr.secret_info.trigger == RoomAction.LAST_BOSS
+            ew = next(x for x in l9.rooms if x.room_num == l9.entrance_room).walls
+            assert (ew[D.E], ew[D.W], ew[D.N]) == (D.SOLID, D.SOLID, D.OPEN), (mode, seed)
             # (owner 2026-12-04) a T room's or chute's item: on land Link reaches (not always a drop square)
             for lv, rn in misplaced_drops(w.levels):
                 r = next(x for x in lv.rooms if x.room_num == rn)

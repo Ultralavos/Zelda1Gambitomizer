@@ -7,7 +7,8 @@ map's edge or another level's room), the rest are dealt at random. Level 9: Zeld
 level's below it for Ganon (who keeps his walls); the old man at the gate right above the entrance. A push block that
 opens shutters keeps them (they move with its room); every other shutter becomes an open door. The doors between
 the level's cells are dealt again (each axis keeps the level's own mix: open, locked, bomb, walk-through, solid),
-with: a narrow stair room's east side solid; Zelda's north, west and east solid. Then every room must be reachable
+with: a narrow stair room's east side solid; Zelda's north, west and east solid; Level 9's way in: east and west
+solid, an open door north to the gate's old man (owner 2026-12-04). Then every room must be reachable
 from the entrance, as the owner's rules walk it (a horizontal chute joins east and west only, a vertical one north
 and south, a T room east, north and west; a transport stairway joins its two rooms); else deal the doors again
 (and after a while the rooms). The stairways keep their pairs and cellars follow their rooms.
@@ -464,6 +465,8 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                 if (rooms[new[c]].is_person and rooms[new[c]].enemy not in CHOICE_MEN and new[c] != gate0
                         and new[c] != choice and N not in forced):  # (owner 2026-12-03: no door behind an old
                     forced = forced + [N]           #  man; the muggers and Gambit's choice old men may have one)
+                if gate0 is not None and new[c] == entrance0:
+                    forced = forced + [E, W]        # (owner 2026-12-04) Level 9's way in: only the door north
                 for side in forced:
                     n = neighbor(c, side)
                     if ((c, side) in fixed and walls[c][side] != SOLID) or \
@@ -475,6 +478,12 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                     if n in rooms:
                         walls[n][side.opposite] = SOLID
                         fixed.add((n, side.opposite))
+            if gate0 is not None:                   # (owner 2026-12-04) ... to the gate's old man: an open door
+                g = neighbor(e, N)
+                if ((e, N) in fixed and walls[e][N] != OPEN) or ((g, S) in fixed and walls[g][S] != OPEN):
+                    clash = True
+                walls[e][N] = walls[g][S] = OPEN
+                fixed.update({(e, N), (g, S)})
             # deal the doors between the cells, per axis: first a random tree of the level's passable pairs (so a
             # maze-like level, few doors to spare, still joins up), then the rest of each axis's pairs
             free_edges = [(c, side) for c in cells for side in (E, S)
