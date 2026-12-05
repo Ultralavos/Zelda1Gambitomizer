@@ -95,7 +95,11 @@ EXCLUSIVE = ("divining rod", "boomstick")
 # BOOK WHEN YOU'RE LEVEL N" (N 8-12 a seed; Link's level: his heart containers); at level N with the book: one relic
 # of each tier not seen yet (in its line, Link may have it) at half price; one bought (Link may then hold 4), the
 # others are gone, the book turns blue (it does nothing with relics on) and he thanks Link from then on.
-# (owner 2026-12-04) Later relics may be ones he can't write into the book: give them a flag his pick skips.
+# (owner 2026-12-05) He has his own list: the seed's relics of BOOK_RELICS, shuffled as the seed is made; at a visit
+# he deals the first two in its order that Link doesn't own and may have (PREREQ), left and right, at half price;
+# one bought, the book is his (the other stays wherever else it is).
+BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste")
+BOOK_N, BOOK_SLOTS = 2, (0, 2)
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
 OLD_MAN = 0x6A
 BOOK_Q, THANKS_Q = 0x26, 0x27           # two quotes past the game's 38 (QUOTE_LDY)
@@ -412,7 +416,7 @@ def box_record(r, box=None) -> bytes:
 
 # ---- bank 8 --------------------------------------------------------------------------------------------------------
 def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: bool = True, bombs: int = 4,
-             prize=None) -> Asm:
+             prize=None, book_list=()) -> Asm:
     from . import bombup as BU
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
@@ -510,7 +514,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.br(0xD0, "p_end")
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
-    _shop_take(a, seed_relics, book_level, bombs, prize)
+    _shop_take(a, seed_relics, book_level, bombs, prize, book_list)
     # RCAP: C set when Link holds 3 relics, the book's not counted (Y kept, X lost)
     a.label("rcap").b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, CNT).b(0xA0, NREL - 1)
     a.label("rc_l").abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "rc_n").abs(0xEE, CNT)
@@ -736,7 +740,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     return a
 
 
-def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None) -> None:
+def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None, book_list=()) -> None:
     """Bank 8: the relic shops (SHOP) and a relic taken (TAKE); the bomb upgrade's draw and take (gambit.bombup)."""
     from . import bombup as BU
     S4 = STATE[4]
@@ -817,17 +821,21 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     a.b(0xA9, 2 * SHOP_QUOTE).abs(0x8D, 0x0415).b(0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
     a.label("r_d").b(0xA9, 0x7A).abs(0x9D, 0x0104).b(0x60)
     # BOOK (the book old man's visit; TMPO = 3 * the cave; Y kept): CURSH 2; his words, his wares (none unless Link
-    # is at level N with the book: the first of each tier's line Link may have, at half price); drawn as an old man
+    # is at level N with the book: his list's first BOOK_N Link doesn't own and may have, at half price, in
+    # BOOK_SLOTS); drawn as an old man
     a.label("book").abs(0x8C, SAVY).b(0xA9, 0x02).abs(0x8D, CURSH).b(0xA9, OLD_MAN).abs(0x8D, 0x0350)
-    a.b(0xA9, 0x00).abs(0x8D, TT)
-    a.label("bk_t").b(0xA9, 0xFF).abs(0x8D, F1).abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xD0, "bk_w")
-    a.abs(0xAD, BOOK).br(0xF0, "bk_w")
+    a.b(0xA9, 0xFF).abs(0x8D, OFFER).abs(0x8D, OFFER + 1).abs(0x8D, OFFER + 2)
+    a.abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xD0, "bk_sh").abs(0xAD, BOOK).br(0xF0, "bk_sh")
     from . import hard as HD
     HD.hearts(a)
-    a.b(0xC9, (book_level - 1) << 4).br(0x90, "bk_w")
-    a.abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8, 0xA9, PER_TIER).abs(0x8D, TMPK)
-    a.label("bk_l").abs(0x20, "state").br(0xD0, "bk_n").abs(0x20, "preq").br(0x90, "bk_n").abs(0x8C, F1).br(0xB0, "bk_w")
-    a.label("bk_n").b(0xC8).abs(0xCE, TMPK).br(0xD0, "bk_l")
+    a.b(0xC9, (book_level - 1) << 4).br(0x90, "bk_sh")
+    a.b(0xA9, 0x00).abs(0x8D, TMPK).abs(0x8D, TT)
+    a.label("bk_l").abs(0xAE, TMPK).abs(0xBC, "blist").b(0xC0, 0xFF).br(0xF0, "bk_sh").abs(0xEE, TMPK)
+    a.abs(0x20, "state").b(0xC9, OWNED).br(0xF0, "bk_l").abs(0x20, "preq").br(0x90, "bk_l")
+    a.abs(0xAE, TT).abs(0xBD, "bslot").b(0xAA, 0x98).abs(0x9D, OFFER).abs(0xEE, TT).abs(0xAD, TT)
+    a.b(0xC9, BOOK_N).br(0x90, "bk_l")
+    a.label("bk_sh").b(0xA9, 0x00).abs(0x8D, TT)
+    a.label("bk_t").abs(0xAE, TT).abs(0xBD, OFFER).abs(0x8D, F1)
     a.label("bk_w").abs(0xAE, TT).abs(0xAD, F1).abs(0x9D, OFFER)
     a.b(0x8A, 0x18).abs(0x6D, TMPO).b(0xAA).abs(0xAC, F1).b(0xC0, 0xFF).br(0xF0, "bk_0")
     a.abs(0xB9, "price").b(0x4A, 0x69, 0x00).abs(0x9D, 0x6ABA)                    # (half, rounded up)
@@ -842,6 +850,8 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     a.br(0xD0, "bk_s").b(0xA9, 2 * BOOK_Q).br(0xD0, "bk_q")
     a.label("bk_s").b(0xA9, 2 * INSCRIBE_Q)
     a.label("bk_q").abs(0x8D, 0x0415).abs(0xAC, SAVY).b(0x60)
+    a.label("blist").b(*list(book_list), 0xFF)
+    a.label("bslot").b(*BOOK_SLOTS[:BOOK_N])
     # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
     # tier's first ware is the other shop's)
     # (gambit.bombup: the bomb upgrade's draw and take)
@@ -871,12 +881,8 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
         a.label("k_c")
     a.abs(0xAD, CURSH).b(0xC9, 0x02).br(0x90, "k_shop").br(0xF0, "k_book").abs(0x4C, "k_x")
     a.label("k_book")
-    # (the book old man's: the book is his, the others he offered gone, the book blue)
+    # (the book old man's: the book is his, the book blue; the other he offered stays where it is)
     a.abs(0xAD, STATE[4]).b(0x09, BOOK_DONE).abs(0x8D, STATE[4]).b(0xA9, 0x01).abs(0x8D, BOOK_PAL)
-    a.b(0xA2, TIERS - 1)
-    a.label("k_bl").abs(0x8E, TT).abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_bn").b(0xA8).abs(0x20, "state")
-    a.b(0xC9, OWNED).br(0xF0, "k_bn").b(0xA9, GONE).abs(0x20, "setst")
-    a.label("k_bn").abs(0xAE, TT).b(0xCA).br(0x10, "k_bl")
     a.b(0xA9, 0xFF).abs(0x8D, CURSH).abs(0x4C, "k_x")
     a.label("k_shop").b(0xA2, TIERS - 1)
     a.label("k_l").abs(0x8E, TT).abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_n").b(0xA8).abs(0x20, "state")
@@ -950,6 +956,14 @@ def _book_words(rom: bytearray, level: int, table=None) -> None:
 _EXT = {}
 
 
+def book_order(seed_relics, key) -> list:
+    """The book old man's list: the seed's relics he can inscribe (BOOK_RELICS), shuffled (their indexes)."""
+    import random
+    out = [k for k, n in enumerate(seed_relics) if n in BOOK_RELICS]
+    random.Random(f"book {key}").shuffle(out)
+    return out
+
+
 def extend(rom, fns: dict, make) -> None:
     """Another module's bank 8 routines (fns: {FN: label}), placed after the gate's own by install: make(org) -> Asm."""
     _EXT.setdefault(id(rom), []).append((fns, make))
@@ -972,8 +986,9 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     assert org == 0x8000, hex(org)
     prices = [price(rng, n) if n else 0 for n in seed_relics]
     book_level = 8 + rng.randrange(5)               # (owner 2026-12-03: 8-12)
+    book_list = book_order(seed_relics, rng.random())
     from .overworld import candles_on
-    a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom), bombs, prize)
+    a = routines(org, seed_relics, prices, shops, book_level, candles_on(rom), bombs, prize, book_list)
     assert space.alloc(rom, "bank8", a.bytes()) == org
     LABELS.clear()
     LABELS.update(a.labels)

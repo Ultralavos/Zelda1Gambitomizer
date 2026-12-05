@@ -341,8 +341,11 @@ relic, and a relic only appears once Link can use it (a sword relic needs a swor
 better shop would.</p>
 <h2>The Book Old Man</h2>
 <p>A third cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
-says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He offers a relic of each tier, at
-<b>half price</b>. The book turns blue and carries that relic's power, a fourth beside the three Link can hold.</p>
+says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe six: the Skull Ring, the
+Symbol of Holy Fire, the Ember Hourglass, the Anti-Statue Charm, the Mystical Map and the Gem of Haste, and only those
+your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
+already own and could have, at <b>half price</b>. The book turns blue and carries that relic's power, a fourth
+beside the three Link can hold. The one he doesn't buy can still turn up elsewhere.</p>
 </section>''')
 P(f'''<section class="page"><h1 class="band">RELICS (CONT.)</h1>
 <h2>Relics Beyond the Shops</h2>

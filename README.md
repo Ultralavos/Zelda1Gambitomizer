@@ -30,7 +30,10 @@ its cellars; Full adds the 8 levels' hearts. A logic check (overworld walk with 
 ZORA's dungeon walk: Gohma bow, Digdogger recorder, Ganon bow + silver arrows, moats ladder; Level 9 the 8
 triforces) swaps a spot Link can't reach with another until all are reached.
 The book old man (relics on; a third potion shop): "BRING ME A BOOK AT LEVEL N" (N 8-12); at that level with the
-book, one relic of each tier not seen yet at half price; Link may then hold 4, and the book turns blue.
+book, two relics at half price (owner 2026-12-05): his own list, the seed's relics of BOOK_RELICS (Skull Ring,
+Symbol of Holy Fire, Ember Hourglass, Anti-Statue Charm, Mystical Map, Gem of Haste) shuffled as the seed is made,
+dealt in order at each visit, skipping those Link owns or may not have (PREREQ), left and right; Link may then hold
+4, the book turns blue, and the one not bought stays wherever else it is.
 Relics beyond the shops (relics on, Gambitomize on; owner 2026-12-04): the deck one relic card (tier 1's first Link
 may have, kept by its spot), the levels' old men a "relic" among their odds (tier 2's first; 1-3 +5, 4 +5, 5 +5,
 6 +10, 7 +10, 8 +20, 9-12 +25 taken evenly from the items above 5, 13-16 always first; declined: that relic gone;
