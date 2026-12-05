@@ -38,7 +38,9 @@ const REFFECT = ["each small key Link picks up counts as two", "sword hits deal 
 const OWMODES = [["gambit", "Gambit"], ["1q", "1Q"], ["2q", "2Q"], ["chaos", "Chaos"]];
 const owm = () => (S.owm === "chaos" || OWDATA[S.owm] ? S.owm : "gambit");
 const isChaos = () => owm() === "chaos";
-const ALLSCREENS = [...Array(128).keys()];   // (Chaos: the coast and the wood sword cave move too)
+const ALLSCREENS = [...Array(128).keys()];
+const CHAOS_ENTS = 75;                     // (a Chaos overworld's caves, the wood sword cave's too: every seed)
+const NOT_ENT = new Set(["armos", "coast"]);   // (marks that aren't a cave)   // (Chaos: the coast and the wood sword cave move too)
 const FLIPS = { 11: "A12", 116: "H5", 60: "D13", 34: "C3" };   // (C3: its own, or the lake)   // (Chaos: the screens with two versions)
 const ENTRANCES_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].ents);
 // the Armos screens (seven: one hides the item; Chaos: anywhere)
@@ -410,10 +412,25 @@ function renderMap() {
         cell.title += ": Armos item, " + optName(ARMOS_OPTS, S.owArm[s]);
       } else if (m && cvOf(m[0]) && cvTag(cvOf(m[0]))) {   // a triforce cave with its item marked
         cell.append(cvTag(cvOf(m[0]), m[0].slice(3)));
+      } else if (m && m[0] === "coast" && cvTag("coast")) cell.append(cvTag("coast"));   // (Chaos: the coast moved)
+      else if (m && m[0] === "road" && (S.road || {})[s]) {   // (owner 2026-12-05) Any Road: its stairs' number, bold
+        const t = el("span", { className: "tag roadn" }, [stairArt(), el("b", { textContent: S.road[s] })]);
+        t.title = "Any Road, stairs " + S.road[s]; cell.append(t);
+      } else if (m && m[0] === "relic" && UPI(S.owBuy[s] || "")) {   // a relic shop: the relic bought
+        const t = markTag("upg", ""); t.append(icon(S.owBuy[s])); cell.append(t);
+        cell.title += ": relic shop, bought " + UPGRADES[+UPI(S.owBuy[s])[1]];
       } else if (m) cell.append(markTag(m[2], m[1]));
       else cell.classList.add("open");
       if (S.owDone[s]) cell.append(el("span", { className: "check", textContent: "✓" }));
-      if (S.owBuy[s]) cell.title += ": bought " + SHOP_WARES.find((x) => x[0] === S.owBuy[s])[1];
+      if (S.owBuy[s] && !UPI(S.owBuy[s])) cell.title += ": bought " + SHOP_WARES.find((x) => x[0] === S.owBuy[s])[1];
+      // (owner 2026-12-05) the mouse wheel: what blocks it (a ? and the item's picture, to come back with it)
+      const need = (S.owNeed || {})[s];
+      if (need) {
+        cell.append(el("span", { className: "need", title: "Come back with: " + optName(OW_BLOCKERS, need) },
+          [el("b", { textContent: "?" }), icon(need)]));
+        cell.title += ": needs " + optName(OW_BLOCKERS, need);
+      }
+      cell.addEventListener("wheel", (e) => { e.preventDefault(); if (wheelDir(e)) openNeed(s, cell); }, { passive: false });
       if (S.owX[s]) { cell.classList.add("xd"); cell.append(el("span", { className: "xmark", textContent: "✕" })); }
       // (owner 2026-11-28, swapped) left click / tap: an X ("don't need it"), again to take it off; right-click /
       // long press: what's here
@@ -422,6 +439,8 @@ function renderMap() {
         let c = cell;
         if (S.owX[s]) { delete S.owX[s]; save(); renderMap(); c = $("map").querySelector(`.cell[data-s="${s}"]`) || cell; }
         return S.ow[s] === "shop" ? openShop(s, c) : S.ow[s] === "armos" ? openArmos(s, c)
+          : S.ow[s] === "relic" ? openRelicShop(s, c) : S.ow[s] === "road" ? openRoad(s, c)
+          : S.ow[s] === "coast" ? openCoastAt(s, c)
           : /^tri\d$/.test(S.ow[s] || "") ? openTriPick(s, c) : openPicker(s, c);
       };
       const xout = () => { if (S.owX[s]) delete S.owX[s]; else S.owX[s] = 1; save(); renderMap(); };
@@ -433,7 +452,13 @@ function renderMap() {
     }
     map.append(cell);
   }
-  $("spots").textContent = ents().filter((s) => !S.ow[s] && !S.owX[s]).length;
+  // (owner 2026-12-05) Chaos: the entrances left (CHAOS_ENTS less the screens marked as one) and the spots to check
+  if (isChaos()) {
+    const marked = Object.entries(S.ow).filter(([, v]) => v && !NOT_ENT.has(v)).length;
+    $("spots").textContent = Math.max(0, CHAOS_ENTS - marked);
+    $("spots2").textContent = ALLSCREENS.filter((s) => !S.ow[s] && !S.owX[s]).length;
+  } else $("spots").textContent = ents().filter((s) => !S.ow[s] && !S.owX[s]).length;
+  $("spots2").hidden = $("spots2l").hidden = !isChaos();
   if (typeof showAccess === "function" && accShown) showAccess(accShown);
   if (typeof renderAccessCounts === "function" && $("chk-left")) renderAccessCounts();
 }
@@ -610,7 +635,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cvOpen !
 // (owner 2026-11-28) every overworld window: Undo (the square back to unmarked) and X (don't need it; again: off)
 function owActions(s) {
   const undo = el("button", { type: "button", className: "wide quiet", textContent: "↺ Undo", title: "Back to unmarked" });
-  undo.onclick = () => { delete S.ow[s]; delete S.owDone[s]; delete S.owX[s]; delete S.owBuy[s]; delete S.owArm[s]; revoke("shop:" + s); revoke("armos:" + s); save(); closePicker(); renderAll(); };
+  undo.onclick = () => { delete S.ow[s]; delete S.owDone[s]; delete S.owX[s]; delete S.owBuy[s]; delete S.owArm[s]; if (S.road) delete S.road[s]; revoke("shop:" + s); revoke("armos:" + s); save(); closePicker(); renderAll(); };
   const x = el("button", { type: "button", className: "wide xbtn" + (S.owX[s] ? " sel" : ""), textContent: "✕",
     title: S.owX[s] ? "Take the X off" : "X it out (don't need it)" });
   x.onclick = () => { if (S.owX[s]) delete S.owX[s]; else S.owX[s] = 1; save(); closePicker(); renderMap(); };
@@ -639,6 +664,15 @@ function openPicker(s, cell) {
       continue;
     }
     if (v === "rupee") continue;                  // (old saves' secret mark: shown, not offered)
+    if (cls === "lvl" || cls === "shr") {          // (owner 2026-12-05) one button each: its window has the numbers / letters
+      if (v !== "L1" && v !== "SA") continue;
+      const lvl = cls === "lvl", on = new RegExp(lvl ? "^L\\d$" : "^S[A-D]$").test(S.ow[s] || "");
+      const b = el("button", { type: "button", className: "pick " + cls + (on ? " sel" : ""), title: lvl ? "Level" : "Shrine" },
+        [markTag(cls, on ? MARK[S.ow[s]][1] : lvl ? "L" : "S"), el("small", { textContent: lvl ? "Level" : "Shrine" })]);
+      b.onclick = (e) => { e.stopPropagation(); openLvPick(s, cell, lvl); };
+      grid.append(b);
+      continue;
+    }
     // (owner 2026-11-27) a level, shrine or triforce cave already on another square: blacked out until it's taken off there
     const taken = (cls === "lvl" || cls === "shr" || cls === "tri" || cls === "arm") && Object.entries(S.ow).some(([k, x]) => +k !== s && x === v);
     const b = el("button", { type: "button", className: "pick " + cls + (S.ow[s] === v ? " sel" : "") + (taken ? " taken" : ""),
@@ -646,10 +680,12 @@ function openPicker(s, cell) {
       // (owner 2026-11-27) a level or shrine: just its big box, the number or letter (no "Level" text)
       cls === "lvl" || cls === "shr" ? [markTag(cls, label)] : [markTag(cls, label), el("small", { textContent: text })]);
     b.onclick = (e) => {
-      if (v === "armos") e.stopPropagation();      // (its item picker opens next: this click mustn't close it)
+      if (v === "armos" || v === "road" || v === "coast") e.stopPropagation();   // (its own window opens next)
       if (S.ow[s] === "armos" && v !== "armos") { delete S.owArm[s]; revoke("armos:" + s); }
       S.ow[s] = v; save(); closePicker(); renderMap();
       if (v === "armos") { openArmos(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
+      if (v === "road") { e.stopPropagation(); openRoad(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
+      if (v === "coast") { e.stopPropagation(); openCoastAt(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
       if (/^[LS]/.test(v)) {                       // a level or shrine: its map below
         S.cur = v.slice(1); save();
         if (brush === "O" && isShrine(S.cur)) brush = "room";
@@ -804,6 +840,104 @@ function openArmos(s, cell) {
   p.style.left = Math.max(8, Math.min(r.left - host.left, host.width - w - 8)) + "px";
   p.style.top = owTop(p, r, host) + "px";
 }
+// (owner 2026-12-05) the overworld windows below: placed as the others
+function placeOw(p, cell, wmax = 300) {
+  p.hidden = false;
+  const r = cell.getBoundingClientRect(), host = p.parentElement.getBoundingClientRect();
+  const w = Math.min(wmax, host.width - 16);
+  p.style.width = w + "px";
+  p.style.left = Math.max(8, Math.min(r.left - host.left, host.width - w - 8)) + "px";
+  p.style.top = owTop(p, r, host) + "px";
+}
+// a level's number or a shrine's letter (each once on the map)
+function openLvPick(s, cell, lvl) {
+  const p = $("picker"); picking = s; p.replaceChildren();
+  p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: ${lvl ? "which level?" : "which shrine?"}` }));
+  const grid = el("div", { className: "pgrid tgrid" });
+  for (const [v, label, cls, text] of MARKS.filter((x) => x[2] === (lvl ? "lvl" : "shr"))) {
+    const taken = Object.entries(S.ow).some(([k, x]) => +k !== s && x === v);
+    const b = el("button", { type: "button", className: "pick " + cls + (S.ow[s] === v ? " sel" : "") + (taken ? " taken" : ""),
+      title: taken ? `${text}: already on the map` : text, disabled: taken }, [markTag(cls, label)]);
+    b.onclick = (e) => {
+      e.stopPropagation();
+      if (S.ow[s] === "armos") { delete S.owArm[s]; revoke("armos:" + s); }
+      S.ow[s] = v; S.cur = v.slice(1); save(); closePicker(); renderMap();
+      if (brush === "O" && isShrine(S.cur)) brush = "room";
+      renderBrushes(); renderDun();
+    };
+    grid.append(b);
+  }
+  const change = el("button", { type: "button", className: "wide", textContent: "Change mark" });
+  change.onclick = (e) => { e.stopPropagation(); openPicker(s, cell); };
+  p.append(grid, el("div", { className: "prow" }, [change]), owActions(s));
+  placeOw(p, cell);
+}
+// Any Road: which of its stairs (1-4); on the map a stair with the number in bold
+function openRoad(s, cell) {
+  const p = $("picker"); picking = s; p.replaceChildren();
+  S.road = S.road || {};
+  p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: Any Road, which stairs?` }));
+  const grid = el("div", { className: "pgrid tgrid" });
+  for (let n = 1; n <= 4; n++) {
+    const b = el("button", { type: "button", className: "pick road" + (S.road[s] === n ? " sel" : ""), title: `Stairs ${n}` },
+      [el("span", { className: "tag roadn" }, [stairArt(), el("b", { textContent: n })])]);
+    b.onclick = (e) => { e.stopPropagation(); if (S.road[s] === n) delete S.road[s]; else S.road[s] = n; save(); closePicker(); renderMap(); };
+    grid.append(b);
+  }
+  const change = el("button", { type: "button", className: "wide", textContent: "Change mark" });
+  change.onclick = (e) => { e.stopPropagation(); openPicker(s, cell); };
+  p.append(grid, el("div", { className: "prow" }, [change]), owActions(s));
+  placeOw(p, cell);
+}
+// a relic shop: the relics Link doesn't own yet; the one bought: his (filled in above) and the shop X'd out
+function openRelicShop(s, cell) {
+  const p = $("picker"); picking = s; p.replaceChildren();
+  p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: relic shop, what did you buy?` }));
+  const grid = el("div", { className: "omgrid" });
+  UPGRADES.forEach((name, i) => {
+    const v = `up:${i}`;
+    if ((S.ups[i] || 0) === 2 && S.owBuy[s] !== v) return;
+    const b = el("button", { type: "button", className: "omi" + (S.owBuy[s] === v ? " sel" : ""), title: `${name} (tier ${tierOf(i) + 1})` }, [icon(v)]);
+    const buy = (e) => { e.preventDefault(); e.stopPropagation(); S.owBuy[s] = v; S.owX[s] = 1; grant("shop:" + s, v, true); save(); closePicker(); renderAll(); };
+    b.onclick = buy; b.oncontextmenu = buy;
+    grid.append(b);
+  });
+  if (!grid.children.length) grid.append(el("div", { className: "hint", textContent: "Every relic is Link's" }));
+  const change = el("button", { type: "button", className: "wide", textContent: "Change mark" });
+  change.onclick = (e) => { e.stopPropagation(); openPicker(s, cell); };
+  const undo = el("button", { type: "button", className: "wide quiet", textContent: "Not bought" });
+  undo.onclick = (e) => { e.stopPropagation(); delete S.owBuy[s]; delete S.owX[s]; revoke("shop:" + s); save(); closePicker(); renderAll(); };
+  p.append(grid, el("div", { className: "prow" }, [change, undo]), owActions(s));
+  placeOw(p, cell);
+}
+// (Chaos) the coast item where it was found: click seen, right-click taken
+function openCoastAt(s, cell) {
+  const p = $("picker"); picking = s; p.replaceChildren();
+  p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: the coast item` }));
+  cvGrid(p, "coast", closePicker);
+  const change = el("button", { type: "button", className: "wide", textContent: "Change mark" });
+  change.onclick = (e) => { e.stopPropagation(); openPicker(s, cell); };
+  p.append(el("div", { className: "prow" }, [change]));
+  placeOw(p, cell);
+}
+// (owner 2026-12-05) the mouse wheel on a screen: what Link needs to get in (a ? and its picture on the map)
+const OW_BLOCKERS = [["bombs", "Bomb"], ["candle1", "Blue candle"], ["candle2", "Red candle"], ["ladder", "Ladder"],
+  ["bracelet", "Power bracelet"], ["recorder", "Recorder"], ["raft", "Raft"]];
+function openNeed(s, cell) {
+  const p = $("picker"); picking = s; p.replaceChildren();
+  S.owNeed = S.owNeed || {};
+  p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: come back with` }));
+  const grid = el("div", { className: "omgrid" });
+  for (const [img, name] of OW_BLOCKERS) {
+    const b = el("button", { type: "button", className: "omi" + (S.owNeed[s] === img ? " sel" : ""), title: name }, [icon(img)]);
+    b.onclick = (e) => { e.stopPropagation(); if (S.owNeed[s] === img) delete S.owNeed[s]; else S.owNeed[s] = img; save(); closePicker(); renderMap(); };
+    grid.append(b);
+  }
+  const none = el("button", { type: "button", className: "wide quiet", textContent: "Clear" });
+  none.onclick = (e) => { e.stopPropagation(); delete S.owNeed[s]; save(); closePicker(); renderMap(); };
+  p.append(grid, el("div", { className: "prow" }, [none]));
+  placeOw(p, cell, 260);
+}
 function closePicker() { $("picker").hidden = true; picking = null; }
 document.addEventListener("click", (e) => { if (picking !== null && !$("picker").contains(e.target)) closePicker(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePicker(); });
@@ -853,7 +987,8 @@ const WALL_V = 9;                      // (owner 2026-11-27) right-click: a wall
 const RITEMS = [["map", "map.png", "Map"], ["compass", "compass.png", "Compass"], ["key", "key.png", "Key"],
   ["bomb", "bombs.png", "Bomb"], ["tri", "triforce.png", "Triforce"], ["potion", "potion1.png", "Potion"], ["rupee5", "rupee.png", "5 rupees"], ["I", null, "I"]];
 const RENEMIES = [["dig", "en_digdogger.png", "Digdogger"], ["gohma", "en_gohma.png", "Blue Gohma"], ["gleeok", "en_gleeok.png", "Gleeok"],
-  ["wiz", "en_wizzrobe.png", "Blue Wizzrobes"], ["nut", "en_darknut.png", "Blue Darknuts"], ["dod", "en_dodongo.png", "Dodongos"]];
+  ["wiz", "en_wizzrobe.png", "Blue Wizzrobes"], ["nut", "en_darknut.png", "Blue Darknuts"], ["dod", "en_dodongo.png", "Dodongos"],
+  ["patra", "en_patra.png", "Patra"]];   // (owner 2026-12-05: Patra; the blue Wizzrobe's is the Wizzrobes')
 // a room's kind (right-click with the Room brush): a plain room, three moats, the old man, item stairs, numbers 1-8
 const RKINDS = [["blank", "Blank room"], ["vmoat", "Vertical moat"], ["hmoat", "Horizontal moat"], ["hmoat2", "Double horizontal moat"],
   ["chevy", "Chevy moat"], ["circle", "Circle moat"], ["hchute", "Horizontal chute"], ["vchute", "Vertical chute"],
@@ -1428,13 +1563,16 @@ function upPick(btn, title, tier, cur, pick) {
   p.style.left = Math.max(8, Math.min(r.left - host.left - w + r.width, host.width - w - 8)) + "px";
   p.style.top = upTop(p, r, host) + "px";
 }
-function sidePick(btn, title, opts, cur, pick, clear, tier = null) {
+// (owner 2026-12-05) seen: a click marks it seen (grey: left there), a right-click got (in colour, Link's)
+function sidePick(btn, title, opts, cur, pick, clear, tier = null, seen = false) {
   const p = $("rpick"); rpicking = -2; p.replaceChildren();
   p.append(el("div", { className: "ptitle", textContent: title }));
+  if (seen) p.append(el("div", { className: "psub", textContent: "Click: seen (left there) · right-click: got" }));
   const grid = el("div", { className: "omgrid" });
   for (const [img, name] of opts) {
     const b = el("button", { type: "button", className: "omi" + (cur === img ? " sel" : ""), title: name }, [icon(img)]);
-    b.onclick = () => { pick(img); closeRoomItems(); };
+    b.onclick = () => { pick(img, seen ? false : undefined); closeRoomItems(); if (seen) renderAll(); };
+    if (seen) b.oncontextmenu = (e) => { e.preventDefault(); pick(img, true); closeRoomItems(); renderAll(); };
     grid.append(b);
   }
   if (UGON() && tier !== null) grid.append(ugButton(btn, title, tier, cur, pick));
@@ -1495,6 +1633,13 @@ function renderBlocked() {
       [el("div", { className: "blki" }, [icon(img)]), el("span", { className: "blkn", textContent: at.join(" ") })]));
   }
 }
+// a deck spot set (sd[arr][i], or sd.pot with i null): got (granted) or only seen (grey, not Link's)
+function deckSet(k, sd, key, src, img, got) {
+  sd.seen = sd.seen || {};
+  if (got === false) { sd.seen[key] = 1; revoke(src); } else { delete sd.seen[key]; grant(src, img, true); }
+  save();
+}
+const isSeen = (sd, key) => !!(sd.seen || {})[key];
 function stairArt() {
   const a = roomArt("stair"); a.classList.add("sstair"); return a;
 }
@@ -1542,17 +1687,19 @@ function renderSide() {
         [icon("heart", got ? "" : "dimicon")], () => {
           sd.pot = got ? null : "heart"; S.hearts = Math.max(1, Math.min(16, (S.hearts || 3) + (got ? -1 : 1))); save();
         });
-    } else sbtn((S.lev && !sd.pot ? "blank" : "pot") + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
+    } else sbtn((S.lev && !sd.pot ? "blank" : "pot") + (sd.pot ? " on filled" : "") + (sd.pot && isSeen(sd, "pot") ? " seen" : ""),
+      "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) + (isSeen(sd, "pot") ? " (seen)" : "") : ""),
       sd.pot ? [icon(sd.pot)] : S.lev ? [] : [icon("heart", "dimicon")], (b) => sidePick(b, "Heart room: what was it?", ARMOS_OPTS, sd.pot,
-        (img, lit) => { sd.pot = img; grant(`side:${k}:pot`, img, lit); save(); },
-        () => { sd.pot = null; revoke(`side:${k}:pot`); save(); }, 0));   // (leveling on: an empty box, no hearts)
+        (img, got) => { sd.pot = img; deckSet(k, sd, "pot", `side:${k}:pot`, img, got); },
+        () => { sd.pot = null; if (sd.seen) delete sd.seen.pot; revoke(`side:${k}:pot`); save(); }, 0, true));   // (leveling on: an empty box, no hearts)
     const slot = (arr, i, opts, title, stairs) => {
       const v = sd[arr][i];
       // (owner 2026-11-28) a found item replaces the box's picture and fills it
       const kids = v ? [icon(v)] : stairs ? [stairArt()] : [];
-      sbtn((stairs ? "st" : "blank") + (v ? " on filled" : ""), title + (v ? ": " + optName(opts, v) : ""), kids, (b) =>
-        sidePick(b, title, opts, v, (img, lit) => { sd[arr][i] = img; grant(`side:${k}:${arr}:${i}`, img, lit); save(); },
-          () => { sd[arr][i] = null; revoke(`side:${k}:${arr}:${i}`); save(); }, 0));
+      const key = `${arr}${i}`, sn = v && isSeen(sd, key);
+      sbtn((stairs ? "st" : "blank") + (v ? " on filled" : "") + (sn ? " seen" : ""), title + (v ? ": " + optName(opts, v) + (sn ? " (seen)" : "") : ""), kids, (b) =>
+        sidePick(b, title, opts, v, (img, got) => { sd[arr][i] = img; deckSet(k, sd, key, `side:${k}:${arr}:${i}`, img, got); },
+          () => { sd[arr][i] = null; if (sd.seen) delete sd.seen[key]; revoke(`side:${k}:${arr}:${i}`); save(); }, 0, true));
     };
     const [nst, flr] = layoutOf(lv);                                     // (the map's set: LAYOUT)
     if (flr) slot("box", 0, ARMOS_OPTS, lv === 1 ? "Boomerang room (the deck's item)" : "Magical boomerang room (the deck's item)");
@@ -1560,9 +1707,10 @@ function renderSide() {
   } else {
     const slot = (i) => {
       const v = sd.st[i];
-      sbtn("st" + (v ? " on filled" : ""), "Item stairs" + (v ? ": " + optName(L9OPTS, v) : ""), v ? [icon(v)] : [stairArt()], (b) =>
-        sidePick(b, "Level 9 item stairs", L9OPTS, v, (img, lit) => { sd.st[i] = img; grant(`side:9:st:${i}`, img, lit); save(); },
-          () => { sd.st[i] = null; revoke(`side:9:st:${i}`); save(); }, -1));
+      const key = `st${i}`, sn = v && isSeen(sd, key);
+      sbtn("st" + (v ? " on filled" : "") + (sn ? " seen" : ""), "Item stairs" + (v ? ": " + optName(L9OPTS, v) + (sn ? " (seen)" : "") : ""), v ? [icon(v)] : [stairArt()], (b) =>
+        sidePick(b, "Level 9 item stairs", L9OPTS, v, (img, got) => { sd.st[i] = img; deckSet("9", sd, key, `side:9:st:${i}`, img, got); },
+          () => { sd.st[i] = null; if (sd.seen) delete sd.seen[key]; revoke(`side:9:st:${i}`); save(); }, -1, true));
     };
     slot(0); slot(1);
     sbtn("boss" + (sd.ganon ? " on" : ""), "Ganon", [icon("en_ganon")], () => { sd.ganon = !sd.ganon; save(); });
@@ -1573,7 +1721,6 @@ function renderSide() {
 
 function renderCounters() {
   counter("hearts", "heart", "Hearts", () => S.hearts, (v) => { S.hearts = v; }, 1, 16);
-  counter("xp", "xp1", "XP (50 a heart)", () => S.xp || 0, (v) => { S.xp = v; }, 0, 49);
   counter("bombups", "bombs", "Bomb upgrades", () => S.bombups, (v) => { S.bombups = v; }, 0, 3);
 }
 // the overworld's buttons (Gambit, 1Q, 2Q, Chaos): its map picture, its entrances; Chaos: a blank grid

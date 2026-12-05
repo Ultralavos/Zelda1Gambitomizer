@@ -185,6 +185,14 @@ Level 9's guard room (owner 2026-12-05): with him gone (8 pieces or bribed), com
 shutter closed it behind Link for good (the game's door-behind close, bank 5 $8820, and nothing opened it again). That
 close skips his room (the one above LevelInfo's start room, $6BAD) when he's gone; with him there it closes as before.
 
+Tracker (owner 2026-12-05): no XP counter; Patra among a room's enemies (the mouse wheel up); Chaos counts the
+entrances left (a Chaos overworld's 75 caves less those marked) and the spots still to check; the mouse wheel on an
+overworld screen marks what Link needs to get in (bomb, either candle, ladder, power bracelet, recorder, raft: a ?
+and its picture); Any Road asks which stairs (1-4: a stair with the number in bold); a relic shop's window lists the
+relics Link doesn't own (the one bought is his, the shop X'd out); one Level and one Shrine button, each with its
+numbers or letters; Chaos's coast mark opens the coast item's window; the deck's spots in a level (heart room,
+boomerang rooms, item stairs, Level 9's stairs): click seen (grey, left there), right-click got.
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

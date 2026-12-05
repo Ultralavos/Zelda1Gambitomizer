@@ -534,3 +534,18 @@ body.stream .blklist { gap: 4px; } body.stream .blki { border-width: 1px; paddin
 .owmode .qbtn { padding: 3px 8px; }
 .owmap .cell.flip { background-size: 100% 100%; image-rendering: pixelated; }
 [hidden] { display: none !important; }
+
+/* (owner 2026-12-05) a deck spot seen, not taken: grey */
+.sbox.seen img { filter: grayscale(1) !important; opacity: .5 !important; }
+/* Any Road: its stairs' number, bold, over a stair */
+.tag.roadn { background: #6d4bd8; padding: 0; }
+.tag.roadn .rart, .tag.roadn svg, .tag.roadn img { width: 100%; height: 100%; }
+.tag.roadn b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 clamp(14px, 1.8vw, 26px)/1 ui-monospace, monospace; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 0 #000; }
+.pick.road .tag.roadn { position: relative; display: block; width: 34px; height: 34px; }
+/* what blocks a screen (the mouse wheel): a ? and the item, in a corner */
+.cell .need { position: absolute; left: 2px; bottom: 2px; display: flex; align-items: center; gap: 1px; background: rgba(0,0,0,.8); border: 1px solid #ffd54a; border-radius: 4px; padding: 1px 3px; pointer-events: none; z-index: 3; }
+.cell .need b { font: 900 clamp(11px, 1.1vw, 15px)/1 ui-monospace, monospace; color: #ffd54a; }
+.cell .need img { position: static; inset: auto; width: clamp(12px, 1.2vw, 18px); height: clamp(12px, 1.2vw, 18px); object-fit: contain; image-rendering: pixelated; }
+.tag.roadn .si { display: none; }
+.tag.roadn .rk { position: absolute; inset: 2px; }
+.cell .tag.arm img, .cell .tag.upg img { position: static; }
