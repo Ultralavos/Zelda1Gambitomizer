@@ -7,6 +7,8 @@ HEADER = 0x10
 BANK_SIZE = 0x4000
 SHA1 = {"dab79c84934f9aa5db4e7dad390e5d0c12443fa2": "PRG0",
         "3701381a82fc7d52b2dd3e8892047b30a114ab43": "PRG1"}
+DATA_SHA1 = {"a12d74c73a0481599a5d832361d168f4737bbcf6": "PRG0",     # (the ROM data, its header left out: web/app.js'
+             "be2f5dc8c5ba8ec1a344a71f9fb204750af24fe7": "PRG1"}     # KNOWN; a header's other bytes don't matter)
 
 
 # (owner 2026-12-04, as Legend of Link's lol_seedcode) Custom graphics: a ROM whose only changes are in the sprite
@@ -21,8 +23,11 @@ TUNIC_COPIES = (41623, 27557)           # the three tunic colors (no ring, blue 
 LINK_COLOR_BYTES = tuple((o, 3) for o in TUNIC_COPIES) + tuple(
     (o, 2) for o in (103205, 103457, 103709, 103961, 104213, 104465, 104717, 104969, 105221, 105473, 38260,
                      105725, 105729, 105733))
-MASKED_SHA1 = {"7f9202abb5c2267346b92efd586d2a7355c34aad": "PRG0",    # (those bytes zeroed)
-               "be59da390bcbbfcbb3aa01d33e1cbbb55e3687ed": "PRG1"}
+# (owner 2026-12-05, as ZORA's graphics_free) the look-only data a graphics hack may change too: CommonMiscPatterns,
+# the dungeon door faces (four directions of five faces of 12 tile numbers) and Zelda's thank-you; the build writes none
+LOOK_BYTES = ((16 + 36479, 224), (16 + 0x15FEE, 240), (16 + 0xA959, 38))
+MASKED_SHA1 = {"5857f9e310507810b81ff04549985eb3ff3ef29f": "PRG0",    # (the ROM data with those bytes zeroed,
+               "1062c01ab3734e7703c8a85ed935581066273a2b": "PRG1"}    # header left out; web/app.js MASKED)
 # the tiles blank in the clean ROMs in the sprite blocks and the common background (the build puts its pictures
 # there; a custom ROM's are blanked first: the game never draws them): (block's file offset, ((tile, count), ...))
 BLANK_TILES = {v: ((32911, ((28, 2), (63, 1))), (53611, ((46, 1), (48, 1))), (55435, ((0, 2),)), (57323, ((8, 1),)),
@@ -32,22 +37,26 @@ BLANK_TILES = {v: ((32911, ((28, 2), (63, 1))), (53611, ((46, 1), (48, 1))), (55
 
 def _masked(rom: bytes) -> bytes:
     m = bytearray(rom)
-    for o, n in SPRITE_BLOCKS + BG_BLOCKS + LINK_COLOR_BYTES:
+    for o, n in SPRITE_BLOCKS + BG_BLOCKS + LINK_COLOR_BYTES + LOOK_BYTES:
         m[o:o + n] = bytes(n)
-    return bytes(m)
+    return bytes(m[HEADER:])
 
 
 def version(rom: bytes) -> str:
     """'PRG0' or 'PRG1' for a clean ROM (or one with custom graphics / Link's colors only); raises otherwise."""
-    v = SHA1.get(hashlib.sha1(bytes(rom)).hexdigest()) or MASKED_SHA1.get(hashlib.sha1(_masked(rom)).hexdigest())
+    if len(rom) != HEADER + 8 * BANK_SIZE:
+        v = None
+    else:
+        v = DATA_SHA1.get(hashlib.sha1(bytes(rom[HEADER:])).hexdigest()) or \
+            MASKED_SHA1.get(hashlib.sha1(_masked(rom)).hexdigest())
     if v is None:
-        raise ValueError("not a clean Legend of Zelda (USA) PRG0 or PRG1 ROM with its header (custom graphics and "
-                         "Link's colors are fine)")
+        raise ValueError("not a clean Legend of Zelda (USA) PRG0 or PRG1 ROM with its header (custom graphics, door "
+                         "faces, Link's colors and the thank-you are fine)")
     return v
 
 
 def custom(rom: bytes) -> bool:
-    return SHA1.get(hashlib.sha1(bytes(rom)).hexdigest()) is None
+    return DATA_SHA1.get(hashlib.sha1(bytes(rom[HEADER:])).hexdigest()) is None
 
 
 def blank_unused(rom: bytes) -> bytes:

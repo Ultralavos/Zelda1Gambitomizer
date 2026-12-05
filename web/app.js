@@ -11,8 +11,9 @@ const KNOWN = {   // SHA-1 of the ROM without its 16-byte header
 const GFX_BYTES = [[32895, 1792], [53595, 1824], [55419, 544], [55963, 544], [56507, 256], [56763, 544], [57307, 1024],
   [58331, 1024], [59355, 1024], [34687, 1792], [49435, 2080], [51515, 2080], [19892, 2304], [22196, 2064],
   [41607, 3], [27541, 3], [103189, 2], [103441, 2], [103693, 2], [103945, 2], [104197, 2], [104449, 2], [104701, 2],
-  [104953, 2], [105205, 2], [105457, 2], [38244, 2], [105709, 2], [105713, 2], [105717, 2]];
-const MASKED = { "ec7c2d09c6bd03c7e91610d8c7e73c99a4f7bafa": "PRG0", "250f6e0e5c1ed6e075b4f39bc1ca2de4d9553193": "PRG1" };
+  [104953, 2], [105205, 2], [105457, 2], [38244, 2], [105709, 2], [105713, 2], [105717, 2],
+  [36479, 224], [90094, 240], [43353, 38]];   // (owner 2026-12-05, as ZORA: misc tiles, door faces, the thank-you)
+const MASKED = { "5857f9e310507810b81ff04549985eb3ff3ef29f": "PRG0", "1062c01ab3734e7703c8a85ed935581066273a2b": "PRG1" };
 // Link's tunic colors (the Player tab), "" = the ROM's own
 const TUNIC_CHOICES = [["", "From your ROM"], ["29", "Green"], ["1A", "Dark green"], ["2A", "Lime"], ["2C", "Teal"],
   ["21", "Sky blue"], ["32", "Light blue"], ["12", "Blue"], ["02", "Navy"], ["13", "Purple"], ["24", "Violet"],
@@ -43,7 +44,12 @@ $("rom").addEventListener("change", async (ev) => {
   rom = null; refresh();
   const f = ev.target.files[0];
   if (!f) return;
-  const bytes = new Uint8Array(await f.arrayBuffer());
+  let bytes = new Uint8Array(await f.arrayBuffer());
+  // (owner 2026-12-05) the header's own bytes never matter: a ROM without one gets the game's, one with an odd one the
+  // game's (the build copies the header into the game)
+  const HEADER = [0x4E, 0x45, 0x53, 0x1A, 0x08, 0x00, 0x12, 0x00, 0, 0, 0, 0, 0, 0, 0, 0];
+  if (bytes.length === 131072) { const b = new Uint8Array(131088); b.set(bytes, 16); bytes = b; }
+  if (bytes.length === 131088) bytes.set(HEADER, 0);
   let which = bytes.length === 131088 ? KNOWN[await sha1(bytes.subarray(16))] : null, custom = false;
   if (!which && bytes.length === 131088) {
     const m = bytes.slice(16);
@@ -53,7 +59,8 @@ $("rom").addEventListener("change", async (ev) => {
   }
   if (!which) {
     $("rominfo").textContent = "Not a clean Legend of Zelda (USA) ROM, PRG0 or PRG1. Custom graphics and Link's " +
-      "colors are fine, but only the sprites, the background and title tiles and Link's colors may be changed.";
+      "colors are fine, but only the sprites, the background and title tiles, the dungeon door faces, Link's colors " +
+      "and Zelda's thank-you may be changed (not the dungeons' layouts, blocks' tile numbers, palettes or code).";
     $("rominfo").className = "bad";
     return;
   }

@@ -37,6 +37,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             c[i] = rng.randrange(256)
     for o in R.TUNIC_COPIES:
         c[o:o + 3] = bytes([0x11, 0x22, 0x33])
+    for o, n in R.LOOK_BYTES:           # (owner 2026-12-05: misc tiles, door faces, the thank-you; any header)
+        for i in range(o, o + n, 5):
+            c[i] = rng.randrange(256)
+    c[7:16] = bytes(range(1, 10))
     c = bytes(c)
     assert R.version(c) == R.version(van) and R.custom(c) and not R.custom(van)
     bad = bytearray(c)
@@ -49,5 +53,6 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     out = build(c, "gambit", "on", 3, shrines=True, enemies=True, leveling="on", player=("tunic=12,16,30",))
     assert R.apply_ips(c, R.make_ips(c, out)) == out
     o = R.SPRITE_BLOCKS[0][0] + 16 * 0x10
+    assert all(out[p:p + n] == c[p:p + n] for p, n in R.LOOK_BYTES), "the door faces kept"
     assert out[o:o + 16] == c[o:o + 16] and all(out[a:a + 3] == bytes([0x12, 0x16, 0x30]) for a in R.TUNIC_COPIES)
     print(var, "custom graphics ok")
