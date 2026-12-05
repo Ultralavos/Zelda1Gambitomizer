@@ -79,7 +79,13 @@ HASTE, BARGAIN = 0x016A, 0x016B         # RAM (WRAM_POKES; 0 when not in the see
 SPEED_AT, SPEED_BYTES = 0xB366, bytes.fromhex("a9608500")   # bank 5 InitLinkSpeed: LDA #$60 / STA $00
 BARGAIN_SAVE = 0x7F16                   # (+ 23 * the file) gambit.deck's last dealt-cards byte: its high nibble the
 BARGAIN_FILE = (0, 23, 46)              #  ring's purchases (0-9; the deck's 20 cards use bits 0-3)
-FLAG_RELICS = {"gem of haste": HASTE, "ring of bargaining": BARGAIN}
+EMBER, REGEN = 0x0165, 0x0171         # RAM (WRAM_POKES; 0 when not in the seed): Ember Hourglass, Regeneration Stone
+FLAG_RELICS = {"gem of haste": HASTE, "ring of bargaining": BARGAIN, "ember hourglass": EMBER, "regeneration stone": REGEN}
+FN_HEAL = 0x21                          # bank 8: a quarter heart (the Vampiric Boomerang, the Regeneration Stone)
+# (owner 2026-12-05) the Vampiric Boomerang: HandleMonsterDied's INC WorldKillCount (bank 1 $B4E6, run from WRAM
+# $7C76) becomes, while it's owned (WRAM pokes), JSR VAMP: bank 1's free $B751 (WRAM $7EE1): the INC, and with the
+# boomerang's slot ($0F, Y) the heal, through bank 1's free $ADFA (WRAM $758A: LDX #FN_HEAL / JMP GATE), X kept
+KILL_WRAM, VAMP, VAMP2 = 0x7C76, 0xB751, 0xADFA
 BUBBLE_HIT, BUBBLE_BYTES = 0x845F, bytes.fromhex("a506f0")   # bank 4 UpdateBubble: LDA $06 / BEQ exit / LDA $034F,X
 ROD_PAL_HOOK, ROD_PAL_BYTES = 0xF7E6, bytes.fromhex("09014cf2f7")   # (fixed, bank 5 in) the wand in the hand: ORA #1
 ROD_SHOT_HOOK, ROD_SHOT_BYTES = 0xF816, bytes.fromhex("e012d040")   # (fixed, bank 5 in) the wand's stab: the shot
@@ -162,6 +168,9 @@ WRAM_POKES = {
     "skull ring": [(SKULL, 0x00, 0x01)],
     "gem of haste": [(HASTE, 0x00, 0x01)],
     "ring of bargaining": [(BARGAIN, 0x00, 0x01)],
+    "ember hourglass": [(EMBER, 0x00, 0x01)],
+    "regeneration stone": [(REGEN, 0x00, 0x01)],
+    "vampiric boomerang": [(0x7C76, 0xEE, 0x20), (0x7C77, 0x27, (0xB751 - 0x3870) & 0xFF), (0x7C78, 0x06, (0xB751 - 0x3870) >> 8)],
     # (the stab, WRAM $7D6D: LDA #$20 / STA $07, $10 with the rod; the wand in the hand in Link's colors)
     "divining rod": [(0x7D6D, 0x20, 0x10), (RODPAL, 0x01, 0x00)],
 }
@@ -252,6 +261,17 @@ PICTURES = {
     "boomstick": ["3..3..3.", ".3.3.3..", "3.111.3.", ".12221..", ".12111..", "3.111.3.", ".3.2.3..", "...2....",
                   "...2....", "...2....", "...2....", "...2....", "...2....", "........", "........", "........"],
     # (owner 2026-12-03, his drawing) +1 over a boomerang
+    # (owner 2026-12-05) an hourglass, an ember glowing in its sand
+    "ember hourglass": ["........", "22222222", ".233332.", ".233332.", "..2332..", "...32...", "...22...", "...22...",
+                        "..2..2..", ".2....2.", ".2.11.2.", ".211312.", ".213112.", "22222222", "........", "........"],
+    # (owner 2026-12-05) a heart-red stone
+    "regeneration stone": ["........", "...22...", "..2222..", ".223322.", ".2331122", "23111112", "21111112",
+                           "21111112", "21111112", "21111112", ".211112.", "..2112..", "...22...", "........",
+                           "........", "........"],
+    # (owner 2026-12-05) a heart over a boomerang
+    "vampiric boomerang": [".1...1..", "111.111.", "1111111.", ".11111..", "..111...", "...1....", "........",
+                           ".....22.", "....22..", "...22...", "...22...", "...22...", "...22...", "....22..",
+                           ".....22.", "........"],
     # (owner 2026-12-04) a scroll map, its path to an X
     "mystical map": ["........", ".222222.", "21333312", ".233332.", ".231332.", ".233132.", ".231332.", ".213332.",
                      ".233312.", ".231312.", ".233132.", ".231312.", ".233332.", "21333312", ".222222.", "........"],
@@ -284,6 +304,9 @@ CATALOG = {
     "mystical map": (1, 75, 2, None),               # (owner 2026-12-04; Legend of Link's map master)
     "gem of haste": (2, 100, 1, None),              # (owner 2026-12-04; ZORA's rupee speed)
     "ring of bargaining": (3, 175, 2, None),        # (owner 2026-12-04)
+    "ember hourglass": (1, 50, 2, None),            # (owner 2026-12-05; Legend of Link's slow fireballs)
+    "vampiric boomerang": (2, 75, 2, "boomerang"),  # (owner 2026-12-05; Legend of Link's healerang: either boomerang)
+    "regeneration stone": (3, 175, 2, None),        # (owner 2026-12-05)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -303,7 +326,9 @@ NAMES = {
     "divining rod": "Divining Rod",
     "boomstick": "Boomstick",
 }
-NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining"})
+NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining",
+              "ember hourglass": "Ember Hourglass", "vampiric boomerang": "Vampiric Boomerang",
+              "regeneration stone": "Regeneration Stone"})
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
     "key hoarder": "each small key Link picks up counts as two",
@@ -320,6 +345,9 @@ EFFECTS = {
     "sword beams": "the sword shoots its beam at any health",
     "mystical map": "every level's map, the shrines' too",
     "gem of haste": "Link walks faster the more rupees he carries",
+    "ember hourglass": "fireballs fly at half speed (statues, bosses, Ganon; not a Bombamentus' bombs)",
+    "vampiric boomerang": "each enemy a boomerang kills heals Link a quarter heart",
+    "regeneration stone": "every new screen or room heals Link a quarter heart",
     "ring of bargaining": "each regular shop purchase after it takes 10% off every later one (to 10 rupees at least); the wood shop gets it too",
     "skull ring": "bubbles can't touch Link",
     "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
@@ -382,11 +410,18 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     from . import bombup as BU
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
-    fns = {FN_RDECK: "rdeck", FN_RSHR: "rshr", FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw"}
+    fns = {FN_RDECK: "rdeck", FN_RSHR: "rshr", FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw", FN_HEAL: "heal"}
     names = [fns.get(i, "none") for i in range(0x40)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
     a.label("none").b(0x60)
+    # HEAL (owner 2026-12-05): a quarter heart ($40 of the partial heart; a full one more when it overflows, at most
+    # Link's containers; Y kept)
+    a.label("heal").abs(0xAD, 0x0670).b(0x18, 0x69, 0x40).br(0x90, "hl_s").b(0x48).abs(0xAD, 0x066F).b(0x29, 0x0F)
+    a.abs(0x8D, VAL).abs(0xAD, 0x066F).b(0x4A, 0x4A, 0x4A, 0x4A).abs(0xCD, VAL).br(0xF0, "hl_f")
+    a.abs(0xEE, 0x066F).b(0x68).abs(0x4C, "hl_s")
+    a.label("hl_f").b(0x68, 0xA9, 0xFF)
+    a.label("hl_s").abs(0x8D, 0x0670).b(0x60)
     # draw: picture slot k = argument - RELIC; tile $57 + 2k, palette PAL[k]
     # (its picture not in place yet: one picture's record into the tile buffer, when it is free; the screen is on)
     # (the last record a draw put there, PEND, once the buffer has gone out ($0302 $FF again): if what went out
@@ -967,6 +1002,45 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         t.label("rel").b(0xA2, FN_TAKE).abs(0x20, GATE).b(0x68, 0x68, 0x60)
     tk = space.alloc(rom, "fixed", t.bytes())
     rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, tk & 0xFF, tk >> 8, 0xEA])
+    if "ember hourglass" in seed_relics:    # (owner 2026-12-05) UpdateFireball's aim (its state 0's end, once a shot):
+        from .enemies import AIM_AT, AIM_BYTES, BOMB     # then, owned, both its speeds halved (not a red bomb's)
+        o = R.off(4, AIM_AT)
+        prev = (rom[o + 1] | rom[o + 2] << 8) if rom[o] == 0x4C else None
+        if prev is None:
+            R.expect(rom, o, AIM_BYTES, "UpdateFireball's aim")
+        f = Asm(space.next_free(rom, "bank4"))
+        f.label("slow").abs(0x20, prev if prev is not None else "orig").abs(0xAD, EMBER).br(0xF0, "sl_r")
+        f.abs(0xBD, 0x034F).b(0xC9, BOMB).br(0xF0, "sl_r").abs(0x5E, 0x041F).abs(0x5E, 0x0444)
+        f.label("sl_r").b(0x60)
+        if prev is None:
+            f.label("orig").b(*AIM_BYTES)
+        assert space.alloc(rom, "bank4", f.bytes()) == f.org
+        rom[o:o + 3] = bytes([0x4C, f.org & 0xFF, f.org >> 8])
+    if "vampiric boomerang" in seed_relics:
+        v = Asm(VAMP)
+        v.abs(0xEE, 0x0627).b(0xC0, 0x0F).br(0xD0, "v_r").b(0x8A, 0x48).abs(0x20, VAMP2 - 0x3870).b(0x68, 0xAA)
+        v.label("v_r").b(0x60)
+        v2 = bytes([0xA2, FN_HEAL, 0x4C, GATE & 0xFF, GATE >> 8])
+        for at, code in ((VAMP, v.bytes()), (VAMP2, v2)):
+            R.expect(rom, R.off(1, at), b"\xFF" * len(code), f"bank 1's free room (${at:04X}, copied to WRAM)")
+            rom[R.off(1, at):R.off(1, at) + len(code)] = code
+        R.expect(rom, R.off(1, KILL_WRAM + 0x3870), bytes.fromhex("ee2706"), "HandleMonsterDied's INC WorldKillCount")
+    if "regeneration stone" in seed_relics:     # (owner 2026-12-05) every room or screen entered (gambit.leveling's
+        from .leveling import ROOM_HOOK                 # room hook, at a scroll's start, mode 6, only: the
+                                                        # overworld's runs it in modes 4 and 5 too): a quarter heart
+        o = R.off(5, ROOM_HOOK)
+        assert rom[o] == 0x20, hex(rom[o])
+        old_room = rom[o + 1] | rom[o + 2] << 8
+
+        def regen(org):
+            g = Asm(org)
+            g.abs(0x20, old_room).abs(0xAD, REGEN).br(0xF0, "rg_r").b(0xA5, 0x12, 0xC9, 0x06).br(0xD0, "rg_r")
+            g.b(0x8A, 0x48, 0xA2, FN_HEAL).abs(0x20, GATE)
+            g.b(0x68, 0xAA)
+            g.label("rg_r").b(0x60)
+            return g
+        rg = _alloc5(rom, regen).org
+        rom[o + 1:o + 3] = bytes([rg & 0xFF, rg >> 8])
     if "gem of haste" in seed_relics:   # (owner 2026-12-04) InitLinkSpeed's $60: with the gem, $60 + rupees / 2 (ZORA's)
         def haste(org):
             g = Asm(org)

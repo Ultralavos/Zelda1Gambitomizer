@@ -138,6 +138,16 @@ the wood shop nor a relic shop; counted in TakeItem through gambit.hard's TAKEAL
 save byte's high nibble) takes 10% off every later regular-shop price and the wood shop's: price * (10 - K) / 10,
 rounded up, 10 at least; a price of 10 or less as it is).
 
+Relics added (owner 2026-12-05; each tier now seven, a seed still deals five): the Ember Hourglass (tier 1, 50:
+UpdateFireball's aim, bank 4 $83C5, halves both of a new fireball's q-speeds, $041F and $0444, while owned (EMBER
+$0165 from the WRAM pokes); chained after gambit.enemies' aim, a leveled Aquamentus' bombs not slowed), the Vampiric
+Boomerang (tier 2, 75, offered once Link has a boomerang: owned, the WRAM pokes turn HandleMonsterDied's INC
+WorldKillCount (WRAM $7C76) into a JSR to bank 1's free $B751 (WRAM $7EE1): the INC, and with the boomerang's slot,
+$0F, a quarter heart through the gate, bank 1's free $ADFA, FN_HEAL $21), the Regeneration Stone (tier 3, 175:
+gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the hook in modes 4 and 5 too), a quarter
+heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
+on overflow, never past the containers.
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

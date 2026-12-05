@@ -28,8 +28,8 @@ assert len(RL.PLACES) >= RL.NREL and len(set(bits)) == len(bits) and all(sh <= 6
 assert not {(0x0669, 0), (0x066A, 0)} & set(bits)
 from gambit import ram as RAM
 assert all(any(a <= at < a + n and who == "relics" for (a, n), (who, _) in RAM.MAP.items()) for at, _ in RL.PLACES)
-# (owner 2026-12-04) six a tier, five dealt; the Ring of Bargaining never with Gambitomize off
-assert all(sum(c[0] == t for c in RL.CATALOG.values()) == 6 for t in (1, 2, 3))
+# (owner 2026-12-04; 2026-12-05: seven) seven a tier, five dealt; the Ring of Bargaining never with Gambitomize off
+assert all(sum(c[0] == t for c in RL.CATALOG.values()) == 7 for t in (1, 2, 3))
 assert all("ring of bargaining" not in RL.pick(random.Random(k), ("ring of bargaining",)) for k in range(30))
 assert set(RL.NAMES) == set(RL.CATALOG) == set(RL.PICTURES) == set(RL.EFFECTS)
 for n, rows in RL.PICTURES.items():

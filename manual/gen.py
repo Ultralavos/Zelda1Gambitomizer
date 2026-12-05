@@ -379,6 +379,9 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Blue Candle Charger": "The blue candle burns as often as you like, not once a screen.",
     "Mystical Map": "The moment Link takes it, he has every level's map, Level 9's and the shrines' too.",
     "Gem of Haste": "Link walks faster the more rupees he carries: half again as fast with 100, more than twice with 255. Spending them slows him down.",
+    "Ember Hourglass": "Fireballs from statues, bosses and Ganon fly at half speed.",
+    "Vampiric Boomerang": "Each enemy Link kills with a boomerang (either one) heals him a quarter heart.",
+    "Regeneration Stone": "Every time Link moves to a new screen or room, he heals a quarter heart.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
@@ -405,6 +408,8 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Beam Emblem": "Sword beam at any health",
     "Mystical Map": "Every map, shrines too", "Gem of Haste": "Rupees make Link faster",
     "Ring of Bargaining": "Each purchase: -10% after",
+    "Ember Hourglass": "Fireballs fly at half speed", "Vampiric Boomerang": "Boomerang kills heal 1/4 heart",
+    "Regeneration Stone": "Each new screen heals 1/4 heart",
 }
 
 

@@ -39,6 +39,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    or R.off(5, RL.xray_hook(van)) <= i < R.off(5, RL.xray_hook(van)) + 3
                    or R.off(5, RL.ROOM4_HOOK) <= i < R.off(5, RL.ROOM4_HOOK) + 3   # (gambit.relics' stubs move with them)
                    or R.off(5, RL.SPEED_AT) <= i < R.off(5, RL.SPEED_AT) + 3      # (the Gem of Haste's)
+                   or R.off(4, 0x83C5) <= i < R.off(4, 0x83C5) + 3      # (the Ember Hourglass' aim: its routine moves)
                    or any(R.off(1, h) <= i < R.off(1, h) + 3 for h in (BU.SELL_PRICE, BU.SELL_ADD)))   # (gambit.bombup's too)
         assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]
     # (owner 2026-12-03) leveling on, Gambitomize off: no heart container in a level or at the coast: blue potions
