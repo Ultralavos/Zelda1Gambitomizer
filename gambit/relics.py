@@ -29,8 +29,8 @@ else OFFER[k] (set where a relic is offered). LOADED[k] is what the slot holds n
   closing   the submenu's closing frames ($E1 = 9; its step tables' $810F entry, OW and UW): one slot a frame when the buffer is free.
 Nothing of this runs in play's ordinary frames.
 
-Save state (with the file: unused inventory bytes, cleared for a new file by the game): 2 bits a relic, relic i in
-STATE[i >> 2] bits 2*(i & 3): 0 in its line, 1 gone (seen), 2 owned, 3 a shop's ware. STATE[4] ($067A) bits 0-2:
+Save state (with the file: unused inventory bytes, cleared for a new file by the game): 2 bits a relic, relic i at
+PLACES[i] (its byte, its lowest bit; never bit 0 of $0669 / $066A, Level 9's compass and map): 0 in its line, 1 gone (seen), 2 owned, 3 a shop's ware. STATE[4] ($067A) bits 0-2:
 per tier, the shop of its lower-numbered ware (0 the first shop); bits 3-4: shop 1, 2 closed."""
 from . import rom as R, space
 from .asm import Asm
@@ -63,7 +63,12 @@ CURSH, VAL, MSK, TT, F1, F2, PEND, TMPX = 0x01A9, 0x01AA, 0x01AB, 0x01AC, 0x01AD
 DT = 0x01B1                             # RAM: the new room's four door types (N, S, W, E; X-ray Glasses)
 XM = 0x01B5                             # RAM: X-ray Glasses' writes: 0 straight to the PPU, else the tile buffer
 # save (the inventory's unused bytes; gambit.ram)
-STATE = (0x0669, 0x066A, 0x0678, 0x0679, 0x067A)
+STATE = (0x066B, 0x0669, 0x0678, 0x0679, 0x067A)
+# (owner 2026-12-04: Level 9's compass and map are bit 0 of $0669 / $066A, the game's - a relic there showed them)
+# relic i's byte and lowest bit: 0-3 $066B (the fairy's slot, never kept); 4-6 $0669 bits 1-6; 7 $066A bits 1-2;
+# 8-14 $0678-$0679
+PLACES = ([(0x066B, 2 * i) for i in range(4)] + [(0x0669, 1 + 2 * i) for i in range(3)] + [(0x066A, 1)]
+          + [(0x0678 + (i >> 2), 2 * (i & 3)) for i in range(8)])
 OWNED = 2
 TIERS, PER_TIER = 3, 5
 NREL = TIERS * PER_TIER
@@ -375,12 +380,11 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.abs(0xBD, PAL).b(0xA0, TILE_SLOT).abs(0x20, DRAW_TAIL)
     a.b(0x68).abs(0x8D, TILE_ENTRY).b(0x60)
     # state: A = relic Y's 2 bits (X lost)
-    a.label("state").b(0x98, 0x29, 0x03).abs(0x8D, TMPS).b(0x98, 0x4A, 0x4A, 0xAA, 0xE0, 0x02).br(0xB0, "s_hi")
-    a.abs(0xBD, STATE[0]).br(0x90, "s_got")
-    a.label("s_hi").abs(0xBD, STATE[2] - 2)
-    a.label("s_got").abs(0xAE, TMPS).br(0xF0, "s_done")
-    a.label("s_sh").b(0x4A, 0x4A, 0xCA).br(0xD0, "s_sh")
+    a.label("state").abs(0xBE, "sat").abs(0xBD, 0x0600).abs(0xBE, "ssh").br(0xF0, "s_done")
+    a.label("s_sh").b(0x4A, 0xCA).br(0xD0, "s_sh")
     a.label("s_done").b(0x29, 0x03, 0x60)
+    a.label("sat").b(*[at & 0xFF for at, _ in PLACES])
+    a.label("ssh").b(*[sh for _, sh in PLACES])
     # want: Y = slot k -> A = the relic it should hold, $FF none, $FE as it is (Y kept, X lost)
     a.label("want").b(0xA5, SUBMENU).br(0xF0, "w_off").b(0xC9, CLOSING_STEP).br(0xB0, "w_off")
     a.abs(0x8C, TMPK).b(0xA9, 0x00).abs(0x8D, CNT).b(0xA0, 0x00)
@@ -668,11 +672,10 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None)
     from . import bombup as BU
     S4 = STATE[4]
     # setst: Y = relic, A = its new state (X lost, Y kept)
-    a.label("setst").abs(0x8D, VAL).b(0xA9, 0x03).abs(0x8D, MSK).b(0x98, 0x29, 0x03, 0xAA).br(0xF0, "st_go")
-    a.label("st_sh").abs(0x0E, VAL).abs(0x0E, VAL).abs(0x0E, MSK).abs(0x0E, MSK).b(0xCA).br(0xD0, "st_sh")
-    a.label("st_go").b(0x98, 0x4A, 0x4A, 0xAA, 0xE0, 0x02).br(0xB0, "st_hi")
-    a.abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, STATE[0]).abs(0x0D, VAL).abs(0x9D, STATE[0]).b(0x60)
-    a.label("st_hi").abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, STATE[2] - 2).abs(0x0D, VAL).abs(0x9D, STATE[2] - 2).b(0x60)
+    a.label("setst").abs(0x8D, VAL).b(0xA9, 0x03).abs(0x8D, MSK).abs(0xBE, "ssh").br(0xF0, "st_go")
+    a.label("st_sh").abs(0x0E, VAL).abs(0x0E, MSK).b(0xCA).br(0xD0, "st_sh")
+    a.label("st_go").abs(0xBE, "sat").abs(0xAD, MSK).b(0x49, 0xFF).abs(0x3D, 0x0600).abs(0x0D, VAL)
+    a.abs(0x9D, 0x0600).b(0x60)
     # preq: Y = relic -> C set: Link may have it (X lost)
     a.label("preq").abs(0xB9, "pa").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm").br(0xB0, "pq_x")
     a.abs(0xB9, "pa2").b(0xAA).abs(0xBD, 0x0600).abs(0xD9, "pm2")

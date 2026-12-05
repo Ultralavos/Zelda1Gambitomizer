@@ -21,6 +21,13 @@ for n, pokes in RL.WRAM_POKES.items():  # (each poke's "without" is bank 1's own
         for at, off, on in pokes:
             if at >= 0x6000:                # (WRAM: bank 1's copy)
                 assert van[R.off(1, at + 0x3870)] == off, (var, n, hex(at))
+# (owner 2026-12-04: a relic's state showed Level 9's compass / map, bit 0 of $0669 / $066A) relic places: two bits
+# each, none over another or over Level 9's bits; all in saved bytes the build owns (gambit.ram)
+bits = [(at, sh + k) for at, sh in RL.PLACES for k in (0, 1)]
+assert len(RL.PLACES) >= RL.NREL and len(set(bits)) == len(bits) and all(sh <= 6 for _, sh in RL.PLACES)
+assert not {(0x0669, 0), (0x066A, 0)} & set(bits)
+from gambit import ram as RAM
+assert all(any(a <= at < a + n and who == "relics" for (a, n), (who, _) in RAM.MAP.items()) for at, _ in RL.PLACES)
 assert set(RL.NAMES) == set(RL.CATALOG) == set(RL.PICTURES) == set(RL.EFFECTS)
 for n, rows in RL.PICTURES.items():
     assert n in RL.CATALOG and len(RL.picture(rows)) == 32

@@ -102,6 +102,14 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 dl = D._dlinks(b, rooms)
                 assert D._reach(tr, dl, b.entrance_room) == set(rooms) and D._back(tr, dl, b.entrance_room)
                 assert rooms[moved[b.level_num][men[b.level_num]]].is_person
+            # (owner 2026-12-04) Level 9's compass: Zelda's room
+            from zora.rom.serialize.levels import derive_triforce_room_ptr
+            l9 = next(x for x in w.levels if x.level_num == 9)
+            zr = next(x.room_num for x in l9.rooms if x.room_type == RoomType.ZELDA_ROOM and x.room_num in l9.room_nums)
+            assert (l9.triforce_room_ptr if l9.triforce_room_ptr is not None else derive_triforce_room_ptr(l9)) == zr
+            # (owner 2026-12-04) his room: dark until the Triforce of Power, its shutters opened by it (LAST_BOSS)
+            gr = next(x for x in l9.rooms if x.room_type == RoomType.GANON_ROOM and x.room_num in l9.room_nums)
+            assert gr.item_info.is_dark and gr.secret_info.trigger == RoomAction.LAST_BOSS
             # (owner 2026-12-04) a T room's or chute's item: on land Link reaches (not always a drop square)
             for lv, rn in misplaced_drops(w.levels):
                 r = next(x for x in lv.rooms if x.room_num == rn)

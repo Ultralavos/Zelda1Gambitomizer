@@ -5,8 +5,8 @@ names against it and that no two overlap).
   the stack page's unused bottom ($0110-$01BF): the game's stack stays above $01C0 in play (checked 2026-12-02: in
     play only $010E-$010F below it change, the game's own). The reset doesn't clear the stack page ($0300-$07FE
     only): a byte read before it is first written can hold anything.
-  page $06's unused inventory bytes (saved with the file, cleared for a new one): $0669-$066A and $0678-$067A
-    gambit.relics' state, $0673 gambit.bombup's flags, $0677 XP, $067B the file's flags ($067C is
+  page $06's unused inventory bytes (saved with the file, cleared for a new one): $066B, bits 1-7 of $0669-$066A
+    (bit 0: Level 9's compass, map) and $0678-$067A gambit.relics' state, $0673 gambit.bombup's flags, $0677 XP, $067B the file's flags ($067C is
     the game's own most bombs)
   save RAM $7F00-$7FFE: the item deck and the shrines' room memory (full)
 Zero page $00-$0C is the game's scratch, free while a routine of ours runs (not kept across frames)."""
@@ -54,7 +54,8 @@ MAP = {
     (0x0130, 12): ("enemies2", "KMARK: per slot, a Keese's step fraction"),
     (0x0155, 11): ("enemies2", "MPOS: per slot 1-11, a charging red Moblin's x ^ y last frame"),
     (0x0140, 12): ("enemies2", "ZMARK: per slot, a Gel's count / a Zol a Gel became"),
-    (0x0669, 2): ("relics", "STATE 0-1 (saved): relics 0-7, 2 bits each"),
+    (0x066B, 1): ("relics", "STATE (saved): relics 0-3, 2 bits each (the fairy's inventory slot, never kept)"),
+    (0x0669, 2): ("relics", "STATE (saved): relics 4-7 in bits 1-7 (bit 0: Level 9's compass, map - the game's)"),
     (0x0678, 3): ("relics", "STATE 2-4 (saved): relics 8-15, the shops' wares and closings"),
     (0x0677, 1): ("leveling", "XP (saved)"),
     (0x0673, 1): ("bombup", "FLAGS (saved): bit 0 a bomb upgrade from an old man, 1 from a shop"),
