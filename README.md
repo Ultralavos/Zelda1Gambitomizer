@@ -207,7 +207,20 @@ cycles at most, the game's own 20,916).
 Boss families (owner 2026-12-05): bone grey bosses drop red bombs (the grey Digdogger, and the Dodongo that turns
 at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum bosses send the purple fire bats
 (the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
-Darkernut Gohma, the Darkernut Patra, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
+Darkernut Gohma, the Darkernut Patra, the Darkernut Dodongo, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
+
+Fixed 0.200: the bats' bank 8 function (0.194's FN_BAT) had $24, the relic pictures' slot 0 draw's own number in the
+gate's table; it is $29 now, and gambit.relics' extend asserts a number is free before it takes it. To make room in
+bank 4 (full with every option on, 14 bytes left at worst over a sweep of options and seeds), a leveled Dodongo's
+turn (FN_DOD $2A) and a monster's death (FN_DEATH $2B) are decided in bank 8 now.
+
+Seed-picked boss forms (owner 2026-12-05; gambit.enemies2.variants, the seed's own draw): the Dodongo that changes at
+Lv10 is bone grey (red bombs, the wand's stab only while stunned) or Darkernut (50/50). The Darkernut Dodongo: the
+Darkernut's colors; the red Wizzrobe's beam at Link each time it turns; a bomb's blast doesn't stun it, Link's fire
+does (DSMK, bank 4 $99EB: slot $10 at $21/$22); stunned, the sword's check (no wand, no wand's shot); it still eats
+bombs, two kill it. Either form shoots nothing while 3 Dodongos are up and keeps one bomb or beam out at most (lag:
+3 grey Dodongos lagged 4-5 frames over 3,000; now none for either, 28,703 cycles at most, the game's 28,634).
+Bank 4 $B46F-$B47F ("bank4f") found free for it.
 
 Darkernut Patra (owner 2026-12-05, New Enemies): both Patras from Lv13 (Boss Levels moves it), the Darkernut's colors
 (palette 3: its center's frame 200 and its eyes' draw, OPAL). Every 120 frames (not on the clock) its center fires the

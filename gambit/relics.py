@@ -1010,6 +1010,9 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         assert space.alloc(rom, "bank8", e.bytes()) == e.org
         for fn, lab in fns.items():
             assert a.labels.get("none") is not None and fn < 0x40
+            none = (a.labels["none"] - 1) & 0xFFFF            # (owner 2026-12-05: FN_BAT took $24, picture slot 0's
+            cur = rom[R.off(8, a.labels["flo"]) + fn] | rom[R.off(8, a.labels["fhi"]) + fn] << 8   #  draw: never again)
+            assert cur == none, (hex(fn), "already taken")
             at = e.labels[lab] - 1
             rom[R.off(8, a.labels["flo"]) + fn] = at & 0xFF
             rom[R.off(8, a.labels["fhi"]) + fn] = at >> 8

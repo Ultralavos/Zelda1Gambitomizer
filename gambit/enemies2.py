@@ -96,6 +96,18 @@ ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
 # ($98A9's JSR $98BD: DSTATE), its stunned hit check ($99A0: LDY #$0D / JMP $7D29, the sword's: DHIT), its draw's
 # palette ($9A84, $9AF0: JSR $9AFB: DPAL).
 DODONGOS, DOD_AT, DODF, DOD_BOMBS = (0x31, 0x32), 9, 0x01BD, 1
+# (owner 2026-12-05) its Darkernut form, the seed's other pick (VARIANTS): DODF 2; the Darkernut's colors (palette 3);
+# the red Wizzrobe's beam at Link each time it turns (gambit.enemies' HSHOT's, for the grey one's bomb); a bomb's blast
+# doesn't stun it, Link's fire does (DSMK: slot $10 at $21/$22, the blast's own hit box); stunned, the sword's
+# check (the game's own: no wand, no wand's shot). It still eats bombs as ever.
+DSMK_AT, DSMK_BYTES = 0x99EB, bytes.fromhex("c920b00b")     # bank 4: the bomb check's CMP #$20 / BCS (no blast)
+
+
+def variants(seed) -> dict:
+    """(owner 2026-12-05) the seed's boss forms: the Dodongo grey or Darkernut, 50/50."""
+    import random
+    r = random.Random(f"gambitomizer {seed} boss variants")
+    return {"dodongo": "grey" if r.random() < 0.5 else "dark"}
 # (owner 2026-12-05, LoL's Bomb Digdogger as the owner made it) the Digdogger that splits in 3 ($38) from level 7 (8
 # containers' worth; Boss Levels moves it): bone grey (Bombamentus' colors, sprite palette 3: its and its minis'),
 # and while it or any of its minis ($18: 10 health, Link's bombs don't hurt them) is in the room, three red bombs
@@ -116,7 +128,8 @@ STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (bank 4 $8639: the statues' reloads)
 # Hooks (bank 4, only Gohmas'): its shot ($A3BA: GSHOT), its walk's step ($A331: GSPD), its palette ($A419: GPAL);
 # type BAT's update (UpdateObject's table); its frames the Keese's (WRAM $7594 + BAT + 1). Bank 8: the init
 # (E2INIT), a bat's start (FN_BAT: BSPAWN, once a bat).
-GOHMAS, GOH_AT, GOHF, BAT, FN_BAT = (0x33, 0x34), 9, 0x0176, 0x19, 0x24
+GOHMAS, GOH_AT, GOHF, BAT, FN_BAT = (0x33, 0x34), 9, 0x0176, 0x19, 0x29   # (0.194-0.200 $24: relic slot 0's draw!)
+FN_DOD, FN_DEATH = 0x2A, 0x2B           # (bank 4 room, owner 2026-12-05: a Dodongo's turn, a death, in bank 8)
 GOH_HP, GOH_XP = {0x33: 0xA0, 0x34: 0x80}, {0x33: 25, 0x34: 20}
 PURPLE_COLORS = (0x04, 0x14, 0x30)      # (Legend of Link's Hydra Gohma's: dark purple, purple, white)
 BAT_N, BAT_GAP, BAT_MAX, FLAME_T, BAT_SPEED, BAT_DMG, GOH_VSPD = 3, 16, 6, 90, 0x180, 2, 0xE0
@@ -191,7 +204,8 @@ def _pals(a, tag, first, n, pal, keep=True):
     a.b(0x88).br(0x10, tag)
 
 
-def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
+def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None) -> Asm:
+    var = var or {"dodongo": "grey"}
     from . import ganon as G
     mf, mn = _frames(rom, RED_MOBLIN)
     # (owner 2026-12-05: the overworld's boulders, Peahats, Zoras and old men went blue) the next type's frames are
@@ -263,6 +277,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
     # (a Dodongo: DODF, at DOD_AT bone grey (owner 2026-12-05: the red bombs' family, the grey Digdogger's colors))
     a.label("dod").abs(0x20, "lvl").b(0xC9, SC.lv("dodongo", DOD_AT), 0xA9, 0x00, 0x2A).abs(0x8D, DODF).br(0xF0, "dd_r")
+    if var["dodongo"] == "dark":                          # (the seed's Darkernut form: DODF 2, its colors)
+        a.b(0x0A).abs(0x8D, DODF).abs(0x4C, "brown")
     a.abs(0x4C, "grey")
     a.label("dd_r").b(0x60)
     # (the grey Digdogger: DIGF, the first volley after the statues' shortest wait, its colors, the frame armed)
@@ -509,6 +525,23 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("dp_l").abs(0xB9, FADE).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC6, 0x0F).br(0xD0, "dp_l")
     a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xE8, 0xE8, 0xE8).abs(0x8E, BUF).b(0x68, 0xAA, 0x60)
     a.label("kdirs").b(*kdirs)
+    # DODEC (FN_DOD: a leveled Dodongo ESLOT turned): the gate's answer 1 a red bomb (grey), 2 a beam (Darkernut), 0
+    # nothing (DOD_BOMBS of them out already, or 3 Dodongos up: lag)
+    a.label("dodec").abs(0xAE, ESLOT).b(0xA9, EN.BOMB).abs(0xAC, DODF).b(0xC0, 0x02).br(0xD0, "dc_t").b(0xA9, 0x59)
+    a.label("dc_t").b(0x85, 0x0F, 0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0D, 0xA0, 0x0B)
+    a.label("dc_l").abs(0xB9, 0x034F).b(0xC5, 0x0F).br(0xD0, "dc_d").b(0xE6, 0x0E)
+    a.label("dc_d").b(0xC9, DODONGOS[0]).br(0xF0, "dc_c").b(0xC9, DODONGOS[1]).br(0xD0, "dc_n")
+    a.label("dc_c").b(0xE6, 0x0D)
+    a.label("dc_n").b(0x88).br(0xD0, "dc_l").b(0xA9, 0x00, 0xA4, 0x0D, 0xC0, 0x03).br(0xB0, "dc_a")
+    a.b(0xA4, 0x0E, 0xC0, DOD_BOMBS).br(0xB0, "dc_a").abs(0xAD, DODF)
+    a.label("dc_a").b(0xBA).abs(0x9D, 0x0104).b(0x60)
+    # DEATH8 (FN_DEATH: a death's kill count, ESLOT; gambit.enemies' WDEATH after, in bank 4): a Zol a Gel became
+    # doesn't count; (gambit.ganon) one he called up, or a helper: drops nothing
+    a.label("death8").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, ZOL).br(0xD0, "d_o").abs(0xBD, ZMARK).br(0x10, "d_o")
+    a.abs(0xCE, 0x034F)
+    a.label("d_o").b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "d_w").abs(0xBD, G.MK).br(0xF0, "d_w")
+    a.b(0xA9, 0x00).abs(0x9D, G.MK).b(0xA9, G.NODROP).abs(0x9D, 0x0412)
+    a.label("d_w").b(0x60)
     # GREY: Bombamentus' colors to sprite palette 3 (once a frame; X kept)
     from .enemies import AQUA_COLORS
     a.label("grey").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "gy_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
@@ -684,12 +717,7 @@ def blobs(L: dict, L4=None) -> dict:
         a.b(0xA9, 0x80).abs(0x9D, ZMARK)
         a.label("zo_o").abs(0x4C, ZOL_UPDATE)
         # DEATH (the death's kill count, X; gambit.enemies' WDEATH after): a Zol a Gel became doesn't count
-        a.label("death").abs(0xBD, 0x034F).b(0xC9, ZOL).br(0xD0, "d_o").abs(0xBD, ZMARK).br(0x10, "d_o")
-        a.abs(0xCE, 0x034F)
-        # (gambit.ganon) one he called up, or a helper: drops nothing
-        a.label("d_o").b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "d_w").abs(0xBD, G.MK).br(0xF0, "d_w")
-        a.b(0xA9, 0x00).abs(0x9D, G.MK).b(0xA9, G.NODROP).abs(0x9D, 0x0412)
-        a.label("d_w").abs(0x4C, L["wdeath"])
+        a.label("death").abs(0x8E, ESLOT).b(0xA2, FN_DEATH).abs(0x20, GATE).abs(0xAE, ESLOT).abs(0x4C, L["wdeath"])
         return a
 
     def dod(org):
@@ -697,12 +725,12 @@ def blobs(L: dict, L4=None) -> dict:
         a = Asm(org)
         # DSTATE (its state update, X): the game's; a blue one that turned drops a red bomb
         a.label("dstate").b(0xB5, 0x98, 0x48).abs(0x20, DSTATE).b(0x68).abs(0xAC, DODF).br(0xF0, "ds_r")
-        a.b(0xD5, 0x98).br(0xF0, "ds_r").b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)       # (DOD_BOMBS out at most: lag)
-        a.label("ds_l").abs(0xB9, 0x034F).b(0xC9, EN.BOMB).br(0xD0, "ds_n").b(0xE6, 0x0E)
-        a.label("ds_n").b(0x88).br(0xD0, "ds_l").b(0xA5, 0x0E, 0xC9, DOD_BOMBS).br(0xB0, "ds_r").abs(0x4C, L["wbomb"])
+        a.b(0xD5, 0x98).br(0xF0, "ds_r").abs(0x8E, ESLOT).b(0xA2, FN_DOD).abs(0x20, GATE).abs(0xAE, ESLOT)
+        a.b(0xC9, 0x01).br(0xF0, "ds_b").b(0xC9, 0x02).br(0xD0, "ds_r").abs(0x4C, L["hs_b"])   # (bank 8's answer)
+        a.label("ds_b").abs(0x4C, L["wbomb"])
         a.label("ds_r").b(0x60)
-        # DHIT (stunned, X): the sword's check; a blue one's the wand's stab only
-        a.label("dhit").abs(0xAD, DODF).br(0xD0, "dh_b").b(0xA0, 0x0D).abs(0x4C, SWORD_HIT)
+        # DHIT (stunned, X): the sword's check; a grey one's the wand's stab only
+        a.label("dhit").abs(0xAD, DODF).b(0xC9, 0x01).br(0xF0, "dh_b").b(0xA0, 0x0D).abs(0x4C, SWORD_HIT)
         a.label("dh_b").b(0xA5, 0xAC + ROD_SLOT, 0xC9, 0x30).br(0x90, "dh_r").b(0xA0, ROD_SLOT).abs(0x4C, ROD_HIT)
         a.label("dh_r").b(0x60)
         # DPAL (its draw's palette): the level's; a grey one's palette 3 (its colors there)
@@ -751,6 +779,16 @@ def blobs(L: dict, L4=None) -> dict:
 
     L4g = lambda: (L4 or {}).get("gs_g", 0x8000)     # (GSHOT's way into bank 8, once the Gohmas' blob is placed)
 
+    def dsmk(org):
+        a = Asm(org)
+        # DSMK (its bomb check, A = slot $10's state): a Darkernut one: a blast nothing, Link's fire ($21, $22) the
+        # stun; the game's: $20 and up nothing (out of the check: its RTS)
+        a.label("dsmk").abs(0xAC, DODF).b(0xC0, 0x02).br(0xF0, "dk_d").b(0xC9, 0x20).br(0xB0, "dk_x").b(0x60)
+        a.label("dk_d").b(0xC9, 0x21).br(0xF0, "dk_s").b(0xC9, 0x22).br(0xD0, "dk_x")
+        a.label("dk_s").b(0x60)
+        a.label("dk_x").b(0x68, 0x68, 0x60)
+        return a
+
     def man(org):
         a = Asm(org)
         # MSHOT (a head's fireball): plum, a bat (bank 8); MDIE (a head gone): plum, its Keese (bank 8); MPAL (its
@@ -766,7 +804,7 @@ def blobs(L: dict, L4=None) -> dict:
         a.label("pk_o").abs(0x4C, PAT_UPD)
         return a
 
-    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh, "man": man}
+    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh, "man": man, "dsmk": dsmk}
 
 
 def common_stubs(org: int) -> Asm:
@@ -782,15 +820,16 @@ def common_stubs(org: int) -> Asm:
     return a
 
 
-REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d", "bank4e")
+REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d", "bank4e", "bank4f")
 
 
-def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D) -> dict:
+def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D, var=None) -> dict:
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
-    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn"},
-              lambda org: bank8(org, rom, src, True, helper))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
+    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn",
+                   FN_DOD: "dodec", FN_DEATH: "death8"},
+              lambda org: bank8(org, rom, src, True, helper, var))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     out = {}
     makers = blobs(L, out)
@@ -816,6 +855,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     rom[R.off(4, DSTATE_AT):R.off(4, DSTATE_AT) + 3] = J(0x20, "dstate")
     R.expect(rom, R.off(4, DHIT_AT), DHIT_BYTES, "the stunned Dodongo's sword check")
     rom[R.off(4, DHIT_AT):R.off(4, DHIT_AT) + 5] = J(0x4C, "dhit") + b"\xEA\xEA"
+    R.expect(rom, R.off(4, DSMK_AT), DSMK_BYTES, "the Dodongo's bomb check")
+    rom[R.off(4, DSMK_AT):R.off(4, DSMK_AT) + 4] = J(0x20, "dsmk") + b"\xEA"
     for at in DPAL_AT:
         R.expect(rom, R.off(4, at), bytes([0x20, LEVEL_PAL & 0xFF, LEVEL_PAL >> 8]), "the Dodongo's palette")
         rom[R.off(4, at):R.off(4, at) + 3] = J(0x20, "dpal")

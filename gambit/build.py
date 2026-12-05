@@ -151,7 +151,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         en = EN.apply(out, kill=leveling != "on")
         from . import enemies2 as E2
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
-        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed))
+        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed))   # (the seed's boss forms)
         en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)
     elif mix:                           # (the blue Moblin's colors in a level)
         from . import enemies as EN
