@@ -164,6 +164,10 @@ selection moved to bank 8 (FN_QSEL $22, a 17-byte stub in bank 1 keeps X), and t
 relic can be, Relics on (the deck's spots: its relic card, tier 1; the old men; the shrines' prizes); with leveling on
 the heart rooms' boxes are empty (no heart picture).
 
+Bait rooms (owner 2026-12-05): a hungry Goriya's room never has a shutter (the room shuffle opens any it would get;
+gambit.dungeons.write checks it). Tracker: the bomb upgrade is a choice in the deck's spots, the old men's and the
+shrines' prizes.
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

@@ -305,6 +305,8 @@ def write(out: bytearray, world, dset: str = "1q") -> None:
         for r in lv.rooms:
             if r.enemy == Enemy.THE_BEAST and r.room_num in lv.room_nums:
                 assert r.item_info.is_dark, "Ganon's room lit"
+            if r.enemy == Enemy.HUNGRY_GORIYA and r.room_num in lv.room_nums:   # (owner 2026-12-05)
+                assert SHUTTER not in [r.walls[sd] for sd in Side], ("a shutter in the bait room", lv.level_num)
     code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
     for slot, block in zip(slots(dset), world.blocks):
         enc = encode_level_block(block, code)
@@ -607,6 +609,11 @@ def own(world, level_num: int, rng, shutters: dict = None, bombs: bool = False, 
                 for side in Side:
                     if neighbor(gc, side) in rooms and walls[gc][side] != SOLID:
                         walls[gc][side] = SHUTTER
+            for c in cells:                         # (owner 2026-12-05) no shutter in a bait (hungry Goriya) room:
+                if cards[new[c]]["enemy_info"].enemy == Enemy.HUNGRY_GORIYA:   # its own doors open
+                    for side in Side:
+                        if walls[c][side] == SHUTTER:
+                            walls[c][side] = OPEN
             if clash:
                 continue                            # a carried door against a forced wall
             if any(walls[c][sd] != SOLID and neighbor(c, sd) not in rooms and not (c == e and sd == S)

@@ -46,7 +46,7 @@ const ARMOS_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].armos);
 // (Gambit) the item deck's spots (the cellars, heart rooms, the boomerang rooms, coast and Armos): any item, or the
 // deck's filler: a bomb pack, a key, 5 rupees, a heart container
 const ARMOS_OPTS = [...ITEMS.flatMap(([id, steps, names]) => id === "bomb" ? [] : steps.map((st, i) => [st, names[i]])),
-  ["bomb", "Bomb pack"], ["key", "Key"], ["rupee", "5 rupees"], ["heart", "Heart container"]];
+  ["bomb", "Bomb pack"], ["key", "Key"], ["rupee", "5 rupees"], ["heart", "Heart container"], ["bombs", "Bomb upgrade"]];   // (owner 2026-12-05: the bomb upgrade card)
 // (owner 2026-11-28) F16 (95): the coast's item - click: a window of what it can be; click a picture: seen (shown
 // grey on the map), right-click it: taken (in colour, given)
 const COAST = 95;
@@ -110,7 +110,7 @@ const OM_ITEMS = [["boom1", "Boomerang"], ["candle1", "Blue candle"], ["bait", "
   ["ladder", "Ladder"], ["recorder", "Recorder"], ["book1", "Book of Magic"], ["ring1", "Blue ring"], ["candle2", "Red candle"],
   ["shield", "Magical shield"], ["key", "Key"], ["bomb", "Bomb pack"], ["heart", "Pity heart"], ["boom2", "Magical boomerang"],
   ["arrow2", "Silver arrows"], ["sword3", "Magical sword"], ["ring2", "Red ring"], ["magickey", "Magic key"],
-  ["potion2", "Red potion"]];
+  ["potion2", "Red potion"], ["bombs", "Bomb upgrade"]];
 const fresh = () => ({ side: {}, items: {}, hearts: 3, xp: 0, owm: "gambit", om: {}, bombups: 0, tri: [], shrines: [], cards: { S: 0, D: 0, X: 0 }, ups: {},
   ow: {}, owDone: {}, owX: {}, owBuy: {}, owArm: {}, dun: {}, cur: "1", notes: "", timer: { acc: 0, start: null } });
 let S = fresh();
@@ -1385,7 +1385,7 @@ const L9OPTS = [["arrow1", "Arrows"], ["arrow2", "Silver arrows"], ["sword1", "W
   ["sword3", "Magical sword"], ["ring1", "Blue ring"], ["ring2", "Red ring"], ["magickey", "Magic key"], ["shield", "Magical shield"],
   ["potion2", "Red potion"]];
 const PRIZEOPTS = [...ITEMS.flatMap(([id, steps, names]) => id === "bomb" ? [] : steps.map((st, i) => [st, names[i]])),
-  ["bomb", "Bomb pack"], ["key", "Key"], ["rupee", "Rupees"], ["heart", "Heart container"]];
+  ["bomb", "Bomb pack"], ["key", "Key"], ["rupee", "Rupees"], ["heart", "Heart container"], ["bombs", "Bomb upgrade"]];
 // a level / shrine whose side column is all marked: green in the tabs and the Triforce and Shrines panel
 function sideDone(k) {
   const sd = (S.side || {})[k]; if (!sd) return false;
