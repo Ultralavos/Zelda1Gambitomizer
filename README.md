@@ -209,8 +209,12 @@ at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum 
 (the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
 Darkernut Gohma, the Darkernut Patra, the Darkernut Dodongo, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
 
-Boss Groups (`--bossgroups on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): ZORA's Randomize Boss Groups
-(B40) done in Gambit's own build. The boss families are dealt into the boss pattern blocks (A: levels 1, 2, 5, 7; B:
+Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
+Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads
+(ZORA's odds: A and B even, Patra's C rare, rarer in later levels; bank 3's boss-set pointers $8014); Level 9 stays as
+it is (its rooms untouched) and the shrines keep their own boss sets; each block is in at least 3 of Levels 1-8 and
+the shrines (a short block takes levels from blocks with places to spare; shrines off, Patra's 2). Checked in the
+emulator: Patra in Level 1 (block C there), Gleeoks of the common block in levels drawn to A and C. The boss families are dealt into the boss pattern blocks (A: levels 1, 2, 5, 7; B:
 3, 4, 6, 8; C: 9) and a common block, their tiles copied and frames renumbered with ZORA's pack_bosses, and every
 level's boss room and every shrine's guardian is redrawn from its block's bosses and the common one (zora's
 boss_barred layouts). Gambit's rules: Level 9's block keeps Patra and Ganon; the common block's boss is the seed's

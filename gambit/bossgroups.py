@@ -1,11 +1,12 @@
-"""Boss Groups (owner 2026-12-05: on / off / random): ZORA's Randomize Boss Groups (B40), done in Gambit's own build.
+"""Boss Mix (owner 2026-12-05: on / off / random; one option for ZORA's Randomize Boss Groups (B40) and Shuffle
+Bosses (B34)), done in Gambit's own build.
 
 The boss families (Dodongos, Gleeoks, Aquamentus, Gohmas, Manhandla, Digdoggers, Patras) are dealt into the boss
 pattern blocks (A: levels 1, 2, 5, 7; B: 3, 4, 6, 8; C: 9) and a common block, their tiles copied in and their frames
 renumbered (ZORA's packing: zora.generate.steps.randomize_boss_groups' pack_bosses), and every boss room - the
 levels' and the shrines' guardians - redrawn from its block's bosses and the common one, never on a layout its
 boss can't have (zora's boss_barred). Gambit's rules (owner 2026-12-05):
-  - Level 9 (block C): Patra and Ganon stay; the common block's boss is the seed's Ganon helper (gambit.ganon.second:
+  - Level 9 (block C) stays as it is (owner 2026-12-05): its rooms untouched, Patra and Ganon; the common block's boss is the seed's Ganon helper (gambit.ganon.second:
     Aquamentus or the 3-headed Gleeok), so its tiles are in Level 9 (no streaming in the hard fight: gambit.ganon);
   - the common block is loaded in the levels only: background patterns $30-$53 (36 tiles, the overworld markers'
     there) take its tiles as a level loads, and the markers' come back as the overworld loads (bank 3 $805E: LOAD);
@@ -13,6 +14,10 @@ boss can't have (zora's boss_barred). Gambit's rules (owner 2026-12-05):
   - Gambitomize off: Levels 1 and 2 never get a boss whose item (bow: Gohmas, recorder: Digdoggers, wand: Gleeoks) is
     in the level (ZORA's rule for its planted items; the Major Item Shuffle's walk checks the rest);
   - Gambitomize on: no item rule (every item can be had anywhere).
+Each of Levels 1-8 then draws which block it loads (ZORA's Shuffle Bosses, PS-BOSS-01's odds: with w = 4, 4, 8, 8,
+9, 9, 27, 27 for levels 1-8, A and B each w/(2w+1), C - Patra's - 1/(2w+1)); Level 9 keeps C, and the shrines keep their own
+boss sets (owner 2026-12-05; a shrine's guardian is still drawn from its set's new bosses). The draw is written to
+bank 3's boss-set pointers ($8014, the level's entry; the shrines' getter reads it for a level).
 Blocks A and B take 64 tiles each, C Patra's 8, the common 36 (Dodongos 36, Gleeoks 34, Aquamentus 20, Gohmas 16,
 Manhandla 14, Digdoggers 8, Patras 8): the five others are dealt into A and B at random as they fit."""
 import random
@@ -25,7 +30,10 @@ FIRST, COUNT = 0x30, 36                 # background patterns $30-$53
 COMMON_BG = 0x878F                      # (file) CommonBackgroundPatterns tile 0
 PPU = 0x1000 + 16 * FIRST
 LOAD_AT, LOAD_BYTES = 0x805E, bytes.fromhex("a9008d1d0560")   # bank 3: the level's patterns' end (LDA #0 / STA / RTS)
-LEVEL_BLOCK = {1: 0, 2: 0, 5: 0, 7: 0, 3: 1, 4: 1, 6: 1, 8: 1, 9: 2}
+LEVEL_BLOCK = {1: 0, 2: 0, 5: 0, 7: 0, 3: 1, 4: 1, 6: 1, 8: 1, 9: 2}   # (vanilla)
+TIER_WEIGHT = {1: 4, 2: 4, 3: 8, 4: 8, 5: 9, 6: 9, 7: 27, 8: 27}      # (ZORA's BOSS_TIER_WEIGHT)
+BLOCK_PTR = (0x9FDB, 0xA3DB, 0xA7DB)    # bank 3: the boss pattern blocks A, B, C
+BOSS_SETS_AT = 0x8014                   # bank 3: the boss-set pointers (0 the overworld, 1-9 the levels)
 SET_BLOCK = {"A": 0, "B": 1, "C": 2}
 FREE = {0: 64, 1: 64}
 BEATEN_BY = {"RECORDER": ("SINGLE_DIGDOGGER", "TRIPLE_DIGDOGGER"), "BOW": ("BLUE_GOHMA", "RED_GOHMA"),
@@ -53,6 +61,34 @@ def deal(seed, helper: int):
             return RBG.BossDeal(special, blocks)
 
 
+MIN_PLACES = 3                          # (owner 2026-12-05) each block in at least 3 of Levels 1-8 and the shrines
+
+
+def tiers(seed, shrine_sets=()) -> dict:
+    """Each level's block (ZORA's Shuffle Bosses draw: tier = r mod (2w+1) div w); then, while a block (A, B, C) is in
+    fewer than MIN_PLACES of Levels 1-8 and the shrines (shrine_sets: their "A"/"B"/"C"), a level of a block with
+    places to spare is moved to it at random. Shrines off (8 places), C's minimum is 2. Level 9 keeps C."""
+    rng = random.Random(f"gambitomizer {seed} boss tiers")
+    base = [SET_BLOCK[s] for s in shrine_sets]
+    t = {lv: rng.randrange(2 * w + 1) // w for lv, w in sorted(TIER_WEIGHT.items())}
+    need = {0: MIN_PLACES, 1: MIN_PLACES, 2: min(MIN_PLACES, len(base) + 8 - 2 * MIN_PLACES)}
+    count = lambda k: base.count(k) + list(t.values()).count(k)
+    for k in (2, 0, 1):
+        while count(k) < need[k]:
+            spare = [lv for lv, j in t.items() if j != k and count(j) > need[j]]
+            t[rng.choice(spare)] = k
+    t[9] = 2
+    return t
+
+
+def set_tiers(out: bytearray, t: dict) -> None:
+    """The levels' boss-set pointers (bank 3 $8014)."""
+    for lv, k in t.items():
+        o = R.off(3, BOSS_SETS_AT) + 2 * lv
+        assert out[o + 1] in (0x9F, 0xA3, 0xA7), hex(o)
+        out[o], out[o + 1] = BLOCK_PTR[k] & 0xFF, BLOCK_PTR[k] >> 8
+
+
 def _pick(bd, block, room, rng, barred=()):
     from zora.generate.shapes.bosses import boss_barred
     choices = [v for v in bd.widened(block) if v.name not in barred]
@@ -63,14 +99,16 @@ def _pick(bd, block, room, rng, barred=()):
     return None
 
 
-def redraw_levels(world, bd, seed, gambitomize: bool) -> int:
-    """Every level's boss rooms (a boss of the old groups) redrawn from its block; returns the count."""
+def redraw_levels(world, bd, t, seed, gambitomize: bool) -> int:
+    """Every level's boss rooms (a boss of the old groups) redrawn from its block (t: tiers()); returns the count."""
     import zora.generate.steps.randomize_boss_groups as RBG
     from zora.model.rooms import EnemyInfo
     rng = random.Random(f"gambitomizer {seed} boss rooms")
     n = 0
     for lv in world.levels:
-        block = LEVEL_BLOCK[lv.level_num]
+        if lv.level_num == 9:           # (owner 2026-12-05: Level 9 stays as it is)
+            continue
+        block = t[lv.level_num]
         barred = set()
         if not gambitomize and lv.level_num in (1, 2):
             items = {lv.block.room(c).item_info.item.name for c in lv.room_nums}

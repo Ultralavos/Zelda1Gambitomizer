@@ -123,8 +123,8 @@ beating Ganon.</dd>
 <dt>Major Item Shuffle</dt><dd>Gambitomize off only. Deals the major items (and with Full, the hearts) over their
 spots. Always beatable.</dd>
 <dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>
-<dt>Boss Groups</dt><dd>Deals the bosses into new groups, so any boss can turn up in a level of any group. Level 9
-keeps Patra and Ganon, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included.</dd>
+<dt>Boss Mix</dt><dd>Deals the bosses into new groups, and each of Levels 1-8 draws which group it uses, so any boss
+can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included.</dd>
 <dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
 <dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90) or the wood sword cave's screen.</dd>
 <dt>Wood Sword Shuffle</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
