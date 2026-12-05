@@ -105,6 +105,24 @@ DODONGOS, DOD_AT, DODF, DOD_BOMBS = (0x31, 0x32), 9, 0x01BD, 1
 DIG, DMINI, DIG_AT, DIG_HP, DMINI_HP = 0x38, 0x18, 7, None, 0xA0
 DIGF, DFLUTE, USED_FLUTE, DIG_MAX = 0x0172, 0x0173, 0x051B, 6
 STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (bank 4 $8639: the statues' reloads)
+# (owner 2026-12-05) the Gohmas from Lv10 (GOH_AT; Boss Levels moves it): the blue ($33) purple, 10 health, 25 XP;
+# each fireball it shoots sends BAT_N purple Keese (type BAT, unused in the game: no weapon touches them), one
+# BAT_GAP frames after another, each from a random spot on the room's edge straight at where Link is then (1.5 px a
+# frame); one reaching Link becomes a purple candle flame (BAT state 2) there, FLAME_T frames, 2 hearts a touch (the
+# cave flame's own touch, $7AA7: Link's flashing between hits); BAT_MAX out at most. The red ($34) in the
+# Darkernut's colors, 8 health, 20 XP: the red Wizzrobe's beam (4) at Link instead of a fireball (gambit.enemies'
+# HSHOT's), and north or south a quicker walk (GOH_VSPD a frame for the game's $80).
+# Hooks (bank 4, only Gohmas'): its shot ($A3BA: GSHOT), its walk's step ($A331: GSPD), its palette ($A419: GPAL);
+# type BAT's update (UpdateObject's table); its frames the Keese's (WRAM $7594 + BAT + 1). Bank 8: the init
+# (E2INIT), a bat's start (FN_BAT: BSPAWN, once a bat).
+GOHMAS, GOH_AT, GOHF, BAT, FN_BAT = (0x33, 0x34), 9, 0x0176, 0x19, 0x24
+GOH_HP, GOH_XP = {0x33: 0xA0, 0x34: 0x80}, {0x33: 25, 0x34: 20}
+PURPLE_COLORS = (0x04, 0x14, 0x30)      # (Legend of Link's Hydra Gohma's: dark purple, purple, white)
+BAT_N, BAT_GAP, BAT_MAX, FLAME_T, BAT_SPEED, BAT_DMG, GOH_VSPD = 3, 16, 6, 90, 0x180, 2, 0xE0
+GSHOT_AT, GSHOT_BYTES = 0xA3BA, bytes.fromhex("a95620af82")
+GSPD_AT, GSPD_BYTES = 0xA331, bytes.fromhex("bd1f04186980")
+GPAL_AT, GPAL_BYTES = 0xA419, bytes.fromhex("bd4f0338e9324c8879")
+CAVE_FLAME, FLAME_FRAME, KEESE_FRAME = 0x40, 8, 130   # (the cave flame's frame, the Keese's first)
 DSTATE_AT, DSTATE = 0x98A9, 0x98BD
 DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
 DPAL_AT, LEVEL_PAL = (0x9A84, 0x9AF0), 0x9AFB
@@ -163,7 +181,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
     a.label("i_0").b(0xA5, 0x00)
     for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
-                   (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod"), (DIG, "dig"), (DMINI, "dmini")):
+                   (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod"), (DIG, "dig"), (DMINI, "dmini"),
+                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
@@ -244,6 +263,77 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.b(0xA5, 0x02, 0x18, 0x69, 0x04, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84, 0x68, 0xAA)
     a.label("rb_r").b(0x60)
     a.label("dtimes").b(*STATUE_TIMES)
+    # (a Gohma: GOHF, from GOH_AT its health and colors)
+    a.label("goh").abs(0x20, "lvl").b(0xC9, SC.lv("gohma", GOH_AT)).br(0xB0, "gh_y")
+    a.b(0xA9, 0x00).abs(0x8D, GOHF).b(0x60)
+    a.label("gh_y").b(0xA9, 0x01).abs(0x8D, GOHF).b(0xA5, 0x00, 0xC9, GOHMAS[0]).br(0xD0, "gh_r")
+    a.b(0xA9, SC.hp(GOHMAS[0], GOH_HP[GOHMAS[0]])).abs(0x9D, 0x0485).abs(0x4C, "purple")
+    a.label("gh_r").b(0xA9, SC.hp(GOHMAS[1], GOH_HP[GOHMAS[1]])).abs(0x9D, 0x0485).abs(0x4C, "brown")
+    a.label("purple").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "pu_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + PURPLE_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("pu_r").b(0x60)
+    # BSPAWN (FN_BAT, ESLOT the bat, its wait over): a random spot on the room's edge (the side away from Link when
+    # he's near it), its velocity straight at him (BAT_SPEED along the longer axis, 8.8: $0412/$041F x, $0437/$0444
+    # y), state 1
+    # (FN_BAT for a Gohma, its shot just made: BAT_N bats waiting, in pairs BAT_GAP frames apart; BAT_MAX out at most)
+    a.label("bspawn").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, BAT).br(0xF0, "bs_b")
+    a.b(0xA9, 0x00, 0x85, 0x0D, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("bm_c").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "bm_n").b(0xE6, 0x0E)
+    a.label("bm_n").b(0x88).br(0xD0, "bm_c")
+    a.label("bm_l").b(0xA5, 0x0E, 0xC9, BAT_MAX).br(0xB0, "bm_r").abs(0x20, 0xFEBB).br(0xF0, "bm_r")
+    a.b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA4, 0x0D).abs(0xB9, "bm_d").b(0x95, 0x28).abs(0xAE, ESLOT).b(0xE6, 0x0E, 0xE6, 0x0D)
+    a.b(0xA5, 0x0D, 0xC9, BAT_N).br(0x90, "bm_l")
+    a.label("bm_r").b(0x60)
+    a.label("bm_d").b(*[(k // 2) * BAT_GAP + 1 for k in range(BAT_N)])
+    a.label("bs_b").b(0xA0, 0x0B)
+    a.label("bs_g").abs(0xB9, 0x034F).b(0xC9, GOHMAS[0]).br(0xF0, "bs_go").b(0x88).br(0xD0, "bs_g")
+    a.b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)                                       # (its Gohma gone: none)
+    a.label("bs_go").b(0xA5, 0x1A, 0x29, 0x7F, 0x18, 0x69, 0x30, 0x85, 0x02)   # along: x $30-$AF
+    a.b(0xA5, 0x1B, 0x29, 0x3F, 0x18, 0x69, 0x60, 0x85, 0x03)                                       # or y $60-$9F
+    a.b(0xA5, 0x18, 0x29, 0x03, 0xA8)
+    a.label("bs_s").b(0xC0, 0x00).br(0xD0, "bs_1").b(0xA9, 0x5D, 0x85, 0x05, 0xA5, 0x02, 0x85, 0x04).br(0xD0, "bs_c")
+    a.label("bs_1").b(0xC0, 0x01).br(0xD0, "bs_2").b(0xA9, 0xCD, 0x85, 0x05, 0xA5, 0x02, 0x85, 0x04).br(0xD0, "bs_c")
+    a.label("bs_2").b(0xC0, 0x02).br(0xD0, "bs_3").b(0xA9, 0x20, 0x85, 0x04, 0xA5, 0x03, 0x85, 0x05).br(0xD0, "bs_c")
+    a.label("bs_3").b(0xA9, 0xD0, 0x85, 0x04, 0xA5, 0x03, 0x85, 0x05)
+    a.label("bs_c").b(0xA5, 0x04, 0x38, 0xE5, 0x70).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "bs_ok")   # near him:
+    a.b(0xA5, 0x05, 0x38, 0xE5, 0x84).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "bs_ok")              # the other side
+    a.b(0x98, 0x49, 0x01, 0xA8, 0x29, 0x80).br(0xF0, "bs_s")
+    a.label("bs_ok").b(0xA5, 0x04, 0x95, 0x70, 0xA5, 0x05, 0x95, 0x84)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0451).abs(0x9D, 0x045E)
+    # dx = Link x - x, dy = Link y - y (signed: $06 / $07 the magnitudes, $08 bit 0 x < 0, bit 1 y < 0)
+    a.b(0xA9, 0x00, 0x85, 0x08, 0xA5, 0x70, 0x38, 0xF5, 0x70).br(0xB0, "bs_x").b(0x49, 0xFF, 0x69, 0x01, 0xE6, 0x08)
+    a.label("bs_x").b(0x85, 0x06, 0xA5, 0x84, 0x38, 0xF5, 0x84).br(0xB0, "bs_y").b(0x49, 0xFF, 0x69, 0x01, 0xA4, 0x08)
+    a.b(0xC8, 0xC8, 0x84, 0x08)
+    a.label("bs_y").b(0x85, 0x07)
+    # the longer one: BAT_SPEED; the other: its share (d << 8 / m, then * 1.5)
+    a.b(0xA5, 0x06, 0xC5, 0x07).br(0xB0, "bs_xm")
+    a.b(0xA5, 0x07, 0x85, 0x0A, 0xA5, 0x06).abs(0x20, "bdiv")                       # y the longer
+    a.abs(0x20, "b15").abs(0x9D, 0x041F).b(0x98).abs(0x9D, 0x0412)
+    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x0444).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0437).abs(0x4C, "bs_sg")
+    a.label("bs_xm").b(0xA5, 0x06).br(0xD0, "bs_xn").b(0xE6, 0x06)
+    a.label("bs_xn").b(0xA5, 0x06, 0x85, 0x0A, 0xA5, 0x07).abs(0x20, "bdiv")         # x the longer
+    a.abs(0x20, "b15").abs(0x9D, 0x0444).b(0x98).abs(0x9D, 0x0437)
+    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x041F).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0412)
+    # signs
+    a.label("bs_sg").b(0xA5, 0x08, 0x4A).br(0x90, "bs_sy")
+    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x041F).abs(0x9D, 0x041F).b(0xA9, 0x00).abs(0xFD, 0x0412).abs(0x9D, 0x0412)
+    a.label("bs_sy").b(0xA5, 0x08, 0x29, 0x02).br(0xF0, "bs_st")
+    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x0444).abs(0x9D, 0x0444).b(0xA9, 0x00).abs(0xFD, 0x0437).abs(0x9D, 0x0437)
+    a.label("bs_st").b(0xA9, 0x01, 0x95, 0xAC, 0x60)
+    # BDIV: A (the shorter, s) << 8 / $0A (the longer, m, not 0): A the quotient (s = m: $FF)
+    a.label("bdiv").b(0xC5, 0x0A).br(0x90, "bd_0").b(0xA9, 0xFF, 0x60)
+    a.label("bd_0").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0D, 0xA0, 0x08)             # $0C the remainder, $0D q
+    a.label("bd_l").b(0x06, 0x0D, 0x06, 0x0C).br(0xB0, "bd_s").b(0xA5, 0x0C, 0xC5, 0x0A).br(0x90, "bd_n")
+    a.label("bd_s").b(0xA5, 0x0C, 0x38, 0xE5, 0x0A, 0x85, 0x0C, 0xE6, 0x0D)
+    a.label("bd_n").b(0x88).br(0xD0, "bd_l").b(0xA5, 0x0D, 0x60)
+    # B15: A (low) * 1.5 -> A low, Y high (the quotient at most 256: the result at most $180)
+    a.label("b15").b(0x85, 0x0E, 0x4A, 0x18, 0x65, 0x0E, 0x08, 0xA0, 0x00, 0x28).br(0x90, "b15r").b(0xC8)
+    a.label("b15r").b(0x60)
+    a.label("babs").br(0xB0, "bab_r").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("bab_r").b(0x60)
     # GREY: Bombamentus' colors to sprite palette 3 (once a frame; X kept)
     from .enemies import AQUA_COLORS
     a.label("grey").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "gy_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
@@ -438,7 +528,46 @@ def blobs(L: dict) -> dict:
         a.label("dp_r").b(0x60)
         return a
 
-    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod}
+    def goh(org):
+        a = Asm(org)
+        # GSHOT (a Gohma's shot, X): leveled, the Darkernut one the red Wizzrobe's beam (gambit.enemies' HSHOT's);
+        # the purple one its fireball and BAT_N bats waiting (in pairs, BAT_GAP frames apart; BAT_MAX out at most)
+        a.label("gshot").abs(0xAD, GOHF).br(0xF0, "gs_o").abs(0xBD, 0x034F).b(0xC9, GOHMAS[1]).br(0xD0, "gs_p")
+        a.abs(0x4C, L["hs_b"])
+        a.label("gs_p").b(0xA9, 0x56).abs(0x20, 0x82AF)
+        a.label("gs_g").abs(0x8E, ESLOT).b(0xA2, FN_BAT).abs(0x20, GATE).abs(0xAE, ESLOT).b(0x60)   # (bank 8: bats)
+        a.label("gs_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
+        # GSPD (its walk's step): leveled, the Darkernut one quicker north or south
+        a.label("gspd").abs(0xAD, GOHF).br(0xF0, "gp_n").abs(0xBD, 0x034F).b(0xC9, GOHMAS[1]).br(0xD0, "gp_n")
+        a.b(0xB5, 0x98, 0x29, 0x0C).br(0xF0, "gp_n").abs(0xBD, 0x041F).b(0x18, 0x69, GOH_VSPD, 0x60)
+        a.label("gp_n").abs(0xBD, 0x041F).b(0x18, 0x69, 0x80, 0x60)
+        # GPAL (its palette): leveled, palette 3 (its colors there)
+        a.label("gpal").abs(0xAD, GOHF).br(0xF0, "gl_n").b(0xA9, 0x03).abs(0x4C, 0x7988)
+        a.label("gl_n").abs(0xBD, 0x034F).b(0x38, 0xE9, 0x32).abs(0x4C, 0x7988)
+        # BAT (UpdateObject's entry for BAT, X): 0 waiting ($28), then bank 8's start; 1 flying (the clock: still) -
+        # out of the room gone, at Link a flame; 2 the flame ($28 its time), the cave flame's touch
+        a.label("bat").b(0xB5, 0xAC).br(0xD0, "b_1").b(0xB5, 0x28).br(0xD0, "b_r")
+        a.br(0xF0, "gs_g")
+        a.label("b_r").b(0x60)
+        a.label("b_1").b(0xC9, 0x01).br(0xD0, "b_fl").abs(0xAD, 0x066C).br(0xD0, "b_dr")
+        a.abs(0xBD, 0x0451).b(0x18).abs(0x7D, 0x041F).abs(0x9D, 0x0451).b(0xB5, 0x70).abs(0x7D, 0x0412).b(0x95, 0x70)
+        a.b(0xC9, 0x08).br(0x90, "b_x").b(0xC9, 0xF1).br(0xB0, "b_x")
+        a.abs(0xBD, 0x045E).b(0x18).abs(0x7D, 0x0444).abs(0x9D, 0x045E).b(0xB5, 0x84).abs(0x7D, 0x0437).b(0x95, 0x84)
+        a.b(0xC9, 0x3E).br(0x90, "b_x").b(0xC9, 0xE0).br(0xB0, "b_x")
+        a.b(0x38, 0xE5, 0x84).br(0xB0, "b_y").b(0x49, 0xFF, 0x69, 0x01)
+        a.label("b_y").b(0xC9, 0x0A).br(0xB0, "b_dr")
+        a.b(0xB5, 0x70, 0x38, 0xE5, 0x70).br(0xB0, "b_xx").b(0x49, 0xFF, 0x69, 0x01)
+        a.label("b_xx").b(0xC9, 0x0A).br(0xB0, "b_dr")
+        a.b(0xA9, 0x02, 0x95, 0xAC, 0xA9, FLAME_T, 0x95, 0x28).br(0xD0, "b_fl2")      # at Link: the flame
+        a.label("b_dr").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988)
+        a.b(0xA5, 0x15, 0x4A, 0x4A, 0x4A, 0x29, 0x01).abs(0x4C, 0x77DB)
+        a.label("b_x").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
+        a.label("b_fl").b(0xB5, 0x28).br(0xF0, "b_x")
+        a.label("b_fl2").abs(0x20, 0x7AA7).b(0xA9, 0x03).abs(0x20, 0x7988).b(0xA9, 0x08, 0x95, 0x98).abs(0x20, 0xFA4F)
+        a.b(0xA9, (FLAME_FRAME - KEESE_FRAME) & 0xFF).abs(0x4C, 0x77DF)
+        return a
+
+    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh}
 
 
 def common_stubs(org: int) -> Asm:
@@ -461,7 +590,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
-    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan"},
+    RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn"},
               lambda org: bank8(org, rom, src, True, helper))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     makers = blobs(L)
@@ -491,6 +620,21 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     for at in DPAL_AT:
         R.expect(rom, R.off(4, at), bytes([0x20, LEVEL_PAL & 0xFF, LEVEL_PAL >> 8]), "the Dodongo's palette")
         rom[R.off(4, at):R.off(4, at) + 3] = J(0x20, "dpal")
+    # the Gohmas (GSHOT, GSPD, GPAL) and their bats (BAT: its update, frames, damage)
+    R.expect(rom, R.off(4, GSHOT_AT), GSHOT_BYTES, "the Gohma's shot")
+    rom[R.off(4, GSHOT_AT):R.off(4, GSHOT_AT) + 5] = J(0x20, "gshot") + b"\xEA\xEA"
+    R.expect(rom, R.off(4, GSPD_AT), GSPD_BYTES, "the Gohma's walk's step")
+    rom[R.off(4, GSPD_AT):R.off(4, GSPD_AT) + 6] = J(0x20, "gspd") + b"\xEA\xEA\xEA"
+    R.expect(rom, R.off(4, GPAL_AT), GPAL_BYTES, "the Gohma's palette")
+    rom[R.off(4, GPAL_AT):R.off(4, GPAL_AT) + 3] = J(0x4C, "gpal")
+    o = R.off(7, UPDATE_TABLE) + 2 * BAT
+    assert rom[o:o + 2] == rom[R.off(7, UPDATE_TABLE) + 2 * 0x69:R.off(7, UPDATE_TABLE) + 2 * 0x69 + 2], "BAT unused"
+    rom[o:o + 2] = bytes([out["bat"] & 0xFF, out["bat"] >> 8])
+    assert _wram(rom, FRAMES + KEESE + 1) == KEESE_FRAME and _wram(rom, FRAMES + CAVE_FLAME + 1) == FLAME_FRAME
+    rom[R.off(1, FRAMES + BAT + 1 + 0x3870)] = KEESE_FRAME
+    rom[R.off(1, DMG + BAT + 0x3870)] = BAT_DMG
+    assert rom[R.off(7, ATTR + BAT)] == 0x81, hex(rom[R.off(7, ATTR + BAT)])
+    rom[R.off(7, ATTR + BAT)] |= 0x28            # (no weapon's checks; its palette its own, not its frames')
     # the death's kill count: DEATH before gambit.enemies' WDEATH (gambit.leveling's call: the caller's dict)
     k = R.off(4, L["kdeath"])
     if rom[k:k + 3] == bytes([0x20, L["wdeath"] & 0xFF, L["wdeath"] >> 8]):

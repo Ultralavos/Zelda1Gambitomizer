@@ -452,7 +452,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols</td></tr>
-<tr><td>10</td><td>Red Darknuts, Dodongos</td></tr>
+<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok</td></tr>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
@@ -475,6 +475,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8")]),
+    ("Gohma", ["gohma_blue", "gohma_red"], [("gohma_purple", "Lv10"), ("gohma_dark", "Lv10")]),
     ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
 ]
 
@@ -487,7 +488,8 @@ def sprite(p, cls="", cap=""):
 def en_card(name, normal, up):
     figs = "".join(sprite(p) for p in normal) + '<span class="arrow">&#9654;</span>' + \
         "".join(sprite(p, "lv", c if p or c != "?" else "") for p, c in up)
-    return f'<div class="encard"><h2>{E(name)}</h2><div class="sprow">{figs}</div></div>'
+    wide = " wide" if len(normal) + len(up) > 3 else ""
+    return f'<div class="encard{wide}"><h2>{E(name)}</h2><div class="sprow">{figs}</div></div>'
 
 
 for k in range(0, len(ENEMIES), 8):

@@ -201,6 +201,17 @@ ever). Its minis have 10 health and Link's bombs don't hurt them. gambit.enemies
 play frame (DFR); DIGF $0172, DFLUTE $0173. Lag: none measured (the minis, six red bombs and Link's sword: 26,107
 cycles at most, the game's own 20,916).
 
+Purple and Darkernut Gohmas (owner 2026-12-05, New Enemies): from Lv10 (Boss Levels moves it). The blue Gohma is
+purple, 10 health, 25 XP: each fireball it shoots also sends three purple Keese (two at once, the third 16 frames
+later; six out at most) from random spots on the room's edge, each flying straight (1.5 px a frame) at where Link
+was when it appeared. No weapon touches them; one that reaches Link becomes a purple candle flame there for 90
+frames, 2 hearts a touch. The red Gohma wears the Darkernut's colors, 8 health, 20 XP: it fires the red Wizzrobe's
+beam (4 hearts) instead of fireballs and walks north or south at 0.875 px a frame (the game's 0.5). gambit.enemies2:
+E2INIT ($33, $34: GOHF $0176), bank 4 hooks on its shot ($A3BA), its walk's step ($A331) and its palette ($A419),
+the unused type $19 as the bat (its update, the Keese's frames, damage 2, attributes | $28), bank 8 FN $24 (the
+bats made, each one's start). Lag: none measured (six bats and their flames: 27,699 cycles at most, the game's own
+Gohma fight 23,269); three a shot with nine out also had none, but reached 28,713 of the frame's ~29,780.
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count
