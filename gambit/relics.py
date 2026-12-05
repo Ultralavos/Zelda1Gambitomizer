@@ -564,6 +564,9 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     # JAM (a statue about to fire, bank 4's check): with Statue Jammer, the argument back 0: it doesn't
     sj = seed_relics.index("statue jammer") if "statue jammer" in seed_relics else None
     a.label("jam")
+    from .enemies2 import D1F                               # (gambit.enemies2: the plum Digdogger's dark, no fire)
+    a.abs(0xAD, D1F).b(0xC9, 0x02).br(0xD0, "jm_d").b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
+    a.label("jm_d")
     if sj is not None:
         a.abs(0x8C, SAVY).b(0xA0, sj).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "jm_x")
         a.b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104)

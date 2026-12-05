@@ -122,6 +122,22 @@ BAT_N, BAT_GAP, BAT_MAX, FLAME_T, BAT_SPEED, BAT_DMG, GOH_VSPD = 3, 16, 6, 90, 0
 GSHOT_AT, GSHOT_BYTES = 0xA3BA, bytes.fromhex("a95620af82")
 GSPD_AT, GSPD_BYTES = 0xA331, bytes.fromhex("bd1f04186980")
 GPAL_AT, GPAL_BYTES = 0xA419, bytes.fromhex("bd4f0338e9324c8879")
+# (owner 2026-12-05) the plum Digdogger: the single one ($39 at its init; $38 after, $0507 1) from Lv10 (DIG1_AT;
+# Boss Levels moves it), the purple Gohma's colors. The recorder: its shrink as ever; then, as its one mini comes
+# out, the room goes dark (the level's fade, LevelInfo +$7C, its last step) and 6 Keese burst from it - real ones
+# (Link's weapons kill them; plum: palette 3), their bite 2 hearts and a purple flame there (the bite's Keese
+# becomes the Gohma bats' flame). The mini meanwhile waits (D1SLOT: a BAT in state 3, nothing a frame). The last
+# Keese dead, the lights come back and the mini appears with 12 health; until it dies, every D1_SHOT frames one
+# Gohma bat flies from it straight at Link (BAT_MAX out at most). In the dark the statues don't fire (gambit.relics'
+# JAM; with relics off their fireballs are taken away: 6 Keese and 4 fireballs lag, as in the game's own such room).
+# D1F the phase: 1 the big one, 2 the dark, 3 the
+# mini. All in bank 8's armed play frame (D1FR) and E2INIT ($39); the bat's update keeps state 3 still.
+DIG1, DIG1_AT, D1MINI_HP, D1_KEESE, D1_SHOT, D1_DARK = 0x39, 9, 0xC0, 6, 64, 11   # (11: the dark rooms' step)
+D1_IMMUNE = 75                          # (owner 2026-12-05) the Keese's first frames: no weapon touches them (ATTR $20)
+D1F, D1SAVE, D1SLOT, D1CNT, D1ROOM, D1KILL = 0x0177, 0x0178, 0x0179, 0x017A, 0x017B, 0x017C
+KILLS = 0x034F                          # (ObjType[0]: the room's kills; the room's memory keeps them as Link leaves)
+FADE = 0x6B7E + 0x7C                    # WRAM LevelInfo's fade: 4 steps (full -> dark) of palettes 2, 3 (PPU $3F08)
+KEESE_DIRS = 0xB24E                     # (bank 4: the Keese's init's directions; read at build time)
 CAVE_FLAME, FLAME_FRAME, KEESE_FRAME = 0x40, 8, 130   # (the cave flame's frame, the Keese's first)
 DSTATE_AT, DSTATE = 0x98A9, 0x98BD
 DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
@@ -166,6 +182,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     gdmg = _wram(rom, DMG + GORIYA)
     kf, kn = _frames(rom, KEESE)
     kpal = _wram(rom, PALT + kf)
+    kdirs = list(rom[R.off(4, KEESE_DIRS):R.off(4, KEESE_DIRS) + 8])
+    assert kdirs == [0x08, 0x09, 0x01, 0x05, 0x04, 0x06, 0x02, 0x0A], kdirs
     kdmg = _wram(rom, DMG + KEESE)
     assert kdmg == _wram(rom, DMG + KEESE2)
     zf, zn = _frames(rom, ZOL)
@@ -182,7 +200,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("i_0").b(0xA5, 0x00)
     for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
                    (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod"), (DIG, "dig"), (DMINI, "dmini"),
-                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh")):
+                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh"), (DIG1, "dig1")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
@@ -225,6 +243,11 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, STATUE_TIMES[0], 0x85, 0x27).abs(0xAD, USED_FLUTE).abs(0x8D, DFLUTE)
     a.abs(0x20, "grey").abs(0x4C, "arm")
     a.label("dg_n").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
+    # (the plum Digdogger: D1F 1, its colors, the frame armed)
+    a.label("dig1").b(0xA9, 0x00).abs(0x8D, D1F).b(0xA5, 0x10).br(0xF0, "d1_n").abs(0x20, "lvl")
+    a.b(0xC9, SC.lv("digdogger1", DIG1_AT)).br(0x90, "d1_n").b(0xA9, 0x01).abs(0x8D, D1F)
+    a.abs(0x20, "purple").abs(0x4C, "arm")
+    a.label("d1_n").b(0x60)
     a.label("dmini").abs(0xAD, DIGF).br(0xF0, "dm_r")                              # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
@@ -301,7 +324,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("bs_c").b(0xA5, 0x04, 0x38, 0xE5, 0x70).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "bs_ok")   # near him:
     a.b(0xA5, 0x05, 0x38, 0xE5, 0x84).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "bs_ok")              # the other side
     a.b(0x98, 0x49, 0x01, 0xA8, 0x29, 0x80).br(0xF0, "bs_s")
-    a.label("bs_ok").b(0xA5, 0x04, 0x95, 0x70, 0xA5, 0x05, 0x95, 0x84)
+    a.label("bs_ok").label("baim").b(0xA5, 0x04, 0x95, 0x70, 0xA5, 0x05, 0x95, 0x84)
     a.b(0xA9, 0x00).abs(0x9D, 0x0451).abs(0x9D, 0x045E)
     # dx = Link x - x, dy = Link y - y (signed: $06 / $07 the magnitudes, $08 bit 0 x < 0, bit 1 y < 0)
     a.b(0xA9, 0x00, 0x85, 0x08, 0xA5, 0x70, 0x38, 0xF5, 0x70).br(0xB0, "bs_x").b(0x49, 0xFF, 0x69, 0x01, 0xE6, 0x08)
@@ -334,6 +357,65 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("b15r").b(0x60)
     a.label("babs").br(0xB0, "bab_r").b(0x49, 0xFF, 0x69, 0x01)
     a.label("bab_r").b(0x60)
+    # D1FR (the play frame, D1F): the plum Digdogger's phases
+    a.label("d1fr").abs(0xAD, D1F).b(0xC9, 0x01).br(0xF0, "d1_1").abs(0x4C, "d1_2")
+    a.label("d1_1").b(0xA0, 0x0B)
+    a.label("d1_s").abs(0xB9, 0x034F).b(0xC9, DMINI).br(0xF0, "d1_sp").b(0x88).br(0xD0, "d1_s")
+    a.b(0xA0, 0x0B)
+    a.label("d1_b").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xF0, "d1_r").b(0x88).br(0xD0, "d1_b")
+    a.label("d1_off").b(0xA9, 0x00).abs(0x8D, D1F)
+    a.label("d1_r").b(0x60)
+    # (its mini just out: it waits as a still BAT; D1_KEESE Keese from its spot, counted in the room's; the dark)
+    a.label("d1_sp").b(0x98, 0xAA).abs(0x8E, D1SLOT).b(0xB5, 0xAC).abs(0x8D, D1SAVE)
+    a.b(0xB5, 0x70, 0x85, 0x02, 0xB5, 0x84, 0x85, 0x03)
+    a.b(0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, 0x03, 0x95, 0xAC)
+    a.b(0xA9, D1_KEESE).abs(0x8D, D1CNT).abs(0xAD, KILLS).abs(0x8D, D1KILL)
+    a.label("d1_k").abs(0x20, 0xFEBB).br(0xF0, "d1_kx").b(0x98, 0xAA, 0xA9, KEESE).abs(0x20, 0xFEB3)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x9D, 0x0485).abs(0x9D, 0x0412).abs(0x9D, 0x042C).abs(0x9D, 0x0437)
+    a.abs(0x9D, 0x0444).abs(0x9D, 0x04F0).abs(0xAD, ATTR + KEESE).abs(0x9D, 0x04BF)
+    a.abs(0xAD, D1CNT).b(0x65, 0x18, 0x29, 0x07, 0xA8).abs(0xB9, "kdirs")     # (6 ways out).b(0x95, 0x98).b(0xA9, 0x1F).abs(0x9D, 0x041F)
+    a.b(0xA9, 0xC0).abs(0x8D, 0x04D1).b(0x8A, 0x95, 0x28)
+    a.b(0xA5, 0x02, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84).abs(0x20, "kee")
+    _pals(a, "d1_kp", kf, kn, 0x03)
+    a.abs(0xCE, D1CNT).br(0xD0, "d1_k")
+    a.label("d1_kx").b(0xA9, 0x00).abs(0x8D, D1CNT).b(0xA5, 0xEB).abs(0x8D, D1ROOM).b(0xA9, 0x02).abs(0x8D, D1F).b(0xA9, D1_DARK).abs(0x4C, "dpal")
+    # (the dark: Link gone from the room, the lights back, off; Keese left: the dark again every 32 frames)
+    a.label("d1_2").b(0xC9, 0x02).br(0xF0, "d1_2y").abs(0x4C, "d1_3")
+    a.label("d1_2y").b(0xA5, 0xEB).abs(0xCD, D1ROOM).br(0xF0, "d1_in")
+    a.b(0xA9, 0x00).abs(0x8D, D1F).abs(0x4C, "dpal")
+    a.label("d1_in").abs(0xAD, D1KILL).abs(0x8D, KILLS).b(0xA0, 0x0B)      # (the Keese's kills don't count)
+    a.b(0xA9, 0x00, 0x85, 0x0E)                                                     # (Keese seen)
+    a.b(0x85, 0x0D).abs(0xAD, D1CNT).b(0xC9, D1_IMMUNE).br(0xB0, "d1_kl")         # (D1CNT: frames in the dark;
+    a.abs(0xEE, D1CNT).b(0xA9, 0x20, 0x85, 0x0D)                                      #  $0D: young, no weapons)
+    a.label("d1_kl").abs(0xB9, 0x034F).b(0xC9, KEESE).br(0xD0, "d1_kf").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04BF).b(0x29, 0xDF, 0x05, 0x0D).abs(0x99, 0x04BF).b(0xA9, KEESE)
+    a.label("d1_kf").b(0xC9, 0x55).br(0xD0, "d1_kn").b(0xA9, 0x00).abs(0x99, 0x034F)   # (lag: no statue fire in the dark)
+    a.label("d1_kn").b(0x88).br(0xD0, "d1_kl").b(0xA5, 0x0E).br(0xD0, "d1_kh")
+    # (none left: the mini, 12 health; the lights)
+    a.abs(0xAE, D1SLOT).b(0xA9, DMINI).abs(0x9D, 0x034F).abs(0xAD, D1SAVE).b(0x95, 0xAC)
+    a.b(0xA9, 0x01).abs(0x9D, 0x046B).b(0xA9, SC.hp(DMINI, D1MINI_HP)).abs(0x9D, 0x0485)
+    a.abs(0xAD, ATTR + DMINI).abs(0x9D, 0x04BF)
+    a.b(0xA9, 0x03).abs(0x8D, D1F).b(0xA9, D1_SHOT, 0x85, 0x27, 0xA9, 0x00).abs(0x4C, "dpal")
+    a.label("d1_kh").b(0xA5, 0x15, 0x29, 0x1F).br(0xD0, "d1_r2").b(0xA9, D1_DARK).abs(0x4C, "dpal")
+    a.label("d1_r2").b(0x60)
+    # (the mini: gone, off; else every D1_SHOT frames (not on the clock) a bat from it at Link)
+    a.label("d1_3").b(0xA0, 0x0B)
+    a.label("d1_m").abs(0xB9, 0x034F).b(0xC9, DMINI).br(0xF0, "d1_mh").b(0x88).br(0xD0, "d1_m")
+    a.abs(0x4C, "d1_off")
+    a.label("d1_mh").abs(0xAD, 0x066C).br(0xD0, "d1_r2").b(0xA5, 0x27).br(0xD0, "d1_r2")
+    a.b(0xA9, D1_SHOT, 0x85, 0x27, 0x84, 0x0D, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("d1_bc").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "d1_bn").b(0xE6, 0x0E)
+    a.label("d1_bn").b(0x88).br(0xD0, "d1_bc").b(0xA5, 0x0E, 0xC9, BAT_MAX).br(0xB0, "d1_r2")
+    a.abs(0x20, 0xFEBB).br(0xF0, "d1_r2").b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA4, 0x0D).abs(0xB9, 0x0070).b(0x85, 0x04).abs(0xB9, 0x0084).b(0x85, 0x05)
+    a.abs(0x4C, "baim")
+    # DPAL: A = the fade's step (0 full, 8-11 into the dark: a dark room's look) to palettes 2, 3 (X kept)
+    a.label("dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
+    a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
+    a.b(0xA4, 0x0E, 0xA9, 0x08, 0x85, 0x0F)
+    a.label("dp_l").abs(0xB9, FADE).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC6, 0x0F).br(0xD0, "dp_l")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xE8, 0xE8, 0xE8).abs(0x8E, BUF).b(0x68, 0xAA, 0x60)
+    a.label("kdirs").b(*kdirs)
     # GREY: Bombamentus' colors to sprite palette 3 (once a frame; X kept)
     from .enemies import AQUA_COLORS
     a.label("grey").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "gy_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
@@ -363,15 +445,19 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("h_r").abs(0xAD, STUN).br(0xF0, "h_x").abs(0x20, "arm")
     a.label("h_x").b(0xBA).abs(0xAD, RES).abs(0x9D, 0x0104).b(0x60)     # (the answer: the gate's A)
     a.label("h_k").b(0xC9, KEESE).br(0xF0, "h_ky").b(0xC9, KEESE2).br(0xD0, "h_r")
-    a.label("h_ky").b(0xA0, kdmg).abs(0xAD, KEESEF).br(0xF0, "h_kd").b(0xA0, 0x02).abs(0xAD, RUPEES).br(0xF0, "h_kd")
+    a.label("h_ky").abs(0xAD, D1F).b(0xC9, 0x02).br(0xD0, "h_kz")      # (the plum Digdogger's: 2, a flame)
+    a.b(0xA9, BAT).abs(0x9D, 0x034F).b(0xA9, 0x02, 0x95, 0xAC, 0xA9, FLAME_T, 0x95, 0x28)
+    a.b(0xA0, 0x02).br(0xD0, "h_kd")
+    a.label("h_kz").b(0xA0, kdmg).abs(0xAD, KEESEF).br(0xF0, "h_kd").b(0xA0, 0x02).abs(0xAD, RUPEES).br(0xF0, "h_kd")
     a.abs(0xCE, RUPEES).b(0xA0, 0x01)
     a.label("h_kd").abs(0x8C, DMG + KEESE).abs(0x8C, DMG + KEESE2).abs(0x4C, "h_x")
     # FRAME (WRAM $6E1D's start while ARMed: the play frame, before the buttons are copied): the stun (no buttons),
     # gambit.ganon's driver; neither: the WRAM routine back as it was
     a.label("frame").abs(0xAD, STUN).br(0xF0, "fr1").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA)
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
-    a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr2").abs(0x20, "dfr")
-    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).br(0xD0, "fr3")
+    a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
+    a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr2").abs(0x20, "d1fr")
+    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).br(0xD0, "fr3")
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
@@ -562,7 +648,7 @@ def blobs(L: dict) -> dict:
         a.label("b_dr").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988)
         a.b(0xA5, 0x15, 0x4A, 0x4A, 0x4A, 0x29, 0x01).abs(0x4C, 0x77DB)
         a.label("b_x").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
-        a.label("b_fl").b(0xB5, 0x28).br(0xF0, "b_x")
+        a.label("b_fl").b(0xC9, 0x03).br(0xF0, "b_r").b(0xB5, 0x28).br(0xF0, "b_x")   # (3: the plum mini waiting)
         a.label("b_fl2").abs(0x20, 0x7AA7).b(0xA9, 0x03).abs(0x20, 0x7988).b(0xA9, 0x08, 0x95, 0x98).abs(0x20, 0xFA4F)
         a.b(0xA9, (FLAME_FRAME - KEESE_FRAME) & 0xFF).abs(0x4C, 0x77DF)
         return a

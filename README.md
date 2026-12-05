@@ -204,6 +204,17 @@ ever). Its minis have 10 health and Link's bombs don't hurt them. gambit.enemies
 play frame (DFR); DIGF $0172, DFLUTE $0173. Lag: none measured (the minis, six red bombs and Link's sword: 26,107
 cycles at most, the game's own 20,916).
 
+Plum Digdogger (owner 2026-12-05, New Enemies): the single Digdogger (the one that splits in one) from Lv10 (Boss
+Levels moves it), in the purple Gohma's colors. The recorder shrinks it as ever; then the room goes dark (the
+level's own dark-room colors) and 6 plum Keese burst out - real Keese, one hit kills them once they've had 75 frames to spread (no weapon touches them before); a bite is 2 hearts and
+leaves a purple flame (90 frames, 2 hearts a touch). The last one dead, the lights come back and the mini appears
+with 12 health; until it dies, every 64 frames one purple bat (the purple Gohma's: unkillable, straight at Link,
+a flame where it hits him) flies from it. Shutters stay shut until the mini dies; Link leaving brings the big one
+back as ever (the Keese's kills don't count in the room's memory). In the dark the statues don't fire (gambit.relics'
+JAM, or their fireballs taken away with relics off). gambit.enemies2: E2INIT ($39), the armed play frame (D1FR),
+HARM (the bite); D1F $0177 (the phase), $0178-$017C. Lag: none measured (the game's 6 Keese and 4 statue
+fireballs lag in that room, hence no fire in the dark; 26,063 cycles at most, the game's own fight 26,299).
+
 Purple and Darkernut Gohmas (owner 2026-12-05, New Enemies): from Lv10 (Boss Levels moves it). The blue Gohma is
 purple, 10 health, 25 XP: each fireball it shoots also sends three purple Keese (two at once, the third 16 frames
 later; six out at most) from random spots on the room's edge, each flying straight (1.5 px a frame) at where Link
