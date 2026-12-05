@@ -172,6 +172,11 @@ The RELICS box's top-left corner (owner 2026-12-05): the submenu never writes th
 game left the spot blank), so after a level's vertical scroll it kept the room's colours (the map's tan). The box's
 first row record writes it now ($05, the B box's).
 
+Red Moblins' colours (owner 2026-12-05): a leveled red Moblin set "its" frames to the blue palette, but its frame
+count was read as up to the next type's first frame, and the next type's frames are the levels' - 69 frames, every
+overworld object's after the Moblin's (boulders, Peahats, Zoras, old men...) turned blue until a weaker one reset
+them. Its own 4 now (the blue Moblin's count).
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

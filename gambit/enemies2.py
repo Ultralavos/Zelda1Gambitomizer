@@ -126,6 +126,11 @@ def _pals(a, tag, first, n, pal, keep=True):
 def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     from . import ganon as G
     mf, mn = _frames(rom, RED_MOBLIN)
+    # (owner 2026-12-05: the overworld's boulders, Peahats, Zoras and old men went blue) the next type's frames are
+    # the levels' ($05, the Goriya: 92), so "up to the next" took 69 frames - every overworld object's after the
+    # Moblin's. Its own are as many as the blue Moblin's (4)
+    mn = _frames(rom, RED_MOBLIN - 1)[1]
+    assert mn == 4 and mf == sum(_frames(rom, RED_MOBLIN - 1)), (mf, mn)
     mpal = [_wram(rom, PALT + mf + k) for k in range(mn)]
     mdmg = _wram(rom, DMG + RED_MOBLIN)
     gf, gn = _frames(rom, GORIYA)
