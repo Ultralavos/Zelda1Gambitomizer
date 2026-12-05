@@ -924,13 +924,24 @@ ZELDA_SQUARES = ((5, 3), (6, 3), (5, 4), (6, 4))    # (where Link stands to reac
 
 
 def zelda_sides(layout: int) -> frozenset:
-    """The sides whose doors lead (over land) to the squares Link must stand on to reach Zelda; none if they aren't
-    all land of one piece."""
-    land = land_sides(layout)
-    pieces = {land.get(q) for q in ZELDA_SQUARES}
-    if None in pieces or len(pieces) != 1:
+    """The sides whose doors lead (over land, the ladder over one square of water: owner 2026-12-04, the chevron
+    room's moat) to the squares Link must stand on to reach Zelda; none if they aren't all land of one piece."""
+    from zora.generate.item_spots import FLOORS, LAYOUT_ID_MASK
+    rows = FLOORS[layout & LAYOUT_ID_MASK]
+    land = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch in WALK}
+    water = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch == "~"}
+    land |= {(x, y) for x, y in water if {(x - 1, y), (x + 1, y)} <= land or {(x, y - 1), (x, y + 1)} <= land}
+    piece, todo = set(), [ZELDA_SQUARES[0]]
+    while todo:
+        q = todo.pop()
+        if q in piece or q not in land:
+            continue
+        piece.add(q)
+        x, y = q
+        todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    if not set(ZELDA_SQUARES) <= piece:
         return frozenset()
-    return next(iter(pieces))
+    return frozenset(sd for sd, sqs in DOOR_SQUARES.items() if any(q in piece for q in sqs))
 
 
 def ganon_zelda(world, rng, mode: str) -> None:
