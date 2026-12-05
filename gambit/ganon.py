@@ -77,12 +77,15 @@ def rank_table() -> list:
     return out
 
 
-def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA) -> None:
-    """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME)."""
+def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False) -> None:
+    """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME). groups:
+    gambit.bossgroups on - the helper's tiles are the levels' common block's (no streaming)."""
     from . import enemies2 as E2
     lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
     normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 32))]
-    if helper == GLEEOK:                # (its fireballs' two at $EE: Ganon's own back after)
+    if groups:
+        second = []
+    elif helper == GLEEOK:              # (its fireballs' two at $EE: Ganon's own back after)
         normal.append((0xEE, _tiles(rom, 3, BOSS_C + 16 * 46, 2)))
         second = [(d, _tiles(src, 3, BOSS_B + 16 * f, n)) for d, f, n in GLEEOK_TILES]
     else:

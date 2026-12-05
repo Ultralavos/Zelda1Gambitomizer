@@ -209,6 +209,21 @@ at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum 
 (the purple Gohma, the plum Digdogger, the plum Manhandla); Darkernut bosses fire the red Wizzrobe's beam (the
 Darkernut Gohma, the Darkernut Patra, the Darkernut Dodongo, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
 
+Boss Groups (`--bossgroups on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): ZORA's Randomize Boss Groups
+(B40) done in Gambit's own build. The boss families are dealt into the boss pattern blocks (A: levels 1, 2, 5, 7; B:
+3, 4, 6, 8; C: 9) and a common block, their tiles copied and frames renumbered with ZORA's pack_bosses, and every
+level's boss room and every shrine's guardian is redrawn from its block's bosses and the common one (zora's
+boss_barred layouts). Gambit's rules: Level 9's block keeps Patra and Ganon; the common block's boss is the seed's
+Ganon helper (Aquamentus or the Gleeok), so the hard fight streams no helper tiles (gambit.ganon); the common block is
+loaded only in the levels: bank 3's pattern load ($805E) sends its 36 tiles to background patterns $30-$53 as a
+level loads and the overworld's own (the markers) back as the overworld loads (the boss drawn from the background
+table, an 8x16 sprite's odd tile); Gambitomize off, Levels 1-2 get no boss whose item (bow, recorder, wand) is in
+them (ZORA's rule; the Major Item Shuffle's walk runs after the redraw); Gambitomize on, no item rule. Blocks A and
+B take 64 tiles, C Patra's 8, the common 36: the five other families dealt into A and B as they fit. Off changes no
+byte. tests/test_bossgroups.py. Checked in the emulator: every family drawn right in a moved block and in the common
+block (levels 1, 2, 3, 9 and the shrines), the plum/Darkernut forms in their new levels, the Gleeok helper in Ganon's
+hard fight with no tiles streamed, the markers back on the overworld.
+
 Boss forms built only as picked (owner 2026-12-05, 0.201; always on with New Enemies): gambit.enemies2.FORMS lists
 each boss's forms; the seed draws each boss's on its own (variants: "gambitomizer {seed} form {boss}"), and only the
 picked forms' code, hooks and checks go in (the Dodongo: the grey one's wand-only stun hook, or the Darkernut one's

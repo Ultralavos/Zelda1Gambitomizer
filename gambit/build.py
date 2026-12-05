@@ -19,7 +19,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
-          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off") -> bytes:
+          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
+          bossgroups="off") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -48,6 +49,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     ganonzelda = pick(ganonzelda, GZ_MODES)     # (owner 2026-12-04: Shuffle Ganon and Zelda: no, linked, unlinked)
     from . import hard as HD            # (owner 2026-12-04: Hard Mode, Gambitomize only)
     HD.HARD["on"] = onoff(hard) and gambitomize
+    bossgroups = onoff(bossgroups)      # (owner 2026-12-05: Boss Groups, gambit.bossgroups)
+    bdeal = None
+    if bossgroups:
+        from . import bossgroups as BG, ganon as GN0
+        bdeal = BG.deal(seed, GN0.second(seed))
     HL.configure(seed, ehp, elv, bhp, blv, elmode)
     from . import markers as M
     R.version(src)
@@ -115,9 +121,14 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     plan = None
     if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
+        if bdeal:                       # (the guardians from their boss groups' blocks)
+            BG.redraw_shrines(plan, bdeal, seed)
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it,
                             ganonzelda)
+    if bdeal:                           # (the boss rooms from their blocks; before the majors' walk)
+        BG.redraw_levels(DG.LAST, bdeal, seed, gambitomize)
+        DG.write(out, DG.LAST, dungeonset)
     if majors != "off":                 # (the Major Item Shuffle, after the rooms: gambit.majors)
         MJ.shuffle(DG.LAST, out, majors, random.Random(f"gambitomizer {seed} majors"))
         DG.write(out, DG.LAST, dungeonset)
@@ -151,7 +162,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         en = EN.apply(out, kill=leveling != "on")
         from . import enemies2 as E2
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
-        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed))   # (the seed's boss forms)
+        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed), bossgroups)   # (the seed's
+                                        #  boss forms; with Boss Groups the Ganon helper's tiles are the common block's)
         en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)
     elif mix:                           # (the blue Moblin's colors in a level)
         from . import enemies as EN
@@ -173,6 +185,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
         BU.sellers(out, BU.amount(seed), BU.price(seed))
     GN.top_shutters(out)
+    if bdeal:                           # (the tiles and frames, then the common block's load: last, after the markers)
+        BG.load(out, BG.pack(out, bytes(src), bdeal)["common"])
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
@@ -238,7 +252,7 @@ def main(argv):
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
     sc = {}
-    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossgroups"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])
