@@ -456,6 +456,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger</td></tr>
+<tr><td>11</td><td>Manhandla</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok</td></tr>
 <tr><td>13</td><td>Red Wizzrobes</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
@@ -478,6 +479,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10")]),
+    ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11")]),
     ("Gohma", ["gohma_blue", "gohma_red"], [("gohma_purple", "Lv10"), ("gohma_dark", "Lv10")]),
     ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
 ]

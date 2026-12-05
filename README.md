@@ -204,6 +204,16 @@ ever). Its minis have 10 health and Link's bombs don't hurt them. gambit.enemies
 play frame (DFR); DIGF $0172, DFLUTE $0173. Lag: none measured (the minis, six red bombs and Link's sword: 26,107
 cycles at most, the game's own 20,916).
 
+Plum Manhandla (owner 2026-12-05, New Enemies): from Lv11 (Boss Levels moves it), in the purple Gohma's colors
+(palette 3: its draw's palette from MANF). Each head 6 health; a head's fireball is a purple Gohma bat instead
+(straight at Link from that head, unkillable, a purple flame where it hits him; 6 out at most); a head dying lets
+out 2 plum Keese there - real ones, immune their first 75 frames (a new head's Keese restart the time for all),
+their bite 2 hearts and a flame. Its death clears them with it, as the game does. The Keese's kills are taken off
+the room's again (MFR), so Link leaving brings it back whole. gambit.enemies2: E2INIT ($3C), bank 4 hooks on a
+head's shot ($A217), a head gone ($A279) and its palette ($A2F6), bank 8 BSPAWN / KSPAWN / MFR; MANF $017D, MPREV
+$017E, MBITE $017F (MIMM shares the plum Digdogger's D1SAVE). Lag: none measured (the game's own fight lags 2-23
+frames over 2,000 with its fireballs, 31,677 cycles at most; the plum one 29,367 at most).
+
 Plum Digdogger (owner 2026-12-05, New Enemies): the single Digdogger (the one that splits in one) from Lv10 (Boss
 Levels moves it), in the purple Gohma's colors. The recorder shrinks it as ever; then the room goes dark (the
 level's own dark-room colors) and 6 plum Keese burst out - real Keese, one hit kills them once they've had 75 frames to spread (no weapon touches them before); a bite is 2 hearts and

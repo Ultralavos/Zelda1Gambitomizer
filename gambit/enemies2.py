@@ -138,6 +138,18 @@ D1F, D1SAVE, D1SLOT, D1CNT, D1ROOM, D1KILL = 0x0177, 0x0178, 0x0179, 0x017A, 0x0
 KILLS = 0x034F                          # (ObjType[0]: the room's kills; the room's memory keeps them as Link leaves)
 FADE = 0x6B7E + 0x7C                    # WRAM LevelInfo's fade: 4 steps (full -> dark) of palettes 2, 3 (PPU $3F08)
 KEESE_DIRS = 0xB24E                     # (bank 4: the Keese's init's directions; read at build time)
+# (owner 2026-12-05) the plum Manhandla from Lv11 (MAN_AT; Boss Levels moves it): the purple Gohma's colors (its
+# draw's palette 3: MPAL), each head 6 health; a head's fireball a purple bat at Link instead (MSHOT -> bank 8);
+# a head dying lets out 2 Keese there (MDIE -> bank 8: plum, a bite 2 hearts and a flame, as the plum Digdogger's;
+# immune their first D1_IMMUNE frames, MIMM: the newest's time, a new head's Keese restart it for all).
+# The Keese's kills don't count in the room's memory (MFR, the armed play frame: the Keese gone that no bite took
+# off the kills again). MANF 3 the fight on (0 not); MPREV the Keese last seen, MBITE the bites since.
+MANH, MAN_AT, MAN_HP, MAN_KEESE = 0x3C, 10, 0x60, 2
+MANF, MPREV, MBITE = 0x017D, 0x017E, 0x017F
+MIMM = D1SAVE                           # (never in the plum Digdogger's room) the newest Keese's immune frames left
+MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
+MDIE_AT, MDIE_BYTES = 0xA279, bytes.fromhex("ee830360")        # bank 4: a head gone (INC its speed-up / RTS)
+MPAL_AT, MPAL_BYTES = 0xA2F6, bytes.fromhex("298009012088 79".replace(" ", ""))   # its draw: AND #$80 / ORA #1
 CAVE_FLAME, FLAME_FRAME, KEESE_FRAME = 0x40, 8, 130   # (the cave flame's frame, the Keese's first)
 DSTATE_AT, DSTATE = 0x98A9, 0x98BD
 DHIT_AT, DHIT_BYTES = 0x99A0, bytes.fromhex("a00d4c297d")
@@ -200,7 +212,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("i_0").b(0xA5, 0x00)
     for t, lab in ((RED_MOBLIN, "mob"), (GORIYA, "gor"), (KEESE, "kee"), (KEESE2, "kee"), (ZOL, "zol"),
                    (GEL, "gel"), (GEL2, "gel"), (DODONGOS[0], "dod"), (DODONGOS[1], "dod"), (DIG, "dig"), (DMINI, "dmini"),
-                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh"), (DIG1, "dig1")):
+                   (GOHMAS[0], "goh"), (GOHMAS[1], "goh"), (DIG1, "dig1"), (MANH, "man")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
@@ -248,6 +260,11 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.b(0xC9, SC.lv("digdogger1", DIG1_AT)).br(0x90, "d1_n").b(0xA9, 0x01).abs(0x8D, D1F)
     a.abs(0x20, "purple").abs(0x4C, "arm")
     a.label("d1_n").b(0x60)
+    # (the plum Manhandla: MANF 3, the heads' health (its init copies it), its colors, the frame armed)
+    a.label("man").b(0xA9, 0x00).abs(0x8D, MANF).abs(0x8D, MPREV).abs(0x8D, MBITE).abs(0x8D, MIMM).abs(0x20, "lvl")
+    a.b(0xC9, SC.lv("manhandla", MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
+    a.b(0xA9, SC.hp(MANH, MAN_HP)).abs(0x9D, 0x0485).abs(0x20, "purple").abs(0x4C, "arm")
+    a.label("mn_n").b(0x60)
     a.label("dmini").abs(0xAD, DIGF).br(0xF0, "dm_r")                              # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
@@ -302,6 +319,11 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     # y), state 1
     # (FN_BAT for a Gohma, its shot just made: BAT_N bats waiting, in pairs BAT_GAP frames apart; BAT_MAX out at most)
     a.label("bspawn").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, BAT).br(0xF0, "bs_b")
+    a.b(0xC9, GOHMAS[0]).br(0xF0, "bs_gh").b(0xC9, GOHMAS[1]).br(0xF0, "bs_gh").b(0xC9, MANH).br(0xD0, "bs_mk")
+    a.b(0x8A, 0xA8).abs(0x4C, "bfrom")                                      # (a Manhandla head's shot: a bat)
+    a.label("bs_mk").b(0xB5, 0x70, 0x85, 0x02, 0xB5, 0x84, 0x85, 0x03)      # (a head gone: its Keese)
+    a.b(0xA9, D1_IMMUNE).abs(0x8D, MIMM).b(0xA9, MAN_KEESE).abs(0x4C, "kspawn")
+    a.label("bs_gh")
     a.b(0xA9, 0x00, 0x85, 0x0D, 0x85, 0x0E, 0xA0, 0x0B)
     a.label("bm_c").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "bm_n").b(0xE6, 0x0E)
     a.label("bm_n").b(0x88).br(0xD0, "bm_c")
@@ -369,15 +391,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("d1_sp").b(0x98, 0xAA).abs(0x8E, D1SLOT).b(0xB5, 0xAC).abs(0x8D, D1SAVE)
     a.b(0xB5, 0x70, 0x85, 0x02, 0xB5, 0x84, 0x85, 0x03)
     a.b(0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, 0x03, 0x95, 0xAC)
-    a.b(0xA9, D1_KEESE).abs(0x8D, D1CNT).abs(0xAD, KILLS).abs(0x8D, D1KILL)
-    a.label("d1_k").abs(0x20, 0xFEBB).br(0xF0, "d1_kx").b(0x98, 0xAA, 0xA9, KEESE).abs(0x20, 0xFEB3)
-    a.b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x9D, 0x0485).abs(0x9D, 0x0412).abs(0x9D, 0x042C).abs(0x9D, 0x0437)
-    a.abs(0x9D, 0x0444).abs(0x9D, 0x04F0).abs(0xAD, ATTR + KEESE).abs(0x9D, 0x04BF)
-    a.abs(0xAD, D1CNT).b(0x65, 0x18, 0x29, 0x07, 0xA8).abs(0xB9, "kdirs")     # (6 ways out).b(0x95, 0x98).b(0xA9, 0x1F).abs(0x9D, 0x041F)
-    a.b(0xA9, 0xC0).abs(0x8D, 0x04D1).b(0x8A, 0x95, 0x28)
-    a.b(0xA5, 0x02, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84).abs(0x20, "kee")
-    _pals(a, "d1_kp", kf, kn, 0x03)
-    a.abs(0xCE, D1CNT).br(0xD0, "d1_k")
+    a.abs(0xAD, KILLS).abs(0x8D, D1KILL).b(0xA9, D1_KEESE).abs(0x20, "kspawn")
     a.label("d1_kx").b(0xA9, 0x00).abs(0x8D, D1CNT).b(0xA5, 0xEB).abs(0x8D, D1ROOM).b(0xA9, 0x02).abs(0x8D, D1F).b(0xA9, D1_DARK).abs(0x4C, "dpal")
     # (the dark: Link gone from the room, the lights back, off; Keese left: the dark again every 32 frames)
     a.label("d1_2").b(0xC9, 0x02).br(0xF0, "d1_2y").abs(0x4C, "d1_3")
@@ -403,12 +417,40 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("d1_m").abs(0xB9, 0x034F).b(0xC9, DMINI).br(0xF0, "d1_mh").b(0x88).br(0xD0, "d1_m")
     a.abs(0x4C, "d1_off")
     a.label("d1_mh").abs(0xAD, 0x066C).br(0xD0, "d1_r2").b(0xA5, 0x27).br(0xD0, "d1_r2")
-    a.b(0xA9, D1_SHOT, 0x85, 0x27, 0x84, 0x0D, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.b(0xA9, D1_SHOT, 0x85, 0x27)
+    # BFROM: a bat from slot Y at Link (BAT_MAX out at most)
+    a.label("bfrom").b(0x84, 0x0D, 0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
     a.label("d1_bc").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "d1_bn").b(0xE6, 0x0E)
     a.label("d1_bn").b(0x88).br(0xD0, "d1_bc").b(0xA5, 0x0E, 0xC9, BAT_MAX).br(0xB0, "d1_r2")
     a.abs(0x20, 0xFEBB).br(0xF0, "d1_r2").b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3)
     a.b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA4, 0x0D).abs(0xB9, 0x0070).b(0x85, 0x04).abs(0xB9, 0x0084).b(0x85, 0x05)
     a.abs(0x4C, "baim")
+    # MFR (the play frame, MANF): the Keese killed since (gone, not by a bite) off the room's kills; no Manhandla
+    # and no Keese left: off
+    a.label("mfr").b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0F, 0x85, 0x0D, 0xA0, 0x0B)
+    a.abs(0xAD, MIMM).br(0xF0, "mf_l").abs(0xCE, MIMM).br(0xF0, "mf_l").b(0xA9, 0x20, 0x85, 0x0D)   # ($0D: young)
+    a.label("mf_l").abs(0xB9, 0x034F).b(0xC9, KEESE).br(0xD0, "mf_m").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04BF).b(0x29, 0xDF, 0x05, 0x0D).abs(0x99, 0x04BF).b(0xA9, KEESE)
+    a.label("mf_m").b(0xC9, MANH).br(0xD0, "mf_n").b(0xE6, 0x0F)
+    a.label("mf_n").b(0x88).br(0xD0, "mf_l")
+    a.abs(0xAD, MPREV).b(0x38, 0xE5, 0x0E).br(0x90, "mf_s").b(0x38).abs(0xED, MBITE).br(0x90, "mf_s").b(0x85, 0x0D)
+    a.abs(0xAD, KILLS).b(0x38, 0xE5, 0x0D).br(0xB0, "mf_k").b(0xA9, 0x00)
+    a.label("mf_k").abs(0x8D, KILLS)
+    a.label("mf_s").b(0xA5, 0x0E).abs(0x8D, MPREV).b(0xA9, 0x00).abs(0x8D, MBITE)
+    a.b(0xA5, 0x0E, 0x05, 0x0F).br(0xD0, "mf_r").abs(0x8D, MANF)
+    a.label("mf_r").b(0x60)
+    # KSPAWN: A Keese (the game's own, as its init makes them; leveled, plum: palette 3) at $02 / $03, each its own way
+    # out (D1CNT counts down; X lost)
+    a.label("kspawn").abs(0x8D, D1CNT)
+    a.label("ks_l").abs(0x20, 0xFEBB).br(0xF0, "ks_r").b(0x98, 0xAA, 0xA9, KEESE).abs(0x20, 0xFEB3)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x9D, 0x0485).abs(0x9D, 0x0412).abs(0x9D, 0x042C).abs(0x9D, 0x0437)
+    a.abs(0x9D, 0x0444).abs(0x9D, 0x04F0).abs(0xAD, ATTR + KEESE).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (young: immune)
+    a.abs(0xAD, D1CNT).b(0x18, 0x65, 0x18, 0x29, 0x07, 0xA8).abs(0xB9, "kdirs").b(0x95, 0x98)       # (each its own way)
+    a.b(0xA9, 0x1F).abs(0x9D, 0x041F).b(0xA9, 0xC0).abs(0x8D, 0x04D1).b(0x8A, 0x95, 0x28)
+    a.b(0xA5, 0x02, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84).abs(0x20, "kee")
+    _pals(a, "ks_p", kf, kn, 0x03)
+    a.abs(0xEE, MPREV).abs(0xCE, D1CNT).br(0xD0, "ks_l")           # (MPREV: gambit's Manhandla's count of them)
+    a.label("ks_r").b(0x60)
     # DPAL: A = the fade's step (0 full, 8-11 into the dark: a dark room's look) to palettes 2, 3 (X kept)
     a.label("dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
     a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
@@ -445,7 +487,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("h_r").abs(0xAD, STUN).br(0xF0, "h_x").abs(0x20, "arm")
     a.label("h_x").b(0xBA).abs(0xAD, RES).abs(0x9D, 0x0104).b(0x60)     # (the answer: the gate's A)
     a.label("h_k").b(0xC9, KEESE).br(0xF0, "h_ky").b(0xC9, KEESE2).br(0xD0, "h_r")
-    a.label("h_ky").abs(0xAD, D1F).b(0xC9, 0x02).br(0xD0, "h_kz")      # (the plum Digdogger's: 2, a flame)
+    a.label("h_ky").abs(0xAD, D1F).b(0xC9, 0x02).br(0xF0, "h_kb")      # (the plum bosses': 2, a flame)
+    a.abs(0xAD, MANF).br(0xF0, "h_kz").abs(0xEE, MBITE)
+    a.label("h_kb")
     a.b(0xA9, BAT).abs(0x9D, 0x034F).b(0xA9, 0x02, 0x95, 0xAC, 0xA9, FLAME_T, 0x95, 0x28)
     a.b(0xA0, 0x02).br(0xD0, "h_kd")
     a.label("h_kz").b(0xA0, kdmg).abs(0xAD, KEESEF).br(0xF0, "h_kd").b(0xA0, 0x02).abs(0xAD, RUPEES).br(0xF0, "h_kd")
@@ -456,8 +500,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     a.label("frame").abs(0xAD, STUN).br(0xF0, "fr1").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA)
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
     a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
-    a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr2").abs(0x20, "d1fr")
-    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).br(0xD0, "fr3")
+    a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
+    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr2").abs(0x20, "mfr")
+    a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF).br(0xD0, "fr3")
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
@@ -511,7 +556,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D) -> Asm:
     return a
 
 
-def blobs(L: dict) -> dict:
+def blobs(L: dict, L4=None) -> dict:
     """The bank 4 hooks, each its own blob (placed in bank 4's free runs): name -> make(org) -> Asm."""
     from .relics import GATE
     from . import ganon as G
@@ -653,7 +698,20 @@ def blobs(L: dict) -> dict:
         a.b(0xA9, (FLAME_FRAME - KEESE_FRAME) & 0xFF).abs(0x4C, 0x77DF)
         return a
 
-    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh}
+    L4g = lambda: (L4 or {}).get("gs_g", 0x8000)     # (GSHOT's way into bank 8, once the Gohmas' blob is placed)
+
+    def man(org):
+        a = Asm(org)
+        # MSHOT (a head's fireball): plum, a bat (bank 8); MDIE (a head gone): plum, its Keese (bank 8); MPAL (its
+        # draw's palette): 1, plum 3 (MANF)
+        a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").abs(0x4C, L4g())
+        a.label("ms_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
+        a.label("mdie").abs(0xEE, 0x0383).abs(0xAD, MANF).br(0xF0, "md_r").abs(0x4C, L4g())
+        a.label("md_r").b(0x60)
+        a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0x0D, MANF).b(0x60)
+        return a
+
+    return {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh, "man": man}
 
 
 def common_stubs(org: int) -> Asm:
@@ -679,9 +737,9 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn"},
               lambda org: bank8(org, rom, src, True, helper))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
-    makers = blobs(L)
-    at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()})
     out = {}
+    makers = blobs(L, out)
+    at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()})
     for k, m in makers.items():
         h = m(at[k])
         rom[R.off(4, at[k]):R.off(4, at[k]) + len(h.bytes())] = h.bytes()
@@ -713,6 +771,10 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     rom[R.off(4, GSPD_AT):R.off(4, GSPD_AT) + 6] = J(0x20, "gspd") + b"\xEA\xEA\xEA"
     R.expect(rom, R.off(4, GPAL_AT), GPAL_BYTES, "the Gohma's palette")
     rom[R.off(4, GPAL_AT):R.off(4, GPAL_AT) + 3] = J(0x4C, "gpal")
+    for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"), (MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),   # ($A27C's RTS stays: a branch's)
+                          (MPAL_AT, MPAL_BYTES, J(0x20, "mpal") + b"\xEA" + MPAL_BYTES[4:])):
+        R.expect(rom, R.off(4, at_), old, "the Manhandla")
+        rom[R.off(4, at_):R.off(4, at_) + len(old)] = new
     o = R.off(7, UPDATE_TABLE) + 2 * BAT
     assert rom[o:o + 2] == rom[R.off(7, UPDATE_TABLE) + 2 * 0x69:R.off(7, UPDATE_TABLE) + 2 * 0x69 + 2], "BAT unused"
     rom[o:o + 2] = bytes([out["bat"] & 0xFF, out["bat"] >> 8])
