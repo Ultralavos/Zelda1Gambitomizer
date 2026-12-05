@@ -148,6 +148,13 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+Stairs (owner 2026-12-05): Link comes up out of a diamond stair room's stairs where the game puts him, left of the
+diamond and outside it (a moved stairway kept its old room's place, which could be inside the diamond); every
+stairway's way out must be land he can walk off (not a pocket walled in by blocks). Tracker: Gambitomized levels'
+heart rooms hold the deck's item (a box for it); each level's item stairs as its quest has them (1Q: none in Level
+2, two in Level 8; 2Q its own); the dungeon map's and side column's windows open above the pointer, the overworld's
+too.
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

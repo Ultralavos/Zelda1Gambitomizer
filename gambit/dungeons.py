@@ -199,13 +199,35 @@ def spot_for(layout: int, table: list, now: int, room_type=None, arrive=None):
     return next((k for k in range(4) if is_item_spot(layout, table[k])), None)
 
 
-def exit_for(layouts, x: int, y: int) -> tuple:
+def _open_land(layout: int) -> set:
+    """(owner 2026-12-05) The squares (spot numbers) Link can walk to from the room's edges: not a pocket walled in by
+    blocks (the diamond's middle, around its stairs)."""
+    land = {xx << 4 | yy for xx in range(0x2, 0xE) for yy in range(0x6, 0xD) if _walk(layout, xx << 4 | yy)}
+    todo = [s for s in land if (s >> 4) in (0x2, 0xD) or (s & 15) in (0x6, 0xC)]
+    seen = set(todo)
+    while todo:
+        s = todo.pop()
+        for n in (s - 16, s + 16, s - 1, s + 1):
+            if n in land and n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return seen
+
+
+DIAMOND_EXIT = (6, 9)                   # (the game's own: left of the diamond, outside it)
+
+
+def exit_for(layouts, x: int, y: int, diamond: bool = False) -> tuple:
     """(owner 2026-12-02) Where Link comes up out of stairs into their rooms (one place for both a transport's
-    rooms): the stairs' own if it is floor in each (not a block, statue, the stairs or water), else the nearest such
-    square."""
-    ok = lambda xx, yy: all(_walk(lay, xx << 4 | (yy + 1)) for lay in layouts)    # (Link at X * 16, Y * 16 + $0D
-    if ok(x, y):                                                                    #  (bank 5 $8F0A): his feet in
-        return x, y                                                                 #  the square below Y's)
+    rooms): the stairs' own if it is floor in each (not a block, statue, the stairs or water) that he can walk away
+    from (owner 2026-12-05: not inside the diamond), else the nearest such square. diamond: a diamond stair room's
+    stairs: its own place first, left of the diamond (owner 2026-12-05: a moved stairway kept its old room's)."""
+    lands = [_open_land(lay) for lay in layouts]
+    ok = lambda xx, yy: all((xx << 4 | (yy + 1)) in land for land in lands)        # (Link at X * 16, Y * 16 + $0D
+    if diamond:                                                                     #  (bank 5 $8F0A): his feet in
+        x, y = DIAMOND_EXIT                                                         #  the square below Y's)
+    if ok(x, y):
+        return x, y
     cand = [(xx, yy) for xx in range(0x2, 0xE) for yy in range(0x5, 0xC) if ok(xx, yy)]
     assert cand, ("stairs: no square to come up on", [hex(v) for v in layouts])
     return min(cand, key=lambda p: (abs(p[0] - x) + abs(p[1] - y), p))
@@ -265,8 +287,9 @@ def fix_spots(world) -> list:
         for st in level.staircase_rooms:
             ends = [st.return_dest] if st.room_type == RoomType.ITEM_STAIRCASE else [st.left_exit, st.right_exit]
             lays = [rooms[e].layout_code for e in ends if e is not None and e in rooms]
+            dia = any(rooms[e].room_type == RoomType.DIAMOND_STAIR_ROOM for e in ends if e is not None and e in rooms)
             if lays:
-                st.exit_x, st.exit_y = exit_for(lays, st.exit_x, st.exit_y)
+                st.exit_x, st.exit_y = exit_for(lays, st.exit_x, st.exit_y, dia)
     return bad
 
 

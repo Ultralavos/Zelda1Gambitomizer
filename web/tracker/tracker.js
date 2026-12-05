@@ -498,10 +498,16 @@ renderAccessCounts();
 // kept inside the panel
 let lastPtrY = null;
 document.addEventListener("pointerdown", (e) => { lastPtrY = e.clientY; }, true);
-function owTop(p, r, host) {
+function owTop(p, r, host) {     // (owner 2026-12-05) its bottom just above the pointer (was its middle there)
   const y = lastPtrY !== null && lastPtrY >= r.top - 2 && lastPtrY <= r.bottom + 2 ? lastPtrY : (r.top + r.bottom) / 2;
   const h = p.offsetHeight;
-  return Math.max(4, Math.min(y - host.top - h / 2, host.height - h - 4));
+  return Math.max(Math.max(4, 8 - host.top), Math.min(y - host.top - h - 6, host.height - h - 4));
+}
+// (owner 2026-12-05) the dungeon map's and side column's windows: their bottom just above the pointer (the box's top
+// without one), kept on the page (were below the box)
+function upTop(p, r, host) {
+  const y = lastPtrY !== null && lastPtrY >= r.top - 2 && lastPtrY <= r.bottom + 2 ? lastPtrY : r.top;
+  return Math.max(8 - host.top, y - host.top - p.offsetHeight - 6);
 }
 // (owner 2026-11-28) the coast's and the two triforce caves' items (S.cv: coast / t4 / t8, each { img, taken }): seen
 // (grey) or taken (in colour, given); marked from the overworld or the Cave items row under the items
@@ -1008,7 +1014,7 @@ function openRoomItems(i, cell, enemies = false) {
   const w = Math.min(260, host.width - 16);
   p.style.width = w + "px";
   p.style.left = Math.max(8, Math.min(r.left - host.left, host.width - w - 8)) + "px";
-  p.style.top = (r.bottom - host.top + 4) + "px";
+  p.style.top = upTop(p, r, host) + "px";
 }
 function openKinds(i, cell, ev) {
   const p = $("rpick"), d = dun(S.cur); rpicking = i; p.replaceChildren();
@@ -1077,7 +1083,7 @@ function openOMRoom(n, cell) {
   const w = Math.min(300, host.width - 16);
   p.style.width = w + "px";
   p.style.left = Math.max(8, Math.min(r.left - host.left, host.width - w - 8)) + "px";
-  p.style.top = (r.bottom - host.top + 4) + "px";
+  p.style.top = upTop(p, r, host) + "px";
 }
 let rpickItems = false, blkPicking = null;      // (the open window: a room's items; a BLOCKED box)
 function closeRoomItems() { $("rpick").hidden = true; rpicking = null; rpickItems = false; blkPicking = null; }
@@ -1261,14 +1267,20 @@ const QNAMES = {
 };
 // levels 1-8: [item stairs, floor item] (level 9: two item stairs in every set)
 // (Gambit's deck: each level 1-8 one item cellar and a heart room; levels 1 and 2 their boomerang rooms too)
-const GLAYOUT = { 1: [1, 1], 2: [1, 1], 3: [1, 0], 4: [1, 0], 5: [1, 0], 6: [1, 0], 7: [1, 0], 8: [1, 0] };
+// (owner 2026-12-05) the item cellars a level has (Shapes: the first quest's, its rooms kept; a mixed map: the
+// design named for it), the floor item levels 1-2's boomerang rooms
+const CELLARS = { "1q": [1, 0, 1, 1, 1, 1, 1, 2], "2q": [0, 0, 1, 1, 2, 1, 2, 1] };
 const mapQuest = (k) => {
   const q = (S.mq || {})[k] || S.qlast || "1q";
   return /[A-D]/.test(k) || !["1q", "2q", "custom"].includes(q) ? "custom" : q;   // (shrines: any shape)
 };
 const layoutOf = (lv) => {
-  const q = mapQuest(String(lv));
-  return GLAYOUT[lv];
+  let q = mapQuest(String(lv)), n = lv;
+  if (q === "custom") {
+    const m = /^([12])Q (\d)/.exec(dun(String(lv)).name || "");
+    q = m ? m[1] + "q" : "1q"; if (m && +m[2] <= 8) n = +m[2];
+  }
+  return [CELLARS[q][n - 1], lv <= 2 ? 1 : 0];
 };
 function renderQuest() {
   const box = $("dquest"); box.replaceChildren();
@@ -1380,7 +1392,7 @@ function sideDone(k) {
   if (lv === 9) return !!(st[0] && st[1] && sd.ganon && sd.zelda);
   const o = S.om[lv] || {};
   const [nst, flr] = layoutOf(lv);
-  return S.tri.includes(lv) && (gz || !!sd.pot) && (!gz || !!(o.item || o.found)) && (!flr || !!bx[0]) &&
+  return S.tri.includes(lv) && !!sd.pot && (!gz || !!(o.item || o.found)) && (!flr || !!bx[0]) &&
     st.slice(0, nst).filter(Boolean).length === nst;
 }
 // (Upgrade mix) UG: the tier's upgrades Link may be offered now (tier -1: any); left-click shows it in the box,
@@ -1411,7 +1423,7 @@ function upPick(btn, title, tier, cur, pick) {
   const w = Math.min(300, host.width - 16);
   p.style.width = w + "px";
   p.style.left = Math.max(8, Math.min(r.left - host.left - w + r.width, host.width - w - 8)) + "px";
-  p.style.top = (r.bottom - host.top + 4) + "px";
+  p.style.top = upTop(p, r, host) + "px";
 }
 function sidePick(btn, title, opts, cur, pick, clear, tier = null) {
   const p = $("rpick"); rpicking = -2; p.replaceChildren();
@@ -1431,7 +1443,7 @@ function sidePick(btn, title, opts, cur, pick, clear, tier = null) {
   const w = Math.min(300, host.width - 16);
   p.style.width = w + "px";
   p.style.left = Math.max(8, Math.min(r.left - host.left - w + r.width, host.width - w - 8)) + "px";
-  p.style.top = (r.bottom - host.top + 4) + "px";
+  p.style.top = upTop(p, r, host) + "px";
 }
 // (owner 2026-11-28) BLOCKED: three boxes at the bottom of a level's / shrine's side column, each the item that
 // blocks Link there (S.side[k].blk); the Blocked list under the Cave items shows each item's levels and shrines
@@ -1518,8 +1530,8 @@ function renderSide() {
     const o = S.om[lv] || {};
     if (OPT("gz")) sbtn("om" + (o.item ? " on" : ""), `Level ${lv} old man` + (o.item ? ": took " + optName(OM_ITEMS, o.item) : ""),
       [icon(o.item || "oldman")], (b) => openOMRoom(lv, b));
-    // the heart container room: none when Gambitomized; Heart shuffle: the item deck's, like the cellars; else a
-    // heart to click when taken (a heart container on the counter)
+    // the heart container room: Gambitomized or Heart shuffle: the item deck's, like the cellars (owner 2026-12-05:
+    // Gambitomized too); else a heart to click when taken (a heart container on the counter)
     if (sd.pot === true) sd.pot = "heart";
     if (!OPT("gz") && !OPT("hs")) {
       const got = !!sd.pot;
@@ -1527,7 +1539,7 @@ function renderSide() {
         [icon("heart", got ? "" : "dimicon")], () => {
           sd.pot = got ? null : "heart"; S.hearts = Math.max(1, Math.min(16, (S.hearts || 3) + (got ? -1 : 1))); save();
         });
-    } else if (!OPT("gz")) sbtn("pot" + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
+    } else sbtn("pot" + (sd.pot ? " on filled" : ""), "Heart room (the deck's item)" + (sd.pot ? ": " + optName(ARMOS_OPTS, sd.pot) : ""),
       sd.pot ? [icon(sd.pot)] : [icon("heart", "dimicon")], (b) => sidePick(b, "Heart room: what was it?", ARMOS_OPTS, sd.pot,
         (img, lit) => { sd.pot = img; grant(`side:${k}:pot`, img, lit); save(); },
         () => { sd.pot = null; revoke(`side:${k}:pot`); save(); }, 1));
