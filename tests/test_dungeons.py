@@ -110,10 +110,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # (owner 2026-12-04) Level 9's compass: Zelda's room
             from zora.rom.serialize.levels import derive_triforce_room_ptr
             l9 = next(x for x in w.levels if x.level_num == 9)
-            zr = next(x.room_num for x in l9.rooms if x.room_type == RoomType.ZELDA_ROOM and x.room_num in l9.room_nums)
+            zr = next(x.room_num for x in l9.rooms if x.enemy == D.Enemy.THE_KIDNAPPED and x.room_num in l9.room_nums)
             assert (l9.triforce_room_ptr if l9.triforce_room_ptr is not None else derive_triforce_room_ptr(l9)) == zr
             # (owner 2026-12-04) his room: dark until the Triforce of Power, its shutters opened by it (LAST_BOSS)
-            gr = next(x for x in l9.rooms if x.room_type == RoomType.GANON_ROOM and x.room_num in l9.room_nums)
+            gr = next(x for x in l9.rooms if x.enemy == D.Enemy.THE_BEAST and x.room_num in l9.room_nums)
             assert gr.item_info.is_dark and gr.secret_info.trigger == RoomAction.LAST_BOSS
             ew = next(x for x in l9.rooms if x.room_num == l9.entrance_room).walls
             assert (ew[D.E], ew[D.W], ew[D.N]) == (D.SOLID, D.SOLID, D.OPEN), (mode, seed)
@@ -127,3 +127,47 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         g = build(van, dungeons=mode, seed=3, dungeonset="shapes")
         assert R.apply_ips(van, R.make_ips(van, g)) == g
     print(var, "ok")
+
+# (owner 2026-12-04) Shuffle Ganon and Zelda: Linked / Unlinked, over every set and mode
+from zora.model.enums import Enemy
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    for gz in ("linked", "unlinked"):
+        for dset in ("1q", "2q", "shapes"):
+            for mode in ("vanilla", "own", "all"):
+                for seed in range(2):
+                    out = bytearray(van)
+                    space.reset(out)
+                    D.shuffle(van, out, mode, random.Random(f"test gz {seed}"), dset, gz=gz)
+                    l9 = D.LAST.levels[8]
+                    rs = {r.room_num: r for r in l9.rooms if r.room_num in l9.room_nums}
+                    g = next(c for c, r in rs.items() if r.enemy == Enemy.THE_BEAST)
+                    z = next(c for c, r in rs.items() if r.enemy == Enemy.THE_KIDNAPPED)
+                    gr, zr = rs[g], rs[z]
+                    assert gr.item_info.is_dark and gr.room_action == RoomAction.LAST_BOSS and l9.boss_room == g
+                    assert all(gr.walls[sd] in (D.SOLID, D.SHUTTER) for sd in D.Side)
+                    assert all(zr.walls[sd] != D.SHUTTER for sd in D.Side)
+                    assert any(zr.walls[sd] != D.SOLID and D.neighbor(z, sd) in rs for sd in D.zelda_sides(zr.layout_code))
+                    gates = [(c, sd) for c, r in rs.items() if c != g for sd in D.Side
+                             if r.walls[sd] == D.SHUTTER and D.neighbor(c, sd) == z]
+                    if gz == "linked":      # each way into her: a shutter of a LAST_BOSS room, its only one
+                        assert all(rs[c].room_action == RoomAction.LAST_BOSS and
+                                   sum(rs[c].walls[x] == D.SHUTTER for x in D.Side) == 1 for c, _ in gates)
+                        for sd in D.Side:
+                            n = D.neighbor(z, sd)
+                            if n in rs and n != g and rs[n].walls[sd.opposite] != D.SOLID:
+                                assert rs[n].walls[sd.opposite] == D.SHUTTER and rs[n].room_action == RoomAction.LAST_BOSS
+                    else:
+                        assert not [c for c, r in rs.items() if c != g and r.room_action == RoomAction.LAST_BOSS]
+                    before = {c: D._Trial(r.room_type, dict(D._sides(r))) for c, r in rs.items()}
+                    for sd in D.Side:
+                        before[g].walls[sd] = D.SOLID
+                    for c, r in rs.items():
+                        if c != g and r.room_action == RoomAction.LAST_BOSS:
+                            for sd in D.Side:
+                                if r.walls[sd] == D.SHUTTER:
+                                    before[c].walls[sd] = D.SOLID
+                    links = D._dlinks(l9, rs)
+                    got = D._reach(before, links, l9.entrance_room)
+                    assert got == set(rs) - ({z} if gz == "linked" else set()), (var, gz, dset, mode, seed)
+    print(var, "Ganon and Zelda ok")

@@ -116,6 +116,10 @@ and its flames deal 2 damage.</dd>
 <dt>Dungeon Quest</dt><dd>The levels' designs: 1st Quest, 2nd Quest or Random Shapes.</dd>
 <dt>Dungeon Room Shuffle</dt><dd>Vanilla, Own Dungeon (rooms move within their level) or All Dungeons (between levels too).</dd>
 <dt>Shuffle Dungeon Items</dt><dd>Moves the items around inside each level.</dd>
+<dt>Shuffle Ganon and Zelda</dt><dd>Level 9 only. <b>No</b>: where they always are. <b>Linked</b> and
+<b>Unlinked</b>: Ganon and Zelda move to other rooms of the level. Linked: every door into Zelda's room is a
+shutter that opens only once Link has taken the Triforce of Power from Ganon. Unlinked: Zelda can be reached without
+beating Ganon.</dd>
 <dt>Major Item Shuffle</dt><dd>Gambitomize off only. Deals the major items (and with Full, the hearts) over their
 spots. Always beatable.</dd>
 <dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>

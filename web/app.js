@@ -149,7 +149,7 @@ playerBoxes.forEach((b) => b.addEventListener("change", playerSave));
 // go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;
 // missing letters are the defaults.
 const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
-                  "enemies", "relics", "gambitomize", "majors", "candles", "mix", "ehp", "elv", "bhp", "blv", "elmode"];
+                  "enemies", "relics", "gambitomize", "majors", "candles", "mix", "ehp", "elv", "bhp", "blv", "elmode", "ganonzelda"];
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const FLAGS_KEY = "gambitomizer-flags";
 function flagsOf() { return "G" + FLAG_IDS.map((id) => DIGITS[$(id).selectedIndex]).join(""); }
@@ -213,7 +213,7 @@ $("build").addEventListener("click", () => {
                        woodsword: $("woodsword").value, start: $("start").value,
                        dungeonset: $("dungeonset").value, shrines: $("shrines").value,
                        items: $("items").value, enemies: $("enemies").value, relics: $("relics").value, gambitomize: $("gambitomize").value, majors: $("majors").value, candles: $("candles").value, mix: $("mix").value,
-                       ehp: $("ehp").value, elv: $("elv").value, bhp: $("bhp").value, blv: $("blv").value, elmode: $("elmode").value,
+                       ehp: $("ehp").value, elv: $("elv").value, bhp: $("bhp").value, blv: $("blv").value, elmode: $("elmode").value, ganonzelda: $("ganonzelda").value,
                        player: player() });
 });
 

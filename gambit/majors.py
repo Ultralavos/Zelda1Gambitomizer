@@ -205,7 +205,7 @@ class Overworld:
 def check(world, rom, ow: Overworld, spot_list) -> list:
     """The spots Link can't reach (empty: the deal is good)."""
     from zora.generate.dungeon_walk import walk_level, is_family_blocked, LOGIC_WALK
-    from zora.model.enums import RoomType
+    from zora.model.enums import Enemy, RoomType
     I, majors, base = _items()
     held = set(base)
     got = set()
@@ -236,7 +236,7 @@ def check(world, rom, ow: Overworld, spot_list) -> list:
                     room = lv.block.room(c)
                     if room.item_info.item == I.TRIFORCE and n <= 8:
                         triforces.add(n)
-                    if room.room_type == RoomType.GANON_ROOM and not is_family_blocked(room, frozenset(int(x) for x in held)):
+                    if room.enemy == Enemy.THE_BEAST and not is_family_blocked(room, frozenset(int(x) for x in held)):
                         zelda = True
             if n <= 8 and not full[n]["tri"]:
                 triforces.add(n)
@@ -286,7 +286,7 @@ def _full(world, ow) -> dict:
     if getattr(ow, "full", None) is not None:
         return ow.full
     from zora.generate.dungeon_walk import walk_level, LOGIC_WALK
-    from zora.model.enums import RoomType
+    from zora.model.enums import Enemy, RoomType
     I, majors, base = _items()
     held = frozenset(int(x) for x in set(majors) | set(base))
     out = {}
@@ -295,7 +295,7 @@ def _full(world, ow) -> dict:
         cells = set(wk.reached) | set(wk.cellars)
         rooms = [lv.block.room(c) for c in cells if c in lv.room_nums]
         out[lv.level_num] = {"cells": cells, "tri": any(r.item_info.item == I.TRIFORCE for r in rooms),
-                             "ganon": any(r.room_type == RoomType.GANON_ROOM for r in rooms)}
+                             "ganon": any(r.enemy == Enemy.THE_BEAST for r in rooms)}
     ow.full = out
     return out
 

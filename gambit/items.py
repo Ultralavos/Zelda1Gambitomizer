@@ -17,7 +17,7 @@ byte)."""
 from dataclasses import replace
 
 from . import dungeons as D
-from .dungeons import Item, RoomAction, RoomType
+from .dungeons import Enemy, Item, RoomAction, RoomType
 
 MOVE = (Item.MAP, Item.COMPASS, Item.TRIFORCE, Item.HEART_CONTAINER, Item.WOOD_BOOMERANG, Item.MAGICAL_BOOMERANG)
 POOL = (Item.FIVE_RUPEES, Item.KEY, Item.BOMBS)
@@ -31,7 +31,8 @@ def _eligible(rooms: dict, entrance, table=None) -> list:
     return [c for c, r in sorted(rooms.items()) if c != entrance and not r.is_person
             and (table is None or spot_for(r.layout_code, table, r.item_position, r.room_type,
                                            arr.get(c, set())) is not None)
-            and r.room_type not in BARRED_TYPES and r.room_action not in (RoomAction.BLOCK_STAIRS,
+            and r.room_type not in BARRED_TYPES and r.enemy not in (Enemy.THE_BEAST, Enemy.THE_KIDNAPPED)
+            and r.room_action not in (RoomAction.BLOCK_STAIRS,
                                                                           RoomAction.MONEY_OR_LIFE)]
 
 

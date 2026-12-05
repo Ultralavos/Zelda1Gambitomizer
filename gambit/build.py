@@ -19,7 +19,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
-          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal") -> bytes:
+          ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -44,6 +44,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     ehp, bhp = (pick(v, HL.HP_MODES) for v in (ehp, bhp))
     elv, blv = (pick(v, HL.LV_MODES) for v in (elv, blv))
     elmode = pick(elmode, HL.LEVEL_MODES)   # (owner 2026-12-04: Enemy Level-Up, Normal or Progression)
+    from .dungeons import GZ_MODES
+    ganonzelda = pick(ganonzelda, GZ_MODES)     # (owner 2026-12-04: Shuffle Ganon and Zelda: no, linked, unlinked)
     HL.configure(seed, ehp, elv, bhp, blv, elmode)
     from . import markers as M
     R.version(src)
@@ -112,7 +114,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
-    moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it)
+    moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it,
+                            ganonzelda)
     if majors != "off":                 # (the Major Item Shuffle, after the rooms: gambit.majors)
         MJ.shuffle(DG.LAST, out, majors, random.Random(f"gambitomizer {seed} majors"))
         DG.write(out, DG.LAST, dungeonset)
@@ -161,10 +164,13 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     letter.apply(out, bribe=shrines)    # (the letter is used up; with Shrines, Level 9's guard takes it)
     from . import bombup as BU          # (owner 2026-12-04: the bomb upgrade, always; the levels' sellers with Gambitomize)
     BU.picture(out)
+    from . import ganon as GN
+    GN.top_bank8(out)                   # (always: his shutters open as the Triforce of Power is touched)
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
                SR.PRIZE if shrines else None)                                              #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
         BU.sellers(out, BU.amount(seed), BU.price(seed))
+    GN.top_shutters(out)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
@@ -230,7 +236,7 @@ def main(argv):
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
     sc = {}
-    for k in ("ehp", "elv", "bhp", "blv", "elmode"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])

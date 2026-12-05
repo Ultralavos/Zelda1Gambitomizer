@@ -280,7 +280,7 @@ def write(out: bytearray, world, dset: str = "1q") -> None:
     # starts (Link frozen; Random Shapes' lit rooms did it before 0.168)
     for lv in world.levels:
         for r in lv.rooms:
-            if r.room_type == RoomType.GANON_ROOM and r.room_num in lv.room_nums:
+            if r.enemy == Enemy.THE_BEAST and r.room_num in lv.room_nums:
                 assert r.item_info.is_dark, "Ganon's room lit"
     code = getattr(world.dungeon_nothing_code, "value", world.dungeon_nothing_code)
     for slot, block in zip(slots(dset), world.blocks):
@@ -800,15 +800,15 @@ def _back(rooms, links, entrance) -> bool:
     return all(entrance in _reach(rooms, links, c, None) for c in rooms)
 
 
-def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=None) -> tuple:
+def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=None, gz: str = "no") -> tuple:
     """Apply the set and the mode to out (levels parsed from src). Returns ({level: {old cell: new cell}}, the old
     men's cells before the shuffle: {level: cell}, None for the first quest's own). items: (the shrines' plan or
     None, a Random): Shuffle Dungeon Items (gambit.items), after the rooms."""
     assert mode in MODES, mode
     if dset == "shapes":
-        return _shapes(src, out, mode, rng, items)
+        return _shapes(src, out, mode, rng, items, gz)
     global LAST
-    if mode == "vanilla" and dset == "1q" and items is None:
+    if mode == "vanilla" and dset == "1q" and items is None and gz == "no":
         LAST = _sounds(src, out)
         return {}, None
     for attempt in range(20):           # (a deal that can't reach every room: the whole set again)
@@ -816,13 +816,13 @@ def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=
         prepare(world, dset)
         men = old_men(world, rng) if dset == "2q" else None
         moved = {}
-        if mode == "vanilla":
-            break
         try:
-            shutters = mix(world, rng) if mode == "all" else {}
-            ch = men or _choice_rooms()
-            moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q", choice=ch.get(lv))
-                     for lv in range(1, 10)}
+            if mode != "vanilla":
+                shutters = mix(world, rng) if mode == "all" else {}
+                ch = men or _choice_rooms()
+                moved = {lv: own(world, lv, rng, shutters.get(lv), bombs=dset == "2q", choice=ch.get(lv))
+                         for lv in range(1, 10)}
+            ganon_zelda(world, rng, gz)
             break
         except RuntimeError:
             if attempt == 19:
@@ -861,7 +861,7 @@ def _sounds(src: bytes, out: bytearray) -> None:
     return world
 
 
-def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
+def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None, gz: str = "no") -> tuple:
     """Random Shapes (gambit.shapes), then the room shuffle's own rules over the shapes (All Dungeons: the mix
     first). Returns as shuffle: the moves from the first quest's cells, and the old men's first-quest cells."""
     from . import shapes as SH
@@ -874,6 +874,7 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None) -> tuple:
             ch = _choice_rooms()
             moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True, bombs=True,
                              choice=reloc[lv].get(ch.get(lv))) for lv in range(1, 10)}
+            ganon_zelda(world, rng, gz)
         except RuntimeError:
             continue
         both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}
@@ -909,3 +910,146 @@ def exit_hook(out: bytearray) -> None:
     assert space.alloc(out, "bank5", a.bytes()) == a.org
     R.expect(out, R.off(5, EXIT_HOOK), EXIT_BYTES, "the room change's level exit")
     out[R.off(5, EXIT_HOOK):R.off(5, EXIT_HOOK) + 4] = bytes([0x4C, a.org & 0xFF, a.org >> 8, 0xEA])
+
+
+GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-04) Shuffle Ganon and Zelda
+
+
+def _passable(walls, c, side, rooms) -> bool:
+    n = neighbor(c, side)
+    return n in rooms and walls[c][side] != SOLID
+
+
+ZELDA_SQUARES = ((5, 3), (6, 3), (5, 4), (6, 4))    # (where Link stands to reach her: x $70-$80, y $95; bank 4 $A98E)
+
+
+def zelda_sides(layout: int) -> frozenset:
+    """The sides whose doors lead (over land) to the squares Link must stand on to reach Zelda; none if they aren't
+    all land of one piece."""
+    land = land_sides(layout)
+    pieces = {land.get(q) for q in ZELDA_SQUARES}
+    if None in pieces or len(pieces) != 1:
+        return frozenset()
+    return next(iter(pieces))
+
+
+def ganon_zelda(world, rng, mode: str) -> None:
+    """(owner 2026-12-04; ZORA's Shuffle Ganon and Zelda and Ganon Must Be Beaten, B33 / B18) Level 9's Ganon and Zelda
+    each go to a room of the level (their monsters, item and trigger: the room's own go to theirs), anywhere but the
+    way in, the gate, a person's room, a push block's or a stair room (or a stairway's end), on a layout ZORA allows
+    them:
+      Ganon     not on GANON_BAD_LAYOUTS; his room keeps its dark, his Triforce of Power and his trigger (LAST_BOSS):
+                every door of his is a shutter on his side, opened by the Triforce of Power
+      linked    Zelda not on ZELDA_BAD_LAYOUTS; each door into her room: her side open, the room before it a shutter
+                (its only one, its trigger LAST_BOSS: open once the Triforce of Power is taken); Ganon's own room may
+                be that room (his shutters)
+      unlinked  Zelda only off ZELDA_BARRED_WITHOUT_FIGHT (ZORA's Force Ganon Fight off); her doors open; Ganon need not
+                die
+    Every room but his (and, linked, hers) reached without passing through his room; every room left again with
+    everything open. The rooms they leave: their shutters open."""
+    from zora.generate.steps.shuffle_dungeon_monsters import (GANON_BAD_LAYOUTS, ZELDA_BAD_LAYOUTS,
+                                                              ZELDA_BARRED_WITHOUT_FIGHT, PUSH_BLOCK_BIT)
+    from zora.model.rooms import SecretInfo
+    if mode == "no":
+        return
+    assert mode in GZ_MODES, mode
+    level = world.levels[8]
+    rooms = {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
+    links = _dlinks(level, rooms)
+    ends = _ends(level)
+    e = level.entrance_room
+    gate = e - 16 if e - 16 in rooms and rooms[e - 16].is_person else None
+    g0 = next(c for c, r in rooms.items() if r.enemy == Enemy.THE_BEAST)
+    z0 = next(c for c, r in rooms.items() if r.enemy == Enemy.THE_KIDNAPPED)
+
+    def part(r):
+        return dict(enemy_info=r.enemy_info, item_info=r.item_info, secret_info=r.secret_info)
+
+    def free(c) -> bool:
+        r = rooms[c]
+        return (c not in (e, gate) and not (r.is_person and c not in (g0, z0)) and r.room_action not in PUSH
+                and not has_stairs(r) and c not in ends and r.enemy != Enemy.HUNGRY_GORIYA)
+    table = level.item_position_table
+    lay = {c: dict(layout_info=rooms[c].layout_info) for c in rooms}
+    for attempt in range(400):
+        parts = {c: part(r) for c, r in rooms.items()}
+        walls = {c: _sides(r) for c, r in rooms.items()}
+        gs = [c for c in rooms if free(c) and rooms[c].room_type not in GANON_BAD_LAYOUTS - {RoomType.GANON_ROOM}]
+        g = rng.choice(gs)
+        if mode == "linked":
+            zs = [c for c in rooms if free(c) and c != g and rooms[c].room_type not in ZELDA_BAD_LAYOUTS
+                  and not rooms[c].movable_block]
+        else:
+            zs = [c for c in rooms if free(c) and c != g
+                  and (rooms[c].layout_code | (PUSH_BLOCK_BIT if rooms[c].movable_block else 0))
+                  not in ZELDA_BARRED_WITHOUT_FIGHT]
+        if not zs:
+            continue
+        z = rng.choice(zs)
+        # the swaps: Ganon's part to g (g's to his old room), then Zelda's to z (z's to wherever she was)
+        for who, to in ((g0, g), (None, z)):
+            src = who if who is not None else next(c for c, p in parts.items() if p["enemy_info"].enemy
+                                                     == Enemy.THE_KIDNAPPED)
+            if src != to:
+                parts[src], parts[to] = parts[to], parts[src]
+        moved = [c for c in (g0, z0) if c not in (g, z)]
+        if any(not _fits(lay[c], dict(parts[c]), table) for c in moved):
+            continue
+        for c in moved:                     # (the rooms they left: plain doors)
+            for sd in Side:
+                if walls[c][sd] == SHUTTER:
+                    walls[c][sd] = OPEN
+        for sd in Side:                     # Ganon's doors: shutters, his side
+            if _passable(walls, g, sd, rooms):
+                walls[g][sd] = SHUTTER
+        for sd in Side:                     # Zelda's: open, her side
+            if walls[z][sd] == SHUTTER:
+                walls[z][sd] = OPEN
+        gated, ok = [], True
+        if mode == "linked":
+            for sd in Side:
+                n = neighbor(z, sd)
+                if n not in rooms or walls[z][sd] == SOLID and walls[n][sd.opposite] == SOLID:
+                    continue
+                if n == g:
+                    walls[z][sd] = OPEN
+                    continue
+                if not free(n):
+                    walls[z][sd] = walls[n][sd.opposite] = SOLID       # (a room that can't hold the gate: a wall)
+                    continue
+                walls[z][sd] = OPEN
+                walls[n][sd.opposite] = SHUTTER
+                for s2 in Side:
+                    if s2 != sd.opposite and walls[n][s2] == SHUTTER:
+                        walls[n][s2] = OPEN
+                gated.append((n, sd.opposite))
+        # (her room: a door of hers on land that reaches her)
+        if not any(walls[z][sd] != SOLID and neighbor(z, sd) in rooms for sd in zelda_sides(rooms[z].layout_code)):
+            continue
+        # Link's walks: before Ganon dies (his room a dead end, the gates shut), then with everything open
+        before = {c: _Trial(rooms[c].room_type, dict(walls[c])) for c in rooms}
+        for sd in Side:
+            before[g].walls[sd] = SOLID
+        for n, sd in gated:
+            before[n].walls[sd] = SOLID
+        got = _reach(before, links, e)
+        want = set(rooms) - ({z} if mode == "linked" else set())
+        if got != want:
+            continue
+        after = {c: _Trial(rooms[c].room_type, walls[c]) for c in rooms}
+        if _reach(after, links, e) != set(rooms) or not _back(after, links, e):
+            continue
+        if mode == "linked" and not gated and not any(neighbor(z, sd) == g and walls[g][sd] != SOLID for sd in Side):
+            continue
+        # write it
+        for c, r in rooms.items():
+            for k, v in parts[c].items():
+                setattr(r, k, v)
+            for sd in Side:
+                r.walls[sd] = walls[c][sd]
+        for n, sd in gated:
+            rooms[n].secret_info = SecretInfo(RoomAction.LAST_BOSS, rooms[n].item_position)
+        level.boss_room = g
+        level.triforce_room_ptr = None
+        return
+    raise RuntimeError("Shuffle Ganon and Zelda: no deal")

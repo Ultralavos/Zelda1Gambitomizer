@@ -255,3 +255,49 @@ def bank4_stubs(org: int, old_update: int) -> Asm:
     a.label("skip").abs(0xAD, HST).br(0xF0, "go").b(0xA5, 0xEB).abs(0xCD, HRM).br(0xD0, "go").b(0x60)
     a.label("go").abs(0x4C, 0xAEE4)
     return a
+
+
+# (owner 2026-12-04) the Triforce of Power: his shutters start opening the first frame of Link's fanfare, and are
+# drawn through it. The game opens them only once the fanfare is over (its end sets $0672, which his room's trigger,
+# LAST_BOSS, waits for), and through the fanfare the NMI sends its palette record ($14) every frame, so the tile
+# buffer (a door's tiles) never goes. Bank 1: the fanfare's frame ($A185: LDY #$18 / LDA $28 ... STY $14, while its
+# timer runs) becomes JMP TOPHOLD: bank 8's TOP8 (through gambit.relics' gate; bank 1 is full) sets the room's
+# open-shutters request ($04CE: the game's own opener, bank 5 $8AAD, opens them one at a time and clears it when
+# none is left) and the door animation's wait ($27) to 0, and picks the record: the tile buffer (0) while it holds
+# something, else the fanfare's palette as the game picks it; then the game's own STY $14 (which Reduce Flashing
+# takes out).
+FN_TOP = 0x1C
+TOP_HOLD, TOP_HOLD_BYTES = 0xA185, bytes.fromhex("a018a528")
+TOP_STY = 0xA193                        # (STY $14 / RTS)
+OPEN_REQ = 0x04CE
+DOOR_WAIT = 0x27
+TOP_REGIONS = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07", "fixed")
+
+
+def top_bank8(rom: bytearray) -> None:
+    """Before gambit.relics.install: TOP8 in bank 8."""
+    from . import relics as RL
+    from .enemies2 import RES
+
+    def make(org):
+        a = Asm(org)
+        a.label("top8").b(0xA9, 0x01).abs(0x8D, OPEN_REQ).b(0xA9, 0x00, 0x85, DOOR_WAIT).abs(0xAD, 0x0302)
+        a.b(0xC9, 0xFF).br(0xD0, "t8_z").b(0xA5, 0x28, 0x29, 0x07, 0xC9, 0x04, 0xA9, 0x18).br(0x90, "t8_s")
+        a.b(0xA9, 0x78)
+        a.label("t8_s").abs(0x8D, RES).b(0x60)
+        a.label("t8_z").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
+        return a
+    RL.extend(rom, {FN_TOP: "top8"}, make)
+
+
+def top_shutters(rom: bytearray) -> None:
+    """After gambit.relics.install: the fanfare's hook in bank 1."""
+    from . import space
+    from .relics import GATE
+    from .enemies2 import RES
+    b1 = lambda x: R.off(1, x)
+    R.expect(rom, b1(TOP_HOLD), TOP_HOLD_BYTES, "the Triforce of Power's fanfare")
+    stub = Asm(0)
+    stub.label("hold").b(0xA2, FN_TOP).abs(0x20, GATE).abs(0xAC, RES).abs(0x4C, TOP_STY)
+    h = space.best_fit(rom, TOP_REGIONS, {"hold": stub.bytes()})["hold"]
+    rom[b1(TOP_HOLD):b1(TOP_HOLD) + 4] = bytes([0x4C, h & 0xFF, h >> 8, 0xEA])

@@ -79,7 +79,8 @@ def _rooms(level):
 def _usable(r) -> bool:
     return not r.is_person and r.room_type not in STAIR_TYPES and r.room_type not in (
         RoomType.ZELDA_ROOM, RoomType.GANON_ROOM, RoomType.DIAMOND_STAIR_ROOM) and \
-        r.room_action not in (RoomAction.BLOCK_DOOR, RoomAction.MONEY_OR_LIFE)
+        r.room_action not in (RoomAction.BLOCK_DOOR, RoomAction.MONEY_OR_LIFE) and \
+        r.enemy not in (Enemy.THE_BEAST, Enemy.THE_KIDNAPPED)
 
 
 def _spots(rooms: dict, ent, table) -> None:
