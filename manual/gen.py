@@ -383,13 +383,25 @@ def relic_rows(rows):
     return "\n".join(out)
 
 
+BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
+    "Key Duplicator": "Each key counts as two", "Sword Emblem": "Sword +1 damage",
+    "Stone of Bombsmithing": "Bombs open locked doors", "Anti-Statue Charm": "Statues never fire",
+    "Boomerang Emblem": "Boomerangs +1 damage", "Glasses of True Sight": "See bomb and walk-through walls",
+    "Skull Ring": "Bubbles can't touch Link", "Divining Rod": "Every level's compass",
+    "Boomstick": "Wand shots blast", "Blue Candle Charger": "Blue candle burns freely",
+    "Bow Emblem": "Arrows +2 damage", "Stone of the Broken Shield": "Darknuts can't block",
+    "Symbol of Holy Fire": "Fire burns the undead double", "Stone of Ghoma": "Bombs hurt Gohma",
+    "Beam Emblem": "Sword beam at any health",
+}
+
+
 def glance(rows):
     return "\n".join(f'''<div class="gl"><div class="ic"><img src="../tracker/img/rel_{i:02d}.png" alt=""></div>
-<div class="un">{E(name)}</div></div>''' for i, name, _pr, _need, _eff in rows)
+<div><div class="un">{E(name)}</div><div class="gb">{E(BRIEF[name])}</div></div></div>''' for i, name, _pr, _need, _eff in rows)
 
 
 P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE</h1>
-<p class="small0">Every relic on one page. The catalog after it tells what each one does.</p>
+<p class="small0">Every relic on one page. The catalog after it has the details and prices.</p>
 ''' + "".join(f'<h2>Tier {t}</h2><div class="gls">{glance(tiers[t])}</div>' for t in (1, 2, 3)) + '''
 </section>''')
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
