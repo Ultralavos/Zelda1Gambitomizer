@@ -54,7 +54,7 @@ toc = [("Before You Begin", "BEFORE YOU BEGIN"), ("Building Your Game", "BUILDIN
        ("The Options", "THE OPTIONS"), ("Gambitomized!", "GAMBITOMIZED!"),
        ("The Overworld", "THE OVERWORLD"), ("Markers", "MARKERS"), ("Dungeons", "DUNGEONS"),
        ("Shrines", "SHRINES"), ("Leveling", "LEVELING"), ("Relics", "RELICS</h1>"),
-       ("Relic Catalog", "RELIC CATALOG"), ("Enemies That Grow", "ENEMIES THAT GROW"),
+       ("Relics at a Glance", "RELICS AT A GLANCE"), ("Relic Catalog", "RELIC CATALOG"), ("Enemies That Grow", "ENEMIES THAT GROW"),
        ("The Tracker", "THE TRACKER"), ("Hints and Tips", "HINTS AND TIPS")]
 P('''<section class="page"><h1 class="band">CONTENTS</h1>
 <div class="toc">@@TOC@@</div>
@@ -383,6 +383,15 @@ def relic_rows(rows):
     return "\n".join(out)
 
 
+def glance(rows):
+    return "\n".join(f'''<div class="gl"><div class="ic"><img src="../tracker/img/rel_{i:02d}.png" alt=""></div>
+<div class="un">{E(name)}</div></div>''' for i, name, _pr, _need, _eff in rows)
+
+
+P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE</h1>
+<p class="small0">Every relic on one page. The catalog after it tells what each one does.</p>
+''' + "".join(f'<h2>Tier {t}</h2><div class="gls">{glance(tiers[t])}</div>' for t in (1, 2, 3)) + '''
+</section>''')
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
 <p class="small0">Prices vary by seed within the range shown.</p>
 <h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1])}</div>

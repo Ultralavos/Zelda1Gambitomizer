@@ -48,6 +48,11 @@ ul.new li { margin-bottom: 3pt; }
 .tr { display: flex; align-items: baseline; margin: 4.2pt 0; }
 .tr .dots { flex: 1; border-bottom: 1.4pt dotted var(--ink); margin: 0 5pt; transform: translateY(-3pt); }
 /* upgrades */
+.gls { display: grid; grid-template-columns: 1fr 1fr 1fr; column-gap: 8pt; row-gap: 7pt; margin-bottom: 4pt; }
+.gl { display: flex; gap: 6pt; align-items: center; }
+.gl .ic { flex: 0 0 34pt; height: 34pt; background: #000; border: 2pt solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.gl .ic img { width: 28pt; height: 28pt; image-rendering: pixelated; }
+.gl .un { font-size: 9.4pt; line-height: 1.1; }
 .ups { display: flex; flex-direction: column; gap: 5.5pt; }
 .up { display: flex; gap: 8pt; align-items: flex-start; border-bottom: 0.8pt solid var(--rule); padding-bottom: 5pt; }
 .up .ic { flex: 0 0 40pt; height: 40pt; background: #000; border: 2pt solid var(--ink); display: flex; align-items: center; justify-content: center; }
