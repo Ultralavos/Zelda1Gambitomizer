@@ -1,7 +1,7 @@
 """python3 tests/test_dungeons.py : needs the clean ROMs, GAMBIT_PRG0 and GAMBIT_PRG1 (paths)."""
 import os, random, sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from gambit import dungeons as D, oldman as OM, rom as R
+from gambit import dungeons as D, oldman as OM, rom as R, space
 from gambit.build import build
 from collections import Counter
 from zora.model.enums import RoomAction, RoomType, WallType
@@ -65,6 +65,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for mode in ("vanilla", "own", "all"):
         for seed in range(6):
             out = bytearray(van)
+            space.reset(out)        # (a new bytearray can reuse a freed one's id: gambit.space keys by it)
             moved, men = D.shuffle(van, out, mode, random.Random(f"test 2q {seed}"), "2q")
             assert out[D.BLOCK_POINTERS + 2:D.BLOCK_POINTERS + 20] == bytes([0, 0x8D] * 6 + [0, 0x90] * 3)
             assert all(out[a] == 0xD0 for a in D.QUEST_BRANCHES)
@@ -85,6 +86,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for mode in ("vanilla", "own", "all"):
         for seed in range(5):
             out = bytearray(van)
+            space.reset(out)        # (a new bytearray can reuse a freed one's id: gambit.space keys by it)
             moved, men = D.shuffle(van, out, mode, random.Random(f"test shapes {seed}"), "shapes")
             w = D.LAST
             for bi, grid in enumerate(SH.GRIDS):

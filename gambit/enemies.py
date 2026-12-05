@@ -51,7 +51,8 @@ Broken gear (owner 2026-12-03, as Legend of Link): the red ring a grey Gibdo bro
   ate, are marked in the file's flags (BROKE, saved): from then on only old men, shrines and shops give them back,
   past the end of their line (the red ring, then the magical sword: gambit.offers' bank 8 part); never the deck,
   Level 9's cellar, a triforce cave or the secret's take-any.
-Beam Gleeok (owner 2026-12-04): the Gleeok from level 11 (Lv12): a flying head (cut off) shoots the red Wizzrobe's
+Beam Gleeok (owner 2026-12-04): the Gleeok from level 11 (Lv12): the Darkernut's colors (its init; not while
+  Ganon's fight runs), and a flying head (cut off) shoots the red Wizzrobe's
   beam (type $59, 4 damage) straight up, down, left or right at Link instead of a fireball; the heads on their necks
   keep their fireballs. Hook: the flying head's shot (bank 4 $A48F: HSHOT, once a shot).
 Bombamentus (LoL's Blue Aquamentus, here bone gray): Aquamentus ($3D) from level 11 (12 containers' worth):
@@ -161,10 +162,13 @@ BROWN_XP = 2                            # (on the blue Darknut's)
 BROWN_COLORS = (0x0F, 0x1C, 0x16)       # (owner 2026-12-02) the overworld's blue Moblin's: black, blue, red
 AQUA_AT, AQUA_HP, AQUA_XP, BOMB_DMG = 11, 0x80, 5, 0x04
 AQUA_COLORS = (0x00, 0x10, 0x30)        # (owner 2026-12-03) bone gray: shade, body, highlight (its bombs stay red)
-# (owner 2026-12-04) the Gleeok from Link's Lv12: a flying head (one cut off) shoots the red Wizzrobe's beam (type
+# (owner 2026-12-04) the Gleeok from Link's Lv12: the Darkernut's colors (sprite palette 3: its body and the heads on
+# their necks; a flying head keeps palette 2, other monsters'); a flying head (one cut off) shoots the red Wizzrobe's beam (type
 # $59, its 4 damage) instead of a fireball, straight up, down, left or right at Link; the heads on their necks keep
 # their fireballs. Hook: the flying head's shot (bank 4 $A48F, once a shot), the Ganon fight's Gleeok's too.
 GLEE_AT = 11
+GLEEOK_FIRST = 0x42                     # (types $42-$45: its 1-4 heads; drawn in sprite palette 3, as the Darkernut)
+GFLAG = 0x012B                          # (gambit.ganon's: his fight's driver runs)
 HEAD_SHOT_AT, HEAD_SHOT_BYTES = 0xA48F, bytes.fromhex("a95620af82")
 FIREBALL, BEAM, MAKE_SHOT, MAKE_BEAM, CLOCK = 0x56, 0x59, 0x82AF, 0xB180, 0x066C
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)    # the other three clouds' offsets (two sets, + 6)
@@ -251,7 +255,13 @@ def init8_code(a, rom) -> None:
     a.label("i_2").b(0xC9, WIZ).br(0xF0, "wz").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
     a.label("i_3").b(0xC9, LIKE).br(0xD0, "i_4").abs(0x4C, "lk")
     a.label("i_4").b(0xC9, MOBLIN).br(0xD0, "i_5").abs(0x4C, "mb")
-    a.label("i_5").abs(0x4C, "e2init")
+    a.label("i_5").b(0xC9, GLEEOK_FIRST).br(0x90, "i_6").b(0xC9, GLEEOK_FIRST + 4).br(0xB0, "i_6")
+    # (owner 2026-12-04) the Gleeok from GLEE_AT: the Darkernut's colors (not with Ganon: his palette)
+    a.b(0x48, 0x8A, 0x48).abs(0xAD, GFLAG).br(0xD0, "gl_n").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
+    a.br(0x90, "gl_n")
+    _colors(a, BROWN_COLORS, "gl")
+    a.label("gl_n").b(0x68, 0xAA, 0x68)
+    a.label("i_6").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, SC.lv("wizzrobe", WIZ_AT)).br(0x90, "wz_n")
     a.b(0xA9, SC.hp(0x24, WIZ_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)

@@ -433,6 +433,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12")]),
+    ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10")]),
     ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
 ]
