@@ -168,6 +168,10 @@ Bait rooms (owner 2026-12-05): a hungry Goriya's room never has a shutter (the r
 gambit.dungeons.write checks it). Tracker: the bomb upgrade is a choice in the deck's spots, the old men's and the
 shrines' prizes.
 
+The RELICS box's top-left corner (owner 2026-12-05): the submenu never writes that attribute byte ($2BD8; the
+game left the spot blank), so after a level's vertical scroll it kept the room's colours (the map's tan). The box's
+first row record writes it now ($05, the B box's).
+
 `--hard on|off|random` (Hard Mode, owner 2026-12-04, Gambitomize only; `gambit.hard`): the Choose wisely old men
 say "PICK ONE AND / GIVE ME A HEART!"; taking either item costs a heart container for good, and with 3 or fewer it
 can't be taken (the cave's heart test, in bank 8). The hearts given (LOST: bits 4-7 of $0673, saved) still count

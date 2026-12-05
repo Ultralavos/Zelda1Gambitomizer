@@ -398,10 +398,16 @@ BOX4 = [(1, [0x69, 0x6A, 0x6A, 0x6A, 0x6A, 0x6B]),
         (1, [0x6E, 0x6A, 0x6A, 0x6A, 0x6A, 0x6D])]
 
 
+BOX_ATTR = (0x2BD8, 0x05)                # (owner 2026-12-05) the box's top-left quarter: the submenu never writes
+                                        # this attribute byte (the game's own left it blank), so after a vertical
+                                        # scroll it kept the room's $AA (the map's colours): the B box's value
+
+
 def box_record(r, box=None) -> bytes:
     col, tiles = (box or BOX)[r]
     at = 0x2800 + 32 * (BOX_ROW0 + r) + col
-    return bytes([at >> 8, at & 0xFF, len(tiles)] + tiles)
+    extra = bytes([BOX_ATTR[0] >> 8, BOX_ATTR[0] & 0xFF, 1, BOX_ATTR[1]]) if r == 0 else b""
+    return bytes([at >> 8, at & 0xFF, len(tiles)] + tiles) + extra
 
 
 # ---- bank 8 --------------------------------------------------------------------------------------------------------
