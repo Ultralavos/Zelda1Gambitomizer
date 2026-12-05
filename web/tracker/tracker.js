@@ -30,7 +30,7 @@ const ITEMS = [   // id, steps (null = not owned), name
   ["shield", ["shield"], ["Magical shield"]],
 ];
 const UPGRADES = ["Key Duplicator", "Sword Emblem", "Stone of Bombsmithing", "Anti-Statue Charm", "Boomerang Emblem", "Glasses of True Sight", "Skull Ring", "Divining Rod", "Boomstick", "Blue Candle Charger", "Bow Emblem", "Stone of the Broken Shield", "Symbol of Holy Fire", "Stone of Ghoma", "Beam Emblem", "Mystical Map", "Gem of Haste", "Ring of Bargaining"];   // (gambit.relics: the relics, rel_00..rel_17)
-const PRICE = [50, 125, 200, 40, 110, 200, 50, 100, 200, 60, 120, 180, 60, 110, 220, 75, 100, 200];   // (base prices: the seed moves each)
+const PRICE = [50, 125, 200, 40, 110, 200, 50, 100, 200, 60, 120, 180, 60, 110, 220, 75, 100, 175];   // (base prices: the seed moves each)
 const RTIER = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2];
 const REFFECT = ["each small key Link picks up counts as two", "sword hits deal +1 damage", "a bomb blast opens a locked door", "the statues never fire", "boomerang hits deal +1 damage (they hurt as well as stun)", "in levels and shrines, an unblown bomb wall shows grey and a walk-through wall orange", "bubbles can't touch Link", "the wand only stabs (1 less damage), in Link's colors; every level's compass", "the wand's shot ends in a bomb's blast (walls, monsters)", "the blue candle burns as often as Link likes, not once a screen", "arrows deal +2: wood 4, silver 6 (were 2 and 4)", "Darknuts can't parry: they're hit from the front", "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice), and they don't resist them", "bombs hurt Gohma, its eye open or shut", "the sword shoots its beam at any health", "every level's map, the shrines' too", "Link walks faster the more rupees he carries", "each regular shop purchase after it takes 10% off every later one (to 10 rupees at least); the wood shop gets it too"];
 // the overworld (S.owm: gambit, 1q, 2q, chaos): its entrance screens (owdata.js, read from built games); Chaos:
@@ -290,7 +290,7 @@ const NEEDS_ = [null, "sword", "bombs", null, "boomerang", null, null, "wand", "
 const ROD = UPGRADES.indexOf("Divining Rod"), STICK = UPGRADES.indexOf("Boomstick");
 const UP_NEEDS = Object.fromEntries(UPGRADES.map((n, i) => [i, () => (!NEEDS_[i] || !RNEED[NEEDS_[i]] || RNEED[NEEDS_[i]]())
   && !(i === ROD && own(STICK)) && !(i === STICK && own(ROD))]));
-const TIERS = [["Tier 1", "40-75"], ["Tier 2", "100-125"], ["Tier 3", "180-220"]];
+const TIERS = [["Tier 1", "40-75"], ["Tier 2", "100-125"], ["Tier 3", "175-220"]];
 const tierOf = (i) => RTIER[i];
 function renderUps() {
   const box = $("upgrades"); box.replaceChildren();

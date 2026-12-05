@@ -283,7 +283,7 @@ CATALOG = {
     "sword beams": (3, 220, 1, "sword"),            # (Legend of Link's)
     "mystical map": (1, 75, 2, None),               # (owner 2026-12-04; Legend of Link's map master)
     "gem of haste": (2, 100, 1, None),              # (owner 2026-12-04; ZORA's rupee speed)
-    "ring of bargaining": (3, 200, 2, None),        # (owner 2026-12-04)
+    "ring of bargaining": (3, 175, 2, None),        # (owner 2026-12-04)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {

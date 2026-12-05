@@ -133,7 +133,7 @@ kept the door tiles from being drawn).
 Relics added (owner 2026-12-04; each tier now six, a seed deals five): the Mystical Map (tier 1, 75: every level's
 map as it's taken, $0668 and Level 9's bit 0 of $066A; the shrines show their host's), the Gem of Haste (tier 2,
 100: InitLinkSpeed's $60 becomes ZORA's $60 + rupees / 2, bank 5 $B366, its flag HASTE from the relics' WRAM
-pokes), the Ring of Bargaining (tier 3, 200; Gambitomize only: each regular shop purchase after it (shops A-D, not
+pokes), the Ring of Bargaining (tier 3, 175; Gambitomize only: each regular shop purchase after it (shops A-D, not
 the wood shop nor a relic shop; counted in TakeItem through gambit.hard's TAKEALL, 9 at most, kept in gambit.deck's
 save byte's high nibble) takes 10% off every later regular-shop price and the wood shop's: price * (10 - K) / 10,
 rounded up, 10 at least; a price of 10 or less as it is).
