@@ -220,7 +220,7 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init8_code(a, rom, plum: bool = False) -> None:
+def init8_code(a, rom, plum: bool = False, frost: bool = False) -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -327,6 +327,8 @@ def init8_code(a, rom, plum: bool = False) -> None:
     a.abs(0x4C, "out")
     if plum:                            # (owner 2026-12-05: the seed's plum form, gambit.enemies2's AQP)
         a.label("aq").abs(0x4C, "aqp")
+    elif frost:                         # (owner 2026-12-06: the frost form, gambit.enemies2's AQFR)
+        a.label("aq").abs(0x4C, "aqfr")
     else:
         a.label("aq")
     a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
@@ -589,7 +591,7 @@ def moblins_only(rom: bytearray) -> None:
 
 def apply(rom: bytearray, kill: bool = True, plum: bool = False) -> dict:
     """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first); plum: the seed's
-    Aquamentus the plum one (gambit.enemies2: no Bombamentus' shot here)."""
+    Aquamentus not the grey one (plum or frost: gambit.enemies2; no Bombamentus' shot here)."""
     R.expect(rom, R.off(7, 0xEA9A), bytes([0xAD, PUSHED & 0xFF, PUSHED >> 8, 0xC9, PUSH_TYPES[1], 0xF0, 0x28, 0xC9,
                                           PUSH_TYPES[2], 0xF0, 0x06, 0xC9, PUSH_TYPES[0]]), "the pushed block's palette")
     a = init_code(space.next_free(rom, "bank4"), rom, plum)

@@ -112,12 +112,35 @@ PBOMB, PD_TURN, PD_BOMB, PD_CAP3 = 0x013F, 2, 3, 4   # (PD_CAP3: bats out at mos
 
 
 FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each boss's forms; the seed picks one (New Enemies on)
-         "aquamentus": ("grey", "plum"),
-         "digdogger": ("grey", "jade"),     # (the one that splits in 3, $38: grey DIGF/DFR above, jade JADE below)
+         "aquamentus": ("grey", "plum", "frost"),
+         "digdogger": ("grey", "jade", "frost"),   # (owner 2026-12-06: frost, the ice family: FROST below)     # (the one that splits in 3, $38: grey DIGF/DFR above, jade JADE below)
          # (owner 2026-12-05) the two Gohmas, blue/red: two different of the purple (bats), Darkernut (beams), jade
          # (traps), either way round (the seed's one draw of the six)
          "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark")}    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
+
+
+# (owner 2026-12-06) the frost family: the frost Aquamentus (from AQP_AT) and Digdogger (from JADE_AT): palette 3 ice
+# (FROST_COLORS: theirs, their flames' and blasts'); every FROST_T frames (not on the clock) an ice flame (BAT state 2,
+# the purple bats' flame: FROST_TOUCH hearts a touch) at a random spot of the room, FROST_MAX up at most; FROST_FUSE
+# frames on it blasts as a red bomb does (gambit.enemies' BOOM: the clouds, the blast sound), in palette 3, FROST_BLAST
+# hearts to Link within $18 and frozen FREEZE_T frames (STUN: his buttons cleared). Aquamentus' fireballs ($55) and
+# the Digdoggers' touch ($38, the minis $18) FROST_HIT hearts. The damage table back as the game's when none is left.
+# RAM: the frost fight's flag and timer (FRF, FRT: frost_flag) the plum Aquamentus' AQF / AQK (not in a frost
+# Aquamentus' seed), else the grey Digdogger's DIGF / DFLUTE (a plum Aquamentus and a frost Digdogger).
+FROST_COLORS = (0x11, 0x21, 0x30)       # (dark blue, ice blue, white)
+FROST_T, FROST_MAX, FROST_FUSE, FREEZE_T = 90, 3, 200, 90
+FROST_TOUCH, FROST_BLAST, FROST_HIT = 1, 1, 4
+FROST_X, FROST_Y = (0x20, 0xD0), (0x60, 0xC0)
+PAL2 = 0x6B7E + 3 + 24 + 1              # WRAM: LevelInfo's sprite palette 2's colors (gambit.enemies' red bomb's)   # (where an ice flame may be: the room's floor; 24 px from Link at least)
+
+
+def frost_flag(var):
+    """(owner 2026-12-06) the frost fight's flag's address (FRF), None without a frost form."""
+    var = {**DEFAULT_FORMS, **(var or {})}
+    if "frost" not in (var["aquamentus"], var["digdogger"]):
+        return None
+    return AQF if var["aquamentus"] != "plum" else 0x0172      # (DIGF: the Digdogger not the grey one then)
 
 
 def gohma_forms(var) -> dict:
@@ -277,6 +300,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     plum = var["aquamentus"] == "plum"
     dplum = var["dodongo"] == "plum"
     jade = var["digdogger"] == "jade"
+    dgrey = var["digdogger"] == "grey"
+    fr_aq, fr_dg = var["aquamentus"] == "frost", var["digdogger"] == "frost"
+    FRF = frost_flag(var)
     gform = gohma_forms(var)
     gt = {f: t for t, f in gform.items()}   # (form -> its Gohma's type)
     gjade = "jade" in gt
@@ -305,7 +331,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     from . import enemies as EN
     a = Asm(org)
     lvl_code(a)
-    EN.init8_code(a, rom, plum)         # (gambit.enemies' kinds first; the rest on to E2INIT)
+    EN.init8_code(a, rom, plum, fr_aq)  # (gambit.enemies' kinds first; the rest on to E2INIT)
     # E2INIT (ESLOT the object, $00 its type)
     a.label("e2init").abs(0xAE, ESLOT)
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
@@ -362,8 +388,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         _jade8(a, rom)
     if gjade:
         _jgoh8(a, gt["jade"])
+    if FRF is not None:
+        _frost8(a, rom, fr_aq, fr_dg, FRF)
     # (the grey Digdogger: DIGF, the first volley after the statues' shortest wait, its colors, the frame armed)
-    a.label("dig" if not jade else "dig_grey").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
+    a.label("dig" if dgrey else "dig_grey").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
     a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, STATUE_TIMES[0], 0x85, 0x27).abs(0xAD, USED_FLUTE).abs(0x8D, DFLUTE)
     a.abs(0x20, "grey").abs(0x4C, "arm")
     a.label("dg_n").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
@@ -397,12 +425,12 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x20, 0xFEBB).br(0xF0, "eb_r").b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405)
         a.abs(0x4C, "bs_go")
         a.label("eb_r").b(0x60)
-    a.label("dmini" if not jade else "dmini_grey").abs(0xAD, DIGF).br(0xF0, "dm_r")   # (its minis: 10 health, no bombs)
+    a.label("dmini" if dgrey else "dmini_grey").abs(0xAD, DIGF).br(0xF0, "dm_r")   # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
     # DFR (the play frame, DIGF): none of them left: off; the clock: nothing; the recorder just played, or the
     # timer out: a volley and the timer again
-    a.label("dfr" if not jade else "dfr_grey").b(0xA0, 0x0B)
+    a.label("dfr" if dgrey else "dfr_grey").b(0xA0, 0x0B)
     a.label("df_l").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xF0, "df_on").b(0xC9, DMINI).br(0xF0, "df_on")
     a.b(0x88).br(0xD0, "df_l").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
     a.label("df_on").abs(0xAD, 0x066C).br(0xF0, "df_go").b(0x60)
@@ -711,6 +739,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if gjade:
         a.abs(0xAD, GJF).br(0xF0, "fr1i").abs(0x20, "gfr")
     a.label("fr1i")
+    if FRF is not None and FRF != DIGF:     # (DIGF's: fr1d's DFR is the frost frame then)
+        a.abs(0xAD, FRF).br(0xF0, "fr1j").abs(0x20, "frfr")
+    a.label("fr1j")
     if dplum:
         a.abs(0xAD, DODF).br(0xF0, "fr2").abs(0x20, "pdfr")
     a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF)
@@ -720,6 +751,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x0D, DODF)
     if gjade:
         a.abs(0x0D, GJF)
+    if FRF is not None and FRF != DIGF and not plum:
+        a.abs(0x0D, FRF)
     a.br(0xD0, "fr3")
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
@@ -942,6 +975,87 @@ def _jade8(a, rom) -> None:
     a.label("jt_c").b(0xCA).abs(0xBD, "jtimes").abs(0x8D, JT).abs(0x4C, "tpair_v")
     a.label("jt_r").b(0x60)
     a.label("jtimes").b(*JADE_TIMES)
+
+
+def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
+    """(owner 2026-12-06) The frost family's bank 8 code (a frost seed's only): AQFR the frost Aquamentus' init (out to
+    gambit.enemies' OUT), DIG / DMINI the frost Digdogger's, FRFR the frame (DFR when FRF is DIGF), FROST its colors."""
+    from .enemies import BOMB, BOMB_DMG
+    FRT = AQK if FRF == AQF else DFLUTE
+    fb_dmg = _wram(rom, DMG + 0x55)
+    dg_dmg, dm_dmg = _wram(rom, DMG + DIG), _wram(rom, DMG + DMINI)
+    from . import ganon as G
+    if aq:      # (not with Ganon: his helper's the game's)
+        a.label("aqfr").abs(0xAD, G.GFLAG).br(0xD0, "aqf_o").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT))
+        a.br(0x90, "aqf_o").abs(0x20, "fr_on").abs(0x20, "arm")
+        a.label("aqf_o").abs(0x4C, "out")
+    if dg:
+        a.label("dig").b(0xA5, 0x10).br(0xF0, "dgf_o").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", JADE_AT))
+        a.br(0x90, "dgf_o").abs(0x20, "fr_on").abs(0x4C, "arm")
+        a.label("dgf_o").b(0x60)
+        a.label("dmini").b(0x60)
+        if FRF != DIGF:
+            a.label("dfr").b(0x60)          # (fr1d's: never, DIGF stays 0)
+    # FR_ON: the flag, the timer, its colors, the damage table's ice
+    a.label("fr_on").b(0xA9, 0x01).abs(0x8D, FRF).b(0xA9, FROST_T).abs(0x8D, FRT)
+    a.b(0xA9, FROST_TOUCH).abs(0x8D, DMG + BAT).b(0xA9, FROST_BLAST).abs(0x8D, DMG + BOMB)
+    a.b(0xA9, FROST_HIT).abs(0x8D, DMG + 0x55).abs(0x8D, DMG + DIG).abs(0x8D, DMG + DMINI)
+    # FROST: palettes 3 (theirs, the flames') and 2 (the blasts': gambit.enemies' red bomb draws in 2) ice
+    a.label("frost").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "fo_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + FROST_COLORS + (0x3F, 0x19, 0x03) + FROST_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 13).b(0x8A, 0x18, 0x69, 0x0C).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("fo_r").b(0x60)
+    # FROST_BACK: palette 2 the level's again (LevelInfo's, WRAM PAL2)
+    a.label("fr_back").abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x19, 0x03)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    for k in range(3):
+        a.abs(0xAD, PAL2 + k).abs(0x9D, BUF + 4 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
+    # FRFR (the play frame, FRF): none of them left: off, the game's damage back; a blast by Link: frozen; the clock:
+    # nothing more; the timer out: an ice flame ($0C the flames up)
+    a.label("dfr" if FRF == DIGF else "frfr").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0D, 0xA0, 0x0B)
+    a.label("ff_l").abs(0x20, "ff_one").b(0x88).br(0xD0, "ff_l")
+    a.b(0xA5, 0x0D).br(0xD0, "ff_on")
+    a.b(0xA9, 0x00).abs(0x8D, FRF).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).b(0xA9, BOMB_DMG).abs(0x8D, DMG + BOMB)
+    a.b(0xA9, fb_dmg).abs(0x8D, DMG + 0x55).b(0xA9, dg_dmg).abs(0x8D, DMG + DIG).b(0xA9, dm_dmg).abs(0x8D, DMG + DMINI)
+    a.abs(0x4C, "fr_back")
+    a.label("ff_q").b(0x60)
+    a.label("ff_on").abs(0xAD, 0x066C).br(0xD0, "ff_q").abs(0xCE, FRT).br(0xD0, "ff_q")
+    a.b(0xA9, 0x01).abs(0x8D, FRT).b(0xA5, 0x0C, 0xC9, FROST_MAX).br(0xB0, "ff_q")          # (full: try next frame)
+    # (a spot: x FROST_X, y FROST_Y, on the 16 px grid; not within 24 px of Link: next frame again)
+    a.b(0xA5, 0x18, 0x29, 0xF0, 0xC9, FROST_X[1] - FROST_X[0] + 1).br(0x90, "ff_sx").b(0xE9, 0x80)
+    a.label("ff_sx").b(0x69, FROST_X[0], 0x85, 0x00)
+    a.b(0xA5, 0x19, 0x29, 0x70, 0xC9, FROST_Y[1] - FROST_Y[0] + 1).br(0x90, "ff_sy").b(0xE9, 0x40)
+    a.label("ff_sy").b(0x69, FROST_Y[0] - 3, 0x85, 0x01)
+    a.b(0xA5, 0x70, 0x38, 0xE5, 0x00).br(0xB0, "ff_ax").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("ff_ax").b(0xC9, 0x18).br(0xB0, "ff_go")
+    a.b(0xA5, 0x84, 0x38, 0xE5, 0x01).br(0xB0, "ff_ay").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("ff_ay").b(0xC9, 0x18).br(0x90, "ff_r")
+    a.label("ff_go").abs(0x20, 0xFEBB).br(0xF0, "ff_r")                   # (an empty slot: Y)
+    a.b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, FROST_FUSE).abs(0x99, 0x0028)
+    a.b(0xA5, 0x00).abs(0x99, 0x0070).b(0xA5, 0x01).abs(0x99, 0x0084)
+    a.b(0xA9, 0x00).abs(0x99, 0x0492).abs(0x99, 0x0405).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, 0xA9).abs(0x99, 0x04BF)                                    # (BAT's attribute: no weapon's checks)
+    a.b(0xA9, FROST_T).abs(0x8D, FRT)
+    a.label("ff_r").b(0x60)
+    # FF_ONE (slot Y): a boss counted ($0D); a flame counted ($0C), or burnt out a red bomb blasting (as gambit.enemies'
+    # BOOM makes it); a blast with Link within $18 (not frozen): frozen
+    a.label("ff_one").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xF0, "ff_b").b(0xC9, DIG).br(0xF0, "ff_b")
+    a.b(0xC9, DMINI).br(0xF0, "ff_b").b(0xC9, BAT).br(0xD0, "ff_m").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "ff_n")
+    a.abs(0xB9, 0x0028).b(0xC9, 0x02).br(0x90, "ff_bm").b(0xE6, 0x0C, 0x60)
+    a.label("ff_bm").b(0xA9, BOMB).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, 0x10).abs(0x99, 0x0028)
+    a.abs(0x8D, 0x0603).b(0xA9, 0xFF).abs(0x99, 0x04B2).abs(0x99, 0x0098)
+    a.abs(0xB9, 0x04BF).b(0x09, 0x20).abs(0x99, 0x04BF).b(0x60)
+    a.label("ff_m").b(0xC9, BOMB).br(0xD0, "ff_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "ff_n")
+    a.abs(0xAD, STUN).br(0xD0, "ff_n")
+    a.b(0xA5, 0x70, 0x38).abs(0xF9, 0x0070).br(0xB0, "ff_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("ff_x").b(0xC9, 0x18).br(0xB0, "ff_n")
+    a.b(0xA5, 0x84, 0x38).abs(0xF9, 0x0084).br(0xB0, "ff_y").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("ff_y").b(0xC9, 0x18).br(0xB0, "ff_n").b(0xA9, FREEZE_T).abs(0x8D, STUN).b(0x60)
+    a.label("ff_b").b(0xE6, 0x0D)
+    a.label("ff_n").b(0x60)
 
 
 def _jgoh8(a, gt: int) -> None:

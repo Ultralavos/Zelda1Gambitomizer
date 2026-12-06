@@ -157,6 +157,16 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+The frost family (owner 2026-12-06, 0.215; gambit.enemies2's FROST): a fifth boss form, the seed's pick among the
+others, for Aquamentus (from Lv10) and the Digdogger that splits (from Lv11): ice colors (dark blue, ice blue, white,
+palette 3). Every 90 frames (not on the clock) an ice flame (the purple bats' flame, BAT state 2: 1 heart a touch)
+appears at a random spot of the room (not within 24 px of Link), 3 up at most; 200 frames on it blasts as a red bomb
+(made one by the frost frame as gambit.enemies' BOOM does), 1 heart to Link within $18 and frozen 90 frames (the Goriya
+Charger's STUN). The frost Aquamentus' fireballs and the frost Digdoggers' touch (the minis' too) 4 hearts. Sprite
+palette 2 (the red bomb's clouds) ice too in the fight; the level's back (LevelInfo, WRAM $6B9A) and the damage table
+the game's once none is left. RAM: the plum Aquamentus' AQF / AQK (else the grey Digdogger's DIGF / DFLUTE). All in
+bank 8: bank 4 has no room to spare (tests/test_space.py).
+
 Boss stones (owner 2026-12-06, 0.214; tiers 12 / 8 / 8 now, a seed still deals five; the book old man inscribes them
 all, BOSS_STONES): the Stone of Aquamentus (tier 1, 50: its volley's second shot, bank 4 $9801, returns from the volley:
 one fireball, or one red bomb, or the plum form's one bat), of Dodongo (tier 1, 50: the bloated jump table's Die,

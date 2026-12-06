@@ -162,7 +162,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
         from . import enemies as EN, enemies2 as E2
-        en = EN.apply(out, kill=leveling != "on", plum=E2.variants(seed)["aquamentus"] == "plum")
+        en = EN.apply(out, kill=leveling != "on",                       # (plum or frost: no Bombamentus)
+                      plum=E2.variants(seed)["aquamentus"] != "grey")
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
         en["goh_xp"] = {t: E2.GFORM_XP[f] for t, f in E2.gohma_forms(E2.variants(seed)).items()}
         e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed), bossgroups,   # (the seed's boss

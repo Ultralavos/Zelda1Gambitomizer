@@ -41,8 +41,9 @@ def measure(picks):
             assert (out[R.off(4, E2.ASHOT_AT):R.off(4, E2.ASHOT_AT) + 3] != E2.ASHOT_BYTES) == plum, pick
             dh = out[R.off(4, E2.DHIT_AT):R.off(4, E2.DHIT_AT) + 5] != E2.DHIT_BYTES       # (the stunned sword's check
             assert dh == (pick["dodongo"] in ("grey", "plum")), pick                     #  hooked: grey, plum)
-            assert plum or out[R.off(4, EN.AIM_AT):R.off(4, EN.AIM_AT) + 3] != EN.AIM_BYTES[:3], pick   # (the relics'
-            #  ember hourglass hooks it too)
+            grey = pick["aquamentus"] == "grey"     # (owner 2026-12-06: frost too has no Bombamentus' shot)
+            assert not grey or out[R.off(4, EN.AIM_AT):R.off(4, EN.AIM_AT) + 3] != EN.AIM_BYTES[:3], pick   # (the
+            #  relics' ember hourglass hooks it too)
             k = tuple(sorted(pick.items()))
             worst[k] = min(worst.get(k, 1 << 16), left["now"])
 
@@ -64,5 +65,5 @@ RL.pick = _pick
 measure([dearest])
 E2.variants = real
 print("bank 4 left at worst, by form:", worst)
-assert all(v >= MARGIN for v in worst.values()), worst
+assert all(v >= MARGIN for v in worst.values()), {k: v for k, v in worst.items() if v < MARGIN}
 print("ok")
