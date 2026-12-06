@@ -125,12 +125,14 @@ spots. Always beatable.</dd>
 <dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>
 <dt>Boss Mix</dt><dd>Deals the bosses into new groups, and each of Levels 1-8 draws which group it uses, so any boss
 can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included.</dd>
+</dl>
+</section>''')
+P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
+<dl>
 <dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
 <dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90) or the wood sword cave's screen.</dd>
 <dt>Wood Sword Shuffle</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
 </dl>
-</section>''')
-P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <h2>Game Mechanics</h2>
 <dl>
 <dt>Leveling</dt><dd>Enemies give experience; every 50 XP is a heart container. Page @@LV@@.</dd>
@@ -145,11 +147,13 @@ and the red ring, magical sword and silver arrows until he has all 8.</dd>
 anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
 <dt>Enemy Level-Up</dt><dd><b>Normal</b>: Link's heart containers and gear. <b>Progression</b>: 3, plus 1 for
 each sword, ring and triforce piece he holds.</dd>
-<dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
-changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
 </dl>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
+<dl>
+<dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
+changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
+</dl>
 <h2>Player</h2>
 <p>These only change how the game plays for you, and the page remembers them in your browser:</p>
 <dl>
@@ -531,7 +535,8 @@ def sprite(p, cls="", cap=""):
 def en_card(name, normal, up):
     figs = "".join(sprite(p) for p in normal) + '<span class="arrow">&#9654;</span>' + \
         "".join(sprite(p, "lv", c if p or c != "?" else "") for p, c in up)
-    wide = " wide" if len(normal) + len(up) > 3 else ""
+    wide = " wide" if len(normal) + len(up) > 3 else " span" if name == "Patra" else ""   # (span: its three
+                                                    # wide pictures a whole row, at their size; owner 2026-12-06)
     return f'<div class="encard{wide}"><h2>{E(name)}</h2><div class="sprow">{figs}</div></div>'
 
 

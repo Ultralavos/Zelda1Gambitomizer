@@ -121,8 +121,8 @@ figure.en.lv figcaption span { color: #fff; background: var(--red); padding: 0 5
 figure.en.lv img { border-color: var(--red); }
 .engrid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12pt; row-gap: 6pt; }
 .encard { border-bottom: 0.8pt solid var(--rule); padding-bottom: 4pt; }
-.encard.wide { grid-column: 1 / -1; }
-.encard.wide figure.sp img { height: 0.36in; }
+.encard.wide, .encard.span { grid-column: 1 / -1; }
+.encard.wide figure.sp img { height: 0.31in; }   /* (owner 2026-12-06: the Gohmas' row inside the margin) */
 .encard h2 { margin: 2pt 0 4pt; border: 0; }
 .sprow { display: flex; gap: 6pt; align-items: flex-start; }
 figure.sp { margin: 0; text-align: center; }
