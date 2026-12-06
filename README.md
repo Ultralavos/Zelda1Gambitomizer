@@ -206,7 +206,7 @@ cycles at most, the game's own 20,916).
 
 Boss families (owner 2026-12-05): bone grey bosses drop red bombs (the grey Digdogger, and the Dodongo that turns
 at Lv10, bone grey now: palette 3, the grey Digdogger's colors, was blue); plum bosses send the purple fire bats
-(the purple Gohma, the plum Digdogger, the plum Manhandla, the plum Aquamentus); Darkernut bosses fire the red Wizzrobe's beam (the
+(the purple Gohma, the plum Digdogger, the plum Manhandla, the plum Aquamentus, the plum Dodongo); Darkernut bosses fire the red Wizzrobe's beam (the
 Darkernut Gohma, the Darkernut Patra, the Darkernut Dodongo, the Beam Gleeok: Darkernut colors and its flying heads' beams since 0.18x). More variations may come.
 
 Plum Aquamentus (owner 2026-12-05; `gambit/enemies2.py` AQP, AQV, AFR): Aquamentus' second form (the seed picks the
@@ -220,6 +220,16 @@ every 2 s. Not with Ganon (his helper is the game's). Bank 4 cost: its volley's 
 bytes), the plum seeds' only; the grey Bombamentus' shot code is left out of them. Checked in the emulator (PRG0,
 PRG1): the fan, the dark, the Keese's speed-up count, its return at the health it had, the edge bats; no lag frame in
 any phase (5-6 bats out with it).
+
+Plum Dodongo (owner 2026-12-05; `gambit/enemies2.py` PDFR, DODEC): the Dodongo's third form (the seed picks grey,
+Darkernut or plum), from Lv10, the purple Gohma's colors. Each time it turns, 2 purple Gohma bats from random spots
+on the room's edge fly at Link; each bomb Link sets down, 3 more (6 out at most; 4 with 3 Dodongos up: 5-6 lagged
+there). Only arrows stun it (the game's own smoke stun, about 5 s); bomb smoke and fire don't, and the sword can't hurt
+it stunned. Stunned, a bat's purple flame on it kills it as the game's stab after the smoke does (the bomb drop,
+$50/$51). It still eats bombs: the third kills it. Bank 4: its stunned sword check (none) and its bomb check (no
+smoke stun), the plum seeds' only. Checked in the emulator (PRG0, PRG1): the turn and bomb bats, an arrow's stun
+and its length, the sword on it stunned (nothing), a flame's kill and its drop, the bomb count; no lag frame with 3
+Dodongos (the most a room has) and the bats (2400 frames, three movement seeds).
 
 Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
 Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads

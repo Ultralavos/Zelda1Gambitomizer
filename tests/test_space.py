@@ -34,6 +34,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # (owner 2026-12-05) each Aquamentus form's own hooks only: the plum's volley, the grey's shot
             plum = pick["aquamentus"] == "plum"
             assert (out[R.off(4, E2.ASHOT_AT):R.off(4, E2.ASHOT_AT) + 3] != E2.ASHOT_BYTES) == plum, pick
+            dh = out[R.off(4, E2.DHIT_AT):R.off(4, E2.DHIT_AT) + 5] != E2.DHIT_BYTES       # (the stunned sword's check
+            assert dh == (pick["dodongo"] in ("grey", "plum")), pick                     #  hooked: grey, plum)
             assert plum or out[R.off(4, EN.AIM_AT):R.off(4, EN.AIM_AT) + 3] != EN.AIM_BYTES[:3], pick   # (the relics'
             #  ember hourglass hooks it too)
             k = tuple(sorted(pick.items()))

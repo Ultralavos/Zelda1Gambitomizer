@@ -42,6 +42,7 @@ MAP = {
     (0x013C, 1): ("enemies2", "AQN: its dark's Keese made"),
     (0x013D, 1): ("enemies2", "AQT: its timer (the next Keese; back, the next edge bat)"),
     (0x013E, 1): ("enemies2", "AQI: its volley's bat"),
+    (0x013F, 1): ("enemies2", "PBOMB: the bomb count last seen (the plum Dodongo's room: a bomb set down)"),
     (0x017E, 1): ("enemies2", "MPREV: the Keese it let out last seen"),
     (0x017F, 1): ("enemies2", "MBITE: their bites since"),
     (0x0174, 2): ("leveling", "TMP"),
