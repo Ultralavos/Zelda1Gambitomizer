@@ -107,7 +107,10 @@ KILL_WRAM, VAMP, VAMP2 = 0x7C76, 0xB751, 0xADFA
 # each JSR SWITCH goes on in the other bank), and DISP9 at bank 9's $8000 dispatches X as bank 8's does. A bank 9
 # routine's argument is at $0106 + S (TO9's JSR), the others' $0104.
 FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART = 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33
-FNS9 = (FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART)
+FN_LVDRAW = 0x34                        # (owner 2026-12-06: gambit.leveling's "LV-N" over -LIFE-)
+FNS9 = (FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART, FN_LVDRAW)
+LV_PPU = 0x2056                         # the status bar's row 2, columns 22-31: "LV-N  SW-N" over -LIFE- (row 3,
+                                        # columns 23-28; column 21 is the white palette's)
 TO9 = 0xBF42                            # banks 8 and 9 (gambit.space's bank8 / bank9 end before it)
 POTION = 0x065E
 POT_OFF = 0x72F3                        # WRAM: the potion's palette offset (ItemSlotToPaletteOffsetsOrValues[7], 0:
@@ -1183,7 +1186,7 @@ def bank9(seed_relics) -> Asm:
     a = Asm(0x8000)
     a.label("disp9").abs(0xBD, "f9hi").b(0x48).abs(0xBD, "f9lo").b(0x48, 0x60)
     names = {FN_DIED: "died", FN_POUCH: "pouch", FN_PFIX: "pfix", FN_CHARM: "charm", FN_CYCLE: "cycle",
-             FN_BDET: "bdet"}
+             FN_BDET: "bdet", FN_LVDRAW: "lvdraw"}
     fl = [names.get(i, "none9") for i in range(0x40)]
     a.label("f9lo").out += [("lo", f + "_1") for f in fl]
     a.label("f9hi").out += [("hi", f + "_1") for f in fl]
@@ -1275,6 +1278,26 @@ def bank9(seed_relics) -> Asm:
         a.label("ba_r").b(0x60)
     else:
         a.b(0x60)
+    # LVDRAW (FN_LVDRAW, gambit.leveling's: a room or screen loaded, a heart container from XP): "LV-N  SW-N" added
+    # to the end of the tile buffer, over -LIFE-: the level enemies see + 1 (1-16), the sword's damage (its WRAM
+    # entry / 16: 1, 2, 4, one more with the Sword Emblem; 0 without a sword) (X kept: the gate's)
+    from . import scaling as SC
+    from .enemies2 import LVT, SWORD, RING, HEARTS
+    a.label("lvdraw").abs(0x20, "lvl").b(0x18, 0x69, 0x01).abs(0x8D, LVT)
+    a.abs(0xAE, BUF - 1)
+    for k, v in enumerate((LV_PPU >> 8, LV_PPU & 0xFF, 0x0A, 0x15, 0x1F, 0x62)):      # L, V, -
+        a.b(0xA9, v).abs(0x9D, BUF + k)
+    for k, v in enumerate((0x24, 0x1C, 0x20, 0x62)):                                  # a blank, S, W, -
+        a.b(0xA9, v).abs(0x9D, BUF + 8 + k)
+    a.b(0xA0, 0x00).abs(0xAD, LVT)
+    a.label("lv_t").b(0xC9, 0x0A).br(0x90, "lv_o").b(0xE9, 0x0A, 0xC8).br(0xD0, "lv_t")
+    a.label("lv_o").b(0xC0, 0x00).br(0xF0, "lv_1")
+    a.abs(0x9D, BUF + 7).b(0x98).abs(0x9D, BUF + 6).br(0xD0, "lv_s")     # two digits
+    a.label("lv_1").abs(0x9D, BUF + 6).b(0xA9, 0x24).abs(0x9D, BUF + 7)  # one, a blank
+    a.label("lv_s").abs(0xAC, SWORD).br(0xF0, "lv_w").abs(0xB9, SWORD_DAMAGE - 1).b(0x4A, 0x4A, 0x4A, 0x4A, 0xA8)
+    a.label("lv_w").b(0x98).abs(0x9D, BUF + 12)
+    a.label("lv_e").b(0x8A, 0x18, 0x69, 0x0D, 0xAA, 0xA9, 0xFF).abs(0x9D, BUF).abs(0x8E, BUF - 1).b(0x60)
+    SC.lvl_code(a, LVT, SWORD, RING, HEARTS)
     for f in set(fl):
         a.labels[f + "_1"] = a.labels[f] - 1
     return a

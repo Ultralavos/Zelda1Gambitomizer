@@ -3,7 +3,9 @@ XP is a heart container (and a heart), up to 16.
 
 XP for a kill = the enemy's value - Link's heart containers (nothing when that is 0 or less); a boss's value is
 flat (no containers taken off). With 16 containers Link earns no more. The XP is kept at $0677, an inventory byte the
-game never uses, so it is saved with the file. The status bar shows "XP" and the two digits under the rupees.
+game never uses, so it is saved with the file. The status bar shows "XP" and the two digits under the rupees, and
+(owner 2026-12-06) "LV-N  SW-N" over -LIFE-: the level enemies see + 1 (1-16) and the sword's damage
+(gambit.relics' LVDRAW in bank 9, each room or screen loaded and each heart container from XP).
 
 How (no cost on an ordinary frame: the digits are written only when they change and when a room loads):
   the kill   the death routine's kill-count step (bank 7 $FCBD, bank 4 in: LDA ObjType,X / CMP #$11 / BEQ /
@@ -21,6 +23,7 @@ How (no cost on an ordinary frame: the digits are written only when they change 
              bottom)."""
 from . import scaling as SC
 from . import rom as R, space
+from . import relics as RL
 from .asm import Asm
 
 XP = 0x0677                             # the XP (saved with the file)
@@ -123,7 +126,8 @@ def kill_code(org: int, enemies=None) -> Asm:
     a.label("add").b(0x18).abs(0x6D, XP).abs(0x8D, XP)
     a.label("again").abs(0xAD, XP).b(0xC9, PER_HEART).br(0x90, "done")
     a.b(0xE9, PER_HEART).abs(0x8D, XP)                          # (carry set) XP -= 50
-    a.b(0x8A, 0x48, 0xA9, HEART_CONTAINER).abs(0x20, TAKE_ITEM).b(0x68, 0xAA)   # a heart container
+    a.b(0x8A, 0x48, 0xA9, HEART_CONTAINER).abs(0x20, TAKE_ITEM)                 # a heart container,
+    a.b(0xA2, RL.FN_LVDRAW).abs(0x20, RL.GATE).b(0x68, 0xAA)                    # "LV-N" again
     HD.hearts(a)
     a.b(0xC9, 0xF0).br(0x90, "again")                                   # (a boss's 30 can be more than one)
     a.b(0xA9, 0x00).abs(0x8D, XP)                               # sixteen: XP stays 0
@@ -197,6 +201,7 @@ def room_code(org: int, xp: bool = True, prize: bool = False, lavos=None, unmark
         a.b(0xA9, NO_PRIZE).abs(0x8D, PRIZE)
     if xp:
         draw(a)
+        a.b(0x8A, 0x48, 0xA2, RL.FN_LVDRAW).abs(0x20, RL.GATE).b(0x68, 0xAA)    # "LV-N" (gambit.relics' LVDRAW)
     a.b(0x60)
     return a
 
