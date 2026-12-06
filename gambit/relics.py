@@ -80,6 +80,21 @@ SPEED_AT, SPEED_BYTES = 0xB366, bytes.fromhex("a9608500")   # bank 5 InitLinkSpe
 BARGAIN_SAVE = 0x7F16                   # (+ 23 * the file) gambit.deck's last dealt-cards byte: its high nibble the
 BARGAIN_FILE = (0, 23, 46)              #  ring's purchases (0-9; the deck's 20 cards use bits 0-3)
 EMBER, REGEN = 0x0165, 0x0171         # RAM (WRAM_POKES; 0 when not in the seed): Ember Hourglass, Regeneration Stone
+# (owner 2026-12-06) the boss stones' RAM (set by SWORD at each load and relic taken): BSTONE a bit each owned stone
+# (bits 7, 6 read with BIT), PATRA_X 1, or 0 with the Stone of Patra (its maneuver's flip EORs it)
+BSTONE, PATRA_X = 0x010C, 0x010D
+STONE_BIT = {"stone of aquamentus": 0x01, "stone of digdogger": 0x02, "stone of gleeok": 0x04,
+             "stone of manhandla": 0x08, "stone of dodongo": 0x40, "stone of ganon": 0x80}
+# bank 4 (both ROMs): Aquamentus' volley's second shot (JSR ShootFireball55: the stone returns from the volley); the
+# Dodongo's bloated jump table's Die (a pointer: the stone's help drop, a bomb, first); a little Digdogger's target
+# speed's INC (the stone: half its fraction | $80, $00A0-$00C0 for $0140-$0180; the split's too, DIG_SPLIT); the Gleeok's flying head's type (the
+# stone: none); Patra's maneuver flip (LDA / EOR #1 / STA / TYA, a dead TYA: EOR PATRA_X in place); Ganon's move
+# (JSR the blue Wizzrobe's: the stone draws him after, Ganon_DrawBody)
+STONE_HOOKS = {"stone of aquamentus": (0x9801, "202f98"), "stone of dodongo": (0x990C, "5299"),
+               "stone of digdogger": (0x96E7, "fe4404"), "stone of gleeok": (0xA743, "a9469d4f03"),
+               "stone of patra": (0xAB9F, "bd5e0449019d5e0498"), "stone of ganon": (0xAD1E, "201d9e")}
+GANON_DRAW = 0xAEB5
+DIG_SPLIT = 0x95C4                      # (bank 4) the split's own INC of each child's target (the same stub)
 FLAG_RELICS = {"gem of haste": HASTE, "ring of bargaining": BARGAIN, "ember hourglass": EMBER, "regeneration stone": REGEN}
 FN_HEAL, FN_QSEL = 0x21, 0x22                          # bank 8: a quarter heart (the Vampiric Boomerang, the Regeneration Stone)
 # (owner 2026-12-05) the Vampiric Boomerang: HandleMonsterDied's INC WorldKillCount (bank 1 $B4E6, run from WRAM
@@ -99,7 +114,8 @@ EXCLUSIVE = ("divining rod", "boomstick")
 # he deals the first two in its order that Link doesn't own and may have (PREREQ), left and right, at half price;
 # one bought, the book is his (the other stays wherever else it is).
 # (owner 2026-12-06) and every boss stone: a new one goes in BOSS_STONES and so on his list
-BOSS_STONES = ("stone of ghoma",)
+BOSS_STONES = ("stone of ghoma", "stone of aquamentus", "stone of dodongo", "stone of digdogger", "stone of gleeok",
+               "stone of manhandla", "stone of patra", "stone of ganon")
 BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste") + BOSS_STONES
 BOOK_N, BOOK_SLOTS = 2, (0, 2)
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
@@ -271,6 +287,15 @@ PICTURES = {
     "ember hourglass": ["........", "22222222", ".233332.", ".233332.", "..2332..", "...32...", "...22...", "...22...",
                         "..2..2..", ".2....2.", ".2.11.2.", ".211312.", ".213112.", "22222222", "........", "........"],
     # (owner 2026-12-05) a heart-red stone
+    # (owner 2026-12-06) the boss stones: a stone, its boss's sign on it (a horn, a bomb, an urchin, two necks, the
+    # claws, an eye, the triangle)
+    "stone of aquamentus": ["........", "..2222..", ".211112.", "21111132", "21111332", "21113312", "21133112", "21331112", "23311112", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    "stone of dodongo": ["........", "..2222..", ".211112.", "21111312", "21113112", "21133112", "21333312", "21333312", "21133112", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    "stone of digdogger": ["........", "..2222..", ".211112.", "23133132", "21333312", "23333332", "23333332", "21333312", "23133132", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    "stone of gleeok": ["........", "..2222..", ".211112.", "23111132", "21311312", "21133112", "21133112", "21333312", "23333332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    "stone of manhandla": ["........", "..2222..", ".211112.", "23311332", "23133132", "21333312", "21333312", "23133132", "23311332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    "stone of patra": ["........", "..2222..", ".211112.", "21133112", "21333312", "23311332", "23311332", "21333312", "21133112", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    "stone of ganon": ["........", "..2222..", ".211112.", "21133112", "21133112", "21333312", "21333312", "23333332", "23333332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "regeneration stone": ["........", "...22...", "..2222..", ".223322.", ".2331122", "23111112", "21111112",
                            "21111112", "21111112", "21111112", ".211112.", "..2112..", "...22...", "........",
                            "........", "........"],
@@ -313,6 +338,14 @@ CATALOG = {
     "ember hourglass": (1, 50, 2, None),            # (owner 2026-12-05; Legend of Link's slow fireballs)
     "vampiric boomerang": (2, 75, 2, "boomerang"),  # (owner 2026-12-05; Legend of Link's healerang: either boomerang)
     "regeneration stone": (3, 175, 2, None),        # (owner 2026-12-05)
+    # (owner 2026-12-06) the boss stones (BOSS_STONES): each softens its boss (gambit.relics' STONE_HOOKS)
+    "stone of aquamentus": (1, 50, 2, None),
+    "stone of dodongo": (1, 50, 2, None),
+    "stone of digdogger": (1, 65, 2, None),
+    "stone of gleeok": (2, 125, 2, None),           # (the owner's price; its tier: ours)
+    "stone of manhandla": (1, 50, 2, "candle"),     # (the owner's price; its tier: ours; flames need a candle)
+    "stone of patra": (3, 170, 2, None),
+    "stone of ganon": (1, 25, 2, None),
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -335,6 +368,8 @@ NAMES = {
 NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining",
               "ember hourglass": "Ember Hourglass", "vampiric boomerang": "Vampiric Boomerang",
               "regeneration stone": "Regeneration Stone"})
+NAMES.update({f"stone of {b}": f"Stone of {b.title()}" for b in ("aquamentus", "dodongo", "digdogger", "gleeok",
+                                                                   "manhandla", "patra", "ganon")})
 # what each does (owner 2026-12-03; the effects come in their own steps)
 EFFECTS = {
     "key hoarder": "each small key Link picks up counts as two",
@@ -354,6 +389,13 @@ EFFECTS = {
     "ember hourglass": "fireballs fly at half speed (statues, bosses, Ganon; not a Bombamentus' bombs)",
     "vampiric boomerang": "each enemy a boomerang kills heals Link a quarter heart",
     "regeneration stone": "every new screen or room heals Link a quarter heart",
+    "stone of aquamentus": "Aquamentus fires one shot, not three",
+    "stone of dodongo": "every Dodongo drops a bomb pack",
+    "stone of digdogger": "the little Digdoggers move at half speed",
+    "stone of gleeok": "a Gleeok's head flies off no more once it's cut",
+    "stone of manhandla": "flames hurt Manhandla, double",
+    "stone of patra": "Patra's eyes only circle it: never swinging wide or out",
+    "stone of ganon": "Ganon stays in sight as he moves",
     "ring of bargaining": "each regular shop purchase after it takes 10% off every later one (to 10 rupees at least); the wood shop gets it too",
     "skull ring": "bubbles can't touch Link",
     "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
@@ -560,6 +602,17 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     for name, flag in FLAG_RELICS.items():                  # (not in the seed: the flag 0, the stack page uncleared)
         if name not in seed_relics:
             a.b(0xA9, 0x00).abs(0x8D, flag)
+    # (owner 2026-12-06) the boss stones: BSTONE's bits, PATRA_X
+    a.b(0xA9, 0x00).abs(0x8D, BSTONE).b(0xA9, 0x01).abs(0x8D, PATRA_X)
+    for name, bit in [*STONE_BIT.items(), ("stone of patra", None)]:
+        if name not in seed_relics:
+            continue
+        a.b(0xA0, seed_relics.index(name)).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, f"bs_{bit}")
+        if bit is None:
+            a.b(0xA9, 0x00).abs(0x8D, PATRA_X)
+        else:
+            a.abs(0xAD, BSTONE).b(0x09, bit).abs(0x8D, BSTONE)
+        a.label(f"bs_{bit}")
     a.abs(0xAC, SAVY).b(0x60)
     # BOMB (a bomb's blast by a locked door, gambit.relics' bank 5 check): with Bombsmith, the door's type comes
     # back as a bomb hole's (the blast opens it; the door opens as a key opens it: its type is still locked)
@@ -673,6 +726,10 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     if red2:                            # (Blue/Red Candle Changes off: the red candle deals 1, as vanilla)
         a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0x90, "fi_u").b(0xA9, 0x20, 0x85, 0x07)
     a.label("fi_u")
+    if "stone of manhandla" in seed_relics:     # (owner 2026-12-06) a hand ($3C) with the stone: twice, no resisting
+        a.abs(0xB9, 0x034F).b(0xC9, 0x3C).br(0xD0, "fi_m").b(0xA9, STONE_BIT["stone of manhandla"]).abs(0x2D, BSTONE)
+        a.br(0xF0, "fi_m").b(0x06, 0x07, 0xA9, 0x00, 0x85, 0x09)
+        a.label("fi_m")
     if hf is not None:                  # (owner 2026-12-03) with Holy Fire the undead take twice and don't resist it;
         a.abs(0xB9, 0x034F).b(0xA2, len(UNDEAD) - 1)          #  without it, a resisting monster resists
         a.label("fi_l").abs(0xDD, "undead").br(0xF0, "fi_h").b(0xCA).br(0x10, "fi_l").br(0x30, "fi_ok")
@@ -974,6 +1031,57 @@ def extend(rom, fns: dict, make) -> None:
     _EXT.setdefault(id(rom), []).append((fns, make))
 
 
+def _stones4(rom: bytearray, seed_relics) -> None:
+    """(owner 2026-12-06) The boss stones in the seed: their bank 4 hooks (STONE_HOOKS) and stubs (REGIONS4)."""
+    from .enemies2 import REGIONS4
+    stones = [n for n in STONE_HOOKS if n in seed_relics]
+    ganon_move = 0x9E1D
+    for n in stones:
+        at, old = STONE_HOOKS[n]
+        if n == "stone of ganon" and rom[R.off(4, at)] == 0x20:      # (Enemy Mix: ZORA's own JSR there, its $BF00)
+            ganon_move = rom[R.off(4, at) + 1] | rom[R.off(4, at) + 2] << 8
+            continue
+        R.expect(rom, R.off(4, at), bytes.fromhex(old), n)
+    if "stone of digdogger" in stones:
+        R.expect(rom, R.off(4, DIG_SPLIT), bytes.fromhex("fe4404"), "the Digdogger's split")
+    if "stone of patra" in stones:      # (in place: EOR PATRA_X, the dead TYA gone)
+        at = STONE_HOOKS["stone of patra"][0]
+        rom[R.off(4, at) + 3:R.off(4, at) + 9] = bytes([0x4D, PATRA_X & 0xFF, PATRA_X >> 8, 0x9D, 0x5E, 0x04])
+
+    def stub(n, org):
+        a = Asm(org)
+        if n == "stone of aquamentus":  # (owned: back out of the volley after its first shot)
+            a.b(0xA9, STONE_BIT[n]).abs(0x2D, BSTONE).br(0xF0, "go").b(0x68, 0x68, 0x60)
+            a.label("go").abs(0x4C, 0x982F)
+        elif n == "stone of dodongo":   # (owned: the help drop's bomb, as its stunned death's)
+            a.abs(0x2C, BSTONE).br(0x50, "go").b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)
+            a.label("go").abs(0x4C, 0x9952)
+        elif n == "stone of digdogger":  # (a child's target: owned $80 | fraction / 2, else whole + 1)
+            a.b(0xA9, STONE_BIT[n]).abs(0x2D, BSTONE).br(0xD0, "h").abs(0xFE, 0x0444).b(0x60)
+            a.label("h").b(0x38).abs(0x7E, 0x0437).b(0x60)
+        elif n == "stone of gleeok":    # (owned: no flying head)
+            a.b(0xA9, STONE_BIT[n]).abs(0x2D, BSTONE).br(0xD0, "r").b(0xA9, 0x46).abs(0x9D, 0x034F)
+            a.label("r").b(0x60)
+        elif n == "stone of ganon":     # (owned: drawn as he moves)
+            a.abs(0x20, ganon_move).abs(0x2C, BSTONE).br(0x10, "r").abs(0x20, GANON_DRAW)
+            a.label("r").b(0x60)
+        return a
+    need = [n for n in stones if n != "stone of patra"]
+    at = space.best_fit(rom, REGIONS4, {n: stub(n, 0x8000).bytes() for n in need})
+    for n in need:
+        code = stub(n, at[n]).bytes()
+        rom[R.off(4, at[n]):R.off(4, at[n]) + len(code)] = code
+        h = R.off(4, STONE_HOOKS[n][0])
+        if n == "stone of dodongo":
+            rom[h:h + 2] = bytes([at[n] & 0xFF, at[n] >> 8])
+        elif n == "stone of gleeok":
+            rom[h:h + 5] = bytes([0x20, at[n] & 0xFF, at[n] >> 8, 0xEA, 0xEA])
+        else:
+            rom[h:h + 3] = bytes([0x20, at[n] & 0xFF, at[n] >> 8])
+        if n == "stone of digdogger":
+            rom[R.off(4, DIG_SPLIT):R.off(4, DIG_SPLIT) + 3] = bytes([0x20, at[n] & 0xFF, at[n] >> 8])
+
+
 def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None, gambit: bool = True) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
     False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
@@ -1059,6 +1167,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
             f.label("orig").b(*AIM_BYTES)
         assert space.alloc(rom, "bank4", f.bytes()) == f.org
         rom[o:o + 3] = bytes([0x4C, f.org & 0xFF, f.org >> 8])
+    _stones4(rom, seed_relics)
     if "vampiric boomerang" in seed_relics:
         v = Asm(VAMP)
         v.abs(0xEE, 0x0627).b(0xC0, 0x0F).br(0xD0, "v_r").b(0x8A, 0x48).abs(0x20, VAMP2 - 0x3870).b(0x68, 0xAA)

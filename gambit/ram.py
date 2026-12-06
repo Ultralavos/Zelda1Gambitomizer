@@ -13,6 +13,7 @@ Zero page $00-$0C is the game's scratch, free while a routine of ours runs (not 
 
 MAP = {
     # (address, size): (owner, what)
+    (0x010C, 2): ("relics", "BSTONE, PATRA_X: the boss stones owned (bits), Patra's flip (1; 0 with its stone)"),
     (0x0160, 3): ("offers", "P: the shop's picks"),
     (0x0163, 1): ("offers", "KIND: the shop's kind"),
     (0x0164, 1): ("offers", "WOOD: this cave is the wood shop"),

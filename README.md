@@ -157,6 +157,17 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+Boss stones (owner 2026-12-06, 0.214; tiers 12 / 8 / 8 now, a seed still deals five; the book old man inscribes them
+all, BOSS_STONES): the Stone of Aquamentus (tier 1, 50: its volley's second shot, bank 4 $9801, returns from the volley:
+one fireball, or one red bomb, or the plum form's one bat), of Dodongo (tier 1, 50: the bloated jump table's Die,
+bank 4 $990C, sets the help drop first: a bomb pack, as its stunned death's), of Digdogger (tier 1, 65: a child's target
+speed, bank 4 $96E7 and the split's $95C4, $80 | half the fraction: $00A0-$00C0 for $0140-$0180), of Gleeok (tier 2,
+125: no flying head, bank 4 $A743), of Manhandla (tier 1, 50, needs a candle: gambit.relics' FIRE, a claw takes a flame
+twice and doesn't resist it), of Patra (tier 3, 170: its maneuver flip, bank 4 $AB9F, EORs PATRA_X in place of #1, the
+dead TYA gone: always the plain circle), of Ganon (tier 1, 25: his move, bank 4 $AD1E, then Ganon_DrawBody: in sight
+as he moves). Owned: BSTONE $010C's bits, PATRA_X $010D, set by SWORD at each load and relic taken. The Gleeok and
+Manhandla's tiers and the Manhandla's candle: ours.
+
 Stairs (owner 2026-12-05): Link comes up out of a diamond stair room's stairs where the game puts him, left of the
 diamond and outside it (a moved stairway kept its old room's place, which could be inside the diamond); every
 stairway's way out must be land he can walk off (not a pocket walled in by blocks). Tracker: Gambitomized levels'

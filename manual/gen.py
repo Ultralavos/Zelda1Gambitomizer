@@ -336,7 +336,8 @@ status bar.</p>
 # ---------------- relics
 _bk = ["the " + RL.NAMES[n] for n in RL.BOOK_RELICS]   # (the book old man's list, from gambit.relics: boss stones too)
 BOOK_LIST = ", ".join(_bk[:-1]) + " and " + _bk[-1]
-BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve".split() + [str(n) for n in range(13, 40)])[len(_bk) - 1]
+BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
+              " seventeen eighteen nineteen twenty".split() + [str(n) for n in range(21, 40)])[len(_bk) - 1]
 # ---------------- relics
 P(f'''<section class="page"><h1 class="band">RELICS</h1>
 <div class="two">{shot("img/relicshop.png", "A relic shop: one relic of each tier.")}{shot("img/itemscreen.png", "Owned relics, left of the B box.")}</div>
@@ -390,6 +391,13 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Ember Hourglass": "Fireballs from statues, bosses and Ganon fly at half speed.",
     "Vampiric Boomerang": "Each enemy Link kills with a boomerang (either one) heals him a quarter heart.",
     "Regeneration Stone": "Every time Link moves to a new screen or room, he heals a quarter heart.",
+    "Stone of Aquamentus": "Aquamentus fires one shot at a time instead of three.",
+    "Stone of Dodongo": "Every Dodongo drops a bomb pack when it dies, however it dies.",
+    "Stone of Digdogger": "The little Digdoggers a big one splits into move at half speed.",
+    "Stone of Gleeok": "A Gleeok head Link cuts off just dies: it doesn't fly around after him.",
+    "Stone of Manhandla": "Fire hurts Manhandla's claws, and twice as hard as it hurts anything else.",
+    "Stone of Patra": "Patra's eyes only circle it: they never swing out wide or into an oval.",
+    "Stone of Ganon": "Ganon stays in sight while he moves around, not only when he's hit.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
@@ -418,6 +426,10 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Ring of Bargaining": "Each purchase: -10% after",
     "Ember Hourglass": "Fireballs fly at half speed", "Vampiric Boomerang": "Boomerang kills heal 1/4 heart",
     "Regeneration Stone": "Each new screen heals 1/4 heart",
+    "Stone of Aquamentus": "Aquamentus fires one shot", "Stone of Dodongo": "Dodongos drop bombs",
+    "Stone of Digdogger": "Little Digdoggers half speed", "Stone of Gleeok": "Cut heads don't fly",
+    "Stone of Manhandla": "Fire hurts Manhandla double", "Stone of Patra": "Patra only circles",
+    "Stone of Ganon": "Ganon stays visible",
 }
 
 
@@ -432,8 +444,11 @@ P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE</h1>
 </section>''')
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
 <p class="small0">Prices vary by seed within the range shown. Each seed has five relics of each tier.</p>
-<h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1])}</div>
+<h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1][:6])}</div>
 </section>''')
+P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
+<h2>Tier 1 (cont.)</h2><div class="ups">{relic_rows(tiers[1][6:])}</div>
+</section>''')   # (owner 2026-12-06: twelve in tier 1, the boss stones: two pages)
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
 <h2>Tier 2</h2><div class="ups">{relic_rows(tiers[2])}</div>
 </section>''')

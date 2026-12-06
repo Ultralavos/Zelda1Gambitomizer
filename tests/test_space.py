@@ -49,6 +49,18 @@ def measure(picks):
 
 measure(picks)
 dearest = {b: min(fs, key=lambda f: worst[tuple(sorted({**E2.DEFAULT_FORMS, b: f}.items()))]) for b, fs in E2.FORMS.items()}
+# (owner 2026-12-06) and with every boss stone dealt: their bank 4 stubs too
+import gambit.relics as RL
+_pick = RL.pick
+def _stones(rng, exclude=()):
+    out = _pick(rng, exclude)
+    for t, ns in {1: [n for n in RL.STONE_HOOKS if RL.CATALOG[n][0] == 1], 2: ["stone of gleeok"], 3: ["stone of patra"]}.items():
+        for k, n in enumerate(ns):
+            out[RL.PER_TIER * (t - 1) + k] = n
+    return out
+RL.pick = _stones
+measure([dearest])
+RL.pick = _pick
 measure([dearest])
 E2.variants = real
 print("bank 4 left at worst, by form:", worst)
