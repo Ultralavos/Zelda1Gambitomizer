@@ -599,19 +599,30 @@ def candle_rule(rom: bytearray) -> None:
     wide) or the inside's (table B's), as WRAM's copies $687E / $68FE hold them; 2 is green. (As LoL's v2.02.)
     It runs only while a fire touches a secret bush: no cost a frame."""
     from . import space
+    from .asm import Asm
+    from .relics import GATE, extend
+    from .enemies2 import RES, ESLOT
     R.expect(rom, R.off(4, BURN_CALL), b"\x20\x3F\x8F", "UpdateTree's collision check")
-    code = bytes([
-        0xAD, CANDLE & 0xFF, CANDLE >> 8, 0xC9, 0x02, 0xB0, 0x31,     # the red candle: as the game
-        0x98, 0x48,                                                    # TYA / PHA
-        0xB5, 0x70, 0xC9, 0x20, 0x90, 0x17, 0xC9, 0xE0, 0xB0, 0x13,   # x outside $20-$DF: the border
-        0xB5, 0x84, 0xC9, 0x60, 0x90, 0x0D, 0xC9, 0xD0, 0xB0, 0x09,   # y outside $60-$CF: the border
-        0xA4, 0xEB, 0xB9, 0xFE, 0x68, 0xD0, 0x07, 0xF0, 0x05,         # the inside's palette
-        0xA4, 0xEB, 0xB9, 0x7E, 0x68,                                  # the border's
-        0x29, 0x03, 0xC9, 0x02, 0xD0, 0x05,                            # not green: burns
-        0x68, 0xA8, 0xA9, 0x00, 0x60,                                  # green: no hit (Z)
-        0x68, 0xA8, 0x4C, 0x3F, 0x8F])                                 # JMP CheckTileObjWeaponCollision
-    assert len(code) == 0x3B
-    a = space.alloc(rom, "bank4", code)
+
+    def cand8(org):     # (owner 2026-12-06, 0.216: bank 4 all but full) the test in bank 8: RES 1 it burns, 0 not
+        a = Asm(org)
+        a.label("cand8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
+        a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0xB0, "c_b")                       # the red candle: as the game
+        a.b(0x98, 0x48)                                                          # TYA / PHA
+        a.b(0xB5, 0x70, 0xC9, 0x20).br(0x90, "c_o").b(0xC9, 0xE0).br(0xB0, "c_o")   # x outside $20-$DF: the border
+        a.b(0xB5, 0x84, 0xC9, 0x60).br(0x90, "c_o").b(0xC9, 0xD0).br(0xB0, "c_o")   # y outside $60-$CF: the border
+        a.b(0xA4, 0xEB).abs(0xB9, 0x68FE).br(0xD0, "c_p").br(0xF0, "c_p")          # the inside's palette
+        a.label("c_o").b(0xA4, 0xEB).abs(0xB9, 0x687E)                           # the border's
+        a.label("c_p").b(0x29, 0x03, 0xC9, 0x02).br(0xF0, "c_g").abs(0xEE, RES)   # not green: burns
+        a.label("c_g").b(0x68, 0xA8, 0x60)
+        a.label("c_b").abs(0xEE, RES).b(0x60)
+        return a
+    extend(rom, {FN_CANDLE: "cand8"}, cand8)
+    # bank 4: X kept in ESLOT (the gate loses it); green: no hit (Z, A 0), else CheckTileObjWeaponCollision
+    stub = lambda org: bytes([0x8E, ESLOT & 0xFF, ESLOT >> 8, 0xA2, FN_CANDLE, 0x20, GATE & 0xFF, GATE >> 8,
+                              0xAE, ESLOT & 0xFF, ESLOT >> 8, 0xAD, RES & 0xFF, RES >> 8, 0xD0, 0x01, 0x60,
+                              0x4C, 0x3F, 0x8F])
+    a = space.alloc(rom, "bank4", stub(0))
     rom[R.off(4, BURN_CALL + 1):R.off(4, BURN_CALL + 3)] = bytes([a & 0xFF, a >> 8])
 
 
@@ -654,6 +665,7 @@ def quiet_graves(rom: bytearray, graves) -> None:
 
 
 FN_GRAVE = 0x23                         # (gambit.relics' gate)
+FN_CANDLE = 0x2C                        # (gambit.relics' gate: the candle rule's test, owner 2026-12-06)
 
 
 def recorder(rom: bytearray, screens) -> None:

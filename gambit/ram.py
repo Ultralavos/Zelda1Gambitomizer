@@ -36,7 +36,7 @@ MAP = {
     (0x017B, 1): ("enemies2", "D1ROOM: the dark room"),
     (0x017C, 1): ("enemies2", "D1KILL: the room's kills before the Keese"),
     (0x017D, 1): ("enemies2", "MANF: the plum Manhandla (3) on"),
-    (0x011C, 1): ("enemies2", "PATF: the Darkernut Patra (1) on"),
+    (0x011C, 1): ("enemies2", "PATF: the Patra's eyes' palette (2; 3: the Darkernut Patra on)"),
     (0x011D, 1): ("enemies2", "PTIME: its beams' timer"),
     (0x011E, 1): ("enemies2", "AQF: the plum Aquamentus' phase (1 fight, 2 dark, 3 back)"),
     (0x011F, 1): ("enemies2", "AQK: its dark's Keese killed (4 at most; the Keese's speed-up)"),

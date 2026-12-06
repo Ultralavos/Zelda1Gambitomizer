@@ -1067,7 +1067,7 @@ def _stones4(rom: bytearray, seed_relics) -> None:
             a.label("r").b(0x60)
         return a
     need = [n for n in stones if n != "stone of patra"]
-    at = space.best_fit(rom, REGIONS4, {n: stub(n, 0x8000).bytes() for n in need})
+    at = space.best_fit(rom, REGIONS4, {n: stub(n, 0x8000).bytes() for n in need}, spare=("bank4",))
     for n in need:
         code = stub(n, at[n]).bytes()
         rom[R.off(4, at[n]):R.off(4, at[n]) + len(code)] = code

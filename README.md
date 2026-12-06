@@ -157,6 +157,23 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+0.216 (owner 2026-12-06): a shrine's hungry Goriya room never has a shutter on its side (the levels already: its own
+doors open; the shrines' doors had one in 56 of 93 such rooms over 45 builds; gambit.shrines asserts it now). The
+Patra's lag (the Darkernut Patra's 8 eyes: one frame now and then, its worst 29,840 cycles of 29,781): PATF is now the
+eyes' palette itself (2, the Darkernut's 3), their draw stores it and hands the game its 2 back (their animation's count
+was 3), its worst frame 29,756.
+The jade Patra (owner 2026-12-06, 0.216; gambit.enemies2's JPAT): the seed's Patra is the Darkernut one or the jade
+one, from Lv13. Jade (its center, its eyes, the jade traps). Nothing a frame while its eyes are all up (the eight-eye
+phase is the game's heaviest); an eye's death arms the frame. 2 gone: a pair of jade traps at Link every 128 frames
+(up-down or left-right at random); 6 gone: both pairs. The last gone: it's away (its update skipped: not drawn, not
+hit) for four bursts of three pairs (a pair every 16 frames, then 48 frames' rest); back with 15 health, a pair on a
+random 3 of 4 64-frame beats until it dies. PTIME is its phase (0 the eyes, 1-24 the bursts, 25 back); no new RAM.
+Bank 4's room (0.216): the Patra's two hooks are their own blob, and gambit.space.best_fit's spare keeps bank 4's
+main run for the code that needs it (enemies2's blobs and the stones' stubs take its small rooms first: 61 bytes over
+before, in some builds). The candle rule's bush test is in bank 8 now (gambit.overworld's FN_CANDLE, through the
+gate; a 20-byte stub in bank 4 for its 59): it runs only the frame a standing fire's timer ends at a secret bush. Bank 4's
+worst build now leaves 52 bytes (test margin 24).
+
 The frost family (owner 2026-12-06, 0.215; gambit.enemies2's FROST): a fifth boss form, the seed's pick among the
 others, for Aquamentus (from Lv10) and the Digdogger that splits (from Lv11): ice colors (dark blue, ice blue, white,
 palette 3). Every 90 frames (not on the clock) an ice flame (the purple bats' flame, BAT state 2: 1 heart a touch)

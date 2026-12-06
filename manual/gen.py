@@ -501,7 +501,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),
     ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11")]),
     ("Gohma", ["gohma_blue", "gohma_red"], [("gohma_purple", "Lv10"), ("gohma_dark", "Lv10"), ("gohma_jade", "Lv12")]),
-    ("Patra", ["patra"], [("patra_dark", "Lv13")]),
+    ("Patra", ["patra"], [("patra_dark", "Lv13"), ("patra_jade", "Lv13")]),
     ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
 ]
 

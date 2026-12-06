@@ -278,7 +278,8 @@ def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
         for sd in Side:
             r.walls[sd] = SOLID
     rooms[ent].walls[S] = OPEN                                        # the way out
-    ok_shut = lambda c: rooms[c].enemy not in HARD and c != prize
+    # (owner 2026-12-06: and never on a hungry Goriya's side, as in the levels: its own doors open)
+    ok_shut = lambda c: rooms[c].enemy not in HARD and rooms[c].enemy != Enemy.HUNGRY_GORIYA and c != prize
     inner = [(c, sd) for c, sd in tree if prize not in (c, neighbor(c, sd))]
     for t in range(200):
         rng.shuffle(inner)
@@ -326,6 +327,8 @@ def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
         for c, r in rooms.items():                                    # a shutter: the room opens it when cleared
             if SHUTTER in [r.walls[s] for s in Side] and r.room_action == RoomAction.NONE:
                 r.secret_info = type(r.secret_info)(RoomAction.ALL_DEAD, r.item_position)
+            assert not (r.enemy == Enemy.HUNGRY_GORIYA and SHUTTER in [r.walls[s] for s in Side]), \
+                "a shutter in a shrine's bait room"
         return True
     return False
 

@@ -55,11 +55,13 @@ def close(rom, region: str) -> None:
     _next[(id(rom), region)] = REGIONS[region][2]
 
 
-def best_fit(rom: bytearray, regions, blobs: dict) -> dict:
-    """Each blob (name: bytes) into the smallest room of the regions that holds it, largest first: {name: address}."""
+def best_fit(rom: bytearray, regions, blobs: dict, spare=()) -> dict:
+    """Each blob (name: bytes) into the smallest room of the regions that holds it, largest first: {name: address}.
+    spare: regions used only when no other holds it (bank 4's main run, which later code needs whole)."""
     out = {}
     for name, data in sorted(blobs.items(), key=lambda kv: -len(kv[1])):
         fit = [r for r in regions if next_free(rom, r) + len(data) <= REGIONS[r][2]]
+        fit = [r for r in fit if r not in spare] or fit
         assert fit, f"no room for {name} ({len(data)} bytes)"
         r = min(fit, key=lambda r: REGIONS[r][2] - next_free(rom, r))
         out[name] = alloc(rom, r, data)
