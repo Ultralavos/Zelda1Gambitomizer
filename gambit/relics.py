@@ -1127,7 +1127,13 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         s.label("rs_go").b(0x60)
         return s
     s = _alloc5(rom, stubs2)
-    rs = _alloc5(rom, rodstubs)
+    # (owner 2026-12-05, 0.211) the fixed bank's weapon code runs with bank 5 in, or bank 2 (the mode dispatcher's,
+    # $EB30) while the whirlwind carries Link: a swing as it took him jumped into bank 2's empty room and the game
+    # froze. So the stubs are written in both banks, at the same address
+    rs = rodstubs(space.REGIONS["rodstubs"][1])         # (its own 23 bytes, bank 5's $AFE9: bank 2's is free too)
+    assert space.alloc(rom, "rodstubs", rs.bytes()) == rs.org
+    R.expect(rom, R.off(2, rs.org), b"\xFF" * len(rs.bytes()), "bank 2's free room (the Divining Rod's stubs)")
+    rom[R.off(2, rs.org):R.off(2, rs.org) + len(rs.bytes())] = rs.bytes()
     j = Asm(space.next_free(rom, "bank4"))
     j.label("jam").abs(0x8E, TMPX).b(0xA9, 0x55, 0xA2, FN_JAM).abs(0x20, GATE).abs(0xAE, TMPX)
     j.b(0xC9, 0x55).br(0xD0, "jm_o").abs(0x4C, 0x82AF)

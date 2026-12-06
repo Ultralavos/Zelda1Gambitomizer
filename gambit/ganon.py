@@ -7,7 +7,8 @@ Guards (LoL's): from Link's Lv14 (owner 2026-12-04; was 16), Ganon calls up Leve
   They drop nothing, and they die when he does.
 The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own room (its monster $3E), he fights
   alone (no guards), drawn in one pose (the front one, tiles $E0-$E7). Each sword hit that doesn't turn him brown
-  sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair, then
+  sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair (owner
+  2026-12-05: not in a room Lanmolas are barred from, NSU and the rest of ZORA's: the second each time), then
   the seed's second (owner 2026-12-04: Aquamentus or the three-headed Gleeok, 50/50: second()), and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
   frames the game's; a helper waits until its tiles are all in). While it
   lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Helpers give
@@ -50,6 +51,16 @@ def second(seed) -> int:
     """(owner 2026-12-04) the seed's second helper: Aquamentus or the three-headed Gleeok, 50/50."""
     import random
     return GLEEOK if random.Random(f"gambitomizer {seed} ganon helper").random() < 0.5 else AQUA
+def bad_layouts() -> bytes:
+    """(owner 2026-12-05) ZORA's layouts Lanmolas are barred from (NSU among them), as a bitmap: 8 bytes, layout n
+    at byte n >> 3, bit n & 7."""
+    from zora.generate.shapes.tables import LANMOLA_BAD_LAYOUTS
+    m = bytearray(8)
+    for t in LANMOLA_BAD_LAYOUTS:
+        m[int(t) >> 3] |= 1 << (int(t) & 7)
+    return bytes(m)
+
+
 LEVEL_SETS = 0x8000                     # bank 3: each level's enemy set (2 bytes a level)
 UPDATE_TABLE = 0xFBB4
 STRONG_EXCL = (0x12, 0x27)              # Vires never; Wallmasters last
@@ -126,6 +137,8 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gg_kl").abs(0xB9, MK).br(0xF0, "Gg_kn2").abs(0xB9, 0x034F).abs(0xCD, SPT).br(0xD0, "Gg_kn2")
     a.abs(0xB9, 0x0405).b(0x29, 0x10).br(0xD0, "Gg_kn2").b(0xA9, 0x11).abs(0x99, 0x0405)
     a.label("Gg_kn2").b(0x88).br(0xD0, "Gg_kl").b(0x60)
+    a.label("Gbad").b(*bad_layouts())
+    a.label("Gbit").b(*[1 << i for i in range(8)])
     a.label("Gsx").b(*[x for x, _ in SPOTS])
     a.label("Gsy").b(*[y for _, y in SPOTS])
     a.label("Grank").b(*rank_table())
@@ -183,9 +196,12 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gf_lv").abs(0xAD, CP).b(0xC9, 0xFF).br(0xD0, "Gf_r")      # (owner 2026-12-04: its tiles all in first)
     a.abs(0xCE, HTM).br(0xD0, "Gf_r")
     a.abs(0xAD, 0x034F).abs(0x8D, GKILL).abs(0xAD, 0x034E).abs(0x8D, GCNT)
-    if lanmola:
-        a.abs(0xAD, HCN).b(0x4A, 0xA9, LANMOLA).br(0x90, "Gf_t")
-    a.b(0xA9, helper)
+    if lanmola:                         # (owner 2026-12-05: never in a room Lanmolas are barred from: NSU and the
+        a.abs(0xAD, HCN).b(0x4A).br(0xB0, "Gf_h")                      #  rest of ZORA's LANMOLA_BAD_LAYOUTS; the
+        a.b(0xA4, 0xEB).abs(0xB9, 0x69FE).b(0x29, 0x3F, 0x48, 0x4A, 0x4A, 0x4A, 0xA8, 0x68, 0x29, 0x07, 0xAA)   #  second
+        a.abs(0xB9, "Gbad").abs(0x3D, "Gbit").br(0xD0, "Gf_h")          #  then, each time)
+        a.b(0xA9, LANMOLA).br(0xD0, "Gf_t")
+    a.label("Gf_h").b(0xA9, helper)
     a.label("Gf_t").abs(0x20, "Gsp").b(0xA9, 0x01).abs(0x8D, MK + 1).abs(0xEE, HCN).abs(0x8D, HST).b(0x60)
     a.label("Gf_al").abs(0xAD, HTM).br(0xD0, "Gf_a0").abs(0xAD, 0x0350).b(0xC9, helper).br(0xD0, "Gf_a0")
     a.abs(0xAD, 0x0406).br(0xD0, "Gf_a0").abs(0xEE, HTM).abs(0x20, "Gf_pal")

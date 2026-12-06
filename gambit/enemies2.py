@@ -828,7 +828,8 @@ def _aqua8(a, G) -> None:
     a.label("af_sp").b(0xA9, AQ_GAP).abs(0x8D, AQT).abs(0xEE, AQN).b(0xA9, 0x01).abs(0x20, "kspawn")
     a.label("af_dk").b(0xA5, 0x15, 0x29, 0x1F).br(0xD0, "af_r2").b(0xA9, D1_DARK).abs(0x4C, "dpal")
     a.label("af_r2").b(0x60)
-    a.label("af_all").b(0xA5, 0x0E).br(0xD0, "af_dk")
+    a.label("af_all").abs(0xAD, AQT).br(0xF0, "af_a0").abs(0xCE, AQT)   # (owner 2026-12-05: the last Keese's young
+    a.label("af_a0").b(0xA5, 0x0E).br(0xD0, "af_dk")                      #  frames run out too: it was immune for good)
     # (all made and dead: it again, with the health it had; the lights)
     a.abs(0xAE, D1SLOT).b(0xA9, AQUA).abs(0x9D, 0x034F).abs(0xAD, D1SAVE).abs(0x9D, 0x0485).b(0xA9, 0x00, 0x95, 0xAC)
     a.abs(0xAD, ATTR + AQUA).abs(0x9D, 0x04BF).b(0xA9, 0x40, 0x95, 0x28)

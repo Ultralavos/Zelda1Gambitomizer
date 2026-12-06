@@ -69,7 +69,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 == RL.FIRE_BYTES[3:]                                    # (the red candle, Holy Fire)
             assert out[R.off(4, RL.BUBBLE_HIT)] == 0x20                 # (Skull Ring)
             assert out[R.off(1, RL.QUOTE_LDY)] in (0x20, 0xAC)          # (the book old man's quotes, when he is there)
-            assert out[fx(RL.ROD_PAL_HOOK)] == 0x4C and out[fx(RL.ROD_SHOT_HOOK)] == 0x20   # (Divining Rod)
+            # (Divining Rod; 0.211: its stubs in bank 5 and the same in bank 2, the whirlwind's)
+            assert out[fx(RL.ROD_PAL_HOOK)] == 0x4C and out[fx(RL.ROD_SHOT_HOOK)] == 0x20
+            for h in (RL.ROD_PAL_HOOK, RL.ROD_SHOT_HOOK):
+                st = out[fx(h) + 1] | out[fx(h) + 2] << 8
+                assert out[R.off(5, st):R.off(5, st) + 6] == out[R.off(2, st):R.off(2, st) + 6] != b"\xFF" * 6, hex(h)
             assert out[fx(RL.BOOM_HOOK):fx(RL.BOOM_HOOK) + 5] == bytes([0xA2, RL.FN_BOOM, 0x20, RL.GATE & 0xFF,
                                                                         RL.GATE >> 8])   # (Boomstick; no book fire)
             xh = 0x8000 + bytes(van[R.off(5, 0x8000):R.off(5, 0xBFFF)]).find(RL.XRAY_TAIL) + 5

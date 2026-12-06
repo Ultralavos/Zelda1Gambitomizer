@@ -868,6 +868,7 @@ def shuffle_wood_sword(rom: bytearray, quest: int, rng) -> int:
 RECORDER_PREV = 0x6020                  # (file) bank 1 $A010: per level 1-8, the screen the whirlwind scrolls in from
 RECORDER_Y = 0x6129                     # (file) bank 1 $A119: per level 1-8, the Y it sets Link down at (X $80)
 RECORDER_COLUMN = 16                    # X $80: his left foot's tile
+RECORDER_BELOW = {0x0E: 0x1E}           # (owner 2026-12-05) a level at A15: the whirlwind sets Link down at B15
 
 
 def _secret_nodes(rom: bytes, w: dict, s: int) -> set:
@@ -888,15 +889,16 @@ def _secret_nodes(rom: bytes, w: dict, s: int) -> set:
 def fix_recorder(rom: bytearray, quest: int, w: dict = None) -> dict:
     """(2026-12-02) The recorder's whirlwind takes Link to levels 1-8 where the deal put them: it scrolls in from the
     screen before (screen - 1) and sets him down at X $80, Y = 16 * row + 13: the game's row if he can stand there
-    and walk to the entrance (or, when the model has no way to it, off the screen), else the nearest such row.
-    Returns {level: (screen, row)}."""
+    and walk to the entrance (or, when the model has no way to it, off the screen), else the nearest such row. A level
+    at A15 (RECORDER_BELOW): B15 instead, the row one he can walk to it from. Returns {level: (screen, row)}."""
     w = w or walk(rom)
     out = {}
     for lv in range(1, 9):
         at = [s for s in range(128) if rom[B + s] >> 2 == lv and ways_in(rom, s, quest, True)]
         assert len(at) == 1, (lv, [name(s) for s in at])
         s = at[0]
-        rg = w["regions"][s]
+        d = RECORDER_BELOW.get(s, s)                   # (the screen he's set down on)
+        rg = w["regions"][d]
         target = _secret_nodes(rom, w, s)
         leaves = {r for side in rg.edges.values() for r in side.values() if r is not None}
         want = (rom[RECORDER_Y + lv - 1] - 13) // 16
@@ -904,14 +906,14 @@ def fix_recorder(rom: bytearray, quest: int, w: dict = None) -> dict:
             r = rg.positions.get((2 * (row - 3) + 1, RECORDER_COLUMN))
             if r is None:
                 return False
-            return bool(reach(w, (s, r)) & target) if need_target else r in leaves
+            return bool(reach(w, (d, r)) & target) if need_target else r in leaves
         rows = sorted(range(3, 14), key=lambda r: (abs(r - want), r))
         row = next((r for r in rows if ok(r, True)), None) if target else None
         if row is None:
             row = next((r for r in rows if ok(r, False)), want)
-        rom[RECORDER_PREV + lv - 1] = (s - 1) & 0xFF
+        rom[RECORDER_PREV + lv - 1] = (d - 1) & 0xFF
         rom[RECORDER_Y + lv - 1] = (16 * row + 13) & 0xFF
-        out[lv] = (s, row)
+        out[lv] = (d, row)
     return out
 
 

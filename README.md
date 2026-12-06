@@ -7,7 +7,8 @@ Rules of the build:
 - The instruction booklet (`manual/gen.py` -> `web/manual/`, linked from the page) is kept up to date: anything a
   player would notice gets its words there, and it is made again with every version (`python3 manual/gen.py`;
   `tests/test_web.py` checks). Kept out of it (owner's secrets): the letter, and Ganon's hard fight (magical sword
-  and red ring: Lanmolas and the seed's Aquamentus or Gleeok).
+  and red ring: Lanmolas and the seed's Aquamentus or Gleeok; 0.211: no Lanmolas in a room they're barred from, NSU
+  and the rest of ZORA's list: the Aquamentus or Gleeok every time).
 - Everything is decided when the ROM is built. The game only reads tables.
 - Not a frame of lag more than the vanilla game.
 - Both ROM versions from the start. No ROM is ever committed: the build makes a patch from the player's own ROM.
@@ -89,6 +90,9 @@ the item), on, or random (one of the three). Drawn as the screen loads: no cost 
 
 Every overworld (0.072): the choice picks only the screens with an entrance (and their secrets); its own dungeons and
 caves are dealt over them at random by the seed, but the wood sword cave stays at H8.
+The recorder's whirlwind takes Link to the levels where the seed put them (a level at A15: set down at B15, 0.211).
+0.211: a sword or wand swing just as the whirlwind took Link froze the game (the Divining Rod's checks lived in bank 5;
+they're in the fixed bank now).
 
 - `gambit` (the default): the Gambit overworld. The second quest's screens (H5, A12 and D13 as the first
   quest's), with 75 entrances, the screens flagged `gambit` (docs/overworld.md): 33 secrets designed for it, 28 open
@@ -213,7 +217,7 @@ Plum Aquamentus (owner 2026-12-05; `gambit/enemies2.py` AQP, AQV, AFR): Aquament
 grey Bombamentus or it, each boss its own draw: the Dodongo's picks are unchanged), from Lv10, 12 health, the purple
 Gohma's colors. Each volley is 3 purple Gohma bats from its mouth at Link, fanned as its fireballs. At half health it
 vanishes and the room goes dark: 6 real purple Keese one at a time (a second apart, at random spots 48 px or more
-from Link, immune their first 20 frames), a bite 2 hearts and a flame; each one killed speeds the rest up a quarter
+from Link, immune their first 20 frames; 0.210: the last one's ran out too, it stayed immune), a bite 2 hearts and a flame; each one killed speeds the rest up a quarter
 (twice their speed at most). Their kills don't count in the room's memory. All dead: the lights come back and it
 appears again with the health it had; from then a bat also flies at Link from a random spot on the room's edge
 every 2 s. Not with Ganon (his helper is the game's). Bank 4 cost: its volley's hook and the Keese's count (24
