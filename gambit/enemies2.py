@@ -732,7 +732,12 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.abs(0xBC, 0x042C)
     a.label("h_s").abs(0x8C, CSLOT).b(0xA9, CHARGE_DELAY).abs(0x8D, CHG).b(0xA9, 0x00).abs(0x8D, CTIME)
     a.label("h_r").abs(0xAD, STUN).br(0xF0, "h_x").abs(0x20, "arm")
-    a.label("h_x").b(0xBA).abs(0xAD, RES).abs(0x9D, 0x0104).b(0x60)     # (the answer: the gate's A)
+    a.label("h_x")
+    from . import relics as RL
+    if "explosive charm" in RL.SEED:    # (owner 2026-12-06: hurt by a shot, the Explosive Charm's blast: bank 9)
+        a.abs(0xAD, RES).br(0xD0, "h_xc").b(0xA2, RL.FN_CHARM).abs(0x20, RL.TO9)
+        a.label("h_xc")
+    a.b(0xBA).abs(0xAD, RES).abs(0x9D, 0x0104).b(0x60)     # (the answer: the gate's A)
     a.label("h_k").b(0xC9, KEESE).br(0xF0, "h_ky").b(0xC9, KEESE2).br(0xD0, "h_r")
     a.label("h_ky").abs(0xAD, D1F).b(0xC9, 0x02).br(0xF0, "h_kb")      # (the plum bosses': 2, a flame)
     if plum:
@@ -1004,7 +1009,7 @@ def _jade8(a, rom) -> None:
 def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
     """(owner 2026-12-06) The frost family's bank 8 code (a frost seed's only): AQFR the frost Aquamentus' init (out to
     gambit.enemies' OUT), DIG / DMINI the frost Digdogger's, FRFR the frame (DFR when FRF is DIGF), FROST its colors."""
-    from .enemies import BOMB, BOMB_DMG
+    from .enemies import BOMB, BOMB_DMG, ROCKB
     FRT = AQK if FRF == AQF else DFLUTE
     fb_dmg = _wram(rom, DMG + 0x55)
     dg_dmg, dm_dmg = _wram(rom, DMG + DIG), _wram(rom, DMG + DMINI)
@@ -1042,7 +1047,7 @@ def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
     a.label("dfr" if FRF == DIGF else "frfr").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0D, 0xA0, 0x0B)
     a.label("ff_l").abs(0x20, "ff_one").b(0x88).br(0xD0, "ff_l")
     a.b(0xA5, 0x0D).br(0xD0, "ff_on")
-    a.b(0xA9, 0x00).abs(0x8D, FRF).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).b(0xA9, BOMB_DMG).abs(0x8D, DMG + BOMB)
+    a.b(0xA9, 0x00).abs(0x8D, FRF).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).abs(0xAD, DMG + ROCKB).abs(0x8D, DMG + BOMB)   # (ROCKB's: the Amulet of Blast Protection's half, as the game's)
     a.b(0xA9, fb_dmg).abs(0x8D, DMG + 0x55).b(0xA9, dg_dmg).abs(0x8D, DMG + DIG).b(0xA9, dm_dmg).abs(0x8D, DMG + DMINI)
     a.abs(0x4C, "fr_back")
     a.label("ff_q").b(0x60)

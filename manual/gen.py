@@ -398,15 +398,24 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Stone of Manhandla": "Fire hurts Manhandla's claws, and twice as hard as it hurts anything else.",
     "Stone of Patra": "Patra's eyes only circle it: they never swing out wide or into an oval.",
     "Stone of Ganon": "Ganon stays in sight while he moves around, not only when he's hit.",
+    "Pouch of Extra Potions": "Link can carry up to 4 potions: buying one adds to what he has. At 3 the potion is orange, at 4 white with light blue flecks.",
+    "Ghost Farmer Charm": "Every Ghini Link kills drops a blue rupee.",
+    "Amulet of Blast Protection": "Bomb blasts hurt Link half as much: his own red bombs and the enemies' bombs (not the ice-blue frost blasts).",
+    "Bomb Bag of Replenishment": "Link gets a bomb back every time the drop cycle comes round (every 10 kills), up to his most.",
+    "Explosive Charm": "When a shot hits Link, a bomb blast goes off around him: 4 damage to every enemy in it. It never hurts Link.",
+    "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
+
+
+NEED_WORDS = {"bombup": "a bomb upgrade"}
 
 
 def relic_rows(rows):
     out = []
     for i, name, pr, need, eff in rows:
         eff = PLAIN.get(name, eff[0].upper() + eff[1:] + ".")
-        req = f'<div class="req">Needs: {E(need)}</div>' if need else ""
+        req = f'<div class="req">Needs: {E(NEED_WORDS.get(need, need))}</div>' if need else ""
         out.append(f'''<div class="up"><div class="ic"><img src="../tracker/img/rel_{i:02d}.png" alt=""></div>
 <div class="ut"><div class="un">{E(name)} <span class="pr">{pr}<i class="rp"></i></span></div>
 <div class="ue">{E(eff)}</div>{req}</div></div>''')
@@ -430,6 +439,9 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Digdogger": "Little Digdoggers half speed", "Stone of Gleeok": "Cut heads don't fly",
     "Stone of Manhandla": "Fire hurts Manhandla double", "Stone of Patra": "Patra only circles",
     "Stone of Ganon": "Ganon stays visible",
+    "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
+    "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link",
 }
 
 
@@ -449,11 +461,16 @@ P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
 <h2>Tier 1 (cont.)</h2><div class="ups">{relic_rows(tiers[1][6:])}</div>
 </section>''')   # (owner 2026-12-06: twelve in tier 1, the boss stones: two pages)
-P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
-<h2>Tier 2</h2><div class="ups">{relic_rows(tiers[2])}</div>
+for t in (2, 3):     # (owner 2026-12-06: eleven in tiers 2 and 3, two pages each)
+    P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
+<h2>Tier {t}</h2><div class="ups">{relic_rows(tiers[t][:6])}</div>
+</section>''')
+    if t == 2:
+        P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
+<h2>Tier 2 (cont.)</h2><div class="ups">{relic_rows(tiers[2][6:])}</div>
 </section>''')
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
-<h2>Tier 3</h2><div class="ups">{relic_rows(tiers[3])}</div>
+<h2>Tier 3 (cont.)</h2><div class="ups">{relic_rows(tiers[3][6:])}</div>
 <div class="hint"><b>NOTE</b> The Divining Rod and the Boomstick never come in the same seed.</div>
 </section>''')
 

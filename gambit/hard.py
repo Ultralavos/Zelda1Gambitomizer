@@ -47,7 +47,7 @@ def level_hi(a: Asm) -> None:
         a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A)
 
 
-def bank8(a: Asm, hard: bool = True, ring: bool = False) -> None:
+def bank8(a: Asm, hard: bool = True, ring: bool = False, pouch: bool = False) -> None:
     """EFF8 (FN_EFF) and TAKEALL (FN_TAKEALL), with gambit.relics' routines (its 'take' label). hard: Hard Mode's
     heart; ring: the Ring of Bargaining's purchases counted (gambit.relics)."""
     from .enemies2 import RES
@@ -77,7 +77,11 @@ def bank8(a: Asm, hard: bool = True, ring: bool = False) -> None:
         a.abs(0xAD, WOOD).br(0xD0, "ta_x").abs(0xAD, RL.CURSH).br(0x10, "ta_x")
         a.b(0xA6, 0x16).abs(0xBD, "ta_f").b(0xAA).abs(0xBD, RL.BARGAIN_SAVE).b(0xC9, 0x90).br(0xB0, "ta_x")
         a.b(0x18, 0x69, 0x10).abs(0x9D, RL.BARGAIN_SAVE)
-    a.label("ta_x").b(0xBA).abs(0xBD, 0x0104).b(0xC9, 0x24).br(0x90, "ta_n").b(0xA9, 0x01).abs(0x8D, RES)
+    a.label("ta_x").b(0xBA).abs(0xBD, 0x0104)
+    if pouch:       # (owner 2026-12-06: the Pouch of Extra Potions, gambit.relics' POUCH in bank 9: a potion)
+        a.b(0xC9, 0x1F).br(0x90, "ta_n").b(0xC9, 0x21).br(0xB0, "ta_p").b(0xA2, RL.FN_POUCH).abs(0x4C, RL.TO9)
+        a.label("ta_p")
+    a.b(0xC9, 0x24).br(0x90, "ta_n").b(0xA9, 0x01).abs(0x8D, RES)
     a.abs(0x4C, "take")
     a.label("ta_n").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
     if ring:

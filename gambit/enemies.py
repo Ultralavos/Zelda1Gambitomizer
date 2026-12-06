@@ -429,7 +429,7 @@ def init_code(org, rom, plum: bool = False) -> Asm:
     # (a grey one charging, the red ring on: its touch the blast's; touching Link, it explodes)
     a.label("gi_e").abs(0xAD, GIBF).b(0xC9, GIB_GREY).br(0xD0, "gi_r").abs(0xAD, RING).b(0xC9, 0x02).br(0xD0, "gi_r")
     a.abs(0xBD, 0x03BC).b(0xC9, GIB_CHARGE).br(0xD0, "gi_r")
-    a.b(0xA9, BOMB_DMG).abs(0x8D, DMG + GIBDO).abs(0xAD, HEARTS).b(0x48).abs(0x20, CHECK_COLLISIONS)
+    a.abs(0xAD, DMG + ROCKB).abs(0x8D, DMG + GIBDO).abs(0xAD, HEARTS).b(0x48).abs(0x20, CHECK_COLLISIONS)
     a.b(0xA9, gdmg).abs(0x8D, DMG + GIBDO).b(0x68).abs(0xCD, HEARTS).br(0xD0, "gx")
     a.abs(0x4C, GIB_AT_UPD + 8)                                                   # (after its JSR CHECK_COLLISIONS)
     a.label("gi_r").abs(0x4C, GIB_AT_UPD + 5)
@@ -440,10 +440,11 @@ def init_code(org, rom, plum: bool = False) -> Asm:
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
     a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4).b(0xA9, 0xFF).abs(0x9D, BUF + 5).b(0x8A, 0x18, 0x69, 0x04).abs(0x8D, BUF)
     a.b(0x68, 0xAA)
-    # EXPLODE (X the enemy): one of Link's bombs lit to blast where it stands; the kill count; gone
+    # EXPLODE (X the enemy): one of Link's bombs blasting where it stands (state $13 at once, the blast's sound: as
+    # the Explosive Charm's, never through the lit bomb's end, gambit.relics' Bomb Emblem hook); the kill count; gone
     a.label("explode").b(0xA0, LINK_BOMBS[0]).abs(0xB9, 0x00AC).br(0xF0, "gx_b").b(0xA0, LINK_BOMBS[1])
     a.label("gx_b").b(0xB5, 0x70).abs(0x99, 0x0070).b(0xB5, 0x84).abs(0x99, 0x0084)
-    a.b(0xA9, 0x12).abs(0x99, 0x00AC).b(0xA9, 0x01).abs(0x99, 0x0028)
+    a.b(0xA9, 0x13).abs(0x99, 0x00AC).b(0xA9, 0x18).abs(0x99, 0x0028).b(0xA9, 0x10).abs(0x8D, 0x0603)
     a.abs(0xEE, 0x034F).abs(0x4C, 0xFEB1)                                         # (the kill count; gone)
     # EAT (the Like Like's $60th frame holding Link, X): a sword-eater with the magical sword still Link's
     # explodes: Link let go (as the game's), its touch the blast's, the white sword; else the shield eaten
@@ -451,7 +452,7 @@ def init_code(org, rom, plum: bool = False) -> Asm:
     a.label("ea_s").b(0xA9, 0x00).abs(0x8D, 0x0676).b(0x60)
     a.label("ea_x").b(0x68, 0x68, 0xA9, 0x00).abs(0x8D, 0x0512).abs(0x20, 0x828A)
     a.b(0xA9, 0x02).abs(0x8D, SWORD).abs(0xAD, BROKE).b(0x09, BROKE_SWORD).abs(0x8D, BROKE)
-    a.b(0xA9, BOMB_DMG).abs(0x8D, DMG + LIKE).abs(0x20, CHECK_COLLISIONS).b(0xA9, ldmg).abs(0x8D, DMG + LIKE)
+    a.abs(0xAD, DMG + ROCKB).abs(0x8D, DMG + LIKE).abs(0x20, CHECK_COLLISIONS).b(0xA9, ldmg).abs(0x8D, DMG + LIKE)
     a.abs(0x4C, "explode")
     # AIM (UpdateFireball's state 0, once a shot, X the fireball; its end as the game's): Bombamentus' own
     # shot (within 32 px of it as it aims; the statues' stay fireballs) is a red bomb flying (type $29, state $10:

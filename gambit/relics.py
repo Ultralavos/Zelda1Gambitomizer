@@ -101,6 +101,33 @@ FN_HEAL, FN_QSEL = 0x21, 0x22                          # bank 8: a quarter heart
 # $7C76) becomes, while it's owned (WRAM pokes), JSR VAMP: bank 1's free $B751 (WRAM $7EE1): the INC, and with the
 # boomerang's slot ($0F, Y) the heal, through bank 1's free $ADFA (WRAM $758A: LDX #FN_HEAL / JMP GATE), X kept
 KILL_WRAM, VAMP, VAMP2 = 0x7C76, 0xB751, 0xADFA
+# (owner 2026-12-06, 0.217) the six: Pouch of Extra Potions, Ghost Farmer Charm, Amulet of Blast Protection, Bomb Bag
+# of Replenishment, Explosive Charm, Bomb Emblem. Their bank 8 routines are in bank 9 (bank 8 is all but full): TO9,
+# the same bytes at the same address in banks 8 and 9 (LDA #9 / JSR SWITCH / JSR DISP9 / LDA #8 / JSR SWITCH / RTS:
+# each JSR SWITCH goes on in the other bank), and DISP9 at bank 9's $8000 dispatches X as bank 8's does. A bank 9
+# routine's argument is at $0106 + S (TO9's JSR), the others' $0104.
+FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART = 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33
+FNS9 = (FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART)
+TO9 = 0xBF42                            # banks 8 and 9 (gambit.space's bank8 / bank9 end before it)
+POTION = 0x065E
+POT_OFF = 0x72F3                        # WRAM: the potion's palette offset (ItemSlotToPaletteOffsetsOrValues[7], 0:
+                                        # its count is its palette; $FF: 3 -> 2, $FD: 4 -> 1)
+# (the potion's own sprite patterns $40-$41 take its picture by the count: the common sprite patterns are loaded once,
+# never over again as levels load; a narrow object's tile must be $20-$61, and no free pair is there)
+POT_DRINK = bytes.fromhex("ad5e06f00bce5e06")   # bank 5 WieldPotion: LDA Potion / BEQ / DEC Potion (PRG0 $8EB6, PRG1 $8EC0)
+CYCLE_AT, CYCLE_BYTES = 0xFCAE, bytes.fromhex("ad2a05186901c90ad002a9008d2a05")   # (fixed) WorldKillCycle's step
+CLOUD_AT, CLOUD_BYTES = 0xF9C2, bytes.fromhex("b5ac290f38e902850ca000840fc884048405a0014c1579")   # (fixed)
+                                        # DrawBombOrCloudNoFlashing (Link's bombs only: banks 5 or 2 in) and DrawCloud
+                                        # (an enemy's cloud too: bank 4), palette 1
+BLAST_AT, BLAST_BYTES = 0xF950, bytes.fromhex("a91020806d")    # (fixed) UpdateBomb: the blast's sound (state $13)
+BOMB_DMG_W = 0x7CFA                     # WRAM: CheckMonsterBombOrFireCollision's LDA #$40 (a bomb's damage)
+LINK_HARMED, SHOVE, PLAY_EFFECT = 0x7B4F, 0x7E26, 0x6D80   # WRAM: Link_BeHarmed ([0D] hearts, [0E] partial), BeginShove
+INVINCIBLE = 0x04F0                     # Link's invincibility timer
+EMBLEM_HURT = 8                         # (owner 2026-12-06) hearts; 4 with the Amulet of Blast Protection
+BOMB_RELICS = ("pouch of extra potions", "ghost farmer charm", "amulet of blast protection",
+               "bomb bag of replenishment", "explosive charm", "bomb emblem")
+SEED = []                               # (install: the seed's relics, for gambit.enemies2's bank 8 routines)
+POT_ART = [bytes(32)] * 3                # (install: the game's potion, the orange and white ones, from it)
 BUBBLE_HIT, BUBBLE_BYTES = 0x845F, bytes.fromhex("a506f0")   # bank 4 UpdateBubble: LDA $06 / BEQ exit / LDA $034F,X
 ROD_PAL_HOOK, ROD_PAL_BYTES = 0xF7E6, bytes.fromhex("09014cf2f7")   # (fixed, bank 5 in) the wand in the hand: ORA #1
 ROD_SHOT_HOOK, ROD_SHOT_BYTES = 0xF816, bytes.fromhex("e012d040")   # (fixed, bank 5 in) the wand's stab: the shot
@@ -192,7 +219,9 @@ WRAM_POKES = {
     "ring of bargaining": [(BARGAIN, 0x00, 0x01)],
     "ember hourglass": [(EMBER, 0x00, 0x01)],
     "regeneration stone": [(REGEN, 0x00, 0x01)],
-    "vampiric boomerang": [(0x7C76, 0xEE, 0x20), (0x7C77, 0x27, (0xB751 - 0x3870) & 0xFF), (0x7C78, 0x06, (0xB751 - 0x3870) >> 8)],
+    # (owner 2026-12-06) a bomb's damage 8 ($80); the enemies' red bombs ($29, $54) 2 hearts, not 4
+    "bomb emblem": [(BOMB_DMG_W, 0x40, 0x80)],
+    "amulet of blast protection": [(0x7A4A + 0x29, 0x04, 0x02), (0x7A4A + 0x54, 0x04, 0x02)],
     # (the stab, WRAM $7D6D: LDA #$20 / STA $07, $10 with the rod; the wand in the hand in Link's colors)
     "divining rod": [(0x7D6D, 0x20, 0x10), (RODPAL, 0x01, 0x00)],
 }
@@ -219,7 +248,7 @@ SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUO
 SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
 POTION_SHOP = 0x1A
 PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1), "boomerang": (0x74, 1), "candle": (0x5B, 1),
-          "bow": (0x5A, 1), "wand": (0x5F, 1)}   # (page $06 byte, at least)
+          "bow": (0x5A, 1), "wand": (0x5F, 1), "bombup": (0x7C, 9)}   # (page $06 byte, at least; $067C the most bombs)
 PREREQ2 = {"boomerang": (0x75, 1)}      # (or this one)
 
 
@@ -313,6 +342,30 @@ PICTURES = {
     "ring of bargaining": ["...1....", "..131...", ".13311..", ".13111..", ".13111..", ".11111..", "..111...",
                            "...1....", "..222...", ".2...2..", "2.....2.", "2.....2.", "2.....2.", ".2...2..",
                            "..222...", "........"],
+    # (owner 2026-12-06) a drawstring pouch, a potion's cross on it
+    "pouch of extra potions": ["........", "..3..3..", "...33...", "..1221..", "...11...", "..1221..", ".122221.",
+                               "12222221", "12233221", "12333321", "12333321", "12233221", "12222221", ".122221.",
+                               "..1111..", "........"],
+    # (owner 2026-12-06) a ghost over a rupee
+    "ghost farmer charm": ["..111...", ".13331..", "1331331.", "1333331.", "1333331.", "1313131.", "........",
+                           "...1....", "..121...", ".12321..", ".12321..", ".12221..", ".12221..", "..121...",
+                           "...1....", "........"],
+    # (owner 2026-12-06) an amulet on its chain, a bomb in it
+    "amulet of blast protection": ["1......1", ".1....1.", "..1..1..", "...11...", "..3333..", ".322223.",
+                                   "32211223", "32111123", "32111123", "32111123", "32211223", ".322223.",
+                                   "..3333..", "........", "........", "........"],
+    # (owner 2026-12-06) a bomb bag, a plus on it
+    "bomb bag of replenishment": ["........", "...33...", "..3..3..", "...11...", "..1221..", ".122221.",
+                                  "12222221", "12233221", "12333321", "12333321", "12233221", "12222221",
+                                  ".122221.", "..1111..", "........", "........"],
+    # (owner 2026-12-06) a burst over a bomb
+    "explosive charm": ["3..3..3.", ".3.3.3..", "..333...", "333.333.", "..333...", ".3.3.3..", "3..1..3.",
+                        "...1....", "..1111..", ".111111.", "11113111", "11131111", "11111111", ".111111.",
+                        "..1111..", "........"],
+    # (owner 2026-12-06) a shield-shaped emblem, a bomb in it
+    "bomb emblem": ["33333333", "3......3", "3...2..3", "3..2...3", "3.1111.3", "31111113", "31131113",
+                    "31311113", "31111113", "31111113", "3.1111.3", ".3....3.", "..3..3..", "...33...",
+                    "........", "........"],
     "boomerang mastery": ['.2...2..', '222..2..', '.2...2..', '........', '.....22.', '....22..', '...22...', '...22...', '...22...', '...22...', '....22..', '.....22.', '........', '........', '........', '........'],
 }
 # name: (tier 1-3, base price, sprite palette, what Link needs before it is offered)
@@ -346,6 +399,13 @@ CATALOG = {
     "stone of manhandla": (1, 50, 2, "candle"),     # (the owner's price; its tier: ours; flames need a candle)
     "stone of patra": (3, 170, 2, None),
     "stone of ganon": (1, 25, 2, None),
+    # (owner 2026-12-06) six more (BOMB_RELICS below)
+    "pouch of extra potions": (2, 125, 1, None),
+    "ghost farmer charm": (2, 100, 1, None),
+    "amulet of blast protection": (2, 150, 2, None),
+    "bomb bag of replenishment": (3, 200, 1, "bombup"),    # (a bomb upgrade first: more than 8 bombs)
+    "explosive charm": (3, 175, 2, None),
+    "bomb emblem": (3, 200, 2, "bombs"),
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -368,6 +428,10 @@ NAMES = {
 NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining",
               "ember hourglass": "Ember Hourglass", "vampiric boomerang": "Vampiric Boomerang",
               "regeneration stone": "Regeneration Stone"})
+NAMES.update({"pouch of extra potions": "Pouch of Extra Potions", "ghost farmer charm": "Ghost Farmer Charm",
+              "amulet of blast protection": "Amulet of Blast Protection",
+              "bomb bag of replenishment": "Bomb Bag of Replenishment", "explosive charm": "Explosive Charm",
+              "bomb emblem": "Bomb Emblem"})
 NAMES.update({f"stone of {b}": f"Stone of {b.title()}" for b in ("aquamentus", "dodongo", "digdogger", "gleeok",
                                                                    "manhandla", "patra", "ganon")})
 # what each does (owner 2026-12-03; the effects come in their own steps)
@@ -396,6 +460,12 @@ EFFECTS = {
     "stone of manhandla": "flames hurt Manhandla, double",
     "stone of patra": "Patra's eyes only circle it: never swinging wide or out",
     "stone of ganon": "Ganon stays in sight as he moves",
+    "pouch of extra potions": "Link carries up to 4 potions: an orange one at 3, a white one at 4",
+    "ghost farmer charm": "every Ghini drops a blue rupee",
+    "amulet of blast protection": "bomb blasts hurt Link half as much (his own red bombs and the enemies' bombs)",
+    "bomb bag of replenishment": "a bomb every 10 kills (each time the drop cycle comes round to its start)",
+    "explosive charm": "a shot that hits Link sets off a bomb blast around him (4 to the enemies in it; never him)",
+    "bomb emblem": "Link's bombs are red and deal 8, but their blast hurts Link too: 8 hearts",
     "ring of bargaining": "each regular shop purchase after it takes 10% off every later one (to 10 rupees at least); the wood shop gets it too",
     "skull ring": "bubbles can't touch Link",
     "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
@@ -534,7 +604,10 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.abs(0x8D, 0x2006).abs(0x8C, TMPK).b(0xA0, 0x00)
     a.label("t_c").b(0xB1, 0x00).abs(0x8D, 0x2007).b(0xC8, 0xC0, 0x20).br(0xD0, "t_c")
     a.abs(0xAC, TMPK).b(0x88).br(0x10, "t_l")
-    a.label("t_end").abs(0x20, "xrload").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAC, SAVY).b(0x60)
+    a.label("t_end")
+    if "pouch of extra potions" in seed_relics:     # (owner 2026-12-06) the potion's picture at 3 or 4
+        a.b(0xA2, FN_PART).abs(0x20, TO9)
+    a.abs(0x20, "xrload").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00).abs(0xAC, SAVY).b(0x60)
     # pic1: argument = where in the tile buffer (0: after what it holds): one slot not as wanted, as a record there
     a.label("pic1").b(0xBA).abs(0xBD, 0x0104).b(0xAA)
     a.label("pic1x").b(0xE0, 0x00).br(0xD0, "p_box").b(0xA5, 0x14).br(0xD0, "p_no")   # ($14: another record this frame)
@@ -613,6 +686,8 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
         else:
             a.abs(0xAD, BSTONE).b(0x09, bit).abs(0x8D, BSTONE)
         a.label(f"bs_{bit}")
+    if "pouch of extra potions" in seed_relics:     # (owner 2026-12-06) the potion's look, bank 1's copy made again
+        a.b(0xA2, FN_PFIX).abs(0x20, TO9)
     a.abs(0xAC, SAVY).b(0x60)
     # BOMB (a bomb's blast by a locked door, gambit.relics' bank 5 check): with Bombsmith, the door's type comes
     # back as a bomb hole's (the blast opens it; the door opens as a key opens it: its type is still locked)
@@ -1082,6 +1157,209 @@ def _stones4(rom: bytearray, seed_relics) -> None:
             rom[R.off(4, DIG_SPLIT):R.off(4, DIG_SPLIT) + 3] = bytes([0x20, at[n] & 0xFF, at[n] >> 8])
 
 
+def _own(seed_relics, name) -> tuple:
+    """A relic's save byte, its 2 bits' mask, and their value when Link owns it."""
+    byte, bit = PLACES[seed_relics.index(name)]
+    return byte, 3 << bit, OWNED << bit
+
+
+def _owned(a: Asm, seed_relics, name, fail: str) -> None:
+    """LDA its byte / AND / CMP / BNE fail: on, Link owns it (A lost)."""
+    byte, m, v = _own(seed_relics, name)
+    a.abs(0xAD, byte).b(0x29, m, 0xC9, v).br(0xD0, fail)
+
+
+def to9(org: int) -> Asm:
+    """TO9 (the same bytes in banks 8 and 9; X the routine, kept)."""
+    a = Asm(org)
+    a.label("to9").b(0xA9, 0x09).abs(0x20, SWITCH).abs(0x20, 0x8000).b(0xA9, 0x08).abs(0x20, SWITCH).b(0x60)
+    return a
+
+
+def bank9(seed_relics) -> Asm:
+    """(owner 2026-12-06, 0.217) Bank 9 at $8000: DISP9 and the six's routines (their argument at $0106 + S)."""
+    from .enemies2 import RES, ESLOT
+    has = lambda n: n in seed_relics
+    a = Asm(0x8000)
+    a.label("disp9").abs(0xBD, "f9hi").b(0x48).abs(0xBD, "f9lo").b(0x48, 0x60)
+    names = {FN_DIED: "died", FN_POUCH: "pouch", FN_PFIX: "pfix", FN_CHARM: "charm", FN_CYCLE: "cycle",
+             FN_BDET: "bdet"}
+    fl = [names.get(i, "none9") for i in range(0x40)]
+    a.label("f9lo").out += [("lo", f + "_1") for f in fl]
+    a.label("f9hi").out += [("hi", f + "_1") for f in fl]
+    a.label("none9").b(0x60)
+    # DIED (FN_DIED: HandleMonsterDied's INC WorldKillCount, X the monster, the argument; Y the weapon's slot, kept):
+    # the Vampiric Boomerang's (Y $0F, the boomerang) quarter heart; the Ghost Farmer Charm's: a Ghini ($21, its
+    # ghosts $22) the help drop's ten, a blue rupee
+    a.label("died").abs(0x8C, SAVY)
+    if has("vampiric boomerang"):
+        a.b(0xC0, 0x0F).br(0xD0, "dd_v")
+        _owned(a, seed_relics, "vampiric boomerang", "dd_v")
+        a.b(0xA2, FN_HEAL).abs(0x20, GATE)
+        a.label("dd_v")
+    if has("ghost farmer charm"):
+        _owned(a, seed_relics, "ghost farmer charm", "dd_g")
+        a.b(0xBA).abs(0xBC, 0x0106).abs(0xB9, 0x034F).b(0xC9, 0x21).br(0xF0, "dd_gh").b(0xC9, 0x22).br(0xD0, "dd_g")
+        a.label("dd_gh").b(0xA9, 0x0A, 0x85, 0x50, 0xA9, 0x00, 0x85, 0x51)
+        a.label("dd_g")
+    a.abs(0xAC, SAVY).b(0x60)
+    # POUCH (FN_POUCH, from gambit.hard's TAKEALL: the argument a potion, $1F blue / $20 red): owned, it adds
+    # (at most 4), RES 1 (TakeItem left); else RES 0 (the game's)
+    a.label("pouch")
+    if has("pouch of extra potions"):
+        _owned(a, seed_relics, "pouch of extra potions", "po_n")
+        a.b(0xBA).abs(0xBD, 0x0106).b(0x38, 0xE9, 0x1E, 0x18).abs(0x6D, POTION).b(0xC9, 0x05).br(0x90, "po_s")
+        a.b(0xA9, 0x04)
+        a.label("po_s").abs(0x8D, POTION).b(0xA9, 0x01).abs(0x8D, RES).abs(0x4C, "pfix")
+    a.label("po_n").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
+    # PFIX (FN_PFIX: the potion's count changed, or bank 1's copy made again): 3 the orange potion, 4 the white one
+    # (their tile and palette in WRAM); else, and in a cave (its wares: the game's potions), the game's (X lost)
+    a.label("pfix")
+    if has("pouch of extra potions"):
+        pfix_code(a, "pf")
+    else:
+        a.b(0x60)
+    # CHARM (FN_CHARM, gambit.enemies2's HARM: Link hurt, ESLOT the attacker): a shot ($53 and up) with the Explosive
+    # Charm owned: one of Link's bomb slots (empty, or a fire) blasting where he stands (state $13: never him)
+    # PART (FN_PART, TOV's: the screen off): the potion's picture (sprite patterns $40-$41) straight to the PPU
+    a.label("part")
+    if has("pouch of extra potions"):
+        a.abs(0x20, "partsel").b(0xA5, 0xFF, 0x29, 0x7A).abs(0x8D, 0x2000).abs(0xAD, 0x2002)
+        a.b(0xA9, 0x04).abs(0x8D, 0x2006).b(0xA9, 0x00).abs(0x8D, 0x2006)
+        a.label("pa_c").b(0xB1, 0x00).abs(0x8D, 0x2007).b(0xC8, 0xC0, 0x20).br(0xD0, "pa_c")
+        a.b(0x60)
+        # PARTSEL: X the class (0 below 3; 1 at 3; 2 at 4: its palette offset), [00] / [01] its picture (in a cave,
+        # the game's: its wares are the game's potions), Y 0
+        a.label("partsel").b(0xA2, 0x00).abs(0xAD, POTION).b(0xC9, 0x03).br(0x90, "ps_s").br(0xF0, "ps_3").b(0xE8)
+        a.label("ps_3").b(0xE8)
+        a.label("ps_s").b(0x8A, 0xA4, 0x12, 0xC0, 0x0B).br(0xF0, "ps_c").b(0xC0, 0x0C).br(0xD0, "ps_p")
+        a.label("ps_c").b(0xA9, 0x00)
+        a.label("ps_p").b(0xA8).abs(0xB9, "plo").b(0x85, 0x00).abs(0xB9, "phi").b(0x85, 0x01, 0xA0, 0x00, 0x60)
+        a.label("plo").out += [("lo", "pot0"), ("lo", "pot1"), ("lo", "pot2")]
+        a.label("phi").out += [("hi", "pot0"), ("hi", "pot1"), ("hi", "pot2")]
+        a.label("poff").b(0x00, 0xFF, 0xFD)
+        for k in range(3):
+            a.label(f"pot{k}").b(*POT_ART[k])
+    else:
+        a.b(0x60)
+    a.label("charm")
+    if has("explosive charm"):
+        a.abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, 0x53).br(0x90, "ch_r")
+        _owned(a, seed_relics, "explosive charm", "ch_r")
+        a.b(0xA0, 0x10).abs(0xB9, 0x00AC).br(0xF0, "ch_go").b(0xC9, 0x20).br(0xB0, "ch_go")
+        a.b(0xC8).abs(0xB9, 0x00AC).br(0xF0, "ch_go").b(0xC9, 0x20).br(0x90, "ch_r")
+        a.label("ch_go").b(0xA5, 0x70).abs(0x99, 0x0070).b(0xA5, 0x84).abs(0x99, 0x0084)
+        a.b(0xA9, 0x13).abs(0x99, 0x00AC).b(0xA9, 0x18).abs(0x99, 0x0028).b(0xA9, 0x10).abs(0x8D, 0x0603)
+    a.label("ch_r").b(0x60)
+    # CYCLE (FN_CYCLE: WorldKillCycle back to 0): the Bomb Bag of Replenishment's bomb (to the most)
+    a.label("cycle")
+    if has("bomb bag of replenishment"):
+        _owned(a, seed_relics, "bomb bag of replenishment", "cy_r")
+        a.abs(0xAD, 0x0658).abs(0xCD, 0x067C).br(0xB0, "cy_r").abs(0xEE, 0x0658)
+    a.label("cy_r").b(0x60)
+    # BDET (FN_BDET: one of Link's bombs blasts, ESLOT it): the Bomb Emblem's - Link within $18 of it on both axes,
+    # not invincible: 8 hearts (4 with the Amulet of Blast Protection), shoved from it
+    a.label("bdet")
+    if has("bomb emblem"):
+        _owned(a, seed_relics, "bomb emblem", "bd_r")
+        a.abs(0xAD, INVINCIBLE).br(0xD0, "bd_r").abs(0xAE, ESLOT)
+        a.b(0xA5, 0x70, 0x38, 0xF5, 0x70).abs(0x20, "babs").b(0xC9, 0x18).br(0xB0, "bd_r")
+        a.b(0xA5, 0x84, 0x38, 0xF5, 0x84).abs(0x20, "babs").b(0xC9, 0x18).br(0xB0, "bd_r")
+        a.b(0xA0, EMBLEM_HURT)
+        if has("amulet of blast protection"):
+            _owned(a, seed_relics, "amulet of blast protection", "bd_h")
+            a.b(0xA0, EMBLEM_HURT // 2)
+        a.label("bd_h").b(0x84, 0x0D, 0xA9, 0x00, 0x85, 0x0E, 0x85, 0x00).abs(0x20, SHOVE).abs(0x20, LINK_HARMED)
+        a.label("bd_r").b(0x60)
+        a.label("babs").br(0xB0, "ba_r").b(0x49, 0xFF, 0x69, 0x01)
+        a.label("ba_r").b(0x60)
+    else:
+        a.b(0x60)
+    for f in set(fl):
+        a.labels[f + "_1"] = a.labels[f] - 1
+    return a
+
+
+def pfix_code(a: Asm, p: str) -> None:
+    """(bank 9) The potion's palette and picture by its count: 3 orange (palette 2), 4 white (palette 1), else (and
+    in a cave: its wares are the game's potions) the game's; the picture into the tile buffer when it is empty this
+    frame (else TOV's PART brings it) (X, Y lost)."""
+    a.abs(0x20, "partsel").b(0xBD, 0x00, 0x00)
+    a.out[-2:] = [("lo", "poff"), ("hi", "poff")]
+    a.abs(0x8D, POT_OFF)
+    a.b(0xA5, 0x14).br(0xD0, p + "_r").abs(0xAE, BUF - 1).b(0xE0, BUF_ROOM).br(0xB0, p + "_r")
+    a.b(0xA9, 0x04).abs(0x9D, BUF).b(0xA9, 0x00).abs(0x9D, BUF + 1).b(0xA9, 0x20).abs(0x9D, BUF + 2)
+    a.label(p + "_c").b(0xB1, 0x00).abs(0x9D, BUF + 3).b(0xE8, 0xC8, 0xC0, 0x20).br(0xD0, p + "_c")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 3).b(0x8A, 0x18, 0x69, 0x03).abs(0x8D, BUF - 1)
+    a.label(p + "_r").b(0x60)
+
+
+def potion_rows(rom, swap) -> list:
+    """The game's potion (sprite tiles $40 / $41) with two of its colors swapped."""
+    from .bombup import SPR, _rows
+    rows = _rows(rom[SPR + 16 * 0x40:SPR + 16 * 0x41]) + _rows(rom[SPR + 16 * 0x41:SPR + 16 * 0x42])
+    return ["".join(swap.get(c, c) for c in r) for r in rows]
+
+
+def _six(rom: bytearray, seed_relics) -> None:
+    """(owner 2026-12-06, 0.217) The six's hooks (bank 9: install's)."""
+    from .enemies2 import ESLOT, REGIONS4
+    has = lambda n: n in seed_relics
+    # HandleMonsterDied's INC WorldKillCount (bank 1, run from WRAM): JSR VAMP (bank 1's free $B751, WRAM $7EE1): the
+    # INC, then DIED through the gate (X the monster: the argument, back)
+    if has("vampiric boomerang") or has("ghost farmer charm"):
+        R.expect(rom, R.off(1, KILL_WRAM + 0x3870), bytes.fromhex("ee2706"), "HandleMonsterDied's INC WorldKillCount")
+        v = bytes([0xEE, 0x27, 0x06, 0x8A, 0xA2, FN_DIED, 0x20, GATE & 0xFF, GATE >> 8, 0xAA, 0x60])
+        R.expect(rom, R.off(1, VAMP), b"\xFF" * len(v), "bank 1's free room ($B751, copied to WRAM)")
+        rom[R.off(1, VAMP):R.off(1, VAMP) + len(v)] = v
+        w = VAMP - 0x3870
+        rom[R.off(1, KILL_WRAM + 0x3870):R.off(1, KILL_WRAM + 0x3870) + 3] = bytes([0x20, w & 0xFF, w >> 8])
+    if has("pouch of extra potions"):
+        # WieldPotion's DEC Potion (bank 5): DRINK - the DEC, then PFIX through the gate (X kept)
+        d = Asm(space.next_free(rom, "bank5b"))
+        d.abs(0xCE, POTION).b(0x8A, 0x48, 0xA2, FN_PFIX).abs(0x20, GATE).b(0x68, 0xAA, 0x60)
+        assert space.alloc(rom, "bank5b", d.bytes()) == d.org
+        b5 = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
+        i = b5.find(POT_DRINK)
+        assert i >= 0 and b5.find(POT_DRINK, i + 1) < 0, "WieldPotion's DEC Potion"
+        o = R.off(5, 0x8000 + i + 5)
+        rom[o:o + 3] = bytes([0x20, d.org & 0xFF, d.org >> 8])
+    if has("bomb bag of replenishment"):
+        # (fixed) INC WorldKillCycle / LDA / CMP #10 / BNE / JSR WRAP (bank 4, in at the objects' update): 0, CYCLE
+        def wrap(org):
+            g = Asm(org)
+            g.b(0xA9, 0x00).abs(0x8D, 0x052A).abs(0x8E, ESLOT).b(0xA2, FN_CYCLE).abs(0x20, GATE).abs(0xAE, ESLOT)
+            return g.b(0x60)
+        at = space.best_fit(rom, REGIONS4, {"w": wrap(0x8000).bytes()}, spare=("bank4",))["w"]
+        rom[R.off(4, at):R.off(4, at) + len(wrap(at).bytes())] = wrap(at).bytes()
+        R.expect(rom, R.off(7, CYCLE_AT), CYCLE_BYTES, "WorldKillCycle's step")
+        rom[R.off(7, CYCLE_AT):R.off(7, CYCLE_AT) + 15] = bytes([0xEE, 0x2A, 0x05, 0xAD, 0x2A, 0x05, 0xC9, 0x0A, 0xD0,
+                                                                  0x03, 0x20, at & 0xFF, at >> 8, 0xEA, 0xEA])
+    if has("bomb emblem"):
+        # (fixed, banks 5 and 2 in: the weapons' update, or the whirlwind's) DrawBombOrCloudNoFlashing: JMP BDRAW, its
+        # own and DrawCloud's work, palette 2 with the emblem owned; the blast's sound: BLAST, the sound then BDET
+        def stubs(org):
+            g = Asm(org)
+            g.label("bdraw").b(0xB5, 0xAC, 0x29, 0x0F, 0x38, 0xE9, 0x02, 0x85, 0x0C, 0xA0, 0x00, 0x84, 0x0F)
+            _owned(g, seed_relics, "bomb emblem", "bp_1")
+            g.b(0xA9, 0x02).br(0xD0, "bp_s")
+            g.label("bp_1").b(0xA9, 0x01)
+            g.label("bp_s").b(0x85, 0x04, 0x85, 0x05, 0xA0, 0x01).abs(0x4C, 0x7915)
+            g.label("blast").b(0xA9, 0x10).abs(0x20, PLAY_EFFECT).abs(0x8E, ESLOT).b(0xA2, FN_BDET).abs(0x20, GATE)
+            g.abs(0xAE, ESLOT).b(0x60)
+            return g
+        g = stubs(space.next_free(rom, "bombstubs"))
+        assert space.alloc(rom, "bombstubs", g.bytes()) == g.org
+        R.expect(rom, R.off(2, g.org), b"\xFF" * len(g.bytes()), "bank 2's free room (the Bomb Emblem's stubs)")
+        rom[R.off(2, g.org):R.off(2, g.org) + len(g.bytes())] = g.bytes()
+        R.expect(rom, R.off(7, CLOUD_AT), CLOUD_BYTES, "DrawBombOrCloudNoFlashing, DrawCloud")
+        b = g.labels["bdraw"]
+        rom[R.off(7, CLOUD_AT):R.off(7, CLOUD_AT) + 3] = bytes([0x4C, b & 0xFF, b >> 8])
+        R.expect(rom, R.off(7, BLAST_AT), BLAST_BYTES, "UpdateBomb's blast sound")
+        b = g.labels["blast"]
+        rom[R.off(7, BLAST_AT):R.off(7, BLAST_AT) + 5] = bytes([0x20, b & 0xFF, b >> 8, 0xEA, 0xEA])
+
+
 def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None, gambit: bool = True) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
     False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
@@ -1090,6 +1368,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     from .shrines import _alloc5
     rng = rng or random.Random(0)
     seed_relics = pick(rng, () if gambit else ("ring of bargaining",)) if enabled else [None] * NREL
+    SEED[:] = seed_relics
     for b in BANKS:
         o = R.off(b, DRAW)
         blk = block(b)
@@ -1105,14 +1384,26 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     assert space.alloc(rom, "bank8", a.bytes()) == org
     LABELS.clear()
     LABELS.update(a.labels)
+    # (owner 2026-12-06, 0.217) TO9 (banks 8 and 9) and bank 9's routines; the six's FNs to TO9
+    t9 = to9(TO9).bytes()
+    for b in (8, 9):
+        R.expect(rom, R.off(b, TO9), b"\xFF" * len(t9), f"bank {b}'s TO9 room")
+        rom[R.off(b, TO9):R.off(b, TO9) + len(t9)] = t9
+    POT_ART[:] = [picture(potion_rows(rom, sw)) for sw in ({}, {"1": "2", "2": "1"}, {"1": "3", "3": "1"})]
+    nine = bank9(seed_relics)
+    assert space.alloc(rom, "bank9", nine.bytes()) == 0x8000
+    for fn in FNS9:
+        rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
+        rom[R.off(8, a.labels["fhi"]) + fn] = (TO9 - 1) >> 8
     from . import hard as HD
-    if HD.HARD["on"] or "ring of bargaining" in seed_relics:
+    pouch = "pouch of extra potions" in seed_relics
+    if HD.HARD["on"] or "ring of bargaining" in seed_relics or pouch:
         ring = "ring of bargaining" in seed_relics
 
         def hmake(org):
             h = Asm(org)
             h.labels["take"] = LABELS["take"]
-            HD.bank8(h, HD.HARD["on"], ring)
+            HD.bank8(h, HD.HARD["on"], ring, pouch)
             return h
         _EXT.setdefault(id(rom), []).append(({HD.FN_EFF: "eff8", HD.FN_TAKEALL: "takeall"}, hmake))
     for fns, make in _EXT.pop(id(rom), []):         # (gambit.offers' and the like: their FNs in the dispatcher)
@@ -1136,7 +1427,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     t = Asm(space.next_free(rom, "fixed"))
     from . import hard as HD
     from .enemies2 import RES
-    takeall = HD.HARD["on"] or "ring of bargaining" in seed_relics
+    takeall = HD.HARD["on"] or "ring of bargaining" in seed_relics or "pouch of extra potions" in seed_relics
     if takeall:                         # (gambit.hard, the Ring of Bargaining: every item to bank 8's TAKEALL; RES 1: a
                                         #  relic's, TakeItem left)
         t.b(0xA2, HD.FN_TAKEALL).abs(0x20, GATE).abs(0xAE, RES).br(0xD0, "out")
@@ -1168,15 +1459,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         assert space.alloc(rom, "bank4", f.bytes()) == f.org
         rom[o:o + 3] = bytes([0x4C, f.org & 0xFF, f.org >> 8])
     _stones4(rom, seed_relics)
-    if "vampiric boomerang" in seed_relics:
-        v = Asm(VAMP)
-        v.abs(0xEE, 0x0627).b(0xC0, 0x0F).br(0xD0, "v_r").b(0x8A, 0x48).abs(0x20, VAMP2 - 0x3870).b(0x68, 0xAA)
-        v.label("v_r").b(0x60)
-        v2 = bytes([0xA2, FN_HEAL, 0x4C, GATE & 0xFF, GATE >> 8])
-        for at, code in ((VAMP, v.bytes()), (VAMP2, v2)):
-            R.expect(rom, R.off(1, at), b"\xFF" * len(code), f"bank 1's free room (${at:04X}, copied to WRAM)")
-            rom[R.off(1, at):R.off(1, at) + len(code)] = code
-        R.expect(rom, R.off(1, KILL_WRAM + 0x3870), bytes.fromhex("ee2706"), "HandleMonsterDied's INC WorldKillCount")
+    _six(rom, seed_relics)
     if "regeneration stone" in seed_relics:     # (owner 2026-12-05) every room or screen entered (gambit.leveling's
         from .leveling import ROOM_HOOK                 # room hook, at a scroll's start, mode 6, only: the
                                                         # overworld's runs it in modes 4 and 5 too): a quarter heart

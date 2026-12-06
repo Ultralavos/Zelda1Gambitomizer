@@ -3,8 +3,10 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
 
   bank 5 $B8A0-$BE7F (1504 bytes)   the overworld's own columns (gambit.columns) and the markers
   bank 5 $BE80-$BF4F (208 bytes)    bank 5's routines ("bank5": gambit.leveling's status bar)
-  bank 5 $AC2A-$AFE8 (959 bytes)    more of bank 5's ("bank5b": gambit.deck; free in both ROMs, as Legend of Link
+  bank 5 $AC2A-$AF8F (870 bytes)    more of bank 5's ("bank5b": gambit.deck; free in both ROMs, as Legend of Link
                                     found in play)
+  bank 5 $AF90-$AFE8 (89 bytes)     the Bomb Emblem's stubs ("bombstubs": gambit.relics; the same in bank 2, as
+                                    the rod's: the weapons' update runs with bank 5 in, or bank 2 with the whirlwind)
   bank 5 $AFE9-$AFFF (23 bytes)     the Divining Rod's stubs ("rodstubs": gambit.relics; the same in bank 2, the
                                     whirlwind's: its $AF90-$BF2F is free)
   bank 5 $9BD8-$9C07 (48 bytes)     layouts 124-126 (heap 0's old place, once it has moved: gambit.columns)
@@ -33,14 +35,15 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
                                     not free in a clean ROM)"""
 from . import rom as R
 
-REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF2F), "bank5b": (5, 0xAC2A, 0xAFE9), "rodstubs": (5, 0xAFE9, 0xB000), "bank1": (1, 0xB760, 0xBF2F), "bank4": (4, 0xB480, 0xBF00), "fixed": (7, 0xFFC0, 0xFFEB),
+REGIONS = {"columns": (5, 0xB8A0, 0xBE80), "bank5": (5, 0xBE80, 0xBF2F), "bank5b": (5, 0xAC2A, 0xAF90), "rodstubs": (5, 0xAFE9, 0xB000), "bombstubs": (5, 0xAF90, 0xAFE9), "bank1": (1, 0xB760, 0xBF2F), "bank4": (4, 0xB480, 0xBF00), "fixed": (7, 0xFFC0, 0xFFEB),
            "bank4b": (4, 0xA895, 0xA8C0), "bank4c": (4, 0x9B01, 0x9B20), "bank4d": (4, 0x9087, 0x90A0), "bank4e": (4, 0xAFBA, 0xAFF5), "bank4f": (4, 0xB46F, 0xB480),
            "bank1b": (1, 0x9EC4, 0xA000), "bank1c": (1, 0x8CAE, 0x8D00),
            "bank1d": (1, 0xA423, 0xA500), "bank1e": (1, 0xBFC0, 0xBFD0),
            "q01": (1, 0x8077, 0x80A1), "q07": (1, 0x8152, 0x8179), "bank3": (3, 0xAC00, 0xBF2F),
            "bank5d": (5, 0x935C, 0x9400),
            "bank5e": (5, 0x859D, 0x8600),
-           **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)}}     # (the 256 KB build's new banks, gambit.rom)
+           **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},     # (the 256 KB build's new banks, gambit.rom)
+           "bank8": (8, 0x8000, 0xBF42), "bank9": (9, 0x8000, 0xBF42)}   # ($BF42-$BF4F: gambit.relics' TO9 in both)
 _next = {}
 
 

@@ -19,7 +19,8 @@ for n, pokes in RL.WRAM_POKES.items():  # (each poke's "without" is bank 1's own
     for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         van = open(os.environ[var], "rb").read()
         for at, off, on in pokes:
-            if at >= 0x6000:                # (WRAM: bank 1's copy)
+            if at >= 0x6000 and n != "amulet of blast protection":   # (WRAM: bank 1's copy; the amulet's: the red
+                                                                      #  bombs' 4, gambit.enemies' own)
                 assert van[R.off(1, at + 0x3870)] == off, (var, n, hex(at))
 # (owner 2026-12-04: a relic's state showed Level 9's compass / map, bit 0 of $0669 / $066A) relic places: two bits
 # each, none over another or over Level 9's bits; all in saved bytes the build owns (gambit.ram)
@@ -30,7 +31,8 @@ from gambit import ram as RAM
 assert all(any(a <= at < a + n and who == "relics" for (a, n), (who, _) in RAM.MAP.items()) for at, _ in RL.PLACES)
 # (owner 2026-12-04; 2026-12-05: seven; 2026-12-06: the boss stones, 12 / 8 / 8) five dealt a tier; the Ring of
 # Bargaining never with Gambitomize off
-assert [sum(c[0] == t for c in RL.CATALOG.values()) for t in (1, 2, 3)] == [12, 8, 8]
+assert [sum(c[0] == t for c in RL.CATALOG.values()) for t in (1, 2, 3)] == [12, 11, 11]
+assert all(n in RL.CATALOG and n in RL.PICTURES for n in RL.BOMB_RELICS) and RL.PREREQ["bombup"] == (0x7C, 9)
 assert set(RL.BOSS_STONES) <= set(RL.BOOK_RELICS) and set(RL.STONE_HOOKS) | set(RL.STONE_BIT) | {"stone of ghoma"} == set(RL.BOSS_STONES)
 assert all("ring of bargaining" not in RL.pick(random.Random(k), ("ring of bargaining",)) for k in range(30))
 assert set(RL.NAMES) == set(RL.CATALOG) == set(RL.PICTURES) == set(RL.EFFECTS)

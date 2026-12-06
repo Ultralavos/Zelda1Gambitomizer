@@ -157,6 +157,25 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+0.217 (owner 2026-12-06): six relics (gambit.relics' BOMB_RELICS; their bank 8 routines in bank 9, through TO9: the
+same bytes at $BF42 in banks 8 and 9, each JSR SWITCH going on in the other bank; DISP9 at bank 9's $8000).
+Tier 2: the Pouch of Extra Potions (125; gambit.hard's TAKEALL sends a potion to POUCH: it adds, at most 4; the
+potion's palette offset (WRAM $72F3) and its picture (sprite patterns $40-$41, rewritten: at TOV straight to the PPU,
+on a change through the tile buffer; the game's in a cave, its wares the game's potions): 3 orange (palette 2), 4
+white with light blue flecks (palette 1); WieldPotion's DEC through the gate to PFIX), the Ghost Farmer Charm (100: a
+Ghini's death, $21 or $22, sets the help drop's count to 10, a blue rupee) and the Amulet of Blast Protection (150:
+WRAM pokes, the red bombs' damage $29 / $54 2 hearts, not 4; the Bomb Emblem's 4, not 8; the frost blast's own 1
+stays). Tier 3: the Bomb Bag of Replenishment (200, after a bomb upgrade: WorldKillCycle's step (fixed $FCAE)
+rewritten, its wrap to 0 through bank 4's WRAP to CYCLE: a bomb, to the most), the Explosive Charm (175: Link hurt
+by a shot, $53 and up, one of his bomb slots blasting where he stands, state $13 at once: never him) and the Bomb
+Emblem (200: a bomb's damage $80; DrawBombOrCloudNoFlashing (fixed $F9C2) JMPs to BDRAW in banks 5 and 2 (the
+weapons' update, the whirlwind's: "bombstubs", bank 5 $AF90), palette 2; the blast's sound (state $13, fixed $F950)
+to BLAST: BDET, Link within $18 of it and not invincible: 8 hearts, shoved). HandleMonsterDied's INC (the Vampiric
+Boomerang's poke before) is always JSR VAMP with either of the Vampiric Boomerang or the Ghost Farmer Charm in the
+seed: DIED in bank 9. gambit.enemies' EXPLODE (a grey Gibdo's, a sword-eater's blast) now starts at state $13 with the
+blast's sound, as the charm's (never through the Bomb Emblem's hook), and their touches read the red bombs' damage.
+Lag: a frame of six kills at once, as before (its work up to 500 cycles more with all six owned); no other frame.
+
 0.216 (owner 2026-12-06): a shrine's hungry Goriya room never has a shutter on its side (the levels already: its own
 doors open; the shrines' doors had one in 56 of 93 such rooms over 45 builds; gambit.shrines asserts it now). The
 Patra's lag (the Darkernut Patra's 8 eyes: one frame now and then, its worst 29,840 cycles of 29,781): PATF is now the
