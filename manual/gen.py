@@ -321,8 +321,8 @@ he may sell triforce pieces too. A hint old man in a fifth cave says where he hi
 # ---------------- leveling
 P('''<section class="page"><h1 class="band">LEVELING</h1>
 <p>With <b>Leveling</b> on, every enemy Link defeats is worth <b>experience</b> (XP), shown under the rupees on the
-status bar. Over -LIFE-, <b>LV</b> is Link's level as the enemies count it (page @@EN@@) and <b>SW</b> how much his
-sword hits for.</p>
+status bar. Over -LIFE-, <b>LV</b> is Link's level as the enemies count it (page @@EN@@) and <b>A</b> his attack: how much
+his sword (the A button) hits for.</p>
 <ul>
 <li>An enemy gives its value <b>minus Link's heart containers</b>, so weak enemies stop paying as he grows.</li>
 <li><b>Bosses</b> always give their full value: Aquamentus 15, Manhandla 20, Patra 30...</li>

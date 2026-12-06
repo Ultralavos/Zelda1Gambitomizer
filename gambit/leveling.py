@@ -4,7 +4,7 @@ XP is a heart container (and a heart), up to 16.
 XP for a kill = the enemy's value - Link's heart containers (nothing when that is 0 or less); a boss's value is
 flat (no containers taken off). With 16 containers Link earns no more. The XP is kept at $0677, an inventory byte the
 game never uses, so it is saved with the file. The status bar shows "XP" and the two digits under the rupees, and
-(owner 2026-12-06) "LV-N  SW-N" over -LIFE-: the level enemies see + 1 (1-16) and the sword's damage
+(owner 2026-12-06) "LV-N  A-N" over -LIFE-: the level enemies see + 1 (1-16) and the attack (the sword's damage)
 (gambit.relics' LVDRAW in bank 9, each room or screen loaded and each heart container from XP).
 
 How (no cost on an ordinary frame: the digits are written only when they change and when a room loads):
