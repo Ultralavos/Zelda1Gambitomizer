@@ -21,9 +21,14 @@ def alloc(rom, region, data):
 
 space.alloc = alloc
 worst = {}
-picks = [dict(zip(E2.FORMS, c)) for c in itertools.product(*E2.FORMS.values())]
+# (owner 2026-12-05: 72 picks now) bank 4's cost is each boss's form's own: one boss's form at a time (the others the
+# defaults), then each boss's dearest form all together
+picks = [dict(E2.DEFAULT_FORMS)] + [{**E2.DEFAULT_FORMS, b: f} for b, fs in E2.FORMS.items() for f in fs[1:]]
 real = E2.variants
-for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+
+
+def measure(picks):
+  for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     for pick in picks:
         E2.variants = lambda seed, p=pick: p
@@ -40,6 +45,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             #  ember hourglass hooks it too)
             k = tuple(sorted(pick.items()))
             worst[k] = min(worst.get(k, 1 << 16), left["now"])
+
+
+measure(picks)
+dearest = {b: min(fs, key=lambda f: worst[tuple(sorted({**E2.DEFAULT_FORMS, b: f}.items()))]) for b, fs in E2.FORMS.items()}
+measure([dearest])
 E2.variants = real
 print("bank 4 left at worst, by form:", worst)
 assert all(v >= MARGIN for v in worst.values()), worst

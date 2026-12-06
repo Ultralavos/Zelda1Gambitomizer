@@ -245,6 +245,16 @@ Checked in the emulator (PRG0, PRG1): the pairs and their pace, a trap's touch, 
 the minis and a bomb (no harm; harmed with the flag off), the traps' look in levels 1, 3, 4, 7, 9; no lag frame (2400
 frames with 3 minis, 1200 with the big one).
 
+Jade Gohma (owner 2026-12-05; `gambit/enemies2.py` `_jgoh8`, the traps `_traps8`): the Gohmas' forms are dealt now - the
+blue and the red get two different of purple (bats), Darkernut (beams) and jade (traps), either way round (the seed's
+one draw of six; the hooks, health, colors and XP by the deal). The jade one, from Lv12, 10 health, 30 XP: in place of
+each fireball two trap pairs at once (above and below Link, left and right; the jade Digdogger's traps, now either
+way), and each arrow in its eye (its health down) 10 pairs more, one each 12 frames, up-down and left-right by turns.
+4 of our traps out at most (6 lagged: a shot's pairs on a burst). RAM: the plum Aquamentus' AQN/AQT/AQI and D1KILL
+(never in its room). Checked in the emulator (PRG0, PRG1): either Gohma jade, its shot's pairs, the burst's pace and
+turns, the swapped deal (a red purple Gohma's bats), the jade Digdogger on the shared traps; no lag frame (2400 frames
+moving, a burst every 300).
+
 Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
 Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads
 (ZORA's odds: A and B even, Patra's C rare, rarer in later levels; bank 3's boss-set pointers $8014); Level 9 stays as
