@@ -334,6 +334,10 @@ status bar.</p>
 </section>''')
 
 # ---------------- relics
+_bk = ["the " + RL.NAMES[n] for n in RL.BOOK_RELICS]   # (the book old man's list, from gambit.relics: boss stones too)
+BOOK_LIST = ", ".join(_bk[:-1]) + " and " + _bk[-1]
+BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve".split() + [str(n) for n in range(13, 40)])[len(_bk) - 1]
+# ---------------- relics
 P(f'''<section class="page"><h1 class="band">RELICS</h1>
 <div class="two">{shot("img/relicshop.png", "A relic shop: one relic of each tier.")}{shot("img/itemscreen.png", "Owned relics, left of the B box.")}</div>
 <p><b>Relics</b> are charms that change how Link fights. Two caves on the overworld are <b>relic shops</b>. Each
@@ -343,9 +347,8 @@ relic, and a relic only appears once Link can use it (a sword relic needs a swor
 better shop would.</p>
 <h2>The Book Old Man</h2>
 <p>A third cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
-says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe six: the Skull Ring, the
-Symbol of Holy Fire, the Ember Hourglass, the Anti-Statue Charm, the Mystical Map and the Gem of Haste, and only those
-your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
+says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe {BOOK_COUNT}: {BOOK_LIST},
+and only those your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
 already own and could have, at <b>half price</b>. The book turns blue and carries that relic's power, a fourth
 beside the three Link can hold. The one he doesn't buy can still turn up elsewhere.</p>
 </section>''')

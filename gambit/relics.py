@@ -98,7 +98,9 @@ EXCLUSIVE = ("divining rod", "boomstick")
 # (owner 2026-12-05) He has his own list: the seed's relics of BOOK_RELICS, shuffled as the seed is made; at a visit
 # he deals the first two in its order that Link doesn't own and may have (PREREQ), left and right, at half price;
 # one bought, the book is his (the other stays wherever else it is).
-BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste")
+# (owner 2026-12-06) and every boss stone: a new one goes in BOSS_STONES and so on his list
+BOSS_STONES = ("stone of ghoma",)
+BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste") + BOSS_STONES
 BOOK_N, BOOK_SLOTS = 2, (0, 2)
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
 OLD_MAN = 0x6A
