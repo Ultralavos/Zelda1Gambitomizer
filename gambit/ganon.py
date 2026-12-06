@@ -8,7 +8,8 @@ Guards (LoL's): from Link's Lv14 (owner 2026-12-04; was 16), Ganon calls up Leve
 The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own room (its monster $3E), he fights
   alone (no guards), drawn in one pose (the front one, tiles $E0-$E7). Each sword hit that doesn't turn him brown
   sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair (owner
-  2026-12-05: not in a room Lanmolas are barred from, NSU and the rest of ZORA's: the second each time), then
+  2026-12-05: not in a room Lanmolas are barred from, NSU and the rest of ZORA's; owner 2026-12-06: there five
+  stand-ins in his colors, Darkernuts or Bomber Wizzrobes, the seed's 50/50: standin(); their set's tiles streamed), then
   the seed's second (owner 2026-12-04: Aquamentus or the three-headed Gleeok, 50/50: second()), and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
   frames the game's; a helper waits until its tiles are all in). While it
   lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Helpers give
@@ -36,6 +37,29 @@ GLEEOK, GLEEOK_HEAD = 0x44, 0x46        # (owner 2026-12-04) the three-headed Gl
 GLEEOK_TILES = ((0xC0, 0, 32), (0xEE, 46, 2))   # (its block's tiles: dest, first, count; BOSS_B's)
 GUARDS_AT, FIRST, PERIOD, MAX = 13, 60, 580, 3   # (LVL: Link's level - 1; owner 2026-12-04: Lv14, was Lv16)
 LEAVE, HOLD = 32, 30
+DARKNUT, DK_COUNT = 0x0B, 5             # (owner 2026-12-06) Lanmolas barred: five stand-ins (standin()) in his colors
+DK_SPOTS = ((0x30, 0x6D), (0xC0, 0x6D), (0x30, 0xBD), (0xC0, 0xBD), (0x40, 0xBD))   # (the fifth by a corner: the
+                                                                                        #  middle is blocks in some)
+SETS, SET_TILES = (0x9DBB, 0x987B, 0x9A9B), 34   # bank 3: the three dungeon enemy sets (tiles $9E-$BF)
+DK_FIRST = 0x987B + 16 * (0xAC - 0x9E)  # (the game's red Darknut's first tile: set B's $AC)
+WIZ_FIRST = 0x9A9B + 352                # (the game's Wizzrobes' first tile: set C's, ZORA's ENEMY_OBJECTS)
+
+
+def standin(seed) -> str:
+    """(owner 2026-12-06) the seed's stand-in for the Lanmolas where his room bars them: five Darkernuts or five
+    Bomber Wizzrobes, 50/50 (as second())."""
+    import random
+    return "bomber" if random.Random(f"gambitomizer {seed} ganon stand-in").random() < 0.5 else "darkernut"
+
+
+def dk_set(rom, src, first: int = DK_FIRST) -> int:
+    """(owner 2026-12-06) The dungeon enemy set the stand-in's tiles are in (first: its first tile in the game; Enemy
+    Mix deals it into any one: its tiles copied whole, the frames renumbered for that set); the game's own without."""
+    want = _tiles(src, 3, first, 1)
+    for st in SETS:
+        if any(_tiles(rom, 3, st + 16 * k, 1) == want for k in range(SET_TILES)):
+            return st
+    return max(st for st in SETS if st <= first)
 NODROP = 0x5D                           # (a type the death code doesn't count: no XP, no drops)
 FIND_EMPTY, SET_TYPE = 0xFEBB, 0xFEB3
 SPOTS = ((0x30, 0x6D), (0xC0, 0x6D), (0x30, 0xBD), (0xC0, 0xBD))
@@ -88,12 +112,21 @@ def rank_table() -> list:
     return out
 
 
-def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False) -> None:
+def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False,
+          standin: str = "darkernut") -> None:
     """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME). groups:
     gambit.bossgroups on - the helper's tiles are the levels' common block's (no streaming)."""
-    from . import enemies2 as E2
+    from . import enemies2 as E2, enemies as E1, scaling as SC
+    if standin == "bomber":             # (owner 2026-12-06: the seed's stand-in, Darkernuts or Bomber Wizzrobes)
+        SI, si_flag, si_hp, si_first, si_dmg = E1.WIZ, E1.WIZF, SC.hp(E1.WIZ, E1.WIZ_HP), E1._wram(rom, E1.FRAMES + E1.WIZ + 1), None
+        si_n, si_tile = 4, WIZ_FIRST
+    else:
+        SI, si_flag, si_hp, si_first, si_dmg = DARKNUT, E1.BRN, SC.hp(DARKNUT, E1.BROWN_HP), E1._wram(rom, E1.FRAMES + DARKNUT + 1), E1.BROWN_DMG
+        si_n, si_tile = E1._wram(rom, E1.FRAMES + E1.BLUE + 1) - si_first, DK_FIRST
     lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
     normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 32))]
+    if lanmola:                         # (owner 2026-12-06: the whole set back, the Darkernuts' set streamed over it)
+        normal[0] = (0x9E, _tiles(rom, 3, lvl9, SET_TILES))
     if groups:
         second = []
     elif helper == GLEEOK:              # (its fireballs' two at $EE: Ganon's own back after)
@@ -102,6 +135,7 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     else:
         second = [(0xC0, _tiles(src, 3, BOSS_A, 20))]
     hard = ([(0x9E, _tiles(src, 3, SET_B, 4))] if lanmola else []) + second
+    dark = ([(0x9E, _tiles(rom, 3, dk_set(rom, src, si_tile), SET_TILES))] if lanmola else []) + second
     # GAN (Ganon's update, E2.ESLOT his slot): the hard fight, else the guards
     a.label("gan").abs(0xAE, E2.ESLOT).abs(0x20, "Ghard").br(0x90, "Gguards").b(0x60)
     a.label("Gguards").abs(0x20, "lvl").b(0xC9, GUARDS_AT).br(0xB0, "Gg_on").b(0x60)
@@ -161,7 +195,9 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     # the level's own), and in the fight's room the fight
     a.label("drv").b(0xA5, 0x10, 0xC9, 0x09).br(0xF0, "Gd9")
     a.b(0xA9, 0x00).abs(0x8D, GFLAG).abs(0x8D, HRM).abs(0x8D, CM).b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
-    a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_d").b(0xC8)
+    a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_d")
+    a.abs(0x20, "Gbar").br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")             # (list 2: the Darkernuts')
+    a.label("Gd_1").b(0xA0, 0x01)
     a.label("Gd_d").b(0x98).abs(0xCD, CM).br(0xF0, "Gd_s").abs(0x8D, CM).b(0xA9, 0x00).abs(0x8D, CP)
     a.label("Gd_s").b(0xC0, 0x00).br(0xF0, "Gd_t").abs(0x20, "Ghframe")
     a.label("Gd_t").abs(0xAD, CP).b(0xC9, 0xFF).br(0xD0, "Gd_go")
@@ -169,7 +205,7 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gd_r").b(0x60)
     a.label("Gd_go").abs(0xAD, BUF).br(0xD0, "Gd_r")                                    # (the buffer busy)
     # tile CP of list CM: its run (dest, count, data)
-    a.abs(0xAD, CP).b(0x85, 0x04, 0xA0, 0x00).abs(0xAD, CM).br(0xF0, "Gd_l").b(0xA0, 4 * (len(normal) + 1))
+    a.abs(0xAD, CP).b(0x85, 0x04).abs(0xAC, CM).abs(0xB9, "Gstart").b(0xA8)
     a.label("Gd_l").abs(0xB9, "Gruns").br(0xF0, "Gd_done")
     a.b(0xA5, 0x04).abs(0xD9, "runs1").br(0x90, "Gd_in")
     a.abs(0xF9, "runs1").b(0x85, 0x04, 0xC8, 0xC8, 0xC8, 0xC8).br(0xD0, "Gd_l")
@@ -186,7 +222,7 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     # HFRAME (the fight's room, every frame): helpers marked (a dying one: no XP, not counted); the states
     a.label("Ghframe").b(0xA0, 0x0B)
     a.label("Gh_m").abs(0xB9, 0x034F).b(0xC9, LANMOLA).br(0xF0, "Gh_my").b(0xC9, helper).br(0xF0, "Gh_my")
-    a.b(0xC9, GLEEOK_HEAD).br(0xD0, "Gh_mn")                               # (the Gleeok's heads too)
+    a.b(0xC9, GLEEOK_HEAD).br(0xF0, "Gh_my").b(0xC9, SI).br(0xD0, "Gh_mn")   # (the Gleeok's heads, the stand-ins)
     a.label("Gh_my").b(0xA9, 0x01).abs(0x99, MK).abs(0xB9, 0x0405).b(0x29, 0x10).br(0xF0, "Gh_mn")
     a.b(0xA9, NODROP).abs(0x99, 0x034F)
     a.label("Gh_mn").b(0x88).br(0xD0, "Gh_m")
@@ -197,14 +233,15 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.abs(0xCE, HTM).br(0xD0, "Gf_r")
     a.abs(0xAD, 0x034F).abs(0x8D, GKILL).abs(0xAD, 0x034E).abs(0x8D, GCNT)
     if lanmola:                         # (owner 2026-12-05: never in a room Lanmolas are barred from: NSU and the
-        a.abs(0xAD, HCN).b(0x4A).br(0xB0, "Gf_h")                      #  rest of ZORA's LANMOLA_BAD_LAYOUTS; the
-        a.b(0xA4, 0xEB).abs(0xB9, 0x69FE).b(0x29, 0x3F, 0x48, 0x4A, 0x4A, 0x4A, 0xA8, 0x68, 0x29, 0x07, 0xAA)   #  second
-        a.abs(0xB9, "Gbad").abs(0x3D, "Gbit").br(0xD0, "Gf_h")          #  then, each time)
-        a.b(0xA9, LANMOLA).br(0xD0, "Gf_t")
+        a.abs(0xAD, HCN).b(0x4A).br(0xB0, "Gf_h")                      #  rest of ZORA's LANMOLA_BAD_LAYOUTS: five
+        a.abs(0x20, "Gbar").br(0xF0, "Gf_ln").b(0xA9, SI).br(0xD0, "Gf_t")   #  Darkernuts or Bombers, his colors)
+        a.label("Gf_ln").b(0xA9, LANMOLA).br(0xD0, "Gf_t")
     a.label("Gf_h").b(0xA9, helper)
     a.label("Gf_t").abs(0x20, "Gsp").b(0xA9, 0x01).abs(0x8D, MK + 1).abs(0xEE, HCN).abs(0x8D, HST).b(0x60)
-    a.label("Gf_al").abs(0xAD, HTM).br(0xD0, "Gf_a0").abs(0xAD, 0x0350).b(0xC9, helper).br(0xD0, "Gf_a0")
-    a.abs(0xAD, 0x0406).br(0xD0, "Gf_a0").abs(0xEE, HTM).abs(0x20, "Gf_pal")
+    a.label("Gf_al").abs(0xAD, HTM).br(0xD0, "Gf_a0").abs(0xAD, 0x0350).b(0xC9, SI).br(0xD0, "Gf_a1")
+    a.abs(0xAD, 0x0406).br(0xD0, "Gf_a0").abs(0x20, "Gdk").br(0xF0, "Gf_a2")         # (Gdk: Z set)
+    a.label("Gf_a1").b(0xC9, helper).br(0xD0, "Gf_a0").abs(0xAD, 0x0406).br(0xD0, "Gf_a0")
+    a.label("Gf_a2").abs(0xEE, HTM).abs(0x20, "Gf_pal")
     a.label("Gf_a0").b(0xA0, 0x0B)
     a.label("Gf_l").abs(0xB9, MK).br(0xF0, "Gf_n").abs(0xB9, 0x034F).br(0xD0, "Gf_r")
     a.label("Gf_n").b(0x88).br(0xD0, "Gf_l")
@@ -220,7 +257,9 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.b(0xA9, HOLD).abs(0x8D, HTM).b(0xA9, 0x02).abs(0x8D, HST).b(0x60)
     # SP: A = a type into slot 1 (Aquamentus: called up, its own set-up; the Lanmola: set up here, as bank 4 $A8E4
     # does, a pair along the bottom; Ganon: no set-up)
-    a.label("Gsp").b(0xA2, 0x01, 0xC9, LANMOLA).br(0xF0, "Gsp_l").b(0xC9, GANON).br(0xF0, "Gsp_g")
+    a.label("Gsp").b(0xA2, 0x01, 0xC9, LANMOLA).br(0xF0, "Gsp_l").b(0xC9, SI).br(0xD0, "Gsp_n").abs(0x4C, "Gsp_d")
+    a.label("Gsp_n").b(0xC9, GANON).br(0xD0, "Gsp_t").abs(0x4C, "Gsp_g")
+    a.label("Gsp_t")
     a.abs(0x4C, SET_TYPE)
     a.label("Gsp_l").abs(0x20, SET_TYPE).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, HP[LANMOLA]).abs(0x9D, 0x0485)
     a.b(0xA9, ATTR[LANMOLA]).abs(0x9D, 0x04BF)
@@ -236,6 +275,26 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Glx").b(0xA4, 0xAC, 0xB4, 0xBC, 0xC2, 0x44, 0x4C, 0x54, 0x5C, 0x62)
     a.label("Gsp_g").abs(0x20, SET_TYPE).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, 0xFA).abs(0x9D, 0x04B2)
     a.b(0xA9, ATTR[GANON]).abs(0x9D, 0x04BF).b(0xA9, 0x00).abs(0x9D, 0x0492).b(0x60)
+    # SP_D (owner 2026-12-06): five Darknuts in clouds of smoke (as his guards), slots 5-1
+    a.label("Gsp_d").b(0xA2, DK_COUNT)
+    a.label("Gsd_l").b(0xA9, SI).abs(0x20, SET_TYPE).abs(0xBD, "Gdx").b(0x95, 0x70).abs(0xBD, "Gdy").b(0x95, 0x84)
+    a.b(0xA9, 0x01).abs(0x9D, 0x0405).abs(0x9D, MK).b(0xA9, 0xFF).abs(0x9D, 0x0492).b(0xCA).br(0xD0, "Gsd_l")
+    a.b(0xA9, DK_COUNT).abs(0x8D, 0x034E).b(0x60)
+    a.label("Gdx").b(0, *[x for x, _ in DK_SPOTS])
+    a.label("Gdy").b(0, *[y for _, y in DK_SPOTS])
+    # DK (once they're made): Darkernuts whatever Link's level (gambit.enemies' own: health, damage, palette 3), his
+    # colors after (Gf_pal); Z set on return
+    a.label("Gdk").b(0xA9, 0x01).abs(0x8D, si_flag)
+    if si_dmg is not None:
+        a.b(0xA9, si_dmg).abs(0x8D, E1.DMG + SI)
+    a.b(0xA2, DK_COUNT)
+    a.label("Gdk_h").abs(0xBD, 0x034F).b(0xC9, SI).br(0xD0, "Gdk_n").b(0xA9, si_hp).abs(0x9D, 0x0485)
+    a.label("Gdk_n").b(0xCA).br(0xD0, "Gdk_h").b(0xA2, si_n - 1)
+    a.label("Gdk_p").abs(0xBD, E1.PALT + si_first).b(0x09, 0x03).abs(0x9D, E1.PALT + si_first).b(0xCA).br(0x10, "Gdk_p")
+    a.b(0xA9, 0x00, 0x60)
+    # BAR (owner 2026-12-05): A nonzero (Z clear) when this room's layout bars Lanmolas; Y and $00 used
+    a.label("Gbar").b(0xA4, 0xEB).abs(0xB9, 0x69FE).b(0x29, 0x3F, 0x48, 0x4A, 0x4A, 0x4A, 0xA8)
+    a.abs(0xB9, "Gbad").b(0x85, 0x00, 0x68, 0x29, 0x07, 0xA8).abs(0xB9, "Gbit").b(0x25, 0x00, 0x60)
     # F_PAL: his colors into sprite palette 3
     a.label("Gf_pal").abs(0xAE, BUF)
     for k, v in enumerate((0x3F, 0x1C, 0x04) + PAL_NORMAL + (0xFF,)):
@@ -244,12 +303,15 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     # the runs: dest, count, data (lo, hi); a 0 ends a list
     blobs = []
     tab = []
-    for lst in (normal, hard):
+    starts = []
+    for lst in (normal, hard, dark):
+        starts.append(4 * len(tab))
         for d, data in lst:
             k = len(blobs)
             blobs.append(data)
             tab.append((d, len(data) // 16, f"Gtile{k}"))
         tab.append(None)
+    a.label("Gstart").b(*starts)
     a.label("Gruns")
     for k, r in enumerate(tab):
         if r is None:

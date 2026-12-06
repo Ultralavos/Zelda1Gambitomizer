@@ -271,7 +271,8 @@ def _pals(a, tag, first, n, pal, keep=True):
     a.b(0x88).br(0x10, tag)
 
 
-def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None, groups: bool = False) -> Asm:
+def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None, groups: bool = False,
+          standin: str = "darkernut") -> Asm:
     var = {**DEFAULT_FORMS, **(var or {})}
     plum = var["aquamentus"] == "plum"
     dplum = var["dodongo"] == "plum"
@@ -726,7 +727,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # ARM: WRAM $6E1D's start a JMP to FRAME's stub (nothing a frame otherwise)
     a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
     a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
-    G.code8(a, rom, src, lanmola, helper, groups)
+    G.code8(a, rom, src, lanmola, helper, groups, standin)
     # GOR (the charging slot's update, ESLOT): RES 1 the charge has it (its own update skipped), 0 its own
     a.label("gor8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
     a.abs(0xAD, 0x066C).b(0x15, 0x3D).br(0xD0, "g_r")                       # (the clock / stunned: still)
@@ -1215,13 +1216,14 @@ def common_stubs(org: int) -> Asm:
 REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d", "bank4e", "bank4f")
 
 
-def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D, var=None, groups: bool = False) -> dict:
+def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D, var=None, groups: bool = False,
+          standin: str = "darkernut") -> dict:
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn",
                    FN_DOD: "dodec", FN_DEATH: "death8"},
-              lambda org: bank8(org, rom, src, True, helper, var, groups))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
+              lambda org: bank8(org, rom, src, True, helper, var, groups, standin))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     out = {}
     makers = blobs(L, out, var)
