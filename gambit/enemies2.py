@@ -112,7 +112,8 @@ PBOMB, PD_TURN, PD_BOMB, PD_CAP3 = 0x013F, 2, 3, 4   # (PD_CAP3: bats out at mos
 
 
 FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each boss's forms; the seed picks one (New Enemies on)
-         "aquamentus": ("grey", "plum")}    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
+         "aquamentus": ("grey", "plum"),
+         "digdogger": ("grey", "jade")}     # (the one that splits in 3, $38: grey DIGF/DFR above, jade JADE below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
 
@@ -132,6 +133,22 @@ def variants(seed) -> dict:
 DIG, DMINI, DIG_AT, DIG_HP, DMINI_HP = 0x38, 0x18, 7, None, 0xA0
 DIGF, DFLUTE, USED_FLUTE, DIG_MAX = 0x0172, 0x0173, 0x051B, 6
 STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (bank 4 $8639: the statues' reloads)
+# (owner 2026-12-05) its jade form, the seed's other pick (the trap family's colors): from Lv11 (JADE_AT; Boss Levels
+# moves it), palette 3 jade (its, its minis' and its traps'; the traps' touch JADE_DMG hearts, the game's back when
+# it's gone). Blade traps (the game's $49: its look, its touch, its block of
+# weapons) come in pairs, JADE_GAP from Link above and below him, and slide in (JADE_SPD a frame) to where he stood
+# as they came, gone there; a pair every JADE_T frames, more often the more of them are up (JADE_TIMES by how many:
+# the big one, then each mini its own pair in the time). The recorder no longer splits the big one (its shrink undone
+# the frame after); a trap on it does (UsedFlute set: the game's own shrink and split in 3). Its minis ($18) take no
+# bomb's harm (traps never harm enemies). The traps are held charging at speed 0 (their own update: the touch and the draw,
+# not the move; its turn at the room's middle undone each frame) and moved here, $0444 their stop, $0437 their way (1
+# down, $FF up; 0: not one of these); $0492 0 (its init done: the game's trap init would place a formation and
+# take those), its attribute ($04BF) the type's (the init's: its draw, both halves). ($7AA7 from bank 8 isn't safe: its banks.)
+# DIGF (the grey's flag; the forms are one a seed) JDF: 1 on, 2 the split under way; DFLUTE its timer. All bank 8.
+JADE_AT, JADE_GAP, JADE_SPD, JADE_T, TRAP, JADE_DMG = 10, 48, 2, 90, 0x49, 2   # (JADE_DMG: its traps' touch, 2 hearts)
+JADE_COLORS = (0x09, 0x1A, 0x3A)        # (owner 2026-12-05: dark green, green, pale green)
+JADE_TIMES = (90, 45, 30, 22)           # (1, 2, 3, 4 up)
+JDF, JT = DIGF, DFLUTE
 # (owner 2026-12-05) the Gohmas from Lv10 (GOH_AT; Boss Levels moves it): the blue ($33) purple, 10 health, 25 XP;
 # each fireball it shoots sends BAT_N purple Keese (type BAT, unused in the game: no weapon touches them), one
 # BAT_GAP frames after another, each from a random spot on the room's edge straight at where Link is then (1.5 px a
@@ -239,6 +256,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     var = {**DEFAULT_FORMS, **(var or {})}
     plum = var["aquamentus"] == "plum"
     dplum = var["dodongo"] == "plum"
+    jade = var["digdogger"] == "jade"
     from . import ganon as G
     mf, mn = _frames(rom, RED_MOBLIN)
     # (owner 2026-12-05: the overworld's boulders, Peahats, Zoras and old men went blue) the next type's frames are
@@ -315,8 +333,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     else:
         a.abs(0x4C, "brown" if var["dodongo"] == "dark" else "grey")   # (the seed's form: its colors)
     a.label("dd_r").b(0x60)
+    if jade:
+        _jade8(a, rom)
     # (the grey Digdogger: DIGF, the first volley after the statues' shortest wait, its colors, the frame armed)
-    a.label("dig").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
+    a.label("dig" if not jade else "dig_grey").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
     a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, STATUE_TIMES[0], 0x85, 0x27).abs(0xAD, USED_FLUTE).abs(0x8D, DFLUTE)
     a.abs(0x20, "grey").abs(0x4C, "arm")
     a.label("dg_n").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
@@ -350,12 +370,12 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x20, 0xFEBB).br(0xF0, "eb_r").b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405)
         a.abs(0x4C, "bs_go")
         a.label("eb_r").b(0x60)
-    a.label("dmini").abs(0xAD, DIGF).br(0xF0, "dm_r")                              # (its minis: 10 health, no bombs)
+    a.label("dmini" if not jade else "dmini_grey").abs(0xAD, DIGF).br(0xF0, "dm_r")   # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
     # DFR (the play frame, DIGF): none of them left: off; the clock: nothing; the recorder just played, or the
     # timer out: a volley and the timer again
-    a.label("dfr").b(0xA0, 0x0B)
+    a.label("dfr" if not jade else "dfr_grey").b(0xA0, 0x0B)
     a.label("df_l").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xF0, "df_on").b(0xC9, DMINI).br(0xF0, "df_on")
     a.b(0x88).br(0xD0, "df_l").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
     a.label("df_on").abs(0xAD, 0x066C).br(0xF0, "df_go").b(0x60)
@@ -773,6 +793,79 @@ def _aqua8(a, G) -> None:
     a.abs(0xAD, ATTR + AQUA).abs(0x9D, 0x04BF).b(0xA9, 0x40, 0x95, 0x28)
     a.b(0xA9, 0x00).abs(0x8D, AQK).b(0xA9, 0x03).abs(0x8D, AQF).b(0xA9, AQ_EDGE).abs(0x8D, AQT)
     a.b(0xA9, 0x00).abs(0x4C, "dpal")
+
+
+def _jade8(a, rom) -> None:
+    """The jade Digdogger's bank 8 code (the jade seeds' only): DIG its init, DMINI its minis', DFR its frame."""
+    tf, tn = _frames(rom, TRAP)[0], 1                              # (both trap types' one frame: $49 has none of its
+    assert _frames(rom, TRAP + 1) == (tf, 1), _frames(rom, TRAP + 1)  #  own in the table, $4A's is it)
+    tpal, tdmg = [_wram(rom, PALT + tf + k) for k in range(tn)], _wram(rom, DMG + TRAP)
+    a.label("dig").b(0xA5, 0x10).br(0xF0, "jg_n").abs(0x20, "lvl").b(0xC9, SC.lv("digdogger", JADE_AT)).br(0x90, "jg_n")
+    a.b(0xA9, 0x01).abs(0x8D, JDF).b(0xA9, JADE_TIMES[0]).abs(0x8D, JT).abs(0x20, "jade")
+    _pals(a, "jg_p", tf, tn, 0x03)                                   # (owner 2026-12-05: the traps jade, 2 hearts)
+    a.b(0xA9, JADE_DMG).abs(0x8D, DMG + TRAP).abs(0x4C, "arm")
+    a.label("jg_n").b(0xA9, 0x00).abs(0x8D, JDF)
+    a.label("jg_back")                                               # (the game's traps again: their palette, harm)
+    for k, v in enumerate(tpal):
+        a.b(0xA9, v).abs(0x8D, PALT + tf + k)
+    a.b(0xA9, tdmg).abs(0x8D, DMG + TRAP).b(0x60)
+    a.label("dmini").abs(0xAD, JDF).br(0xF0, "jm_r").abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)  # (no bombs)
+    a.label("jm_r").b(0x60)
+    a.label("jade").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "ja_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + JADE_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("ja_r").b(0x60)
+    # DFR: $0C how many up, $0D the big one's slot ($FF none)
+    a.label("dfr").b(0xA9, 0x00, 0x85, 0x0C, 0xA9, 0xFF, 0x85, 0x0D, 0xA0, 0x0B)
+    a.label("jf_l").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xD0, "jf_m").b(0xE6, 0x0C, 0x84, 0x0D).br(0xD0, "jf_n")
+    a.label("jf_m").b(0xC9, DMINI).br(0xD0, "jf_n").b(0xE6, 0x0C)
+    a.abs(0xB9, 0x04B2).b(0x09, 0x08).abs(0x99, 0x04B2)           # (a mini: no bomb's harm; the split makes them)
+    a.label("jf_n").b(0x88).br(0xD0, "jf_l")
+    a.b(0xA5, 0x0C).br(0xD0, "jf_on")
+    a.abs(0x8D, JDF).abs(0x20, "jg_back").b(0xA0, 0x0B)              # (none left: off, the game's traps', ours gone)
+    a.label("jf_o").abs(0xB9, 0x034F).b(0xC9, TRAP).br(0xD0, "jf_on2").abs(0xB9, 0x0437).br(0xF0, "jf_on2")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F)
+    a.label("jf_on2").b(0x88).br(0xD0, "jf_o").b(0x60)
+    # (the recorder: its shrink undone, unless a trap's; the split done: 1 again)
+    a.label("jf_on").abs(0xAD, JDF).b(0xC9, 0x02).br(0xF0, "jf_2").abs(0xAD, USED_FLUTE).br(0xF0, "jf_t")
+    a.b(0xA9, 0x00).abs(0x8D, USED_FLUTE).b(0xA6, 0x0D).br(0x30, "jf_t").b(0xA9, 0x00).abs(0x9D, 0x046B).b(0x95, 0x28)
+    a.abs(0x4C, "jf_t")
+    a.label("jf_2").b(0xA5, 0x0D).br(0x10, "jf_t").b(0xA9, 0x01).abs(0x8D, JDF)
+    # (the traps: idle, slid in; at their stop gone; on the big one, its split; Link touched)
+    a.label("jf_t").b(0xA0, 0x0B)
+    a.label("jt_l").abs(0xB9, 0x034F).b(0xC9, TRAP).br(0xD0, "jt_nj").abs(0xB9, 0x0437).br(0xD0, "jt_go")
+    a.label("jt_nj").abs(0x4C, "jt_n")
+    a.label("jt_go").b(0xA9, 0x01).abs(0x99, 0x00AC).b(0xA9, 0x00).abs(0x99, 0x03BC)    # (charging, speed 0: its
+    a.b(0xA9, 0x04).abs(0xBE, 0x0437).br(0x10, "jt_dw").b(0xA9, 0x08)                    #  own touch, no move)
+    a.label("jt_dw").abs(0x99, 0x0098).abs(0xB9, 0x0437).br(0x30, "jt_up")
+    a.abs(0xB9, 0x0084).b(0x18, 0x69, JADE_SPD).abs(0x99, 0x0084).abs(0xD9, 0x0444).br(0xB0, "jt_del").br(0x90, "jt_h")
+    a.label("jt_up").abs(0xB9, 0x0084).b(0x38, 0xE9, JADE_SPD).abs(0x99, 0x0084).abs(0xD9, 0x0444).br(0xF0, "jt_del")
+    a.br(0x90, "jt_del")
+    a.label("jt_h").b(0xA6, 0x0D).br(0x30, "jt_d").abs(0xAD, JDF).b(0xC9, 0x01).br(0xD0, "jt_d")
+    a.abs(0xAD, USED_FLUTE).br(0xD0, "jt_d")
+    a.abs(0xB9, 0x0070).b(0x38, 0xF5, 0x70, 0x18, 0x69, 0x10, 0xC9, 0x30).br(0xB0, "jt_d")
+    a.abs(0xB9, 0x0084).b(0x38, 0xF5, 0x84, 0x18, 0x69, 0x10, 0xC9, 0x30).br(0xB0, "jt_d")
+    a.b(0xA9, 0x01).abs(0x8D, USED_FLUTE).b(0xA9, 0x02).abs(0x8D, JDF)
+    a.label("jt_d").abs(0x4C, "jt_n")
+    a.label("jt_del").b(0xA9, 0x00).abs(0x99, 0x034F)
+    a.label("jt_n").b(0x88).br(0xF0, "jt_x").abs(0x4C, "jt_l")
+    # (a pair: the clock, nothing; the timer by how many are up)
+    a.label("jt_x").abs(0xAD, 0x066C).br(0xD0, "jt_r").abs(0xCE, JT).br(0xD0, "jt_r")
+    a.b(0xA6, 0x0C, 0xE0, len(JADE_TIMES) + 1).br(0x90, "jt_c").b(0xA2, len(JADE_TIMES))
+    a.label("jt_c").b(0xCA).abs(0xBD, "jtimes").abs(0x8D, JT)
+    a.b(0xA5, 0x84, 0x38, 0xE9, JADE_GAP).br(0x90, "jt_b").b(0xC9, 0x5D).br(0x90, "jt_b")
+    a.b(0xA0, 0x01).abs(0x20, "tspawn")                               # (above, down)
+    a.label("jt_b").b(0xA5, 0x84, 0x18, 0x69, JADE_GAP).br(0xB0, "jt_r").b(0xC9, 0xC6).br(0xB0, "jt_r")
+    a.b(0xA0, 0xFF).abs(0x4C, "tspawn")                               # (below, up)
+    a.label("jt_r").b(0x60)
+    # TSPAWN (A its y, Y its way): a trap at Link's x, its stop his y
+    a.label("tspawn").b(0x48, 0x98, 0x48).abs(0x20, 0xFEBB).br(0xF0, "ts_f").b(0x98, 0xAA, 0xA9, TRAP)   # (A, Y on
+    a.abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x9D, 0x0492).b(0x95, 0xAC)           #  the stack:
+    a.abs(0xAD, ATTR + TRAP).abs(0x9D, 0x04BF)                    # (its attribute: its init's; the draw's halves)
+    a.b(0x68).abs(0x9D, 0x0437).b(0x68, 0x95, 0x84, 0xA5, 0x70, 0x95, 0x70, 0xA5, 0x84).abs(0x9D, 0x0444).b(0x60)  # FEB3's)
+    a.label("ts_f").b(0x68, 0x68, 0x60)
+    a.label("jtimes").b(*JADE_TIMES)
 
 
 def _dodo8(a) -> None:

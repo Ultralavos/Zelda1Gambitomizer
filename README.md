@@ -231,6 +231,20 @@ smoke stun), the plum seeds' only. Checked in the emulator (PRG0, PRG1): the tur
 and its length, the sword on it stunned (nothing), a flame's kill and its drop, the bomb count; no lag frame with 3
 Dodongos (the most a room has) and the bats (2400 frames, three movement seeds).
 
+Jade Digdogger (owner 2026-12-05; `gambit/enemies2.py` JADE, `_jade8`): the trap family's first (jade: dark green,
+green, pale green), the split-in-3 Digdogger's ($38) other form (the seed picks the grey one or it), from Lv11. Blade
+traps come in pairs, 48 px above and below Link, and slide in (2 px a frame) to where he stood, gone there; a pair
+every 90 frames with the big one up, and each mini adds its own pair in that time (2 up: 45, 3: 30). The recorder no
+longer splits it (its shrink undone the frame after); a trap on the big one does (the game's own shrink and split).
+Its minis take no harm from bombs. The traps are jade too (palette 3) and their touch takes 2 hearts (the game's 1),
+both only while it's up (the game's own traps get theirs back). The traps are the game's ($49: their look, their
+touch, their block of weapons),
+made set up (no formation; the type's attribute: both halves of the draw), held charging at speed 0 (their own update
+touches Link and draws them) and moved from bank 8. All bank 8, no new RAM (the grey's DIGF/DFLUTE: one form a seed).
+Checked in the emulator (PRG0, PRG1): the pairs and their pace, a trap's touch, the recorder (nothing), a trap's split,
+the minis and a bomb (no harm; harmed with the flag off), the traps' look in levels 1, 3, 4, 7, 9; no lag frame (2400
+frames with 3 minis, 1200 with the big one).
+
 Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
 Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads
 (ZORA's odds: A and B even, Patra's C rare, rarer in later levels; bank 3's boss-set pointers $8014); Level 9 stays as
