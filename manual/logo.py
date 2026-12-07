@@ -125,6 +125,25 @@ def make(path, S=7, s2=3, sw=2):
     return im.size
 
 
+def make_line(S=5, sw=2):
+    """The logo on one line - LINK'S (cream) and GAMBIT (banded gold), the same size, the sword under (for banners)."""
+    l, g = mask("LINK'S", S), mask("GAMBIT", S)
+    cream = Image.new("RGBA", l.size, (243, 223, 162, 255))
+    grad = Image.new("RGBA", g.size)
+    for y in range(g.height):
+        ImageDraw.Draw(grad).line([(0, y), (g.width, y)], fill=BANDS[min(7, y // S)] + (255,))
+    o, sh = max(2, S * 4 // 7), max(2, S * 5 // 7)
+    link, gam = outlined(l, cream, o=o, shadow=sh), outlined(g, grad, o=o, shadow=sh)
+    sword = make_sword("A ZELDA 1 GAMBITOMIZER", sw)
+    gap = 3 * S
+    W = max(link.width + gap + gam.width, sword.width)
+    im = Image.new("RGBA", (W, gam.height + 2 + sword.height), (0, 0, 0, 0))
+    im.alpha_composite(link, (0, 0))
+    im.alpha_composite(gam, (link.width + gap, 0))
+    im.alpha_composite(sword, (W - sword.width, gam.height + 2))
+    return im
+
+
 if __name__ == "__main__":
     img = os.path.join(os.path.dirname(__file__), "..", "web", "img")
     print(make(os.path.join(img, "logo.png")))
