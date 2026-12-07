@@ -117,7 +117,8 @@ FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each bos
          # (owner 2026-12-05) the two Gohmas, blue/red: two different of the purple (bats), Darkernut (beams), jade
          # (traps), either way round (the seed's one draw of the six)
          "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark"),
-         "patra": ("dark", "jade")}   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
+         "patra": ("dark", "jade"),
+         "gleeok": ("dark", "firebat")}   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
 
@@ -288,6 +289,28 @@ AQ_GAP, AQ_FIRST, AQ_YOUNG, AQ_EDGE, AQ_FAN, AQ_NEAR = 60, 30, 20, 120, 0x80, 0x
 ASHOT_AT, ASHOT_BYTES = 0x97F9, bytes.fromhex("202f98")   # bank 4: Aquamentus' volley's first shot
 
 
+# (owner 2026-12-07) the firebat Gleeok, the seed's other Gleeok (gambit.enemies' dark one the first), from Lv13 or
+# once Link has the magical sword (FB_AT; Boss Levels moves it; Ganon's helper always): the purple Gohma's colors (not
+# with Ganon: his); its heads
+# spit purple Gohma bats (BAT state 1: a flame at Link, 2 hearts each) instead of fireballs, the flying heads too.
+# The first head 12 health, each after 10. A head cut (not the last; FB_PHASES at most): the dark - the Gleeok and its
+# flying heads hidden (still BATs, state 3), the cut head's ghost (BAT state 5: the flying head's frame, every weapon
+# clinks) at a random spot and FB_BATS purple bats (BAT state 4: weapons kill them) from the room's edge straight at
+# it once its wait is over (FB_WAIT + 16 frames each, one after another); a bat at Link or at the ghost a flame (state 2); a flame at the ghost burns out there. FB_REACH of
+# them burnt out: the bats and flames gone, the lights back, the Gleeok again, the head back at its full health. All
+# gone first: the lights back, the Gleeok again, the head off as ever (its flying head where the ghost was), the next
+# head 10. The Stone of Gleeok: no ghost, the dark's bats rush Link, no flying head after. The kills in the dark don't count (FBK). Hooks (bank 4, the firebat seeds'
+# only): a neck's head's shot ($A52A) and the flying head's (gambit.enemies' HSHOT -> FN_FBS), BAT states 4-5
+# (-> FN_FBU). A neck's death goes on as the game's (FBF 3: the dark next frame); the head kept, its neck's bit in
+# DEAD_NECKS off again and its flying head gone. Bank 8: GHP8; bank 9: FBFR, FBU, FBS.
+# RAM: MPOS's (a red Moblin never in a Gleeok's room; FBR the room, checked).
+FB_AT, FB_HP1, FB_HP2, FB_PHASES, FB_BATS, FB_REACH = 12, 0xC0, 0xA0, 3, 6, 3
+FB_NEAR, FB_BHP, FN_FBS, FN_FBU, FN_FBFR, FB_WAIT = 0x0C, 0x10, 0x38, 0x39, 0x3A, 40   # (FB_WAIT: a dark's bats' first wait, each 16 more)
+FBF, FBN, FBH, FBS, FBI, FBX, FBY, FBP, FBK, FBQ, FBR = range(0x0155, 0x0160)   # (MPOS's 11; FBS the dark's bats to make)
+FBSH_AT, FBSH_BYTES, A784, NECK_IX, DEAD_NECKS, NECK_BIT = 0xA52A, bytes.fromhex("a95620af82"), 0xA784, 0x04D7, 0x0511, 0xE6BE
+GLEE_HEAD = 0x46
+
+
 def _wram(rom, addr) -> int:
     return rom[R.off(1, addr + 0x3870)]
 
@@ -347,7 +370,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     from . import enemies as EN
     a = Asm(org)
     lvl_code(a)
-    EN.init8_code(a, rom, plum, fr_aq)  # (gambit.enemies' kinds first; the rest on to E2INIT)
+    EN.init8_code(a, rom, plum, fr_aq, var["gleeok"])  # (gambit.enemies' kinds first; the rest on to E2INIT)
     # E2INIT (ESLOT the object, $00 its type)
     a.label("e2init").abs(0xAE, ESLOT)
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
@@ -545,39 +568,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("bs_c").b(0xA5, 0x04, 0x38, 0xE5, 0x70).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "bs_ok")   # near him:
     a.b(0xA5, 0x05, 0x38, 0xE5, 0x84).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "bs_ok")              # the other side
     a.b(0x98, 0x49, 0x01, 0xA8, 0x29, 0x80).br(0xF0, "bs_s")
-    a.label("bs_ok").label("baim").b(0xA5, 0x04, 0x95, 0x70, 0xA5, 0x05, 0x95, 0x84)
-    a.b(0xA9, 0x00).abs(0x9D, 0x0451).abs(0x9D, 0x045E)
-    # dx = Link x - x, dy = Link y - y (signed: $06 / $07 the magnitudes, $08 bit 0 x < 0, bit 1 y < 0)
-    a.b(0xA9, 0x00, 0x85, 0x08, 0xA5, 0x70, 0x38, 0xF5, 0x70).br(0xB0, "bs_x").b(0x49, 0xFF, 0x69, 0x01, 0xE6, 0x08)
-    a.label("bs_x").b(0x85, 0x06, 0xA5, 0x84, 0x38, 0xF5, 0x84).br(0xB0, "bs_y").b(0x49, 0xFF, 0x69, 0x01, 0xA4, 0x08)
-    a.b(0xC8, 0xC8, 0x84, 0x08)
-    a.label("bs_y").b(0x85, 0x07)
-    # the longer one: BAT_SPEED; the other: its share (d << 8 / m, then * 1.5)
-    a.b(0xA5, 0x06, 0xC5, 0x07).br(0xB0, "bs_xm")
-    a.b(0xA5, 0x07, 0x85, 0x0A, 0xA5, 0x06).abs(0x20, "bdiv")                       # y the longer
-    a.abs(0x20, "b15").abs(0x9D, 0x041F).b(0x98).abs(0x9D, 0x0412)
-    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x0444).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0437).abs(0x4C, "bs_sg")
-    a.label("bs_xm").b(0xA5, 0x06).br(0xD0, "bs_xn").b(0xE6, 0x06)
-    a.label("bs_xn").b(0xA5, 0x06, 0x85, 0x0A, 0xA5, 0x07).abs(0x20, "bdiv")         # x the longer
-    a.abs(0x20, "b15").abs(0x9D, 0x0444).b(0x98).abs(0x9D, 0x0437)
-    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x041F).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0412)
-    # signs
-    a.label("bs_sg").b(0xA5, 0x08, 0x4A).br(0x90, "bs_sy")
-    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x041F).abs(0x9D, 0x041F).b(0xA9, 0x00).abs(0xFD, 0x0412).abs(0x9D, 0x0412)
-    a.label("bs_sy").b(0xA5, 0x08, 0x29, 0x02).br(0xF0, "bs_st")
-    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x0444).abs(0x9D, 0x0444).b(0xA9, 0x00).abs(0xFD, 0x0437).abs(0x9D, 0x0437)
-    a.label("bs_st").b(0xA9, 0x01, 0x95, 0xAC, 0x60)
-    # BDIV: A (the shorter, s) << 8 / $0A (the longer, m, not 0): A the quotient (s = m: $FF)
-    a.label("bdiv").b(0xC5, 0x0A).br(0x90, "bd_0").b(0xA9, 0xFF, 0x60)
-    a.label("bd_0").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0D, 0xA0, 0x08)             # $0C the remainder, $0D q
-    a.label("bd_l").b(0x06, 0x0D, 0x06, 0x0C).br(0xB0, "bd_s").b(0xA5, 0x0C, 0xC5, 0x0A).br(0x90, "bd_n")
-    a.label("bd_s").b(0xA5, 0x0C, 0x38, 0xE5, 0x0A, 0x85, 0x0C, 0xE6, 0x0D)
-    a.label("bd_n").b(0x88).br(0xD0, "bd_l").b(0xA5, 0x0D, 0x60)
-    # B15: A (low) * 1.5 -> A low, Y high (the quotient at most 256: the result at most $180)
-    a.label("b15").b(0x85, 0x0E, 0x4A, 0x18, 0x65, 0x0E, 0x08, 0xA0, 0x00, 0x28).br(0x90, "b15r").b(0xC8)
-    a.label("b15r").b(0x60)
-    a.label("babs").br(0xB0, "bab_r").b(0x49, 0xFF, 0x69, 0x01)
-    a.label("bab_r").b(0x60)
+    a.label("bs_ok")
+    _aim_code(a)
     # D1FR (the play frame, D1F): the plum Digdogger's phases
     a.label("d1fr").abs(0xAD, D1F).b(0xC9, 0x01).br(0xF0, "d1_1").abs(0x4C, "d1_2")
     a.label("d1_1").b(0xA0, 0x0B)
@@ -681,16 +673,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # DPAL: A = the fade's step (0 full, 8-11 into the dark: a dark room's look) to palettes 2, 3 (X kept)
     # LITE (owner 2026-12-07): the lights back as the room's own - a dark room back to the dark rooms' step, else
     # full; Ganon's room full (the triforce held up lit it for good)
-    a.label("lite").b(0xA4, 0xEB).abs(0xB9, ROOM_D).br(0x30, "lt_e")                     # (his room: $3E, D's
-    a.abs(0xB9, ROOM_C).b(0x29, 0x3F, 0xC9, G.GANON).br(0xF0, "lt_0")                    #  bit 7 clear)
-    a.label("lt_e").abs(0xB9, ROOM_E).br(0x10, "lt_0")
-    a.b(0xA9, D1_DARK).br(0xD0, "dpal")
-    a.label("lt_0").b(0xA9, 0x00)
-    a.label("dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
-    a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
-    a.b(0xA4, 0x0E, 0xA9, 0x08, 0x85, 0x0F)
-    a.label("dp_l").abs(0xB9, FADE).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC6, 0x0F).br(0xD0, "dp_l")
-    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xE8, 0xE8, 0xE8).abs(0x8E, BUF).b(0x68, 0xAA, 0x60)
+    _lite_code(a)
     a.label("kdirs").b(*kdirs)
     # DODEC (FN_DOD: a leveled Dodongo ESLOT turned): the gate's answer 1 its shot (the seed's form's: a red bomb or a
     # beam), 0 nothing (DOD_BOMBS of them out already, or 3 Dodongos up: lag)
@@ -717,13 +700,21 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # one's, STA $0485,X; the gate's argument the slot)
     from . import enemies as EN
     a.label("ghp8").b(0xBA).abs(0xBD, 0x0104).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "gp_x").b(0xE8)
-    a.label("gp_x").abs(0xAD, EN.GFLAG).br(0xD0, "gp_g").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
-    a.br(0x90, "gp_v").label("gp_g").b(0xA9, SC.hp(0x42, EN.GLEE_HP2)).abs(0xAC, RES).b(0xC0, 0xA0).br(0xD0, "gp_s")
-    a.b(0xA9, SC.hp(0x42, EN.GLEE_HP1)).br(0xD0, "gp_s")
+    a.label("gp_x")
+    if var["gleeok"] == "firebat":      # (owner 2026-12-07: the firebat Gleeok, FB above)
+        _fbhp8(a)
+    else:
+        a.abs(0xAD, EN.GFLAG).br(0xD0, "gp_g").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
+        a.br(0x90, "gp_v").label("gp_g").b(0xA9, SC.hp(0x42, EN.GLEE_HP2)).abs(0xAC, RES).b(0xC0, 0xA0).br(0xD0, "gp_s")
+        a.b(0xA9, SC.hp(0x42, EN.GLEE_HP1)).br(0xD0, "gp_s")
     a.label("gp_v").abs(0xAD, RES)
     a.label("gp_s").abs(0x9D, 0x0485).b(0x60)
     EN.gx8(a)
     a.label("death8").abs(0xAE, ESLOT)
+    if var["gleeok"] == "firebat":      # (owner 2026-12-07: the firebat Gleeok's dark's bats drop nothing)
+        a.abs(0xAD, FBF).b(0xC9, 0x02).br(0xD0, "d_fb").abs(0xBD, 0x034F).b(0xC9, BAT).br(0xD0, "d_fb")
+        a.b(0xA9, G.NODROP).abs(0x9D, 0x0412).b(0x60)
+        a.label("d_fb")
     if pjade:                           # (an eye of the jade Patra: the frame armed, its traps')
         a.abs(0xBD, 0x034F).b(0xC9, ORBIT[0]).br(0xF0, "d_j").b(0xC9, ORBIT[1]).br(0xD0, "d_z")
         a.label("d_j").abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "d_z").abs(0x20, "arm").abs(0xAE, ESLOT)
@@ -810,7 +801,11 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr1k").abs(0x20, "jpfr")
     a.label("fr1k")
     if dplum:
-        a.abs(0xAD, DODF).br(0xF0, "fr2").abs(0x20, "pdfr")
+        a.abs(0xAD, DODF).br(0xF0, "fr1l").abs(0x20, "pdfr")
+    a.label("fr1l")
+    if var["gleeok"] == "firebat":
+        from . import relics as RL
+        a.abs(0xAD, FBF).b(0xC9, 0x02).br(0x90, "fr2").b(0xA2, FN_FBFR).abs(0x20, RL.TO9)   # (bank 9's FBFR)
     a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF)
     if plum:
         a.abs(0x0D, AQF)
@@ -818,6 +813,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x0D, DODF)
     if gjade:
         a.abs(0x0D, GJF)
+    if var["gleeok"] == "firebat":
+        a.abs(0x0D, FBF)
     if FRF is not None and FRF != DIGF and not plum:
         a.abs(0x0D, FRF)
     a.br(0xD0, "fr3")
@@ -839,8 +836,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
             a.b(0xA9, v).abs(0x9D, BUF + 5 + k)
         a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
     # ARM: WRAM $6E1D's start a JMP to FRAME's stub (nothing a frame otherwise)
-    a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
-    a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
+    _arm_code(a)
     G.code8(a, rom, src, lanmola, helper, groups, standin)
     # GOR (the charging slot's update, ESLOT): RES 1 the charge has it (its own update skipped), 0 its own
     a.label("gor8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
@@ -885,6 +881,220 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("e_2").b(0x4A).br(0x90, "e_3").b(0xB5, 0x84, 0x38, 0xE9, 0x0D, 0x29, 0xF0, 0x18, 0x69, 0x0D)  # down
     a.b(0x95, 0x84, 0x60)
     a.label("e_3").b(0xB5, 0x84, 0x18, 0x69, 0x02, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84, 0x60)     # up
+    return a
+
+
+def _aim_code(a) -> None:
+    """BAIM (a bat X at $04 / $05, straight at Link: BAT_SPEED, state 1), BDIV, B15, BABS: bank 8's, and bank 9's
+    own copy (the firebat Gleeok's)."""
+    a.label("baim").b(0xA5, 0x04, 0x95, 0x70, 0xA5, 0x05, 0x95, 0x84)
+    a.b(0xA9, 0x00).abs(0x9D, 0x0451).abs(0x9D, 0x045E)
+    # dx = Link x - x, dy = Link y - y (signed: $06 / $07 the magnitudes, $08 bit 0 x < 0, bit 1 y < 0)
+    a.b(0xA9, 0x00, 0x85, 0x08, 0xA5, 0x70, 0x38, 0xF5, 0x70).br(0xB0, "bs_x").b(0x49, 0xFF, 0x69, 0x01, 0xE6, 0x08)
+    a.label("bs_x").b(0x85, 0x06, 0xA5, 0x84, 0x38, 0xF5, 0x84).br(0xB0, "bs_y").b(0x49, 0xFF, 0x69, 0x01, 0xA4, 0x08)
+    a.b(0xC8, 0xC8, 0x84, 0x08)
+    a.label("bs_y").b(0x85, 0x07)
+    # the longer one: BAT_SPEED; the other: its share (d << 8 / m, then * 1.5)
+    a.b(0xA5, 0x06, 0xC5, 0x07).br(0xB0, "bs_xm")
+    a.b(0xA5, 0x07, 0x85, 0x0A, 0xA5, 0x06).abs(0x20, "bdiv")                       # y the longer
+    a.abs(0x20, "b15").abs(0x9D, 0x041F).b(0x98).abs(0x9D, 0x0412)
+    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x0444).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0437).abs(0x4C, "bs_sg")
+    a.label("bs_xm").b(0xA5, 0x06).br(0xD0, "bs_xn").b(0xE6, 0x06)
+    a.label("bs_xn").b(0xA5, 0x06, 0x85, 0x0A, 0xA5, 0x07).abs(0x20, "bdiv")         # x the longer
+    a.abs(0x20, "b15").abs(0x9D, 0x0444).b(0x98).abs(0x9D, 0x0437)
+    a.b(0xA9, BAT_SPEED & 0xFF).abs(0x9D, 0x041F).b(0xA9, BAT_SPEED >> 8).abs(0x9D, 0x0412)
+    # signs
+    a.label("bs_sg").b(0xA5, 0x08, 0x4A).br(0x90, "bs_sy")
+    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x041F).abs(0x9D, 0x041F).b(0xA9, 0x00).abs(0xFD, 0x0412).abs(0x9D, 0x0412)
+    a.label("bs_sy").b(0xA5, 0x08, 0x29, 0x02).br(0xF0, "bs_st")
+    a.b(0xA9, 0x00, 0x38).abs(0xFD, 0x0444).abs(0x9D, 0x0444).b(0xA9, 0x00).abs(0xFD, 0x0437).abs(0x9D, 0x0437)
+    a.label("bs_st").b(0xA9, 0x01, 0x95, 0xAC, 0x60)
+    # BDIV: A (the shorter, s) << 8 / $0A (the longer, m, not 0): A the quotient (s = m: $FF)
+    a.label("bdiv").b(0xC5, 0x0A).br(0x90, "bd_0").b(0xA9, 0xFF, 0x60)
+    a.label("bd_0").b(0x85, 0x0C, 0xA9, 0x00, 0x85, 0x0D, 0xA0, 0x08)             # $0C the remainder, $0D q
+    a.label("bd_l").b(0x06, 0x0D, 0x06, 0x0C).br(0xB0, "bd_s").b(0xA5, 0x0C, 0xC5, 0x0A).br(0x90, "bd_n")
+    a.label("bd_s").b(0xA5, 0x0C, 0x38, 0xE5, 0x0A, 0x85, 0x0C, 0xE6, 0x0D)
+    a.label("bd_n").b(0x88).br(0xD0, "bd_l").b(0xA5, 0x0D, 0x60)
+    # B15: A (low) * 1.5 -> A low, Y high (the quotient at most 256: the result at most $180)
+    a.label("b15").b(0x85, 0x0E, 0x4A, 0x18, 0x65, 0x0E, 0x08, 0xA0, 0x00, 0x28).br(0x90, "b15r").b(0xC8)
+    a.label("b15r").b(0x60)
+    a.label("babs").br(0xB0, "bab_r").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("bab_r").b(0x60)
+
+
+def _lite_code(a) -> None:
+    """LITE and DPAL (bank 8's; bank 9's own copy)."""
+    from . import ganon as G
+    a.label("lite").b(0xA4, 0xEB).abs(0xB9, ROOM_D).br(0x30, "lt_e")                     # (his room: $3E, D's
+    a.abs(0xB9, ROOM_C).b(0x29, 0x3F, 0xC9, G.GANON).br(0xF0, "lt_0")                    #  bit 7 clear)
+    a.label("lt_e").abs(0xB9, ROOM_E).br(0x10, "lt_0")
+    a.b(0xA9, D1_DARK).br(0xD0, "dpal")
+    a.label("lt_0").b(0xA9, 0x00)
+    a.label("dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
+    a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
+    a.b(0xA4, 0x0E, 0xA9, 0x08, 0x85, 0x0F)
+    a.label("dp_l").abs(0xB9, FADE).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC6, 0x0F).br(0xD0, "dp_l")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xE8, 0xE8, 0xE8).abs(0x8E, BUF).b(0x68, 0xAA, 0x60)
+
+
+def _arm_code(a) -> None:
+    a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
+    a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
+
+
+def _fbhp8(a) -> None:
+    """GHP8's firebat part (X the slot; RES $A0 the init's, $60 a neck's death): FBON at the init (the first head
+    FB_HP1); at a neck's death (FBF on), not the last and FB_PHASES not yet: FBDARK, the gate's answer $FF (bank 4: on
+    at $A784, the head kept); else the next head FB_HP2."""
+    from . import enemies as EN
+    a.abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "fb_nk")
+    a.abs(0xAD, EN.GFLAG).br(0xD0, "fb_on").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", FB_AT)).br(0xB0, "fb_on")
+    a.abs(0xAD, SWORD).b(0xC9, 0x03).br(0xF0, "fb_on")
+    a.b(0xA9, 0x00).abs(0x8D, FBF).abs(0x4C, "gp_v")
+    a.label("fb_on").b(0xA9, 0x01).abs(0x8D, FBF).b(0xA9, 0x00).abs(0x8D, FBN).b(0xA5, 0xEB).abs(0x8D, FBR)
+    a.abs(0x20, "purple").b(0xA9, SC.hp(0x42, FB_HP1)).abs(0x8D, FBQ).abs(0x4C, "gp_s")   # (plum: not with Ganon)
+    a.label("fb_nk").abs(0xAD, FBF).br(0xD0, "fb_n1").abs(0x4C, "gp_v")
+    a.label("fb_n1").abs(0xAD, FBN).b(0xC9, FB_PHASES).br(0xB0, "fb_l")
+    a.abs(0xAD, DEAD_NECKS).b(0x85, 0x0E, 0xA0, 0x01)                         # (Y: the necks dead, this one too)
+    a.label("fb_c").b(0x46, 0x0E).br(0x90, "fb_c0").b(0xC8)
+    a.label("fb_c0").b(0xA5, 0x0E).br(0xD0, "fb_c").b(0x84, 0x0E)
+    a.abs(0xAD, 0x0350).b(0x38, 0xE9, 0x41, 0xC5, 0x0E).br(0xF0, "fb_l").br(0x90, "fb_l")   # (the last head)
+    a.b(0xA9, 0x03).abs(0x8D, FBF).abs(0xAD, NECK_IX).abs(0x8D, FBI).abs(0x20, "arm")   # (3: the dark next frame;
+    a.abs(0xAD, FBQ).abs(0x4C, "gp_s")                                                   #  the game's cut goes on)
+    a.label("fb_l").b(0xA9, SC.hp(0x42, FB_HP2)).abs(0x8D, FBQ).abs(0x4C, "gp_s")
+
+
+def _fbat8(a, rom) -> None:
+    """The firebat Gleeok's bank 9 code: FBDARK (FBFR's, FBF 3: the cut a frame before), FBFR (the armed play frame, FBF 2), FBU (FN_FBU: BAT
+    states 4 its dark's bats, 5 the ghost), FBS (FN_FBS: a head's bat at Link)."""
+    from .relics import BSTONE, STONE_BIT
+    hf = _wram(rom, FRAMES + GLEE_HEAD + 1)
+    stone = lambda br, lab: a.abs(0xAD, BSTONE).b(0x29, STONE_BIT["stone of gleeok"]).br(br, lab)
+    # FBDARK: the Gleeok hidden (slot 1 a still BAT, its type FBP); its flying heads off (x, y in MDIR, ZMARK: no
+    # Moblin nor Gel in its room) and every other object gone; the necks' sprites off; the ghost in slot 11; the dark.
+    # (Slots 2-6 stay empty: the necks keep their segments in their arrays $0412-$047E - a bat's flight's there.)
+    a.label("fbdark").b(0xA9, 0x02).abs(0x8D, FBF).b(0xA9, 0x00).abs(0x8D, FBH).b(0xA9, FB_BATS).abs(0x8D, FBS)
+    a.abs(0xAD, KILLS).abs(0x8D, FBK)
+    a.abs(0xAD, 0x0350).abs(0x8D, FBP).b(0xA9, BAT).abs(0x8D, 0x0350).b(0xA9, 0x03, 0x85, 0xAD)
+    a.abs(0xAD, FBI).b(0x18, 0x69, 0x07, 0x85, 0x0F, 0xA0, 0x0B)                         # (the cut one's: $0F)
+    a.label("fd_l").b(0xA9, 0x00).abs(0x99, MDIR).b(0xC4, 0x0F).br(0xF0, "fd_z").abs(0xB9, 0x034F).b(0xC9, GLEE_HEAD)
+    a.br(0xD0, "fd_z")
+    a.abs(0xB9, 0x0070).abs(0x99, MDIR).abs(0xB9, 0x0084).abs(0x99, ZMARK)
+    a.label("fd_z").b(0xA9, 0x00).abs(0x99, 0x034F).b(0x88, 0xC0, 0x02).br(0xB0, "fd_l")
+    a.b(0xA0, 0x00, 0xA9, 0xF8)                                                               # (the necks' sprites)
+    a.label("fd_o").abs(0x99, 0x0200).abs(0x99, 0x0204).abs(0x99, 0x0220).abs(0x99, 0x0224)
+    a.b(0xC8, 0xC8, 0xC8, 0xC8, 0xC8, 0xC8, 0xC8, 0xC8, 0xC0, 0x20).br(0xD0, "fd_o")
+    a.b(0xA9, D1_DARK).abs(0x20, "dpal").abs(0x20, "arm")
+    stone(0xF0, "fd_g0").b(0x60)                                              # (the Stone: no ghost)
+    # the ghost's spot: x $30-$AF, y $68-$A7 (on 8s); near Link, the other side
+    a.label("fd_g0").b(0xA5, 0x18, 0x29, 0x7F, 0x18, 0x69, 0x30, 0x29, 0xF8).abs(0x8D, FBX)
+    a.b(0xA5, 0x19, 0x29, 0x3F, 0x18, 0x69, 0x68, 0x29, 0xF8).abs(0x8D, FBY)
+    a.abs(0xAD, FBX).b(0x38, 0xE5, 0x70).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "fd_g")
+    a.abs(0xAD, FBY).b(0x38, 0xE5, 0x84).abs(0x20, "babs").b(0xC9, 0x30).br(0xB0, "fd_g")
+    a.b(0xA9, 0xE0, 0x38).abs(0xED, FBX).abs(0x8D, FBX)
+    a.label("fd_g").b(0xA2, 0x0B, 0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x05, 0x95, 0xAC)
+    a.abs(0xAD, FBX).b(0x95, 0x70).abs(0xAD, FBY).b(0x95, 0x84).b(0xA9, 0xFF).abs(0x9D, 0x04B2)
+    a.b(0xA9, 0xF0).abs(0x9D, 0x0485).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0x60)
+    # FBSP (Y an empty slot 7-10): a bat of the dark from the room's edge (side FBS & 3, along it at random) at the
+    # ghost (the Stone: at Link), waiting 24-48 frames (KMARK: no Keese in its room)
+    a.label("fbsp").b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405)
+    a.abs(0xAD, FBS).b(0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x65, 0x1A, 0x29, 0x7F, 0x18, 0x69, 0x30, 0x85, 0x04, 0x85, 0x05)
+    a.b(0xA5, 0x05, 0x29, 0x3F, 0x18, 0x69, 0x68, 0x85, 0x05)
+    a.abs(0xAD, FBS).b(0x29, 0x03).br(0xD0, "fp_e1").b(0xA9, 0x5D, 0x85, 0x05).br(0xD0, "fp_a")
+    a.label("fp_e1").b(0xC9, 0x01).br(0xD0, "fp_e2").b(0xA9, 0xCD, 0x85, 0x05).br(0xD0, "fp_a")
+    a.label("fp_e2").b(0xC9, 0x02).br(0xD0, "fp_e3").b(0xA9, 0x20, 0x85, 0x04).br(0xD0, "fp_a")
+    a.label("fp_e3").b(0xA9, 0xD0, 0x85, 0x04)
+    a.label("fp_a").b(0xA5, 0x70, 0x48, 0xA5, 0x84, 0x48)
+    stone(0xD0, "fp_l").abs(0xAD, FBX).b(0x85, 0x70).abs(0xAD, FBY).b(0x85, 0x84)   # (BAIM's aim, the ghost in
+    a.label("fp_l").abs(0x20, "baim").b(0x68, 0x85, 0x84, 0x68, 0x85, 0x70)        #  Link's place)
+    a.abs(0xAD, FBS).b(0x29, 0x03, 0x0A, 0x0A, 0x0A, 0x18, 0x69, FB_WAIT).abs(0x9D, KMARK)
+    a.b(0xA9, 0x04, 0x95, 0xAC).abs(0xCE, FBS).b(0x60)
+    # FBFR: Link gone: off; the kills pinned; a bat more (FBS left, a slot 7-10 free); a flame at the ghost burnt out
+    # (FBH); FB_REACH: back, the head kept; no bat nor flame left, none to make: back, the head off
+    a.label("fbfr").b(0xA5, 0xEB).abs(0xCD, FBR).br(0xF0, "fq_in").b(0xA9, 0x00).abs(0x8D, FBF).b(0x60)
+    a.label("fq_in").abs(0xAD, FBF).b(0xC9, 0x03).br(0xD0, "fq_go").abs(0x4C, "fbdark")
+    a.label("fq_go").abs(0xAD, FBK).abs(0x8D, KILLS).abs(0xAD, FBS).br(0xF0, "fq_s")
+    a.b(0xA0, 0x0B)
+    a.label("fq_f").b(0x88, 0xC0, 0x07).br(0x90, "fq_s").abs(0xB9, 0x034F).br(0xD0, "fq_f").abs(0x20, "fbsp")
+    a.label("fq_s").abs(0xAD, FBS).b(0x85, 0x0E, 0xA0, 0x0B)
+    a.label("fq_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fq_n").abs(0xB9, 0x00AC).b(0xC9, 0x04).br(0xF0, "fq_c")
+    a.b(0xC9, 0x02).br(0xD0, "fq_n")
+    stone(0xD0, "fq_c")
+    a.abs(0xB9, 0x0070).b(0x38).abs(0xED, FBX).abs(0x20, "babs").b(0xC9, FB_NEAR).br(0xB0, "fq_c")
+    a.abs(0xB9, 0x0084).b(0x38).abs(0xED, FBY).abs(0x20, "babs").b(0xC9, FB_NEAR).br(0xB0, "fq_c")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F).abs(0xEE, FBH).br(0xD0, "fq_n")
+    a.label("fq_c").b(0xE6, 0x0E)
+    a.label("fq_n").b(0x88).br(0xD0, "fq_l")
+    a.abs(0xAD, FBH).b(0xC9, FB_REACH).br(0xB0, "fq_ok").b(0xA5, 0x0E).br(0xF0, "fq_no").b(0x60)
+    # FBACK: slots 2-11 cleared, the flying heads again (MDIR: their x, 0 none), the Gleeok again, the lights
+    a.label("fback").b(0xA0, 0x0B)
+    a.label("fb_bl").b(0xA9, 0x00).abs(0x99, 0x034F).abs(0xB9, MDIR).br(0xF0, "fb_bn").abs(0x99, 0x0070)
+    a.abs(0xB9, ZMARK).abs(0x99, 0x0084).b(0xA9, GLEE_HEAD).abs(0x99, 0x034F).b(0xA9, 0xFF).abs(0x99, 0x0492)
+    a.b(0xA9, 0x00).abs(0x99, 0x00AC).abs(0x99, 0x0437).abs(0x99, 0x0444).abs(0x99, 0x0405)
+    a.label("fb_bn").b(0x88, 0xC0, 0x02).br(0xB0, "fb_bl")
+    a.abs(0xAD, FBP).abs(0x8D, 0x0350).b(0xA9, 0x00, 0x85, 0xAD, 0xA9, 0x01).abs(0x8D, FBF).abs(0xEE, FBN)
+    a.abs(0x4C, "lite")
+    a.label("fq_ok").abs(0x20, "fback").abs(0xAD, FBQ).abs(0x8D, 0x0485 + 5)
+    a.abs(0xAC, FBI).abs(0xB9, NECK_BIT).b(0x49, 0xFF).abs(0x2D, DEAD_NECKS).abs(0x8D, DEAD_NECKS).b(0x60)   # (its neck
+                                                                                                          #  back)
+    a.label("fq_no").abs(0x20, "fback")
+    stone(0xD0, "fn_s")                                                     # (the Stone: no flying head)
+    a.abs(0xAD, FBI).b(0x18, 0x69, 0x07, 0xAA, 0xA9, 0xFF).abs(0x9D, 0x0492).abs(0xAD, FBX).b(0x95, 0x70)
+    a.abs(0xAD, FBY).b(0x95, 0x84, 0xA9, GLEE_HEAD).abs(0x9D, 0x034F)
+    a.label("fn_s").abs(0xAD, FBI).b(0x0A, 0x0A, 0x0A, 0xA8, 0xA9, 0xF8).abs(0x99, 0x0200).abs(0x99, 0x0220)
+    a.abs(0xAC, FBI).abs(0xB9, NECK_BIT).abs(0x0D, DEAD_NECKS).abs(0x8D, DEAD_NECKS)
+    a.b(0xA9, SC.hp(0x42, FB_HP2)).abs(0x8D, FBQ).abs(0x8D, 0x0485 + 5).b(0x60)
+    # FBU (FN_FBU, the gate's argument the slot): 4 a bat of the dark - the clock: still; flying, out of the room
+    # gone; at the ghost or at Link a flame (no weapon's checks); drawn as the Keese, weapons and Link checked; 5 the
+    # ghost: drawn as the flying head, checked (every weapon clinks)
+    a.label("fbu").b(0xBA).abs(0xBD, 0x0106).b(0xAA)
+    # (the init's - InitObject, its first frame: the type's health $F0, no weapon's checks - undone: weapons checked,
+    # a bat 1 health, nothing resisted; the ghost every weapon resisted)
+    a.abs(0xBD, 0x04BF).b(0x29, 0xDF).abs(0x9D, 0x04BF).b(0xB5, 0xAC, 0xC9, 0x05).br(0xD0, "fu_4")
+    a.b(0xA9, 0xFF).abs(0x9D, 0x04B2).abs(0x4C, "fu_g")
+    a.label("fu_4").b(0xA9, 0x00).abs(0x9D, 0x04B2).abs(0xBD, 0x0485).b(0xC9, 0xF0).br(0xD0, "fu_5")
+    a.b(0xA9, FB_BHP).abs(0x9D, 0x0485)
+    a.label("fu_5").abs(0xAD, 0x066C).br(0xD0, "fu_dj").abs(0xBD, KMARK).br(0xF0, "fu_m").abs(0xDE, KMARK)   # (waiting)
+    a.br(0xF0, "fu_m")
+    a.label("fu_dj").abs(0x4C, "fu_d")
+    a.label("fu_m")
+    a.abs(0xBD, 0x0451).b(0x18).abs(0x7D, 0x041F).abs(0x9D, 0x0451).b(0xB5, 0x70).abs(0x7D, 0x0412).b(0x95, 0x70)
+    a.b(0xC9, 0x08).br(0x90, "fu_xx").b(0xC9, 0xF1).br(0xB0, "fu_xx")
+    a.abs(0xBD, 0x045E).b(0x18).abs(0x7D, 0x0444).abs(0x9D, 0x045E).b(0xB5, 0x84).abs(0x7D, 0x0437).b(0x95, 0x84)
+    a.b(0xC9, 0x3E).br(0x90, "fu_xx").b(0xC9, 0xE0).br(0xB0, "fu_xx")
+    a.br(0x90, "fu_in")
+    a.label("fu_xx").abs(0x4C, "fu_x")
+    a.label("fu_in")
+    a.b(0xB5, 0x70, 0x38).abs(0xED, FBX).abs(0x20, "babs").b(0xC9, FB_NEAR).br(0xB0, "fu_l")
+    a.b(0xB5, 0x84, 0x38).abs(0xED, FBY).abs(0x20, "babs").b(0xC9, FB_NEAR).br(0x90, "fu_f")
+    a.label("fu_l").b(0xB5, 0x84, 0x38, 0xE5, 0x84).abs(0x20, "babs").b(0xC9, 0x0A).br(0xB0, "fu_d")
+    a.b(0xB5, 0x70, 0x38, 0xE5, 0x70).abs(0x20, "babs").b(0xC9, 0x0A).br(0xB0, "fu_d")
+    a.label("fu_f").b(0xA9, 0x02, 0x95, 0xAC, 0xA9, FLAME_T, 0x95, 0x28).abs(0xBD, 0x04BF).b(0x09, 0x20)
+    a.abs(0x9D, 0x04BF).b(0x60)
+    a.label("fu_d").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988)
+    a.b(0xA5, 0x15, 0x4A, 0x4A, 0x4A, 0x29, 0x01).abs(0x20, 0x77DB)
+    a.label("fu_c").b(0x8A, 0x09, 0x80, 0xBA).abs(0x9D, 0x0106).b(0x60)     # (the answer: the slot + $80 - bank 4's
+                                                                            #  stub checks it, bank 4 in: Link's harm)
+    a.label("fu_x").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
+    a.label("fu_g").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988).b(0xA9, (hf - KEESE_FRAME) & 0xFF)
+    a.abs(0x20, 0x77DB).abs(0x4C, "fu_c")   # (the flying head's draw: its right half the left mirrored)
+    # FBS (FN_FBS: a head's shot, the gate's argument the head's slot): a bat from it at Link, in a slot 7-11 (2-6
+    # hold the necks' segments: a bat's flight's arrays are theirs)
+    a.label("fbs").b(0xBA).abs(0xBC, 0x0106).b(0x84, 0x0D, 0xA0, 0x0C)
+    a.label("fs_f").b(0x88, 0xC0, 0x07).br(0x90, "fs_r").abs(0xB9, 0x034F).br(0xD0, "fs_f")
+    a.b(0x98, 0xAA, 0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA4, 0x0D)
+    a.abs(0xB9, 0x0070).b(0x85, 0x04).abs(0xB9, 0x0084).b(0x85, 0x05).abs(0x4C, "baim")
+    a.label("fs_r").b(0x60)
+
+
+def fb9(org, rom) -> Asm:
+    """The firebat Gleeok's bank 9 code (relics.extend9: the argument and the answer at $0106 + S): FBFR, FBU, FBS
+    and their own BAIM, LITE, ARM."""
+    a = Asm(org)
+    _fbat8(a, rom)
+    _aim_code(a)
+    _lite_code(a)
+    _arm_code(a)
     return a
 
 
@@ -1254,6 +1464,7 @@ def _dodo8(a) -> None:
 def blobs(L: dict, L4=None, var=None) -> dict:
     """The bank 4 hooks, each its own blob (placed in bank 4's free runs): name -> make(org) -> Asm."""
     from .relics import GATE
+    fb = {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat"
     from . import ganon as G
 
     def mob(org):
@@ -1403,7 +1614,15 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         a.label("b_dr").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988)
         a.b(0xA5, 0x15, 0x4A, 0x4A, 0x4A, 0x29, 0x01).abs(0x4C, 0x77DB)
         a.label("b_x").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
-        a.label("b_fl").b(0xC9, 0x03).br(0xF0, "b_r").b(0xB5, 0x28).br(0xF0, "b_x")   # (3: the plum mini waiting)
+        if fb:                          # (owner 2026-12-07: 4-5 the firebat Gleeok's dark, bank 8's FBU)
+            a.label("b_fl").b(0xC9, 0x04).br(0x90, "b_f3").b(0x8A, 0xA2, FN_FBU).abs(0x20, GATE).b(0xAA).br(0x10, "b_r2")
+            a.b(0x29, 0x7F, 0xAA).abs(0x20, 0x79D0).abs(0x4C, 0xEEE4)        # (bank 8's answer + $80: checked here,
+                                                                              #  bank 4 in - Link's harm's hook)
+            a.label("b_r2").b(0x60)
+            a.label("b_f3").b(0xC9, 0x03).br(0xF0, "b_r2")
+        else:
+            a.label("b_fl").b(0xC9, 0x03).br(0xF0, "b_r")
+        a.b(0xB5, 0x28).br(0xF0, "b_x")   # (3: the plum mini waiting)
         a.label("b_fl2").abs(0x20, 0x7AA7).b(0xA9, 0x03).abs(0x20, 0x7988).b(0xA9, 0x08, 0x95, 0x98).abs(0x20, 0xFA4F)
         a.b(0xA9, (FLAME_FRAME - KEESE_FRAME) & 0xFF).abs(0x4C, 0x77DF)
         return a
@@ -1496,9 +1715,12 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn",
-                   FN_DOD: "dodec", FN_DEATH: "death8", FN_GHP: "ghp8", FN_GX: "gx8"},
+                   FN_DOD: "dodec", FN_DEATH: "death8", FN_GHP: "ghp8", FN_GX: "gx8",
+                   },
               lambda org: bank8(org, rom, src, True, helper, var, groups, standin))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
+    if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
+        RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr"}, lambda org: fb9(org, rom))
     out = {}
     makers = blobs(L, out, var)
     at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()}, spare=("bank4",))
@@ -1554,6 +1776,10 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     for at_, old, lab in ((EN.NECK_DIED_AT, EN.NECK_DIED_BYTES, "ghp"), (EN.GLEE_INIT_AT, EN.GLEE_INIT_BYTES, "ghp1")):
         R.expect(rom, R.off(4, at_), old, "the Gleeok's heads' health")
         rom[R.off(4, at_):R.off(4, at_) + 5] = J(0x20, lab) + b"\xEA\xEA"
+    R.expect(rom, R.off(4, FBSH_AT), FBSH_BYTES, "a Gleeok neck's head's shot")
+    if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":   # (the firebat Gleeok's: its heads' bats -
+        rom[R.off(4, FBSH_AT):R.off(4, FBSH_AT) + 5] = bytes([0x20, L["hshot"] & 0xFF, L["hshot"] >> 8, 0xEA, 0xEA])
+                                                    #  gambit.enemies' HSHOT, the flying heads' too)
     assert _wram(rom, FRAMES + KEESE + 1) == KEESE_FRAME and _wram(rom, FRAMES + CAVE_FLAME + 1) == FLAME_FRAME
     rom[R.off(1, FRAMES + BAT + 1 + 0x3870)] = KEESE_FRAME
     rom[R.off(1, DMG + BAT + 0x3870)] = BAT_DMG

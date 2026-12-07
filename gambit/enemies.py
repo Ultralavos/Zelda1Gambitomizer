@@ -224,7 +224,7 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init8_code(a, rom, plum: bool = False, frost: bool = False) -> None:
+def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark") -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -259,12 +259,15 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False) -> None:
     a.label("i_2").b(0xC9, WIZ).br(0xF0, "wz").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
     a.label("i_3").b(0xC9, LIKE).br(0xD0, "i_4").abs(0x4C, "lk")
     a.label("i_4").b(0xC9, MOBLIN).br(0xD0, "i_5").abs(0x4C, "mb")
-    a.label("i_5").b(0xC9, GLEEOK_FIRST).br(0x90, "i_6").b(0xC9, GLEEOK_FIRST + 4).br(0xB0, "i_6")
-    # (owner 2026-12-04) the Gleeok from GLEE_AT: the Darkernut's colors (not with Ganon: his palette)
-    a.b(0x48, 0x8A, 0x48).abs(0xAD, GFLAG).br(0xD0, "gl_n").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
-    a.br(0x90, "gl_n")
-    _colors(a, BROWN_COLORS, "gl")
-    a.label("gl_n").b(0x68, 0xAA, 0x68)
+    if gleeok == "dark":                # (owner 2026-12-07: the seed's other one, the firebat Gleeok, its own)
+        a.label("i_5").b(0xC9, GLEEOK_FIRST).br(0x90, "i_6").b(0xC9, GLEEOK_FIRST + 4).br(0xB0, "i_6")
+        # (owner 2026-12-04) the Gleeok from GLEE_AT: the Darkernut's colors (not with Ganon: his palette)
+        a.b(0x48, 0x8A, 0x48).abs(0xAD, GFLAG).br(0xD0, "gl_n").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
+        a.br(0x90, "gl_n")
+        _colors(a, BROWN_COLORS, "gl")
+        a.label("gl_n").b(0x68, 0xAA, 0x68)
+    else:
+        a.label("i_5")
     a.label("i_6").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, SC.lv("wizzrobe", WIZ_AT)).br(0x90, "wz_n")
@@ -368,7 +371,7 @@ def gx8(a) -> None:
     a.b(0x60)
 
 
-def init_code(org, rom, plum: bool = False) -> Asm:
+def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     first = _wram(rom, FRAMES + RED + 1)
     n = _wram(rom, FRAMES + BLUE + 1) - first
     red_dmg = _wram(rom, DMG + RED)
@@ -577,8 +580,14 @@ def init_code(org, rom, plum: bool = False) -> Asm:
     a.abs(0x4C, WRITE_ITEM_SPRITES)
     # HSHOT (a flying Gleeok head's shot, X the head): below GLEE_AT the game's fireball; from it the red
     # Wizzrobe's beam (none while the clock stops time), straight at Link along the longer of the two distances
-    a.label("hshot").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
-    a.b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
+    if gleeok == "firebat":             # (owner 2026-12-07: the firebat Gleeok's on, its bat - gambit.enemies2's FBS)
+        from .enemies2 import FBF, FN_FBS
+        from .relics import GATE
+        a.label("hshot").abs(0xAD, FBF).br(0xF0, "hs_v").b(0x8A, 0xA2, FN_FBS).abs(0x20, GATE).b(0xAA, 0x60)
+        a.label("hs_v").b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
+    else:
+        a.label("hshot").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
+        a.b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
     a.label("hs_b").abs(0xAD, CLOCK).br(0xD0, "hs_r").b(0x8A, 0x48, 0xA9, BEAM, 0x85, 0x00).abs(0x20, MAKE_BEAM)
     a.b(0x68, 0xAA).br(0x90, "hs_r").b(0xA9, 0x04).abs(0x8D, 0x0604)                  # (the Wizzrobe's sound)
     a.b(0xA5, 0x70, 0x38, 0xF5, 0x70, 0x08).abs(0x20, "abs").b(0x85, 0x01, 0xA9, 0x01, 0x28).br(0xB0, "hs_x")
@@ -603,12 +612,12 @@ def moblins_only(rom: bytearray) -> None:
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, a.org & 0xFF, a.org >> 8])
 
 
-def apply(rom: bytearray, kill: bool = True, plum: bool = False) -> dict:
+def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "dark") -> dict:
     """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first); plum: the seed's
     Aquamentus not the grey one (plum or frost: gambit.enemies2; no Bombamentus' shot here)."""
     R.expect(rom, R.off(7, 0xEA9A), bytes([0xAD, PUSHED & 0xFF, PUSHED >> 8, 0xC9, PUSH_TYPES[1], 0xF0, 0x28, 0xC9,
                                           PUSH_TYPES[2], 0xF0, 0x06, 0xC9, PUSH_TYPES[0]]), "the pushed block's palette")
-    a = init_code(space.next_free(rom, "bank4"), rom, plum)
+    a = init_code(space.next_free(rom, "bank4"), rom, plum, gleeok)
     assert space.alloc(rom, "bank4", a.bytes()) == a.org
     L = a.labels
     for at, old, lab in ((WDROP_AT, WDROP_BYTES, "wdrop"), (WCHK_AT, WCHK_BYTES, "wchk")):

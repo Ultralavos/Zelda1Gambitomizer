@@ -45,9 +45,10 @@ SHRINE_NAMES = {"red candle": "THE RED CANDLE", "magical sword": "THE MAGIC SWOR
 SHORT = {"Stone of the Broken Shield": "BROKEN SHIELD STONE", "Amulet of Blast Protection": "BLAST AMULET",
          "Bomb Bag of Replenishment": "REPLENISHING BAG", "Pouch of Extra Potions": "EXTRA POTION POUCH",
          "Glasses of True Sight": "TRUE SIGHT GLASSES", "Stone of Bombsmithing": "BOMBSMITH STONE"}
-BOSSES = {"dodongo": "DODONGOS", "aquamentus": "AQUAMENTUS", "digdogger": "DIGDOGGERS", "patra": "PATRAS"}
+BOSSES = {"dodongo": "DODONGOS", "aquamentus": "AQUAMENTUS", "digdogger": "DIGDOGGERS", "patra": "PATRAS",
+          "gleeok": "GLEEOKS"}
 FORM_NAMES = {"grey": "GREY", "dark": "DARK", "plum": "PLUM", "frost": "FROST", "jade": "JADE",
-              "purple": "PURPLE"}
+              "purple": "PURPLE", "firebat": "FIREBAT"}
 GUARD_ROW = 24
 
 
