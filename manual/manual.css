@@ -1,3 +1,11 @@
+/* (owner 2026-12-06) the booklet's own fonts (TeX Gyre Heros, GUST Font License: fonts/), so every browser lays
+   the pages out alike (a browser without them fell back to wider fonts, and pages ran past their bottoms) */
+@font-face { font-family: "TeX Gyre Heros"; src: url("fonts/texgyreheros-regular.woff") format("woff"); font-weight: normal; font-style: normal; font-display: block; }
+@font-face { font-family: "TeX Gyre Heros"; src: url("fonts/texgyreheros-bold.woff") format("woff"); font-weight: bold; font-style: normal; font-display: block; }
+@font-face { font-family: "TeX Gyre Heros"; src: url("fonts/texgyreheros-italic.woff") format("woff"); font-weight: normal; font-style: italic; font-display: block; }
+@font-face { font-family: "TeX Gyre Heros"; src: url("fonts/texgyreheros-bolditalic.woff") format("woff"); font-weight: bold; font-style: italic; font-display: block; }
+@font-face { font-family: "TeX Gyre Heros Cn"; src: url("fonts/texgyreheroscn-regular.woff") format("woff"); font-weight: normal; font-style: normal; font-display: block; }
+@font-face { font-family: "TeX Gyre Heros Cn"; src: url("fonts/texgyreheroscn-bold.woff") format("woff"); font-weight: bold; font-style: normal; font-display: block; }
 @page { size: 5.5in 8.5in; margin: 0; }
 :root { --paper: #f4ecd6; --ink: #1c1814; --red: #b02a1e; --gold: #d4a52a; --navy: #1b1d3a; --rule: #c9b98f; }
 * { box-sizing: border-box; }
@@ -49,10 +57,10 @@ ul.new li { margin-bottom: 3pt; }
 .tr .dots { flex: 1; border-bottom: 1.4pt dotted var(--ink); margin: 0 5pt; transform: translateY(-3pt); }
 /* upgrades */
 /* (owner 2026-12-05: it bled into the footer) two columns, one line each: the name, its brief under it */
-.gls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12pt; row-gap: 1pt; margin-bottom: 2pt; }   /* (owner 2026-12-06: 34 relics on the page) */
+.gls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 12pt; row-gap: 3pt; margin-bottom: 2pt; }
 .gl { display: flex; gap: 6pt; align-items: center; }
-.gl .ic { flex: 0 0 20pt; height: 20pt; background: #000; border: 1.5pt solid var(--ink); display: flex; align-items: center; justify-content: center; }
-.gl .ic img { width: 16pt; height: 16pt; image-rendering: pixelated; }
+.gl .ic { flex: 0 0 22pt; height: 22pt; background: #000; border: 1.5pt solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.gl .ic img { width: 18pt; height: 18pt; image-rendering: pixelated; }
 .gl .un { font-size: 8.6pt; line-height: 1.1; overflow-wrap: anywhere; }   /* (owner 2026-12-05: nowrap ran off the page's right side) */
 .gl > :not(.ic) { min-width: 0; }
 .gl .gb { font-size: 8pt; line-height: 1.1; margin-top: 0.5pt; }

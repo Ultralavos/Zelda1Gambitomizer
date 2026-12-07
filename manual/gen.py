@@ -123,12 +123,12 @@ beating Ganon.</dd>
 <dt>Major Item Shuffle</dt><dd>Gambitomize off only. Deals the major items (and with Full, the hearts) over their
 spots. Always beatable.</dd>
 <dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>
-<dt>Boss Mix</dt><dd>Deals the bosses into new groups, and each of Levels 1-8 draws which group it uses, so any boss
-can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included.</dd>
 </dl>
 </section>''')
 P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dl>
+<dt>Boss Mix</dt><dd>Deals the bosses into new groups, and each of Levels 1-8 draws which group it uses, so any boss
+can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included.</dd>
 <dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
 <dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90) or the wood sword cave's screen.</dd>
 <dt>Wood Sword Shuffle</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
@@ -480,9 +480,12 @@ def glance(rows):
 
 
 P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE</h1>
-<p class="small0">Every relic on one page. The catalog after it has the details and prices.</p>
-''' + "".join(f'<h2>Tier {t}</h2><div class="gls">{glance(tiers[t])}</div>' for t in (1, 2, 3)) + '''
+<p class="small0">Every relic in brief (tier 3 on the next page). The catalog after has the details and prices.</p>
+''' + "".join(f'<h2>Tier {t}</h2><div class="gls">{glance(tiers[t])}</div>' for t in (1, 2)) + '''
 </section>''')
+P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE (CONT.)</h1>
+<h2>Tier 3</h2><div class="gls">{glance(tiers[3])}</div>
+</section>''')     # (owner 2026-12-06: 34 relics ran past one page's bottom in some browsers: two pages)
 P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
 <p class="small0">Prices vary by seed within the range shown. Each seed has five relics of each tier.</p>
 <h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1][:6])}</div>
@@ -577,6 +580,7 @@ It saves as you go, in your browser, and every tracker window you open shows the
 <h2>Setting Up</h2>
 <p>Pick your <b>overworld</b> (Gambit, 1Q, 2Q, Chaos) and tick the options you're playing: Gambitomized, Shrines,
 Relics, Leveling, Wood sword shuffled. <b>Start</b> runs the timer; <b>New run</b> clears everything.</p>
+<p><b>Keys</b> sets your own hotkeys. <b>Stream</b> and <b>One map</b> fit the tracker into a small window.</p>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE TRACKER (CONT.)</h1>
 <h2>The Overworld</h2>
@@ -598,7 +602,6 @@ brush (a room's kind, the entrance, the old man).</li>
 for its items and enemies.</li>
 <li>The <b>BLOCKED</b> boxes hold what stops you for now: a ladder, the recorder, the bow...</li>
 </ul>
-<p><b>Keys</b> sets your own hotkeys. <b>Stream</b> and <b>One map</b> fit the tracker into a small window.</p>
 </section>''')
 
 # ---------------- tips
