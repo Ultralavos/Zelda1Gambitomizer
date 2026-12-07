@@ -355,6 +355,19 @@ def _aim(a) -> None:
     a.label("am_r").b(0x60)
 
 
+def gx8(a) -> None:
+    """(owner 2026-12-07, bank 8 through the gate: bank 4's room) GX8: a grey Gibdo broke the red ring - the ring
+    gone (RING 1, BROKE's bit), Link's tunic blue (its save, LINK_PAL, sprite palette 0's color 1 through the tile
+    buffer)."""
+    a.label("gx8").b(0xA9, 0x01).abs(0x8D, RING).abs(0xAD, BROKE).b(0x09, BROKE_RING).abs(0x8D, BROKE)
+    a.abs(0xAD, TUNICS + 1).b(0xA6, 0x16).abs(0xBC, SLOT_OFF).abs(0x99, SAVE_TUNIC).abs(0x8D, LINK_PAL)   # blue
+    a.abs(0xAE, BUF)                                                              # (sprite palette 0's color 1 only)
+    for k, v in enumerate((0x3F, 0x11, 0x01)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4).b(0xA9, 0xFF).abs(0x9D, BUF + 5).b(0x8A, 0x18, 0x69, 0x04).abs(0x8D, BUF)
+    a.b(0x60)
+
+
 def init_code(org, rom, plum: bool = False) -> Asm:
     first = _wram(rom, FRAMES + RED + 1)
     n = _wram(rom, FRAMES + BLUE + 1) - first
@@ -437,13 +450,9 @@ def init_code(org, rom, plum: bool = False) -> Asm:
     a.b(0xA9, gdmg).abs(0x8D, DMG + GIBDO).b(0x68).abs(0xCD, HEARTS).br(0xD0, "gx")
     a.abs(0x4C, GIB_AT_UPD + 8)                                                   # (after its JSR CHECK_COLLISIONS)
     a.label("gi_r").abs(0x4C, GIB_AT_UPD + 5)
-    a.label("gx").b(0xA9, 0x01).abs(0x8D, RING).abs(0xAD, BROKE).b(0x09, BROKE_RING).abs(0x8D, BROKE).b(0x8A, 0x48)
-    a.abs(0xAD, TUNICS + 1).b(0xA6, 0x16).abs(0xBC, SLOT_OFF).abs(0x99, SAVE_TUNIC).abs(0x8D, LINK_PAL)   # blue
-    a.abs(0xAE, BUF)                                                              # (sprite palette 0's color 1 only)
-    for k, v in enumerate((0x3F, 0x11, 0x01)):
-        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
-    a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4).b(0xA9, 0xFF).abs(0x9D, BUF + 5).b(0x8A, 0x18, 0x69, 0x04).abs(0x8D, BUF)
-    a.b(0x68, 0xAA)
+    # (the red ring broken: bank 8's GX8, gambit.enemies2; owner 2026-12-07, bank 4's room)
+    from .relics import GATE
+    a.label("gx").b(0x8A, 0xA2, E2.FN_GX).abs(0x20, GATE).b(0xAA)
     # EXPLODE (X the enemy): one of Link's bombs blasting where it stands (state $13 at once, the blast's sound: as
     # the Explosive Charm's, never through the lit bomb's end, gambit.relics' Bomb Emblem hook); the kill count; gone
     a.label("explode").b(0xA0, LINK_BOMBS[0]).abs(0xB9, 0x00AC).br(0xF0, "gx_b").b(0xA0, LINK_BOMBS[1])

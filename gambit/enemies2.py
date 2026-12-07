@@ -137,9 +137,8 @@ FROST_X, FROST_Y = (0x20, 0xD0), (0x60, 0xC0)
 # can't be hurt by the sword (its swing, its beams, the rod's swing: a clink), a swing that touches one or its body
 # touching Link freezes him (FREEZE_T), and fire hurts them (the Aquamentus' arrows and bombs as the game's; the big
 # Digdogger only fire - the recorder still splits it - its minis the game's but the sword). FRFR keeps their masks
-# each frame (their own inits write them); FPAR (bank 4, WRAM $7C73's JMP $7DC5: a blocked hit) the swing's freeze.
+# each frame (their own inits write them) and the swing's freeze (FF_SW: the sword's hit test as the game's, $7D29).
 FROST_AQ_HP, SWORD_BIT, FIRE_BIT = 0xC0, 0x01, 0x20
-PARRY_AT, PARRY_BYTES = 0x7C73, bytes.fromhex("4cc57d")   # WRAM: a weapon blocked by the mask: the clink
 PAL2 = 0x6B7E + 3 + 24 + 1              # WRAM: LevelInfo's sprite palette 2's colors (gambit.enemies' red bomb's)   # (where an ice flame may be: the room's floor; 24 px from Link at least)
 
 
@@ -200,7 +199,7 @@ JDF, JT = DIGF, DFLUTE
 # type BAT's update (UpdateObject's table); its frames the Keese's (WRAM $7594 + BAT + 1). Bank 8: the init
 # (E2INIT), a bat's start (FN_BAT: BSPAWN, once a bat).
 GOHMAS, GOH_AT, GOHF, BAT, FN_BAT = (0x33, 0x34), 9, 0x0176, 0x19, 0x29   # (0.194-0.200 $24: relic slot 0's draw!)
-FN_GHP, FN_FPAR = 0x35, 0x36           # (owner 2026-12-07: the Gleeok's heads' health; a frost boss' blocked swing)
+FN_GHP, FN_GX = 0x35, 0x36              # (owner 2026-12-07: the Gleeok's heads' health; the red ring broken)
 FN_DOD, FN_DEATH = 0x2A, 0x2B           # (bank 4 room, owner 2026-12-05: a Dodongo's turn, a death, in bank 8)
 GOH_HP, GOH_XP = {0x33: 0xA0, 0x34: 0x80}, {0x33: 25, 0x34: 20}   # (the game's way round: purple blue, dark red)
 GFORM_HP = {"purple": 0xA0, "dark": 0x80, "jade": 0xA0}             # (owner 2026-12-05: by form, either Gohma)
@@ -704,25 +703,16 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # DEATH8 (FN_DEATH: a death's kill count, ESLOT; gambit.enemies' WDEATH after, in bank 4): a Zol a Gel became
     # doesn't count; (gambit.ganon) one he called up, or a helper: drops nothing
     # GHP8 (gambit.enemies' GLEE_HP1 / GLEE_HP2, owner 2026-12-07; X ESLOT, the slot to write): the dark Gleeok's
-    # head's health, else the game's (RES: the game's, $A0 the first head's, $60 a later one's)
+    # head's health, else the game's (RES: the game's, $A0 the first head's - the init's STA $0486,X - $60 a later
+    # one's, STA $0485,X; the gate's argument the slot)
     from . import enemies as EN
-    a.label("ghp8").abs(0xAE, ESLOT).abs(0xAD, EN.GFLAG).br(0xD0, "gp_v").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
+    a.label("ghp8").b(0xBA).abs(0xBD, 0x0104).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "gp_x").b(0xE8)
+    a.label("gp_x").abs(0xAD, EN.GFLAG).br(0xD0, "gp_v").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
     a.br(0x90, "gp_v").b(0xA9, SC.hp(0x42, EN.GLEE_HP2)).abs(0xAC, RES).b(0xC0, 0xA0).br(0xD0, "gp_s")
     a.b(0xA9, SC.hp(0x42, EN.GLEE_HP1)).br(0xD0, "gp_s")
     a.label("gp_v").abs(0xAD, RES)
     a.label("gp_s").abs(0x9D, 0x0485).b(0x60)
-    # FPAR8 (owner 2026-12-07; X ESLOT the monster a swing touched, its mask blocking): a frost boss freezes Link
-    a.label("fpar8")
-    if FRF is not None:
-        a.abs(0xAE, ESLOT).abs(0xAD, FRF).br(0xF0, "fq_o").abs(0xBD, 0x034F)
-        if fr_aq:
-            a.b(0xC9, AQUA).br(0xF0, "fq_f")
-        if fr_dg:
-            a.b(0xC9, DIG).br(0xF0, "fq_f").b(0xC9, DMINI).br(0xF0, "fq_f")
-        a.br(0xD0, "fq_o")
-        a.label("fq_f").abs(0xAD, STUN).br(0xD0, "fq_o").b(0xA9, FREEZE_T).abs(0x8D, STUN)
-        a.label("fq_o")
-    a.b(0x60)
+    EN.gx8(a)
     a.label("death8").abs(0xAE, ESLOT)
     if pjade:                           # (an eye of the jade Patra: the frame armed, its traps')
         a.abs(0xBD, 0x034F).b(0xC9, ORBIT[0]).br(0xF0, "d_j").b(0xC9, ORBIT[1]).br(0xD0, "d_z")
@@ -1125,13 +1115,28 @@ def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
     a.label("ff_n").b(0x60)
     a.label("ff_b").b(0xE6, 0x0D)
     if not aq:
-        a.b(0xC9, AQUA).br(0xF0, "ff_n2")
+        a.b(0xC9, AQUA).br(0xF0, "ff_n")
     if not dg:
-        a.b(0xC9, AQUA).br(0xD0, "ff_n2")
+        a.b(0xC9, AQUA).br(0xD0, "ff_n")
     else:
         a.b(0xC9, DIG).br(0xD0, "ff_k")
-        a.abs(0xB9, 0x04BF).b(0x29, 0xDF).abs(0x99, 0x04BF).b(0xA9, 0xFF ^ FIRE_BIT).abs(0x99, 0x04B2).b(0x60)
+        a.abs(0xB9, 0x04BF).b(0x29, 0xDF).abs(0x99, 0x04BF).b(0xA9, 0xFF ^ FIRE_BIT).abs(0x99, 0x04B2)
+        a.br(0xD0, "ff_sw")
     a.label("ff_k").abs(0xB9, 0x04B2).b(0x09, SWORD_BIT, 0x29, 0xFF ^ FIRE_BIT).abs(0x99, 0x04B2)
+    # FF_SW (Y the boss): the sword's swing (slot $0D, state 2) or the rod's ($12, $30 up) on it, as the game's test
+    # ($7D29: the weapon's center +6/+8 by Link's facing, the boss' +8 / +4 wide, within $0C x $10): Link frozen
+    a.label("ff_sw").abs(0xAD, STUN).br(0xD0, "ff_n2").b(0xA2, 0x0D, 0xA5, 0xB9, 0xC9, 0x02).br(0xF0, "fs_w")
+    a.b(0xA2, 0x12, 0xA5, 0xBE, 0xC9, 0x30).br(0x90, "ff_n2")
+    a.label("fs_w").b(0xA9, 0x06, 0x85, 0x02, 0xA9, 0x08, 0x85, 0x03, 0xA9, 0x0C, 0x85, 0x06, 0xA9, 0x10, 0x85, 0x07)
+    a.b(0xA5, 0x98, 0x29, 0x0C).br(0xD0, "fs_v")
+    a.b(0xA9, 0x08, 0x85, 0x02, 0xA9, 0x06, 0x85, 0x03, 0xA9, 0x10, 0x85, 0x06, 0xA9, 0x0C, 0x85, 0x07)
+    a.label("fs_v").b(0xA9, 0x08, 0x85, 0x04).abs(0xB9, 0x04BF).b(0x29, 0x40).br(0xF0, "fs_n").b(0x46, 0x04)
+    a.label("fs_n").b(0xB5, 0x70, 0x18, 0x65, 0x02, 0x85, 0x02).abs(0xB9, 0x0070).b(0x18, 0x65, 0x04, 0x38, 0xE5, 0x02)
+    a.br(0xB0, "fs_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("fs_x").b(0xC5, 0x06).br(0xB0, "ff_n2")
+    a.b(0xB5, 0x84, 0x18, 0x65, 0x03, 0x85, 0x03).abs(0xB9, 0x0084).b(0x18, 0x69, 0x08, 0x38, 0xE5, 0x03)
+    a.br(0xB0, "fs_y").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("fs_y").b(0xC5, 0x07).br(0xB0, "ff_n2").b(0xA9, FREEZE_T).abs(0x8D, STUN)
     a.label("ff_n2").b(0x60)
 
 
@@ -1430,24 +1435,13 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         # (owner 2026-12-07) the Gleeok's heads' health, X the part: GHP1 its init's (STA $0486,X: the first head's),
         # GHP a neck's death's (STA $0485,X: the next head's): bank 8's GHP8
         a = Asm(org)
-        a.label("ghp1").b(0xE8, 0xA9, 0xA0).abs(0x20, "gh").b(0xCA, 0x60)
+        a.label("ghp1").b(0xA9, 0xA0).br(0xD0, "gh")
         a.label("ghp").b(0xA9, 0x60)
-        a.label("gh").abs(0x8D, RES).abs(0x8E, ESLOT).b(0xA2, FN_GHP).abs(0x20, GATE).abs(0xAE, ESLOT).b(0x60)
-        return a
-
-    def fpar(org):
-        # FPAR (WRAM $7C73: a hit the mask blocked, X the monster, $00 / Y the weapon's slot, $09 its bit): the sword's
-        # or the rod's swing ($09 1, not the beam's slot $0E): bank 8's FPAR8 (a frost boss: Link frozen); the clink
-        a = Asm(org)
-        a.label("fpar").b(0xA5, 0x09, 0xC9, SWORD_BIT).br(0xD0, "fp_o").b(0xC0, 0x0E).br(0xF0, "fp_o")
-        a.abs(0x8E, ESLOT).b(0xA2, FN_FPAR).abs(0x20, GATE).abs(0xAE, ESLOT).b(0xA4, 0x00)
-        a.label("fp_o").abs(0x4C, 0x7DC5)
+        a.label("gh").abs(0x8D, RES).b(0x8A, 0xA2, FN_GHP).abs(0x20, GATE).b(0xAA, 0x60)   # (the gate's argument: X)
         return a
 
     out = {"mob": mob, "gor": gor, "kfly": kfly, "zol": zol, "dod": dod, "goh": goh, "man": man, "pat": pat}
     out["glee"] = glee
-    if FRF is not None:
-        out["fpar"] = fpar
     if dark or dplum:
         out["dsmk"] = dsmk      # (the Darkernut and plum Dodongos' only)
     if aplum:
@@ -1477,7 +1471,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn",
-                   FN_DOD: "dodec", FN_DEATH: "death8", FN_GHP: "ghp8", FN_FPAR: "fpar8"},
+                   FN_DOD: "dodec", FN_DEATH: "death8", FN_GHP: "ghp8", FN_GX: "gx8"},
               lambda org: bank8(org, rom, src, True, helper, var, groups, standin))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     out = {}
@@ -1535,10 +1529,6 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     for at_, old, lab in ((EN.NECK_DIED_AT, EN.NECK_DIED_BYTES, "ghp"), (EN.GLEE_INIT_AT, EN.GLEE_INIT_BYTES, "ghp1")):
         R.expect(rom, R.off(4, at_), old, "the Gleeok's heads' health")
         rom[R.off(4, at_):R.off(4, at_) + 5] = J(0x20, lab) + b"\xEA\xEA"
-    if "fpar" in out:                                   # (the frost forms': a blocked swing freezes Link)
-        w = R.off(1, PARRY_AT + 0x3870)
-        R.expect(rom, w, PARRY_BYTES, "a blocked hit's clink")
-        rom[w:w + 3] = J(0x4C, "fpar")
     assert _wram(rom, FRAMES + KEESE + 1) == KEESE_FRAME and _wram(rom, FRAMES + CAVE_FLAME + 1) == FLAME_FRAME
     rom[R.off(1, FRAMES + BAT + 1 + 0x3870)] = KEESE_FRAME
     rom[R.off(1, DMG + BAT + 0x3870)] = BAT_DMG

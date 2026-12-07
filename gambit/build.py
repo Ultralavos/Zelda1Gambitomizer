@@ -15,6 +15,9 @@ from . import VERSION, overworld, rom as R
 OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
+CODE = []                               # (the last build's file code: gambit.title's indexes)
+
+
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
           leveling: str = "off", player=(), deal: bool = True, woodsword: bool = False,
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
@@ -197,6 +200,13 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if bdeal:                           # (the tiles and frames, then the common block's load: last, after the markers)
         BG.load(out, BG.pack(out, bytes(src), bdeal)["common"])
         BG.set_tiers(out, btiers)
+    from . import title as TI           # (owner 2026-12-07: the title's words, the file code)
+    CODE[:] = TI.code(seed, dict(ow=ow, markers=markers, dungeons=dungeons, leveling=leveling, deal=deal,
+                                 woodsword=woodsword, start=start, dungeonset=dungeonset, shrines=shrines, items=items,
+                                 enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors,
+                                 candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode,
+                                 ganonzelda=ganonzelda, hard=hard, bossmix=bossmix))
+    TI.apply(out, seed, CODE)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)

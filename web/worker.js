@@ -1,6 +1,6 @@
 // The Gambitomizer build, run in the browser (Pyodide in a web worker).
 // In:  {type: "build", rom: ArrayBuffer (a clean PRG0 or PRG1 ROM), overworld, markers, dungeons, leveling, woodsword, start, dungeonset, shrines, items, enemies, relics, gambitomize, majors, candles, mix, ehp, elv, bhp, blv, elmode, ganonzelda, hard, bossmix (each "on" / "off" / "random" or its choices), seed, player: [names]}
-// Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log} or {type: "error", text}
+// Out: {type: "status", text} while loading; {type: "ready", version}; {type: "result", rom, ips, log, icons: the file code's [name, picture]} or {type: "error", text}
 "use strict";
 
 const PYODIDE = "0.28.3";
@@ -24,7 +24,10 @@ def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed, player, w
     src = _b(rom_bytes)
     out = B.build(src, overworld, markers, seed, dungeons, leveling, player, woodsword=woodsword, start=start, dungeonset=dungeonset, shrines=shrines, items=items, enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors, candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode, ganonzelda=ganonzelda, hard=hard, bossmix=bossmix)
     log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeonset} {dungeons}, items {items}, shrines {shrines}, enemies {enemies}, leveling {leveling}, wood sword {woodsword}, start {start}, relics {relics}, gambitomize {gambitomize}, majors {majors}, candles {candles}, mix {mix}, enemy health {ehp} levels {elv}, boss health {bhp} levels {blv}, enemy level-up {elmode}, ganon and zelda {ganonzelda}, difficulty {hard}, boss mix {bossmix}, seed {seed}, player {\",\".join(player) or \"-\"}"
-    return out, R.make_ips(src, out), log
+    from gambit import title as TI
+    icons = [[TI.CODE_ICONS[i][0], f"img/code/{i:02d}.png"] for i in B.CODE]
+    log += "\nFile code: " + ", ".join(n for n, _ in icons)
+    return out, R.make_ips(src, out), log, icons
 `;
 
 async function init() {
@@ -48,10 +51,10 @@ onmessage = async (ev) => {
     postMessage({ type: "status", text: "Building your game..." });
     const run = pyodide.globals.get("run_build");
     const res = run(new Uint8Array(msg.rom), msg.overworld, msg.markers, msg.dungeons, msg.leveling, msg.seed, msg.player || [], msg.woodsword || "off", msg.start || "normal", msg.dungeonset || "1q", msg.shrines || "off", msg.items || "off", msg.enemies || "off", msg.relics || "on", msg.gambitomize || "on", msg.majors || "off", msg.candles || "on", msg.mix || "off", msg.ehp || "normal", msg.elv || "normal", msg.bhp || "normal", msg.blv || "normal", msg.elmode || "normal", msg.ganonzelda || "no", msg.hard || "off", msg.bossmix || "off");
-    const [rom, ips, log] = res.toJs();
+    const [rom, ips, log, icons] = res.toJs();
     res.destroy();
     const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);
-    postMessage({ type: "result", rom: romBytes, ips: ipsBytes, log }, [romBytes.buffer, ipsBytes.buffer]);
+    postMessage({ type: "result", rom: romBytes, ips: ipsBytes, log, icons }, [romBytes.buffer, ipsBytes.buffer]);
   } catch (e) {
     postMessage({ type: "error", text: String(e) });
   }

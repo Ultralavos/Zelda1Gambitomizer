@@ -270,6 +270,13 @@ worker.onmessage = (ev) => {
     const base = `Gambitomizer-${version}-${seed}`;
     last = { rom: m.rom, ips: m.ips, base };
     $("log").textContent = m.log;
+    // (owner 2026-12-07) the file code: the four pictures the game shows above the first file
+    const fc = $("filecode"); fc.textContent = "";
+    for (const [name, pic] of (m.icons || [])) {
+      const cell = document.createElement("figure"), img = document.createElement("img"), cap = document.createElement("figcaption");
+      img.src = pic; img.alt = name; cap.textContent = name;
+      cell.append(img, cap); fc.appendChild(cell);
+    }
     $("result").hidden = false;
     status("Done.");
     refresh();
