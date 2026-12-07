@@ -80,11 +80,17 @@ body:not(.guide) .game span { display: none; }
 /* the relics: six spots, two rows of three, between the name and the timer */
 .head.p1 .slots { margin: 0 auto 0 14px; }
 .head.p2 .slots { margin: 0 14px 0 auto; }
-.slots { display: grid; grid-template-columns: repeat(3, 32px); grid-template-rows: repeat(2, 32px); gap: 4px 6px; }
-.slot { width: 32px; height: 32px; border-radius: 6px; border: 2px dashed var(--line); box-sizing: border-box; display: grid; place-items: center; cursor: pointer; }
+/* the three relics Link holds, then the book's enchantment (a fourth, in the blue book's color) */
+.slots { display: flex; align-items: center; gap: 6px; }
+.slot { width: 44px; height: 44px; border-radius: 6px; border: 2px dashed var(--line); box-sizing: border-box; display: grid; place-items: center; cursor: pointer; }
 .slot:hover, .slot.pick { border-color: var(--gold); }
 .slot.full { border: 0; }
-.slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+.slot img { width: 40px; height: 40px; image-rendering: pixelated; }
+.slot.ench { margin-left: 8px; border-color: #3c6fd8; position: relative; }
+.slot.ench.full { border: 2px solid #3c6fd8; }
+.slot.ench::after { content: ""; position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; background: url(../tracker/img/book2.png) 0 0 / 16px 16px; image-rendering: pixelated; }
+body.obs .slot.ench:not(.full):not(.pick) { border-color: transparent; }
+body.obs .slot.ench:not(.full)::after { opacity: .35; }
 body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .timer { font: 30px var(--pixel); font-variant-numeric: tabular-nums; cursor: pointer; color: var(--ink); padding: 6px 8px; border-radius: 6px; }
 .timer small { font-size: 16px; color: var(--dim); }
@@ -184,7 +190,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 </head>
 <body>
 
-<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 150 from the top. Track in the source's Interact window. Names, the seed, flags, file code, commentators, trackers and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: the first asks for 3-5 pieces, the second 6-8; click the triforce to step through its values, tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
+<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 150 from the top. Track in the source's Interact window. Names, the seed, flags, file code, commentators, trackers and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: the first asks for 3-5 pieces, the second 6-8; click the triforce to step through its values, tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click one of the three dashed spots between a name and its timer, or the blue one beside them for the book's enchantment (the book goes blue); the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it. The book: click once for red, again for blue.</p>
 
 <div class="fit" id="fit">
 <div class="board" id="board">
@@ -242,7 +248,7 @@ const ITEMS = [
   ["sword1","sword2","sword3"], ["boom1","boom2"], ["bomb"],
   ["bow"], ["arrow1","arrow2"], ["candle1","candle2"],
   ["recorder"], ["bait"], ["letter"],
-  ["potion1","potion2"], ["wand"], ["book1"],
+  ["potion1","potion2"], ["wand"], ["book1","book2"],
   ["ring1","ring2"], ["raft"], ["ladder"],
   ["magickey"], ["bracelet"], ["shield"]
 ];
@@ -265,7 +271,12 @@ function offered(P, i) {
 const CODE = ["Ring", "Wand", "Sword", "Magic Sword", "Candle", "Heart", "Heart Container", "Bomb", "Fairy", "Potion", "Beam",
   "Raft", "Ladder", "Triforce", "Compass", "Map", "Key", "Magic Key", "Book", "Recorder", "Boomerang", "Bait", "Magic Shield",
   "Clock", "Bow", "Arrow", "Rupee", "Bracelet"];
-const NREL = 6;
+const NREL = 4;          // (three relics, then the book's enchantment: slot ENCH)
+const ENCH = 3;
+// what the book old man can inscribe (gambit.relics.BOOK_RELICS)
+const BOOKR = ["Skull Ring", "Symbol of Holy Fire", "Ember Hourglass", "Anti-Statue Charm", "Mystical Map", "Gem of Haste",
+  "Stone of Ghoma", "Stone of Aquamentus", "Stone of Dodongo", "Stone of Digdogger", "Stone of Gleeok", "Stone of Manhandla",
+  "Stone of Patra", "Stone of Ganon"].map(n => UPN.indexOf(n));
 // the triforce caves: the first asks for 3-5 pieces, the second 6-8 (shown as the range until it's known)
 const TC_SEQ = [[0, 3, 4, 5], [0, 6, 7, 8]], TC_RANGE = ["3-5", "6-8"];
 // each level's items: stairs / floor (owner 2026-12-07: 1 2/1, 2 2/0, 3-7 1/1, 8 1/2, 9 0/2)
@@ -279,7 +290,7 @@ function fresh() {
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
-S.p.forEach(P => { while (P.ups.length < NREL) P.ups.push(null); P.shr = P.shr || [0, 0, 0, 0]; P.bombups = P.bombups || 0;
+S.p.forEach(P => { while (P.ups.length < NREL) P.ups.push(null); P.ups.length = NREL; P.shr = P.shr || [0, 0, 0, 0]; P.bombups = P.bombups || 0;
   P.sp = P.sp || Array.from({length: 9}, () => [0, 0, 0, 0]); });
 S.code = S.code || [null, null, null, null];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -314,7 +325,7 @@ function build(pi) {
   const us = $("u" + (pi + 1));
   us.innerHTML = "";
   for (let k = 0; k < NREL; k++) {
-    const sl = document.createElement("div"); sl.className = "slot";
+    const sl = document.createElement("div"); sl.className = "slot" + (k === ENCH ? " ench" : "");
     sl.addEventListener("click", () => { PK = (PK && PK[0] === pi && PK[1] === k) ? null : [pi, k]; picker(); paint(); });
     sl.addEventListener("contextmenu", e => { e.preventDefault(); P.ups[k] = null; if (PK) picker(); paint(); });
     us.appendChild(sl);
@@ -384,7 +395,7 @@ function paint() {
       const u = P.ups[k];
       sl.classList.toggle("full", u !== null); sl.classList.toggle("pick", !!PK && PK[0] === pi && PK[1] === k);
       sl.innerHTML = u === null ? "" : `<img src="${UPI(u)}" alt="${UPN[u]}">`;
-      sl.title = u === null ? "Relic " + (k + 1) + ": click to pick" : UPN[u] + " (right-click: empty)";
+      sl.title = u === null ? (k === ENCH ? "The book's enchantment: click to pick" : "Relic " + (k + 1) + ": click to pick") : UPN[u] + (k === ENCH ? " (the book's)" : "") + " (right-click: empty)";
     });
     const x = $("x" + (pi + 1));
     x.querySelectorAll(".tc").forEach((el, j) => { const n = P.tc[j][0]; el.classList.toggle("unk", !n);
@@ -407,20 +418,23 @@ function paint() {
 let showAll = false;
 function picker() {
   const box = $("pk");
-  if (!PK) { box.innerHTML = `<div class="idle">Click one of a runner's six relic spots (between the name and the timer) to pick a relic here.</div>`; return; }
+  if (!PK) { box.innerHTML = `<div class="idle">Click one of a runner's three relic spots, or the book's (blue, beside them), to pick a relic here.</div>`; return; }
   const [pi, k] = PK, P = S.p[pi];
   const cols = [[], [], []];
   UPN.forEach((nm, i) => {
     if (P.ups.includes(i) && P.ups[k] !== i) return;           // (already in another of their spots)
+    if (k === ENCH && !BOOKR.includes(i)) return;              // (the book: only what the old man inscribes)
     const ok = offered(P, i);
     if (!ok && !showAll) return;
     cols[RTIER[i]].push(`<button type="button" class="ub${ok ? "" : " lock"}" data-u="${i}"><img src="${UPI(i)}" alt="">${nm} <small>${PRICE[i]}</small></button>`);
   });
-  box.innerHTML = `<div class="pk"><div class="side"><h3>${(S.names[pi] || "PLAYER " + (pi + 1))}<br>RELIC ${k + 1}</h3>
+  box.innerHTML = `<div class="pk"><div class="side"><h3>${(S.names[pi] || "PLAYER " + (pi + 1))}<br>${k === ENCH ? "BOOK ENCHANTMENT" : "RELIC " + (k + 1)}</h3>
       <label><input type="checkbox" id="pkall" ${showAll ? "checked" : ""}> Show ones not offered yet</label>
       <button type="button" id="pkclr">Empty this spot</button><button type="button" id="pkx">Close</button></div>
     <div class="tiers">${["Tier 1 · 25-75", "Tier 2 · 75-150", "Tier 3 · 170-220"].map((t, j) => `<div><h4>${t}</h4><div class="ul">${cols[j].join("") || "<small>none yet</small>"}</div></div>`).join("")}</div></div>`;
-  box.querySelectorAll(".ub").forEach(b => b.addEventListener("click", () => { P.ups[k] = +b.dataset.u; PK = null; picker(); paint(); }));
+  box.querySelectorAll(".ub").forEach(b => b.addEventListener("click", () => {
+    P.ups[k] = +b.dataset.u; if (k === ENCH) P.items[ITEMS.findIndex(t => t[0] === "book1")] = 2;   // (inscribed: the book blue)
+    PK = null; picker(); paint(); }));
   $("pkall").addEventListener("change", e => { showAll = e.target.checked; picker(); });
   $("pkclr").addEventListener("click", () => { P.ups[k] = null; PK = null; picker(); paint(); });
   $("pkx").addEventListener("click", () => { PK = null; picker(); paint(); });
