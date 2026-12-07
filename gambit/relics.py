@@ -83,6 +83,9 @@ EMBER, REGEN = 0x0165, 0x0171         # RAM (WRAM_POKES; 0 when not in the seed)
 # (owner 2026-12-06) the boss stones' RAM (set by SWORD at each load and relic taken): BSTONE a bit each owned stone
 # (bits 7, 6 read with BIT), PATRA_X 1, or 0 with the Stone of Patra (its maneuver's flip EORs it)
 BSTONE, PATRA_X = 0x010C, 0x010D
+# (owner 2026-12-07, bug: the stones were off after a room change) the game clears $010C at a room's load (bank 5
+# $84D3: STA $010C, A 0; it never reads it): taken out, BSTONE kept
+BSTONE_CLR, BSTONE_CLR_BYTES = 0x84D3, bytes.fromhex("8d0c01")
 STONE_BIT = {"stone of aquamentus": 0x01, "stone of digdogger": 0x02, "stone of gleeok": 0x04,
              "stone of manhandla": 0x08, "stone of dodongo": 0x40, "stone of ganon": 0x80}
 # bank 4 (both ROMs): Aquamentus' volley's second shot (JSR ShootFireball55: the stone returns from the volley); the
@@ -1141,7 +1144,10 @@ def _stones4(rom: bytearray, seed_relics) -> None:
             a.b(0xA9, STONE_BIT[n]).abs(0x2D, BSTONE).br(0xD0, "r").b(0xA9, 0x46).abs(0x9D, 0x034F)
             a.label("r").b(0x60)
         elif n == "stone of ganon":     # (owned: drawn as he moves)
-            a.abs(0x20, ganon_move).abs(0x2C, BSTONE).br(0x10, "r").abs(0x20, GANON_DRAW)
+            from .ganon import GFLAG            # (owner 2026-12-07: in the hard fight his one pose - the others' tiles
+            a.abs(0x20, ganon_move).abs(0x2C, BSTONE).br(0x10, "r")    #  are the helpers' then: he drew as nothing)
+            a.abs(0xAD, GFLAG).br(0xF0, "d").b(0xA9, 0x04).abs(0x9D, 0x046B)
+            a.label("d").abs(0x20, GANON_DRAW)
             a.label("r").b(0x60)
         return a
     need = [n for n in stones if n != "stone of patra"]
@@ -1412,6 +1418,8 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     for b in (8, 9):
         R.expect(rom, R.off(b, TO9), b"\xFF" * len(t9), f"bank {b}'s TO9 room")
         rom[R.off(b, TO9):R.off(b, TO9) + len(t9)] = t9
+    R.expect(rom, R.off(5, BSTONE_CLR), BSTONE_CLR_BYTES, "the room load's clear of $010C")
+    rom[R.off(5, BSTONE_CLR):R.off(5, BSTONE_CLR) + 3] = b"\xEA\xEA\xEA"
     POT_ART[:] = [picture(potion_rows(rom, sw)) for sw in ({}, {"1": "2", "2": "1"}, {"1": "3", "3": "1"})]
     nine = bank9(seed_relics)
     assert space.alloc(rom, "bank9", nine.bytes()) == 0x8000
