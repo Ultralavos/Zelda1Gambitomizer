@@ -28,6 +28,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         ok = lambda i: (ub <= i < ub + 3 or k <= i < k + 10 or s <= i < s + 4 or t <= i < t + 16 or
                    R.off(4, 0xB480) <= i < R.off(4, 0xBF50) or R.off(5, 0xB8A0) <= i < R.off(5, 0xBF50)   # (bank 5's regions)
                    or R.off(1, 0xB760) <= i < R.off(1, 0xBF50) or R.off(1, 0x8A07) <= i < R.off(1, 0x8A1B)   # (the wood shop: after the sword: bank 1's routines move)
+                   or R.off(2, 0xB000) <= i < R.off(2, 0xB100)          # (gambit.title's file code: the options')
                    or R.off(1, 0x8000) <= i < R.off(1, 0x804C)          # (the quotes' pointers, and the words
                    or any(R.off(b, lo) <= i < R.off(b, hi) for b, lo, hi in space.REGIONS.values() if b in (1, 5))   #  that move with them)
                    or any(R.off(5, a) <= i < R.off(5, a) + 3 for a in (RL.ROW_HOOK, *RL.CLOSE_ENTRIES))

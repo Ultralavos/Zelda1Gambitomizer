@@ -84,7 +84,8 @@ def apply(rom: bytearray, seed, icons) -> None:
         t = _enc(text)[:hi - lo]
         assert all(v == 0x24 for v in rom[row + lo:row + hi]) or at == 0x2280, hex(at)   # (PUSH START BUTTON's row)
         rom[row + lo:row + hi] = b"\x24" * (hi - lo)
-        start = lo + (hi - lo - len(t)) // 2
+        start = lo if at == 0x22A0 else lo + (hi - lo - len(t)) // 2     # (owner 2026-12-07: the seed from the left,
+                                                                            #  under ZELDA: room for a long one)
         rom[row + start:row + start + len(t)] = t
     s = _find(rom, 6, SELECT_REC, "the file select's - S E L E C T -")
     rom[s + 3:s + len(SELECT_REC)] = b"\x24" * (len(SELECT_REC) - 3)
