@@ -43,6 +43,9 @@
   #log { font: 13px ui-monospace, monospace; color: var(--muted); white-space: pre-wrap; margin: 12px 0 0; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   .row.nowrap { flex-wrap: nowrap; } .row.nowrap input { min-width: 0; font-family: ui-monospace, monospace; letter-spacing: .08em; }
+  .row.nowrap input { flex: 1 1 auto; }
+  button.copy { flex: 0 0 auto; min-width: 5.2em; padding: 10px 12px; }      /* (the same width in both rows) */
+  button.dice { flex: 0 0 auto; padding: 0 10px; display: flex; align-items: center; justify-content: center; }
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
   .tab { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 6px 14px; font-weight: 600; }
   .tab[aria-selected=true] { background: var(--accent); color: #1a1500; border-color: var(--accent); }
@@ -73,13 +76,13 @@
 
   <section>
     <h2>Seed and flags</h2>
-    <label data-tip="Blank: a random seed. Random picks one now; Copy to share it.">Seed
-      <div class="row nowrap"><input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off">
-        <button id="random-seed" class="secondary" type="button">Random</button>
-        <button id="copy-seed" class="secondary" type="button">Copy</button></div></label>
+    <label data-tip="Blank: a random seed. The die picks one now; Copy to share it.">Seed
+      <div class="row nowrap"><button id="copy-seed" class="secondary copy" type="button">Copy</button>
+        <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off">
+        <button id="random-seed" class="secondary dice" type="button" title="A random seed" aria-label="A random seed"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="8" r="1.7" fill="currentColor"/><circle cx="16" cy="8" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="8" cy="16" r="1.7" fill="currentColor"/><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg></button></div></label>
     <label data-tip="Your options as letters. Paste to load someone's, Copy to share yours.">Flags
-      <div class="row nowrap"><input type="text" id="flags" autocomplete="off" spellcheck="false">
-        <button id="copy-flags" class="secondary" type="button">Copy</button></div></label>
+      <div class="row nowrap"><button id="copy-flags" class="secondary copy" type="button">Copy</button>
+        <input type="text" id="flags" autocomplete="off" spellcheck="false"></div></label>
     <label data-tip="Item deck, Choose Wisely old men, level-based shops, triforce caves and hints, seeded prices.">Gambitomize
       <select id="gambitomize">
         <option value="on" selected>On</option>

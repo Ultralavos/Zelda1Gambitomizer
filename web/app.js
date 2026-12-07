@@ -200,13 +200,13 @@ $("random-seed").addEventListener("click", () => { $("seed").value = String(Math
 $("copy-seed").addEventListener("click", async () => {
   if (!$("seed").value.trim()) $("seed").value = String(Math.floor(Math.random() * 1e9));
   try { await navigator.clipboard.writeText($("seed").value.trim()); $("copy-seed").textContent = "Copied"; }
-  catch (e) { $("seed").select(); $("copy-seed").textContent = "Select + copy"; }
+  catch (e) { $("seed").select(); $("copy-seed").textContent = "Ctrl+C"; }
   setTimeout(() => { $("copy-seed").textContent = "Copy"; }, 1500);
 });
 $("copy-flags").addEventListener("click", async () => {
   showFlags();
   try { await navigator.clipboard.writeText($("flags").value); $("copy-flags").textContent = "Copied"; }
-  catch (e) { $("flags").select(); $("copy-flags").textContent = "Select + copy"; }
+  catch (e) { $("flags").select(); $("copy-flags").textContent = "Ctrl+C"; }
   setTimeout(() => { $("copy-flags").textContent = "Copy"; }, 1500);
 });
 {
