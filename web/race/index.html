@@ -47,7 +47,7 @@ body.obs { padding: 0; overflow: hidden; }
 html.clear, html.clear body { background: transparent; }
 html.clear .stage { background: transparent; }
 .bgfill { position: absolute; inset: 0; background: var(--ground) url(bg.jpg) 0 0 / 1920px 1080px; display: none;
-  clip-path: path(evenodd, "M0 0H1920V1080H0Z M0 76H768V652H0Z M1152 76H1920V652H1152Z"); }
+  clip-path: path(evenodd, "M0 0H1920V1080H0Z M0 150H768V726H0Z M1152 150H1920V726H1152Z"); }
 html.clear .bgfill { display: block; }
 html.clear .game { background: none; }
 html.clear .game span { display: none; }
@@ -61,7 +61,7 @@ body.obs .help { display: none; }
 .mid .cols, .mid .extras { background: rgba(9, 12, 17, .55); }
 .mid .extras { padding: 14px 0; border-radius: 0 0 10px 10px; }
 
-.game { position: absolute; top: 76px; width: 768px; height: 576px; }
+.game { position: absolute; top: 150px; width: 768px; height: 576px; }
 .game.p1 { left: 0; } .game.p2 { left: 1152px; }
 /* the game windows: a light pastel each, no border (owner 2026-12-07: a color per runner) */
 .guide .game { display: grid; place-items: center; }
@@ -70,7 +70,7 @@ body.obs .help { display: none; }
 .game span { font: 14px var(--pixel); color: rgba(20, 30, 45, .45); }
 body:not(.guide) .game span { display: none; }
 
-.head { position: absolute; top: 0; width: 768px; height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; box-sizing: border-box; }
+.head { position: absolute; top: 70px; width: 768px; height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; box-sizing: border-box; }
 .head.p1 { left: 0; } .head.p2 { left: 1152px; }
 .name { font: 22px var(--pixel); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 250px; }
 .head.p2 .name { text-align: right; }
@@ -93,9 +93,10 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 /* centre: items, player 1's column then player 2's */
 .mid { position: absolute; left: 768px; top: 0; width: 384px; height: 1080px; }
 /* the logo (web/img/logo.png: manual/logo.py), a red RACE tag at its side */
-.logo { height: 76px; display: flex; align-items: flex-start; justify-content: center; gap: 4px; position: relative; z-index: 1; }
-.logo img { width: 210px; height: 86px; margin-top: 6px; image-rendering: pixelated; }   /* (logo_small: its own size, crisp) */
-.logo .race { font: 9px var(--pixel); color: #fff; background: var(--red); padding: 5px 5px 4px; letter-spacing: .15em; box-shadow: 2px 2px 0 #000; transform: rotate(-6deg); align-self: center; margin-top: 30px; }
+/* the logo at its own size (web/img/logo.png: crisp), a touch wider than the middle, over the top of the items */
+.logo { height: 150px; position: relative; z-index: 1; }
+.logo img { position: absolute; left: -14px; top: 2px; width: 412px; height: 146px; image-rendering: pixelated; }
+.logo .race { position: absolute; right: 18px; top: 10px; font: 11px var(--pixel); color: #fff; background: var(--red); padding: 6px 6px 5px; letter-spacing: .15em; box-shadow: 2px 2px 0 #000; transform: rotate(-8deg); }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 576px; }
 .items { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 64px; gap: 6px 4px; justify-content: center; align-content: center; }
 /* between the two runners' items: two lines touching, each in its runner's color */
@@ -135,16 +136,19 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .sh { width: 26px; height: 26px; display: grid; place-items: center; font: 12px var(--pixel); color: var(--dim); border: 2px solid var(--line); border-radius: 5px; cursor: pointer; box-sizing: border-box; }
 .sh.on { background: var(--gold); border-color: var(--gold); color: #2a1d00; }
 
-/* the seed and its file code, at the foot of the middle */
-.seed { position: absolute; top: 900px; left: 0; width: 384px; display: grid; justify-items: center; gap: 12px; }
-.seed .s { font: 12px var(--pixel); color: var(--dim); letter-spacing: .08em; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seed .s span { color: var(--ink); }
-.code { display: flex; gap: 14px; }
-.code img { width: 40px; height: 40px; image-rendering: pixelated; background: #000; padding: 6px; border-radius: 6px; border: 2px solid var(--line); }
-.code:empty { display: none; }
+/* under the levels: the race's seed, flags and file code (left), its commentators and trackers (right) */
+.info { position: absolute; top: 936px; width: 768px; height: 136px; box-sizing: border-box; padding: 12px 24px; display: grid; align-content: center; gap: 10px;
+  background: rgba(9, 12, 17, .62); border-radius: 10px; }
+.info.p1 { left: 0; } .info.p2 { left: 1152px; }
+.info .r { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 12px; }
+.info .k { font: 13px var(--pixel); color: var(--gold); letter-spacing: .08em; }
+.info .v { font: 16px var(--pixel); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
+.info .v.small { font-size: 13px; }
+.code { display: flex; gap: 12px; }
+.code img { width: 34px; height: 34px; image-rendering: pixelated; background: #000; padding: 5px; border-radius: 6px; border: 2px solid var(--line); }
 
 /* under each game: levels 1-9 */
-.dun { position: absolute; top: 676px; width: 768px; display: grid; grid-template-columns: repeat(9, 1fr); padding: 0 6px; box-sizing: border-box; }
+.dun { position: absolute; top: 750px; width: 768px; display: grid; grid-template-columns: repeat(9, 1fr); padding: 0 6px; box-sizing: border-box; }
 .dun.p1 { left: 0; } .dun.p2 { left: 1152px; }
 .dun { background: rgba(9, 12, 17, .55); padding-block: 10px 12px; border-radius: 0 0 10px 10px; }
 .lv { display: grid; justify-items: center; gap: 12px; }
@@ -179,7 +183,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 </head>
 <body>
 
-<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 76 from the top. Track in the source's Interact window. Names, the seed, its file code and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: click the triforce for the pieces asked (3-8), tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
+<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 150 from the top. Track in the source's Interact window. Names, the seed, flags, file code, commentators, trackers and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: click the triforce for the pieces asked (3-8), tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
 
 <div class="fit" id="fit">
 <div class="board" id="board">
@@ -190,16 +194,20 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
   <div class="game p1"><span>PLAYER 1 GAME · 4:3</span></div>
   <div class="game p2"><span>PLAYER 2 GAME · 4:3</span></div>
   <div class="mid">
-    <div class="logo"><img src="../img/logo_small.png" alt="Link's Gambit: A Zelda 1 Gambitomizer"><span class="race">RACE</span></div>
+    <div class="logo"><img src="../img/logo.png" alt="Link's Gambit: A Zelda 1 Gambitomizer"><span class="race">RACE</span></div>
     <div class="cols"><div class="items" id="i1"></div><div class="items" id="i2"></div></div>
     <div class="extras">
       <div class="ex" id="x1"></div>
       <div class="ex" id="x2"></div>
     </div>
-    <div class="seed"><div class="s" id="seedtxt"></div><div class="code" id="codeimgs"></div></div>
   </div>
   <div class="dun p1" id="d1"></div>
   <div class="dun p2" id="d2"></div>
+  <div class="info p1"><div class="r"><span class="k">SEED</span><span class="v" id="seedtxt"></span></div>
+    <div class="r"><span class="k">FLAGS</span><span class="v small" id="flagtxt"></span></div>
+    <div class="r"><span class="k">FILE CODE</span><div class="code" id="codeimgs"></div></div></div>
+  <div class="info p2"><div class="r"><span class="k">COMMENTARY</span><span class="v" id="comtxt"></span></div>
+    <div class="r"><span class="k">TRACKERS</span><span class="v" id="trktxt"></span></div></div>
 </div>
 <div class="strip">
   <div class="note">OFF-STREAM PANEL · below the 1080 line: crop the bottom 420 pixels off in OBS (you still see it in Interact)</div>
@@ -207,7 +215,12 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
   <label>Player 1 <input id="n1" type="text" value="" maxlength="16"></label>
   <label>Player 2 <input id="n2" type="text" value="" maxlength="16"></label>
   <label>Seed <input id="seed" type="text" value="" maxlength="24"></label>
+  <label>Flags <input id="flags" type="text" value="" maxlength="40"></label>
   <label>File code <span style="display:flex;gap:6px"><select class="ic" id="c0"></select><select class="ic" id="c1"></select><select class="ic" id="c2"></select><select class="ic" id="c3"></select></span></label>
+  </div>
+  <div class="bar">
+  <label>Commentators <input id="com" type="text" value="" maxlength="60" style="width:340px"></label>
+  <label>Trackers <input id="trk" type="text" value="" maxlength="60" style="width:340px"></label>
   </div>
   <div class="bar">
   <button id="go" type="button">Start both timers</button>
@@ -375,10 +388,13 @@ function paint() {
     x.querySelectorAll(".tick").forEach(el => { const [k, j] = el.dataset.b.split(":"); el.classList.toggle("on", k === "tc" ? !!P.tc[+j][1] : !!P[k]); });
     x.querySelectorAll(".sh").forEach((el, j) => el.classList.toggle("on", !!P.shr[j]));
   });
-  $("seedtxt").innerHTML = S.seed ? `SEED <span></span>` : "";
-  if (S.seed) $("seedtxt").querySelector("span").textContent = S.seed;
+  $("seedtxt").textContent = S.seed || "—";
+  $("flagtxt").textContent = S.flags || "—";
+  $("comtxt").textContent = S.com || "—";
+  $("trktxt").textContent = S.trk || "—";
   const ci = $("codeimgs"); ci.innerHTML = "";
-  if (S.code.every(c => c !== null)) S.code.forEach(c => { const im = document.createElement("img");
+  if (!S.code.every(c => c !== null)) ci.textContent = "—";
+  else S.code.forEach(c => { const im = document.createElement("img");
     im.src = `../img/code/${String(c).padStart(2, "0")}.png`; im.alt = CODE[c]; im.title = CODE[c]; ci.appendChild(im); });
   save();
 }
@@ -441,7 +457,7 @@ const resetBtn = $("reset"); let armed = 0;
 resetBtn.addEventListener("click", () => {
   if (!armed) { armed = setTimeout(() => { armed = 0; resetBtn.textContent = "Reset everything"; }, 2500); resetBtn.textContent = "Click again to reset"; return; }
   clearTimeout(armed); armed = 0; resetBtn.textContent = "Reset everything";
-  const keep = { names: S.names, seed: S.seed, code: S.code, guide: S.guide, clear: S.clear }; S = Object.assign(fresh(), keep); PK = null; build(0); build(1); picker(); paint();
+  const keep = { names: S.names, seed: S.seed, flags: S.flags, code: S.code, com: S.com, trk: S.trk, guide: S.guide, clear: S.clear }; S = Object.assign(fresh(), keep); PK = null; build(0); build(1); picker(); paint();
 });
 
 // settings
@@ -453,10 +469,14 @@ for (let j = 0; j < 4; j++) {
 function settings() {
   ["n1", "n2"].forEach((id, pi) => { $(id).value = S.names[pi]; });
   $("seed").value = S.seed || "";
+  $("flags").value = S.flags || ""; $("com").value = S.com || ""; $("trk").value = S.trk || "";
   for (let j = 0; j < 4; j++) $("c" + j).value = S.code[j] === null ? "" : String(S.code[j]);
 }
 ["n1", "n2"].forEach((id, pi) => $(id).addEventListener("input", e => { S.names[pi] = e.target.value.toUpperCase(); paint(); }));
 $("seed").addEventListener("input", e => { S.seed = e.target.value.trim(); paint(); });
+$("flags").addEventListener("input", e => { S.flags = e.target.value.trim(); paint(); });
+$("com").addEventListener("input", e => { S.com = e.target.value.toUpperCase(); paint(); });
+$("trk").addEventListener("input", e => { S.trk = e.target.value.toUpperCase(); paint(); });
 function mode() {
   document.body.classList.toggle("guide", $("guide").checked);
   document.body.classList.toggle("obs", $("obsview").checked);
