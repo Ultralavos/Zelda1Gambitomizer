@@ -191,6 +191,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     BU.picture(out)
     from . import ganon as GN
     GN.top_bank8(out)                   # (always: his shutters open as the Triforce of Power is touched)
+    from . import hints as HN           # (owner 2026-12-07: the seed's hints, every vanilla one gone; bank 8's words)
+    m9 = (men or {lv: oldman.room_num(n) for lv, n in oldman.ROOMS.items()}).get(9)
+    HN.apply(out, seed, dict(deck=gambitomize, hearts=0 if leveling == "on" else deck.HEART_CARDS, relics=relics,
+                             shrines=shrines, enemies=enemies, quest=quest),
+             DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None)
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
                SR.PRIZE if shrines else None, gambitomize)                                 #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)

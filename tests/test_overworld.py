@@ -10,6 +10,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     q1 = build(van, "1q", deal=False)    # the first quest's overworld: the brown screens and the candle rule only
     from gambit import offers as OF      # (but the secret caves' amounts: table E's prices, gambit.offers)
     amounts = {OF.CAVE_PRICES + 3 * c + 1 for c in OF.SECRETS}
+    from gambit import hints as HN       # (and the pay-me caves' prices: gambit.hints)
+    amounts |= {OF.CAVE_PRICES + 3 * c + k for c in HN.PAY_CAVES for k in range(3)}
     assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128) if t + s not in amounts)
     from gambit import oldman as OM      # (and the "Choose wisely" old men: every overworld)
     for lv in OM.ROOMS:

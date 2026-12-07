@@ -121,6 +121,89 @@ def redraw_levels(world, bd, t, seed, gambitomize: bool) -> int:
             if p is not None:
                 room.enemy_info = EnemyInfo(p)
                 n += 1
+    n += extras(world, bd, t, seed, gambitomize)
+    shutters(world, seed)
+    return n
+
+
+# (owner 2026-12-07) Boss Mix: the seed's extra bosses - up to 2 in each of Levels 1-4, up to 3 in each of 5-9 - over
+# ordinary monster rooms (not the entrance, a staircase, Zelda's, Ganon's, the Triforce's, a person's, a ringleader's),
+# from the level's block (Level 9: Patra and the common block's), on layouts they can have.
+EXTRA = {1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 3, 7: 3, 8: 3, 9: 3}
+NOT_ORDINARY = ("TRAP", "FLAME", "BEAST", "KIDNAP", "MOLDORM", "LANMOLA", "PATRA", "GLEEOK", "GOHMA", "DIGDOGGER",
+                "DODONGO", "AQUAMENTUS", "MANHANDLA", "ELDER", "MUGGER", "BOMB_UPGRADER", "HUNGRY", "RUPEE",
+                "GANON", "ZELDA", "NOTHING")
+
+
+def ordinary(room) -> bool:
+    from zora.model.enums import RoomAction, RoomType
+    name = room.enemy.name
+    return (room.enemy.value != 0 and not room.is_person and not any(k in name for k in NOT_ORDINARY)
+            and room.room_action != RoomAction.RINGLEADER
+            and room.room_type not in (RoomType.ENTRANCE_ROOM, RoomType.TRANSPORT_STAIRCASE, RoomType.ITEM_STAIRCASE,
+                                       RoomType.ZELDA_ROOM, RoomType.GANON_ROOM, RoomType.TRIFORCE_ROOM,
+                                       RoomType.NARROW_STAIR_ROOM, RoomType.BLACK_ROOM))
+
+
+LAST_EXTRA = {}                         # ({level: [cells]}: the last build's extra bosses, for tests)
+
+
+def extras(world, bd, t, seed, gambitomize: bool) -> int:
+    from zora.model.rooms import EnemyInfo
+    rng = random.Random(f"gambitomizer {seed} extra bosses")
+    LAST_EXTRA.clear()
+    n = 0
+    for lv in world.levels:
+        k = rng.randint(0, EXTRA[lv.level_num])
+        barred = set()
+        if not gambitomize and lv.level_num in (1, 2):
+            items = {lv.block.room(c).item_info.item.name for c in lv.room_nums}
+            barred = {e for it, es in BEATEN_BY.items() if it in items for e in es}
+        cells = [c for c in sorted(lv.room_nums) if c != lv.entrance_room and ordinary(lv.block.room(c))]
+        rng.shuffle(cells)
+        for c in cells:
+            if k <= 0:
+                break
+            room = lv.block.room(c)
+            p = _pick(bd, 2 if lv.level_num == 9 else t[lv.level_num], room, rng, barred)
+            if p is not None:
+                room.enemy_info = EnemyInfo(p)
+                LAST_EXTRA.setdefault(lv.level_num, []).append(c)
+                n += 1
+                k -= 1
+    return n
+
+
+# (owner 2026-12-07) Boss Mix: in Levels 1-8 a boss room with no push block (BLOCK_STAIRS, BLOCK_DOOR) most likely
+# (SHUT_ODDS) has its door on the boss's side a shutter, opened as the boss dies (ALL_DEAD; ALL_DEAD_ITEM kept):
+# Aquamentus' the east, the Gleeoks' and Gohmas' the north, a roaming boss's one of the room's open doors.
+SHUT_ODDS = 0.75
+HOME = {"AQUAMENTUS": 1, "GLEEOK": 0, "GOHMA": 0}
+
+
+def shutters(world, seed) -> int:
+    import zora.generate.steps.randomize_boss_groups as RBG
+    from zora.model.enums import RoomAction, Side, WallType
+    rng = random.Random(f"gambitomizer {seed} boss shutters")
+    n = 0
+    for lv in world.levels:
+        if lv.level_num == 9:
+            continue
+        for c in sorted(lv.room_nums):
+            room = lv.block.room(c)
+            if room.enemy.value not in RBG.OLD_BOSS_GROUPS or room.room_action not in (
+                    RoomAction.NONE, RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM):
+                continue
+            doors = [s for s in Side if room.walls[s] == WallType.OPEN_DOOR]
+            home = next((v for k, v in HOME.items() if k in room.enemy.name), None)
+            side = Side(home) if home is not None else (rng.choice(doors) if doors else None)
+            roll = rng.random()
+            if side not in doors or roll >= SHUT_ODDS:
+                continue
+            room.walls[side] = WallType.SHUTTER_DOOR
+            if room.room_action == RoomAction.NONE:
+                room.room_action = RoomAction.ALL_DEAD
+            n += 1
     return n
 
 

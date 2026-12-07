@@ -129,7 +129,7 @@ spots. Always beatable.</dd>
 P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dl>
 <dt>Boss Mix</dt><dd>Deals the bosses into new groups, and each of Levels 1-8 draws which group it uses, so any boss
-can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included.</dd>
+can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included. Levels 1-4 also get up to 2 extra bosses in ordinary rooms, Levels 5-9 up to 3, and in Levels 1-8 a boss often shuts the door on its side until it dies.</dd>
 <dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
 <dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90) or the wood sword cave's screen.</dd>
 <dt>Wood Sword Shuffle</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
@@ -616,6 +616,7 @@ P('''<section class="page"><h1 class="band">HINTS AND TIPS</h1>
 <li>With Markers on, a grave that pushes is always marked.</li>
 <li>Shrine doors lock. Keep a key or two.</li>
 <li>Old men talk about where the triforce caves are. Listen.</li>
+<li>The pay-me caves and the levels' old men know this seed: its relics, deck, shrine prizes, bosses and levels. Level 9's know where Zelda and Ganon are.</li>
 </ul>
 <div class="end">CHOOSE WISELY!</div>
 <p class="small">The Zelda 1 Gambitomizer is a free fan project, not affiliated with or endorsed by Nintendo. You

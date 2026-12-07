@@ -806,7 +806,10 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.label("fire").abs(0x8C, SAVY).b(0xBA).abs(0xBC, 0x0104).b(0xA5, 0x09, 0xC9, 0x20).br(0xD0, "fi_b")
     if red2:                            # (Blue/Red Candle Changes off: the red candle deals 1, as vanilla)
         a.abs(0xAD, CANDLE).b(0xC9, 0x02).br(0x90, "fi_u").b(0xA9, 0x20, 0x85, 0x07)
-    a.label("fi_u")
+    a.label("fi_u")                     # (owner 2026-12-07: Aquamentus, frost too, his normal fire damage: two flames
+    a.abs(0xB9, 0x034F).b(0xC9, 0x3D).br(0xD0, "fi_a").abs(0xB9, 0x04F0).br(0xF0, "fi_a")   #  in one frame hit once:
+    a.b(0xA9, 0x00, 0x85, 0x07)                                                               #  the second, struck
+    a.label("fi_a")                                                                           #  already, deals 0)
     if "stone of manhandla" in seed_relics:     # (owner 2026-12-06) a hand ($3C) with the stone: twice, no resisting
         a.abs(0xB9, 0x034F).b(0xC9, 0x3C).br(0xD0, "fi_m").b(0xA9, STONE_BIT["stone of manhandla"]).abs(0x2D, BSTONE)
         a.br(0xF0, "fi_m").b(0x06, 0x07, 0xA9, 0x00, 0x85, 0x09)
@@ -1105,6 +1108,15 @@ def book_order(seed_relics, key) -> list:
     out = [k for k, n in enumerate(seed_relics) if n in BOOK_RELICS]
     random.Random(f"book {key}").shuffle(out)
     return out
+
+
+def extend9(rom, fns: dict, make) -> None:
+    """(owner 2026-12-07) Another module's bank 9 routines (bank 8 is full): their FNs to TO9, DISP9's table to them
+    (the argument and the answer at $0106 + S); make(org) -> Asm."""
+    _EXT9.setdefault(id(rom), []).append((fns, make))
+
+
+_EXT9 = {}
 
 
 def extend(rom, fns: dict, make) -> None:
@@ -1426,6 +1438,15 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     for fn in FNS9:
         rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
         rom[R.off(8, a.labels["fhi"]) + fn] = (TO9 - 1) >> 8
+    for fns, make in _EXT9.pop(id(rom), []):        # (gambit.hints and the like: bank 9)
+        e = make(space.next_free(rom, "bank9"))
+        assert space.alloc(rom, "bank9", e.bytes()) == e.org
+        for fn, lab in fns.items():
+            assert fn not in FNS9 and fn < 0x40
+            rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
+            rom[R.off(8, a.labels["fhi"]) + fn] = (TO9 - 1) >> 8
+            rom[R.off(9, nine.labels["f9lo"]) + fn] = (e.labels[lab] - 1) & 0xFF
+            rom[R.off(9, nine.labels["f9hi"]) + fn] = (e.labels[lab] - 1) >> 8
     from . import hard as HD
     pouch = "pouch of extra potions" in seed_relics
     if HD.HARD["on"] or "ring of bargaining" in seed_relics or pouch:

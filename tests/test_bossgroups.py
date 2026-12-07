@@ -49,10 +49,13 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert bd.blocks[BG.COMMON] == [RBG.E.AQUAMENTUS if GN.second(seed) == 0x3D else RBG.E.GLEEOK_2]
         n = 0
         for lv in world.levels:
-            if lv.level_num == 9:       # (stays as it is: no boss of another group)
+            if lv.level_num == 9:       # (its own rooms stay; its extra bosses from block C and the common block)
                 assert all(lv.block.room(c).enemy.value not in RBG.OLD_BOSS_GROUPS or lv.block.room(c).enemy.name.startswith("PATRA")
+                           or (c in BG.LAST_EXTRA.get(9, []) and lv.block.room(c).enemy in set(bd.widened(2)))
                            for c in lv.room_nums), "Level 9 redrawn"
+                assert len(BG.LAST_EXTRA.get(9, [])) <= BG.EXTRA[9]
                 continue
+            assert len(BG.LAST_EXTRA.get(lv.level_num, [])) <= BG.EXTRA[lv.level_num]
             ok = set(bd.widened(t[lv.level_num]))
             items = {lv.block.room(c).item_info.item.name for c in lv.room_nums}
             for c in lv.room_nums:
