@@ -61,8 +61,11 @@ body.obs .help { display: none; }
 
 .game { position: absolute; top: 76px; width: 768px; height: 576px; }
 .game.p1 { left: 0; } .game.p2 { left: 1152px; }
-.guide .game { background: repeating-linear-gradient(45deg, #1b2330 0 16px, #18202b 16px 32px); display: grid; place-items: center; }
-.game span { font: 14px var(--pixel); color: #3b4757; }
+/* the game windows: a light pastel each, no border (owner 2026-12-07: a color per runner) */
+.guide .game { display: grid; place-items: center; }
+.guide .game.p1 { background: #bcdcf7; }   /* runner 1: pastel blue */
+.guide .game.p2 { background: #f7c6dc; }   /* runner 2: pastel pink */
+.game span { font: 14px var(--pixel); color: rgba(20, 30, 45, .45); }
 body:not(.guide) .game span { display: none; }
 
 .head { position: absolute; top: 0; width: 768px; height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; box-sizing: border-box; }
