@@ -1,6 +1,6 @@
 """python3 manual/logo.py : the Link's Gambit logo (web/img/logo.png, transparent): LINK'S over a big banded-gold
-GAMBIT in the game's own letters (the title screen's font, copied here as bitmaps), a sword under it, card suits by
-LINK'S. (owner 2026-12-07)"""
+GAMBIT in the game's own letters (the title screen's font, copied here as bitmaps), a sword under it with A ZELDA 1
+GAMBITOMIZER on its blade, card suits by LINK'S. (owner 2026-12-07)"""
 import os
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -16,21 +16,16 @@ FONT = {   # the game's letters (8 x 8: the title screen's text tiles)
     "M": ["##...##.", "###.###.", "#######.", "#######.", "##.#.##.", "##...##.", "##...##.", "........"],
     "B": ["######..", "##...##.", "##...##.", "######..", "##...##.", "##...##.", "######..", "........"],
     "T": [".######.", "...##...", "...##...", "...##...", "...##...", "...##...", "...##...", "........"],
+    "1": ["...##...", "..###...", "...##...", "...##...", "...##...", "...##...", ".######.", "........"],
+    "D": ["#####...", "##..##..", "##...##.", "##...##.", "##...##.", "##..##..", "#####...", "........"],
+    "E": ["#######.", "##......", "##......", "######..", "##......", "##......", "#######.", "........"],
+    "O": [".#####..", "##...##.", "##...##.", "##...##.", "##...##.", "##...##.", ".#####..", "........"],
+    "R": ["######..", "##...##.", "##...##.", "######..", "##.##...", "##..##..", "##...##.", "........"],
+    "Z": ["#######.", "....###.", "...###..", "..###...", ".###....", "###.....", "#######.", "........"],
+    " ": ["........"] * 8,
 }
 SPADE = ["...#...", "..###..", ".#####.", "#######", "#######", "..#.#..", ".#####."]
 DIAMOND = ["...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."]
-# a sword lying right (the hilt at the left): pommel, grip, guard, blade
-SWORD = [
-    "......##.......................................................................",
-    ".....#yy#......................................................................",
-    "###..#yy#......................................................................",
-    "#yy##byyb#wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww...",
-    "#yybbbbbbbbggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggwww.",
-    "#yy##byyb#wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww...",
-    "###..#yy#......................................................................",
-    ".....#yy#......................................................................",
-    "......##.......................................................................",
-]
 INK, SHADOW = (58, 22, 0, 255), (0, 0, 0, 255)
 BANDS = [(255, 251, 224), (255, 240, 170), (252, 222, 110), (252, 208, 76), (248, 184, 52), (240, 150, 40), (232, 137, 28), (210, 110, 20)]
 
@@ -70,23 +65,52 @@ def outlined(m, fill, ink=INK, o=3, shadow=4):
     return im
 
 
-def make(path):
-    S = 7                                           # GAMBIT: a game pixel 7 screen pixels
+def make_sword(text, s):
+    """A sword lying right, the words on its blade (the game's letters, s screen pixels a game pixel)."""
+    t = mask(text, s)
+    edge, white, grey, gold, brown, words = INK, (240, 244, 250, 255), (160, 176, 196, 255), (252, 208, 76, 255), (150, 80, 20, 255), (34, 44, 62, 255)
+    bh = 8 * s + 2 * s                              # (the blade: the words and a game pixel above and below)
+    hilt = 15 * s                                   # (pommel, grip, guard)
+    tip = bh // 2 + s
+    bl = t.width + 4 * s
+    W, H = hilt + bl + tip + s, bh + 8 * s
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cy = H // 2
+    x0 = hilt
+    # the blade: outline, white, its lower edge grey, the tip
+    d.rectangle([x0, cy - bh // 2 - s, x0 + bl, cy + bh // 2 + s - 1], fill=edge)
+    d.polygon([(x0 + bl, cy - bh // 2 - s), (x0 + bl + tip, cy), (x0 + bl, cy + bh // 2 + s - 1)], fill=edge)
+    d.rectangle([x0, cy - bh // 2, x0 + bl, cy + bh // 2 - 1], fill=white)
+    d.polygon([(x0 + bl, cy - bh // 2), (x0 + bl + tip - 2 * s, cy - 1), (x0 + bl, cy + bh // 2 - 1)], fill=white)
+    d.rectangle([x0, cy + bh // 2 - s, x0 + bl, cy + bh // 2 - 1], fill=grey)
+    im.paste(Image.new("RGBA", t.size, words), (x0 + 3 * s, cy - bh // 2 + s), t)
+    # the guard (tall, gold), the grip (brown), the pommel (gold)
+    gx = hilt - 4 * s
+    d.rectangle([gx, 0, gx + 4 * s - 1, H - 1], fill=edge)
+    d.rectangle([gx + s, s, gx + 3 * s - 1, H - s - 1], fill=gold)
+    d.rectangle([4 * s, cy - 3 * s, gx, cy + 3 * s - 1], fill=edge)
+    d.rectangle([4 * s, cy - 2 * s, gx, cy + 2 * s - 1], fill=brown)
+    d.rectangle([0, cy - 4 * s, 5 * s - 1, cy + 4 * s - 1], fill=edge)
+    d.rectangle([s, cy - 3 * s, 4 * s - 1, cy + 3 * s - 1], fill=gold)
+    return im
+
+
+def make(path, S=7, s2=3, sw=2):
+    # (S: GAMBIT's screen pixels a game pixel; s2: LINK'S'; sw: the sword's)
     g = mask("GAMBIT", S)
     grad = Image.new("RGBA", g.size)
     for y in range(g.height):
         c = BANDS[min(7, y // S)]
         ImageDraw.Draw(grad).line([(0, y), (g.width, y)], fill=c + (255,))
-    gam = outlined(g, grad, o=4, shadow=5)
-    s2 = 3                                          # LINK'S: 3
+    gam = outlined(g, grad, o=max(2, S * 4 // 7), shadow=max(2, S * 5 // 7))
     l = mask("LINK'S", s2)
     cream = Image.new("RGBA", l.size, (243, 223, 162, 255))
-    link = outlined(l, cream, o=2, shadow=3)
-    spade = bitmap(SPADE, 3, {"#": (232, 237, 244, 255)})
-    dia = bitmap(DIAMOND, 3, {"#": (228, 87, 46, 255)})
-    sword = bitmap(SWORD, 3, {"#": (58, 22, 0, 255), "y": (252, 208, 76, 255), "b": (150, 80, 20, 255),
-                              "w": (240, 244, 250, 255), "g": (160, 176, 196, 255)})
-    W = gam.width + 8
+    link = outlined(l, cream, o=max(1, s2 * 2 // 3), shadow=s2)
+    spade = bitmap(SPADE, s2, {"#": (232, 237, 244, 255)})
+    dia = bitmap(DIAMOND, s2, {"#": (228, 87, 46, 255)})
+    sword = make_sword("A ZELDA 1 GAMBITOMIZER", sw)
+    W = max(gam.width, sword.width) + 8
     top = link.height
     H = top + 6 + gam.height + 4 + sword.height
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -102,5 +126,6 @@ def make(path):
 
 
 if __name__ == "__main__":
-    out = os.path.join(os.path.dirname(__file__), "..", "web", "img", "logo.png")
-    print(make(out))
+    img = os.path.join(os.path.dirname(__file__), "..", "web", "img")
+    print(make(os.path.join(img, "logo.png")))
+    print(make(os.path.join(img, "logo_small.png"), 4, 2, 1))   # (the race layout's: shown at its own size)

@@ -82,9 +82,9 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 /* centre: items, player 1's column then player 2's */
 .mid { position: absolute; left: 768px; top: 0; width: 384px; height: 1080px; }
 /* the logo (web/img/logo.png: manual/logo.py), a red RACE tag at its side */
-.logo { height: 76px; display: flex; align-items: center; justify-content: center; gap: 4px; }
-.logo img { height: 70px; image-rendering: pixelated; }
-.logo .race { font: 9px var(--pixel); color: #fff; background: var(--red); padding: 5px 5px 4px; letter-spacing: .15em; box-shadow: 2px 2px 0 #000; transform: rotate(-6deg); align-self: end; margin-bottom: 16px; }
+.logo { height: 76px; display: flex; align-items: flex-start; justify-content: center; gap: 4px; position: relative; z-index: 1; }
+.logo img { width: 210px; height: 86px; margin-top: 6px; image-rendering: pixelated; }   /* (logo_small: its own size, crisp) */
+.logo .race { font: 9px var(--pixel); color: #fff; background: var(--red); padding: 5px 5px 4px; letter-spacing: .15em; box-shadow: 2px 2px 0 #000; transform: rotate(-6deg); align-self: center; margin-top: 30px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 576px; }
 .items { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 64px; gap: 6px 4px; justify-content: center; align-content: center; }
 .cols .items:first-child { border-right: 2px solid var(--line); }
@@ -103,7 +103,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 
 /* under the items: triforce caves, cards, the coast and Armos, the shrines */
 .extras { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; }
-.ex { display: grid; grid-template-rows: 66px 44px 22px 30px; gap: 12px; justify-items: center; align-items: center; }
+.ex { display: grid; grid-template-rows: 66px 22px 30px; gap: 14px; justify-items: center; align-items: center; }
 .row { display: flex; align-items: center; gap: 18px; }
 .pair { display: flex; align-items: center; gap: 6px; }
 .tc { position: relative; width: 56px; height: 56px; cursor: pointer; display: grid; place-items: center; }
@@ -142,6 +142,8 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .om { width: 44px; height: 44px; image-rendering: pixelated; cursor: pointer; transition: filter .12s, opacity .12s; border-radius: 6px; }
 .om.off { filter: grayscale(1) brightness(.5); opacity: .35; }
 .om.on { filter: drop-shadow(0 0 6px rgba(252,208,76,.8)); }
+.spots { display: flex; align-items: center; gap: 4px; min-height: 22px; }
+.spots .sl { font: 16px var(--pixel); color: var(--dim); padding: 0 1px; }
 .strip { position: absolute; left: 0; top: 1080px; width: 1920px; height: 420px; background: #1b1410; border-top: 4px dashed var(--red); box-sizing: border-box; padding: 18px 28px; }
 .strip > .note { font: 600 18px var(--ui); color: #c9a28a; }
 .pk { display: grid; grid-template-columns: 300px 1fr; gap: 24px; margin-top: 16px; }
@@ -163,7 +165,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 </head>
 <body>
 
-<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 76 from the top. Track in the source's Interact window. Names, the seed, its file code and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: click the triforce for the pieces asked (3-8), tick the box when taken; the same boxes for the coast and Armos items. Cards: click to count up (0-3). Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
+<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 76 from the top. Track in the source's Interact window. Names, the seed, its file code and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: click the triforce for the pieces asked (3-8), tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
 
 <div class="fit" id="fit">
 <div class="board" id="board">
@@ -174,7 +176,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
   <div class="game p1"><span>PLAYER 1 GAME · 4:3</span></div>
   <div class="game p2"><span>PLAYER 2 GAME · 4:3</span></div>
   <div class="mid">
-    <div class="logo"><img src="../img/logo.png" alt="Link's Gambit"><span class="race">RACE</span></div>
+    <div class="logo"><img src="../img/logo_small.png" alt="Link's Gambit: A Zelda 1 Gambitomizer"><span class="race">RACE</span></div>
     <div class="cols"><div class="items" id="i1"></div><div class="items" id="i2"></div></div>
     <div class="extras">
       <div class="ex" id="x1"></div>
@@ -236,16 +238,19 @@ const CODE = ["Ring", "Wand", "Sword", "Magic Sword", "Candle", "Heart", "Heart 
   "Raft", "Ladder", "Triforce", "Compass", "Map", "Key", "Magic Key", "Book", "Recorder", "Boomerang", "Bait", "Magic Shield",
   "Clock", "Bow", "Arrow", "Rupee", "Bracelet"];
 const NREL = 6;
+// each level's items: stairs / floor (owner 2026-12-07: 1 2/1, 2 2/0, 3-7 1/1, 8 1/2, 9 0/2)
+const SPOTS = [[2, 1], [2, 0], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 2], [0, 2]];
 let PK = null;          // the open pick: [player, slot]
 const KEY = "gambit-race-overlay";
 function fresh() {
   const p = () => ({ items: ITEMS.map(() => 0), hearts: 3, bombups: 0, tri: Array(9).fill(0), om: Array(9).fill(0),
-                     ups: Array(NREL).fill(null), tc: [[0, 0], [0, 0]], coast: 0, armos: 0, cards: [0, 0, 0], shr: [0, 0, 0, 0], t0: 0, acc: 0, run: false });
+                     ups: Array(NREL).fill(null), tc: [[0, 0], [0, 0]], coast: 0, armos: 0, shr: [0, 0, 0, 0], sp: Array.from({length: 9}, () => [0, 0, 0, 0]), t0: 0, acc: 0, run: false });
   return { names: ["", ""], seed: "", code: [null, null, null, null], guide: true, p: [p(), p()] };
 }
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
-S.p.forEach(P => { while (P.ups.length < NREL) P.ups.push(null); P.shr = P.shr || [0, 0, 0, 0]; P.bombups = P.bombups || 0; });
+S.p.forEach(P => { while (P.ups.length < NREL) P.ups.push(null); P.shr = P.shr || [0, 0, 0, 0]; P.bombups = P.bombups || 0;
+  P.sp = P.sp || Array.from({length: 9}, () => [0, 0, 0, 0]); });
 S.code = S.code || [null, null, null, null];
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -297,14 +302,6 @@ function build(pi) {
     pr.append(t, tick1("tc:" + j, "Triforce cave " + (j + 1) + ": taken"));
     r1.appendChild(pr);
   });
-  const cs = document.createElement("div"); cs.className = "cards";
-  ["cardD", "cardS", "cardX"].forEach((c, j) => {
-    const el = document.createElement("div"); el.className = "card";
-    el.title = ["Dungeon", "Shop", "Shrine"][j] + " cards (0-3)";
-    el.innerHTML = `<img src="${IMG(c)}" alt=""><b></b>`;
-    on(el, d => { P.cards[j] = Math.max(0, Math.min(3, P.cards[j] + d)); paint(); });
-    cs.appendChild(el);
-  });
   const r3 = document.createElement("div"); r3.className = "row";
   [["coast", "COAST"], ["armos", "ARMOS"]].forEach(([k, nm]) => {
     const pr = document.createElement("div"); pr.className = "pair";
@@ -316,15 +313,21 @@ function build(pi) {
     const b = document.createElement("div"); b.className = "sh"; b.textContent = c; b.title = "Shrine " + c + ": prize taken";
     on(b, () => { P.shr[j] ^= 1; paint(); }); sh.appendChild(b);
   });
-  x.append(r1, cs, r3, sh);
+  x.append(r1, r3, sh);
   const dn = $("d" + (pi + 1));
   dn.innerHTML = "";
   for (let L = 0; L < 9; L++) {
     const c = document.createElement("div"); c.className = "lv";
     c.innerHTML = `<svg class="tri" viewBox="0 0 74 66" role="button" aria-label="Level ${L + 1}"><polygon points="37,4 70,62 4,62"/><text x="37" y="55" text-anchor="middle">${L + 1}</text></svg>` +
-      (L < 8 ? `<img class="om" src="${IMG("oldman")}" alt="Old man, level ${L + 1}">` : "");
+      (L < 8 ? `<img class="om" src="${IMG("oldman")}" alt="Old man, level ${L + 1}">` : `<div class="om"></div>`) + `<div class="spots"></div>`;
     on(c.querySelector(".tri"), d => { P.tri[L] = (P.tri[L] + d + 3) % 3; paint(); });
     if (L < 8) on(c.querySelector(".om"), () => { P.om[L] ^= 1; paint(); });
+    const sp = c.querySelector(".spots"), [st, fl] = SPOTS[L];
+    const mk = (i) => { const b = document.createElement("div"); b.className = "box"; b.dataset.i = i;
+      b.title = i < 2 ? "Stairs item: taken" : "Floor item: taken"; on(b, () => { P.sp[L][i] ^= 1; paint(); }); sp.appendChild(b); };
+    for (let i = 0; i < st; i++) mk(i);
+    const sl = document.createElement("span"); sl.className = "sl"; sl.textContent = "/"; sp.appendChild(sl);
+    for (let i = 0; i < fl; i++) mk(2 + i);
     dn.appendChild(c);
   }
 }
@@ -345,7 +348,8 @@ function paint() {
     });
     const dn = $("d" + (pi + 1));
     dn.querySelectorAll(".tri").forEach((el, L) => el.setAttribute("class", "tri s" + P.tri[L]));
-    dn.querySelectorAll(".om").forEach((el, L) => { el.classList.toggle("on", !!P.om[L]); el.classList.toggle("off", !P.om[L]); });
+    dn.querySelectorAll("img.om").forEach((el, L) => { el.classList.toggle("on", !!P.om[L]); el.classList.toggle("off", !P.om[L]); });
+    dn.querySelectorAll(".spots").forEach((el, L) => el.querySelectorAll(".box").forEach(b => b.classList.toggle("on", !!P.sp[L][+b.dataset.i])));
     $("u" + (pi + 1)).querySelectorAll(".slot").forEach((sl, k) => {
       const u = P.ups[k];
       sl.classList.toggle("full", u !== null); sl.classList.toggle("pick", !!PK && PK[0] === pi && PK[1] === k);
@@ -355,7 +359,6 @@ function paint() {
     const x = $("x" + (pi + 1));
     x.querySelectorAll(".tc").forEach((el, j) => { const n = P.tc[j][0]; el.classList.toggle("unk", !n); el.querySelector("b").textContent = n || "?"; });
     x.querySelectorAll(".tick").forEach(el => { const [k, j] = el.dataset.b.split(":"); el.classList.toggle("on", k === "tc" ? !!P.tc[+j][1] : !!P[k]); });
-    x.querySelectorAll(".card").forEach((el, j) => { el.classList.toggle("zero", !P.cards[j]); el.querySelector("b").textContent = P.cards[j]; });
     x.querySelectorAll(".sh").forEach((el, j) => el.classList.toggle("on", !!P.shr[j]));
   });
   $("seedtxt").innerHTML = S.seed ? `SEED <span></span>` : "";
