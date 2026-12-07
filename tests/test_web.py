@@ -37,3 +37,24 @@ print("ok")
     r = subprocess.run([sys.executable, "-I", "-c", code], cwd=g, capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.strip().endswith("ok"), r.stderr[-2000:]
 print("web layout ok")
+
+# (0.233) the worker's Python glue as the page runs it: the JS template literal's text (its escapes made, as the
+# browser makes them: 0.232's "\n" in a Python string broke the page's load), compiled and run_build called
+import re, shutil, tempfile
+js = open(os.path.join(ROOT, "web", "worker.js")).read()
+raw = re.search(r"const GLUE = `(.*?)`;", js, re.S).group(1)
+assert "${" not in raw
+glue = re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t", "\\": "\\", "`": "`", "$": "$"}.get(m.group(1), m.group(1)), raw)
+compile(glue, "worker.js GLUE", "exec")
+with tempfile.TemporaryDirectory() as g:
+    shutil.copytree(os.path.join(ROOT, "gambit"), os.path.join(g, "gambit"))
+    shutil.copytree(os.path.dirname(__import__("zora").__file__), os.path.join(g, "zora", "zora"))
+    glue = glue.replace('"/g/zora"', repr(os.path.join(g, "zora"))).replace('"/g"', repr(g))
+    code = glue + f"""
+out, ips, log, icons = run_build(open({os.environ['GAMBIT_PRG0']!r}, "rb").read(), "gambit", "none", "vanilla", "on", "1", [])
+assert len(icons) == 4 and log.splitlines()[-1].startswith("File code: ")
+print("ok")
+"""
+    r = subprocess.run([sys.executable, "-I", "-c", code], cwd=g, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip().endswith("ok"), r.stderr[-2000:]
+print("worker glue ok")
