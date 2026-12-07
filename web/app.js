@@ -195,6 +195,14 @@ $("flags").addEventListener("input", () => {
   if (ok) { try { localStorage.setItem(FLAGS_KEY, flagsOf()); } catch (e) { /* not remembered */ } }
 });
 $("flags").addEventListener("change", () => { if (applyFlags($("flags").value)) { showFlags(); majorsAllowed(); } });
+// (owner 2026-12-06) the seed's Random and Copy buttons
+$("random-seed").addEventListener("click", () => { $("seed").value = String(Math.floor(Math.random() * 1e9)); });
+$("copy-seed").addEventListener("click", async () => {
+  if (!$("seed").value.trim()) $("seed").value = String(Math.floor(Math.random() * 1e9));
+  try { await navigator.clipboard.writeText($("seed").value.trim()); $("copy-seed").textContent = "Copied"; }
+  catch (e) { $("seed").select(); $("copy-seed").textContent = "Select + copy"; }
+  setTimeout(() => { $("copy-seed").textContent = "Copy"; }, 1500);
+});
 $("copy-flags").addEventListener("click", async () => {
   showFlags();
   try { await navigator.clipboard.writeText($("flags").value); $("copy-flags").textContent = "Copied"; }

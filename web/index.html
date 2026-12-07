@@ -73,8 +73,10 @@
 
   <section>
     <h2>Seed and flags</h2>
-    <label data-tip="Blank: a random seed.">Seed
-      <input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off"></label>
+    <label data-tip="Blank: a random seed. Random picks one now; Copy to share it.">Seed
+      <div class="row nowrap"><input type="text" id="seed" placeholder="Blank: a random seed" autocomplete="off">
+        <button id="random-seed" class="secondary" type="button">Random</button>
+        <button id="copy-seed" class="secondary" type="button">Copy</button></div></label>
     <label data-tip="Your options as letters. Paste to load someone's, Copy to share yours.">Flags
       <div class="row nowrap"><input type="text" id="flags" autocomplete="off" spellcheck="false">
         <button id="copy-flags" class="secondary" type="button">Copy</button></div></label>
