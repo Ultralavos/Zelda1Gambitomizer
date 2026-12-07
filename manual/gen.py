@@ -45,7 +45,7 @@ P(f'''<section class="page cover">
  </ul>
  <div class="ctag">Choose wisely.</div>
  <div class="cicons">{cover_icons}</div>
- <div class="cver">ALPHA {E(VERSION)}</div>
+ <div class="cver">BETA {E(VERSION)}</div>
 </div>
 </section>''')
 

@@ -6,7 +6,7 @@ import os, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # (owner 2026-12-04) the instruction booklet is made again with every version: python3 manual/gen.py
 _ver = open(os.path.join(ROOT, "gambit", "__init__.py")).read().split('VERSION = "')[1].split('"')[0]
-assert f"ALPHA {_ver}<" in open(os.path.join(ROOT, "web", "manual", "index.html")).read(), \
+assert f"BETA {_ver}<" in open(os.path.join(ROOT, "web", "manual", "index.html")).read(), \
     "web/manual is out of date: run python3 manual/gen.py (and add a page for anything new)"
 ZORA = os.environ.get("ZORA", os.path.join(os.path.dirname(ROOT), "zora"))
 with tempfile.TemporaryDirectory() as g:

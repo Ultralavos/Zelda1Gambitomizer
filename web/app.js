@@ -261,7 +261,7 @@ worker.onmessage = (ev) => {
   if (m.type === "status") status(m.text);
   else if (m.type === "ready") {
     ready = true; version = m.version;
-    $("version").textContent = `Version ${version}`;
+    $("version").textContent = `Beta ${version}`;
     status(rom ? "" : "Choose your ROM to start.");
     refresh();
   } else if (m.type === "error") { status(m.text, true); refresh(); }

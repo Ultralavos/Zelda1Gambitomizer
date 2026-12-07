@@ -33,9 +33,9 @@ jobs:
           python-version: "3.13"
       - name: Pack the build for the page
         run: python3 scripts/package_build.py zora
-      - name: Mark the page as the alpha
+      - name: Mark the page as the beta
         run: |
-          sed -i 's|<body>|<body><div style="background:#1d3f7a;color:#fff;padding:8px 16px;font:bold 14px system-ui,sans-serif;text-align:center">ALPHA BUILD (branch alpha): new features in testing</div>|' web/index.html
+          sed -i 's|<body>|<body><div style="background:#1d3f7a;color:#fff;padding:8px 16px;font:bold 14px system-ui,sans-serif;text-align:center">BETA: new features in testing</div>|' web/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
