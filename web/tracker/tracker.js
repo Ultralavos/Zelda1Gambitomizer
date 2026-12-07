@@ -348,14 +348,15 @@ function renderMap() {
   map.querySelectorAll(".cell, .dim").forEach((c) => c.remove());
   // screens with nothing to find: greyed out
   setFixed();
-  const has = new Set([...ents(), ...Object.keys(FIXED).map(Number)]);
+  const has = new Set([...ents(), ...ARMOS_(), ...Object.keys(FIXED).map(Number)]);   // (owner 2026-12-06: every
+                                                    // Armos screen, an entrance or not: C5 too)
   for (let s = 0; s < 128; s++) {
     if (has.has(s)) continue;
     const d = el("div", { className: "dim" });
     d.style.left = `${(s & 15) * 6.25}%`; d.style.top = `${(s >> 4) * 12.5}%`;
     map.append(d);
   }
-  const all = [...ents(), ...Object.keys(FIXED).map(Number)];
+  const all = [...has];
   for (const s of all) {
     const row = s >> 4, col = s & 15;
     const cell = el("button", { type: "button", className: "cell", title: "ABCDEFGH"[row] + (col + 1) });
@@ -652,6 +653,7 @@ function openPicker(s, cell) {
     if (/^S[A-D]$/.test(v) && !OPT("shr")) continue;
     if ((v === "relic" || v === "book") && !OPT("rel")) continue;      // (Chaos: the coast item anywhere)
     if (v === "armos" && !ARMOS_().includes(s)) continue;
+    if (v !== "armos" && !ents().includes(s) && !(s in FIXED)) continue;   // (an Armos screen with no cave: the Armos only)
     if (cls === "tri") {                          // (one button for the six: its own window picks the number)
       if (v !== "tri3") continue;
       const full = triN >= TRI_MAX && !/^tri\d$/.test(S.ow[s] || "");
