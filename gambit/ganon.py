@@ -12,7 +12,9 @@ The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own 
   stand-ins in his colors, Darkernuts or Bomber Wizzrobes, the seed's 50/50: standin(); their set's tiles streamed), then
   the seed's second (owner 2026-12-04: Aquamentus or the three-headed Gleeok, 50/50: second()), and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
   frames the game's; a helper waits until its tiles are all in). While it
-  lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Helpers give
+  lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Out of his
+  room (owner 2026-12-06: left, or a death: the continue starts at the level's entrance), the fight is forgotten (DRV
+  clears HRM): back in, it starts over, his health full, the first helper first. Helpers give
   no XP and drop nothing, and don't count as kills.
   Their tiles: the room's sprite patterns don't have them; the driver sends them a tile a frame (the tile buffer,
   when it is free: 16 bytes), from copies in bank 8 (the Lanmola's 4 at $9E, Aquamentus' 20 at $C0: Ganon's one pose
@@ -180,7 +182,11 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Ghard").abs(0xAD, E2.SWORD).b(0xC9, 0x03).br(0xD0, "Gh_no").abs(0xAD, E2.RING).b(0xC9, 0x02).br(0xD0, "Gh_no")
     a.b(0xA4, 0xEB).abs(0xB9, 0x69FE).br(0x30, "Gh_no")
     a.abs(0xB9, 0x697E).b(0x29, 0x3F, 0xC9, GANON).br(0xD0, "Gh_no")
-    a.b(0xA5, 0xEB).abs(0xCD, HRM).br(0xF0, "Gh_same").abs(0x8D, HRM)                 # a new visit
+    a.b(0xA5, 0xEB).abs(0xCD, HRM).br(0xD0, "Gh_new")
+    a.abs(0xAD, GHP).abs(0xDD, 0x0485).br(0xB0, "Gh_same")                            # (owner 2026-12-06: his health
+    a.b(0xA5, 0xEB)                                                                   #  over GHP: the game made him
+    a.label("Gh_new").abs(0x8D, HRM)                                                  #  anew - Up+A, a reset: a new
+                                                                                      #  visit too)
     a.b(0xA9, 0xF0).abs(0x8D, GHP).b(0xA9, 0x00).abs(0x8D, HST).abs(0x8D, HCN).b(0xA0, 0x0B)
     a.label("Gh_c0").abs(0x99, MK).b(0x88).br(0x10, "Gh_c0")
     a.label("Gh_same").abs(0x20, "arm").b(0xA9, 0x01).abs(0x8D, GFLAG).b(0xA5, 0xEB).abs(0x8D, GROOM)
@@ -195,9 +201,12 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     # the level's own), and in the fight's room the fight
     a.label("drv").b(0xA5, 0x10, 0xC9, 0x09).br(0xF0, "Gd9")
     a.b(0xA9, 0x00).abs(0x8D, GFLAG).abs(0x8D, HRM).abs(0x8D, CM).b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
-    a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_d")
+    a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_out")
     a.abs(0x20, "Gbar").br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")             # (list 2: the Darkernuts')
-    a.label("Gd_1").b(0xA0, 0x01)
+    a.label("Gd_1").b(0xA0, 0x01).br(0xD0, "Gd_d")
+    # (owner 2026-12-06) out of the fight's room (left, or a death: the continue starts at the level's entrance):
+    # the fight forgotten, so it starts over (full health, the first helper) as he comes back
+    a.label("Gd_out").b(0xA9, 0x00).abs(0x8D, HRM)
     a.label("Gd_d").b(0x98).abs(0xCD, CM).br(0xF0, "Gd_s").abs(0x8D, CM).b(0xA9, 0x00).abs(0x8D, CP)
     a.label("Gd_s").b(0xC0, 0x00).br(0xF0, "Gd_t").abs(0x20, "Ghframe")
     a.label("Gd_t").abs(0xAD, CP).b(0xC9, 0xFF).br(0xD0, "Gd_go")
