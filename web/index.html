@@ -57,6 +57,9 @@
   label.check { display: flex; grid-template-columns: none; align-items: flex-start; gap: 10px; }
   label.check input { margin-top: 5px; }
   label.check span small { display: block; color: var(--muted); font-size: .85rem; }
+  h1.logo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0; }
+  h1.logo img { height: 72px; image-rendering: pixelated; }
+  h1.logo span { font-size: 15px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
   .tunics { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 8px; }
   .tunics span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .tunics select { width: auto; min-width: 130px; }
@@ -67,8 +70,9 @@
 <body>
 <main>
   <header>
-    <h1>Zelda 1 <span>Gambitomizer</span></h1>
+    <h1 class="logo"><img src="img/logo.png" alt="Link's Gambit"><span>A Zelda 1 Gambitomizer</span></h1>
     <div class="row"><a class="btn" href="manual/" target="_blank" rel="noopener">Manual</a>
+    <a class="btn" href="race/" target="_blank" rel="noopener">Race layout</a>
     <a class="btn" href="tracker/" target="gambit-tracker" rel="noopener" onclick="const w = window.open(this.href, 'gambit-tracker', 'popup,width=1280,height=900'); if (w) { w.focus(); return false; }">Tracker</a></div>
   </header>
   <div id="version">Loading...</div>

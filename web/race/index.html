@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Link's Gambit Race Layout</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600&display=swap">
+<style>
+/* (from Legend of Link's race layout) A fixed 1920x1080 stage (OBS browser source size) scaled to fit; two 4:3 game
+   windows at the edges, both players' items meeting in the middle, the levels under each game, the seed and its file
+   code at the bottom of the middle. Single dark look, made for streams. */
+:root {
+  --ground: #0d1117;      /* stage */
+  --panel: #161c25;       /* tracker cells */
+  --line: #2a3442;
+  --ink: #e8edf4;
+  --dim: #6b7787;
+  --blue: #3c9cfc;        /* found the level */
+  --gold: #fcd04c;        /* got its triforce */
+  --red: #e4572e;
+  --pixel: "Press Start 2P", ui-monospace, monospace;
+  --ui: "Inter", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { background: var(--ground); color: var(--ink); }
+body { margin: 0; font-family: var(--ui); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px; }
+
+/* controls (under the 1080 line: OBS crops them off) */
+.strip .bar { margin-top: 12px; }
+.strip .bar label { font-size: 14px; }
+.strip .bar input[type=text], .strip .bar select, .strip .bar button { font-size: 16px; }
+.strip .bar .chk { font-size: 16px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; margin-bottom: 14px; }
+.bar label { display: grid; gap: 4px; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.bar input[type=text], .bar select { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: 14px var(--ui); min-width: 0; width: 170px; }
+.bar select.ic { width: 150px; }
+.bar button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font: 600 13px var(--ui); cursor: pointer; }
+.bar button:hover { border-color: var(--blue); }
+.bar button:focus-visible, .bar input:focus-visible, .bar select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.bar .chk { display: flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink); }
+.help { font-size: 13px; color: var(--dim); margin: 0 0 14px; max-width: 75ch; line-height: 1.5; }
+.help b { color: var(--ink); font-weight: 600; }
+body.obs { padding: 0; overflow: hidden; }
+/* see-through game windows: the page clear, the stage painted around two holes (OBS shows what's under the source) */
+html.clear, html.clear body { background: transparent; }
+html.clear .stage { background: transparent; }
+.bgfill { position: absolute; inset: 0; background: var(--ground); display: none;
+  clip-path: path(evenodd, "M0 0H1920V1080H0Z M0 76H768V652H0Z M1152 76H1920V652H1152Z"); }
+html.clear .bgfill { display: block; }
+html.clear .game { background: none; }
+html.clear .game span { display: none; }
+body.obs .help { display: none; }
+
+/* the stage */
+.fit { position: relative; width: 100%; max-width: 100%; overflow: hidden; }
+.board { position: absolute; left: 0; top: 0; width: 1920px; height: 1500px; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
+.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--ground); }
+
+.game { position: absolute; top: 76px; width: 768px; height: 576px; }
+.game.p1 { left: 0; } .game.p2 { left: 1152px; }
+.guide .game { background: repeating-linear-gradient(45deg, #1b2330 0 16px, #18202b 16px 32px); display: grid; place-items: center; }
+.game span { font: 14px var(--pixel); color: #3b4757; }
+body:not(.guide) .game span { display: none; }
+
+.head { position: absolute; top: 0; width: 768px; height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; box-sizing: border-box; }
+.head.p1 { left: 0; } .head.p2 { left: 1152px; }
+.name { font: 22px var(--pixel); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 250px; }
+.head.p2 .name { text-align: right; }
+/* the relics: six spots, two rows of three, between the name and the timer */
+.head.p1 .slots { margin: 0 auto 0 14px; }
+.head.p2 .slots { margin: 0 14px 0 auto; }
+.slots { display: grid; grid-template-columns: repeat(3, 32px); grid-template-rows: repeat(2, 32px); gap: 4px 6px; }
+.slot { width: 32px; height: 32px; border-radius: 6px; border: 2px dashed var(--line); box-sizing: border-box; display: grid; place-items: center; cursor: pointer; }
+.slot:hover, .slot.pick { border-color: var(--gold); }
+.slot.full { border: 0; }
+.slot img { width: 32px; height: 32px; image-rendering: pixelated; }
+body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
+.timer { font: 30px var(--pixel); font-variant-numeric: tabular-nums; cursor: pointer; color: var(--ink); padding: 6px 8px; border-radius: 6px; }
+.timer small { font-size: 16px; color: var(--dim); }
+.timer.run { color: #7fe08a; } .timer.done { color: var(--gold); }
+
+/* centre: items, player 1's column then player 2's */
+.mid { position: absolute; left: 768px; top: 0; width: 384px; height: 1080px; }
+/* the logo (web/img/logo.png: manual/logo.py), a red RACE tag at its side */
+.logo { height: 76px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.logo img { height: 70px; image-rendering: pixelated; }
+.logo .race { font: 9px var(--pixel); color: #fff; background: var(--red); padding: 5px 5px 4px; letter-spacing: .15em; box-shadow: 2px 2px 0 #000; transform: rotate(-6deg); align-self: end; margin-bottom: 16px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 576px; }
+.items { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 64px; gap: 6px 4px; justify-content: center; align-content: center; }
+.cols .items:first-child { border-right: 2px solid var(--line); }
+.it { position: relative; display: grid; place-items: center; cursor: pointer; border-radius: 8px; }
+.it:hover { background: var(--panel); }
+.it img { width: 48px; height: 48px; image-rendering: pixelated; transition: filter .12s, opacity .12s; }
+.it.off img { filter: grayscale(1) brightness(.55); opacity: .35; }
+.pips { position: absolute; bottom: 0; display: flex; gap: 3px; }
+.pips i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.pips i.on { background: var(--ink); }
+/* heart containers and bomb upgrades: the count big on the picture */
+.it b { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 7px; font: 20px var(--pixel); color: #fff; letter-spacing: -1px;
+  text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 2px 2px #000, -2px -2px #000, 2px -2px #000, -2px 2px #000; }
+.hearts img { width: 60px; height: 60px; }
+.bombups b { padding: 0; align-items: end; justify-items: end; font-size: 16px; }
+
+/* under the items: triforce caves, cards, the coast and Armos, the shrines */
+.extras { display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; }
+.ex { display: grid; grid-template-rows: 66px 44px 22px 30px; gap: 12px; justify-items: center; align-items: center; }
+.row { display: flex; align-items: center; gap: 18px; }
+.pair { display: flex; align-items: center; gap: 6px; }
+.tc { position: relative; width: 56px; height: 56px; cursor: pointer; display: grid; place-items: center; }
+.tc img { width: 52px; height: 52px; image-rendering: pixelated; }
+.tc b { position: absolute; font: 18px var(--pixel); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; top: 24px; }
+.tc.unk img { filter: grayscale(1) brightness(.55); opacity: .5; }
+.lbl { font: 11px var(--pixel); color: var(--dim); }
+.cards { display: flex; gap: 10px; }
+.card { position: relative; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.card img { width: 44px; height: 44px; image-rendering: pixelated; }
+.card.zero img { filter: grayscale(1) brightness(.5); opacity: .35; }
+.card b { position: absolute; bottom: -2px; right: -4px; font: 13px var(--pixel); color: var(--ink); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.box { width: 16px; height: 16px; border: 2px solid var(--dim); border-radius: 3px; cursor: pointer; box-sizing: border-box; }
+.box.on { background: var(--ink); border-color: var(--ink); }
+.shr { display: flex; gap: 6px; }
+.sh { width: 26px; height: 26px; display: grid; place-items: center; font: 12px var(--pixel); color: var(--dim); border: 2px solid var(--line); border-radius: 5px; cursor: pointer; box-sizing: border-box; }
+.sh.on { background: var(--gold); border-color: var(--gold); color: #2a1d00; }
+
+/* the seed and its file code, at the foot of the middle */
+.seed { position: absolute; top: 900px; left: 0; width: 384px; display: grid; justify-items: center; gap: 12px; }
+.seed .s { font: 12px var(--pixel); color: var(--dim); letter-spacing: .08em; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seed .s span { color: var(--ink); }
+.code { display: flex; gap: 14px; }
+.code img { width: 40px; height: 40px; image-rendering: pixelated; background: #000; padding: 6px; border-radius: 6px; border: 2px solid var(--line); }
+.code:empty { display: none; }
+
+/* under each game: levels 1-9 */
+.dun { position: absolute; top: 676px; width: 768px; display: grid; grid-template-columns: repeat(9, 1fr); padding: 0 6px; box-sizing: border-box; }
+.dun.p1 { left: 0; } .dun.p2 { left: 1152px; }
+.lv { display: grid; justify-items: center; gap: 12px; }
+.tri { width: 74px; height: 66px; cursor: pointer; }
+.tri polygon { fill: transparent; stroke: var(--dim); stroke-width: 4; transition: fill .12s, stroke .12s; }
+.tri text { font: 20px var(--pixel); fill: var(--dim); }
+.tri.s1 polygon { fill: var(--blue); stroke: var(--blue); } .tri.s1 text { fill: #08121e; }
+.tri.s2 polygon { fill: var(--gold); stroke: var(--gold); } .tri.s2 text { fill: #2a1d00; }
+.om { width: 44px; height: 44px; image-rendering: pixelated; cursor: pointer; transition: filter .12s, opacity .12s; border-radius: 6px; }
+.om.off { filter: grayscale(1) brightness(.5); opacity: .35; }
+.om.on { filter: drop-shadow(0 0 6px rgba(252,208,76,.8)); }
+.strip { position: absolute; left: 0; top: 1080px; width: 1920px; height: 420px; background: #1b1410; border-top: 4px dashed var(--red); box-sizing: border-box; padding: 18px 28px; }
+.strip > .note { font: 600 18px var(--ui); color: #c9a28a; }
+.pk { display: grid; grid-template-columns: 300px 1fr; gap: 24px; margin-top: 16px; }
+.pk h3 { font: 16px var(--pixel); margin: 0 0 12px; color: var(--gold); line-height: 1.5; }
+.pk .side { display: grid; gap: 10px; align-content: start; font: 16px var(--ui); color: var(--ink); }
+.pk .side label { display: flex; gap: 8px; align-items: center; }
+.pk .side button { font: 600 16px var(--ui); background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; cursor: pointer; justify-self: start; }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.tiers h4 { margin: 0 0 6px; font: 600 15px var(--ui); color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.ub { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px 3px 3px; font: 15px var(--ui); color: var(--ink); cursor: pointer; }
+.ub:hover { border-color: var(--gold); }
+.ub img { width: 32px; height: 32px; image-rendering: pixelated; }
+.ub.lock { opacity: .4; }
+.ub small { color: var(--dim); }
+.idle { font: 18px var(--ui); color: #8d7a6c; margin-top: 24px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 76 from the top. Track in the source's Interact window. Names, the seed, its file code and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: click the triforce for the pieces asked (3-8), tick the box when taken; the same boxes for the coast and Armos items. Cards: click to count up (0-3). Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
+
+<div class="fit" id="fit">
+<div class="board" id="board">
+<div class="stage" id="stage">
+  <div class="bgfill"></div>
+  <div class="head p1"><div class="name" id="name1"></div><div class="slots" id="u1"></div><div class="timer" id="t1" title="Click: start / stop. Right-click: reset"></div></div>
+  <div class="head p2"><div class="timer" id="t2" title="Click: start / stop. Right-click: reset"></div><div class="slots" id="u2"></div><div class="name" id="name2"></div></div>
+  <div class="game p1"><span>PLAYER 1 GAME · 4:3</span></div>
+  <div class="game p2"><span>PLAYER 2 GAME · 4:3</span></div>
+  <div class="mid">
+    <div class="logo"><img src="../img/logo.png" alt="Link's Gambit"><span class="race">RACE</span></div>
+    <div class="cols"><div class="items" id="i1"></div><div class="items" id="i2"></div></div>
+    <div class="extras">
+      <div class="ex" id="x1"></div>
+      <div class="ex" id="x2"></div>
+    </div>
+    <div class="seed"><div class="s" id="seedtxt"></div><div class="code" id="codeimgs"></div></div>
+  </div>
+  <div class="dun p1" id="d1"></div>
+  <div class="dun p2" id="d2"></div>
+</div>
+<div class="strip">
+  <div class="note">OFF-STREAM PANEL · below the 1080 line: crop the bottom 420 pixels off in OBS (you still see it in Interact)</div>
+  <div class="bar">
+  <label>Player 1 <input id="n1" type="text" value="" maxlength="16"></label>
+  <label>Player 2 <input id="n2" type="text" value="" maxlength="16"></label>
+  <label>Seed <input id="seed" type="text" value="" maxlength="24"></label>
+  <label>File code <span style="display:flex;gap:6px"><select class="ic" id="c0"></select><select class="ic" id="c1"></select><select class="ic" id="c2"></select><select class="ic" id="c3"></select></span></label>
+  </div>
+  <div class="bar">
+  <button id="go" type="button">Start both timers</button>
+  <button id="reset" type="button">Reset everything</button>
+  <label class="chk"><input id="guide" type="checkbox" checked> Show game areas</label>
+  <label class="chk"><input id="obsview" type="checkbox"> OBS view</label>
+  <label class="chk"><input id="clear" type="checkbox"> See-through game windows</label>
+  </div>
+  <div id="pk"></div>
+</div>
+</div>
+</div>
+
+<script>
+const IMG = (n) => `../tracker/img/${n}.png`;
+// each item: its tiers' pictures (one picture: just on / off) - the site tracker's items
+const ITEMS = [
+  ["sword1","sword2","sword3"], ["boom1","boom2"], ["bomb"],
+  ["bow"], ["arrow1","arrow2"], ["candle1","candle2"],
+  ["recorder"], ["bait"], ["letter"],
+  ["potion1","potion2"], ["wand"], ["book1"],
+  ["ring1","ring2"], ["raft"], ["ladder"],
+  ["magickey"], ["bracelet"], ["shield"]
+];
+// the relics (gambit.relics: rel_00..rel_33), their base prices and tiers, what each needs before it's offered
+const UPN = ["Key Duplicator", "Sword Emblem", "Stone of Bombsmithing", "Anti-Statue Charm", "Boomerang Emblem", "Glasses of True Sight", "Skull Ring", "Divining Rod", "Boomstick", "Blue Candle Charger", "Bow Emblem", "Stone of the Broken Shield", "Symbol of Holy Fire", "Stone of Ghoma", "Beam Emblem", "Mystical Map", "Gem of Haste", "Ring of Bargaining", "Ember Hourglass", "Vampiric Boomerang", "Regeneration Stone", "Stone of Aquamentus", "Stone of Dodongo", "Stone of Digdogger", "Stone of Gleeok", "Stone of Manhandla", "Stone of Patra", "Stone of Ganon", "Pouch of Extra Potions", "Ghost Farmer Charm", "Amulet of Blast Protection", "Bomb Bag of Replenishment", "Explosive Charm", "Bomb Emblem"];
+const PRICE = [50, 125, 200, 40, 110, 200, 50, 100, 200, 60, 120, 180, 60, 110, 220, 75, 100, 175, 50, 75, 175, 50, 50, 65, 125, 50, 170, 25, 125, 100, 150, 200, 175, 200];
+const RTIER = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 0, 0, 1, 0, 2, 0, 1, 1, 1, 2, 2, 2];
+const NEEDS_ = [null, "sword", "bombs", null, "boomerang", null, null, "wand", "wand", "candle", "bow", "sword", "candle", "bombs", "sword", null, null, null, null, "boomerang", null, null, null, null, null, "candle", null, null, null, null, null, "bombup", null, "bombs"];
+const UPI = (i) => IMG("rel_" + String(i).padStart(2, "0"));
+const ROD = UPN.indexOf("Divining Rod"), STICK = UPN.indexOf("Boomstick");
+const IX = { sword: 0, boomerang: 1, bombs: 2, bow: 3, candle: 5, wand: 10 };
+function offered(P, i) {
+  const own = (j) => P.ups.includes(j);
+  const need = NEEDS_[i];
+  if (need === "bombup" && !(P.bombups >= 1)) return false;
+  if (need && need !== "bombup" && !(P.items[IX[need]] >= 1)) return false;
+  return !(i === ROD && own(STICK)) && !(i === STICK && own(ROD));
+}
+// the file code's 28 pictures (gambit.title.CODE_ICONS, in its order: web/img/code/NN.png)
+const CODE = ["Ring", "Wand", "Sword", "Magic Sword", "Candle", "Heart", "Heart Container", "Bomb", "Fairy", "Potion", "Beam",
+  "Raft", "Ladder", "Triforce", "Compass", "Map", "Key", "Magic Key", "Book", "Recorder", "Boomerang", "Bait", "Magic Shield",
+  "Clock", "Bow", "Arrow", "Rupee", "Bracelet"];
+const NREL = 6;
+let PK = null;          // the open pick: [player, slot]
+const KEY = "gambit-race-overlay";
+function fresh() {
+  const p = () => ({ items: ITEMS.map(() => 0), hearts: 3, bombups: 0, tri: Array(9).fill(0), om: Array(9).fill(0),
+                     ups: Array(NREL).fill(null), tc: [[0, 0], [0, 0]], coast: 0, armos: 0, cards: [0, 0, 0], shr: [0, 0, 0, 0], t0: 0, acc: 0, run: false });
+  return { names: ["", ""], seed: "", code: [null, null, null, null], guide: true, p: [p(), p()] };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+S.p.forEach(P => { while (P.ups.length < NREL) P.ups.push(null); P.shr = P.shr || [0, 0, 0, 0]; P.bombups = P.bombups || 0; });
+S.code = S.code || [null, null, null, null];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const down = e => e.type === "contextmenu" || e.shiftKey;
+function on(el, fn) {
+  el.addEventListener("click", e => { fn(down(e) ? -1 : 1); });
+  el.addEventListener("contextmenu", e => { e.preventDefault(); fn(-1); });
+}
+
+function build(pi) {
+  const P = S.p[pi], box = $("i" + (pi + 1));
+  box.innerHTML = "";
+  // heart containers and bomb upgrades first
+  const h = document.createElement("div");
+  h.className = "it hearts"; h.title = "Heart containers";
+  h.innerHTML = `<img src="${IMG("heart")}" alt="Hearts"><b></b>`;
+  on(h, d => { P.hearts = Math.max(1, Math.min(16, P.hearts + d)); paint(); });
+  const bu = document.createElement("div");
+  bu.className = "it bombups"; bu.title = "Bomb upgrades (0-3)";
+  bu.innerHTML = `<img src="${IMG("bombs")}" alt="Bomb upgrades"><b></b>`;
+  on(bu, d => { P.bombups = Math.max(0, Math.min(3, P.bombups + d)); paint(); });
+  box.append(h, bu);
+  ITEMS.forEach((tiers, k) => {
+    const el = document.createElement("div");
+    el.className = "it"; el.dataset.k = k;
+    el.innerHTML = `<img alt="${tiers[0]}">` + (tiers.length > 1 ? `<div class="pips">${tiers.map(() => "<i></i>").join("")}</div>` : "");
+    on(el, d => { P.items[k] = Math.max(0, Math.min(tiers.length, P.items[k] + d)); paint(); });
+    box.appendChild(el);
+  });
+  const us = $("u" + (pi + 1));
+  us.innerHTML = "";
+  for (let k = 0; k < NREL; k++) {
+    const sl = document.createElement("div"); sl.className = "slot";
+    sl.addEventListener("click", () => { PK = (PK && PK[0] === pi && PK[1] === k) ? null : [pi, k]; picker(); paint(); });
+    sl.addEventListener("contextmenu", e => { e.preventDefault(); P.ups[k] = null; if (PK) picker(); paint(); });
+    us.appendChild(sl);
+  }
+  const x = $("x" + (pi + 1));
+  x.innerHTML = "";
+  const tick1 = (key, title) => { const b = document.createElement("div"); b.className = "box tick"; b.dataset.b = key; b.title = title;
+    on(b, () => { const [k, j] = key.split(":"); if (k === "tc") P.tc[+j][1] ^= 1; else P[k] ^= 1; paint(); }); return b; };
+  const r1 = document.createElement("div"); r1.className = "row";
+  [0, 1].forEach(j => {       // a triforce cave: click the triforce for the pieces it asks (? then 3-8), the box once taken
+    const pr = document.createElement("div"); pr.className = "pair";
+    const t = document.createElement("div"); t.className = "tc"; t.title = "Triforce cave " + (j + 1) + ": pieces it asks for";
+    t.innerHTML = `<img src="${IMG("triforce")}" alt=""><b></b>`;
+    on(t, d => { const v = P.tc[j][0], seq = [0, 3, 4, 5, 6, 7, 8], i = seq.indexOf(v); P.tc[j][0] = seq[(i + d + seq.length) % seq.length]; paint(); });
+    pr.append(t, tick1("tc:" + j, "Triforce cave " + (j + 1) + ": taken"));
+    r1.appendChild(pr);
+  });
+  const cs = document.createElement("div"); cs.className = "cards";
+  ["cardD", "cardS", "cardX"].forEach((c, j) => {
+    const el = document.createElement("div"); el.className = "card";
+    el.title = ["Dungeon", "Shop", "Shrine"][j] + " cards (0-3)";
+    el.innerHTML = `<img src="${IMG(c)}" alt=""><b></b>`;
+    on(el, d => { P.cards[j] = Math.max(0, Math.min(3, P.cards[j] + d)); paint(); });
+    cs.appendChild(el);
+  });
+  const r3 = document.createElement("div"); r3.className = "row";
+  [["coast", "COAST"], ["armos", "ARMOS"]].forEach(([k, nm]) => {
+    const pr = document.createElement("div"); pr.className = "pair";
+    pr.innerHTML = `<span class="lbl">${nm}</span>`; pr.appendChild(tick1(k, nm === "COAST" ? "Coast item: taken" : "Armos item: taken"));
+    r3.appendChild(pr);
+  });
+  const sh = document.createElement("div"); sh.className = "shr";
+  "ABCD".split("").forEach((c, j) => {
+    const b = document.createElement("div"); b.className = "sh"; b.textContent = c; b.title = "Shrine " + c + ": prize taken";
+    on(b, () => { P.shr[j] ^= 1; paint(); }); sh.appendChild(b);
+  });
+  x.append(r1, cs, r3, sh);
+  const dn = $("d" + (pi + 1));
+  dn.innerHTML = "";
+  for (let L = 0; L < 9; L++) {
+    const c = document.createElement("div"); c.className = "lv";
+    c.innerHTML = `<svg class="tri" viewBox="0 0 74 66" role="button" aria-label="Level ${L + 1}"><polygon points="37,4 70,62 4,62"/><text x="37" y="55" text-anchor="middle">${L + 1}</text></svg>` +
+      (L < 8 ? `<img class="om" src="${IMG("oldman")}" alt="Old man, level ${L + 1}">` : "");
+    on(c.querySelector(".tri"), d => { P.tri[L] = (P.tri[L] + d + 3) % 3; paint(); });
+    if (L < 8) on(c.querySelector(".om"), () => { P.om[L] ^= 1; paint(); });
+    dn.appendChild(c);
+  }
+}
+
+function paint() {
+  [0, 1].forEach(pi => {
+    const P = S.p[pi];
+    $("name" + (pi + 1)).textContent = S.names[pi] || "PLAYER " + (pi + 1);
+    const box = $("i" + (pi + 1));
+    box.querySelector(".hearts b").textContent = P.hearts;
+    box.querySelector(".bombups b").textContent = P.bombups;
+    box.querySelector(".bombups").classList.toggle("off", !P.bombups);
+    box.querySelectorAll(".it[data-k]").forEach(el => {
+      const k = +el.dataset.k, t = ITEMS[k], v = P.items[k];
+      el.classList.toggle("off", v === 0);
+      el.querySelector("img").src = IMG(t[Math.max(0, v - 1)]);
+      el.querySelectorAll(".pips i").forEach((p, j) => p.classList.toggle("on", j < v));
+    });
+    const dn = $("d" + (pi + 1));
+    dn.querySelectorAll(".tri").forEach((el, L) => el.setAttribute("class", "tri s" + P.tri[L]));
+    dn.querySelectorAll(".om").forEach((el, L) => { el.classList.toggle("on", !!P.om[L]); el.classList.toggle("off", !P.om[L]); });
+    $("u" + (pi + 1)).querySelectorAll(".slot").forEach((sl, k) => {
+      const u = P.ups[k];
+      sl.classList.toggle("full", u !== null); sl.classList.toggle("pick", !!PK && PK[0] === pi && PK[1] === k);
+      sl.innerHTML = u === null ? "" : `<img src="${UPI(u)}" alt="${UPN[u]}">`;
+      sl.title = u === null ? "Relic " + (k + 1) + ": click to pick" : UPN[u] + " (right-click: empty)";
+    });
+    const x = $("x" + (pi + 1));
+    x.querySelectorAll(".tc").forEach((el, j) => { const n = P.tc[j][0]; el.classList.toggle("unk", !n); el.querySelector("b").textContent = n || "?"; });
+    x.querySelectorAll(".tick").forEach(el => { const [k, j] = el.dataset.b.split(":"); el.classList.toggle("on", k === "tc" ? !!P.tc[+j][1] : !!P[k]); });
+    x.querySelectorAll(".card").forEach((el, j) => { el.classList.toggle("zero", !P.cards[j]); el.querySelector("b").textContent = P.cards[j]; });
+    x.querySelectorAll(".sh").forEach((el, j) => el.classList.toggle("on", !!P.shr[j]));
+  });
+  $("seedtxt").innerHTML = S.seed ? `SEED <span></span>` : "";
+  if (S.seed) $("seedtxt").querySelector("span").textContent = S.seed;
+  const ci = $("codeimgs"); ci.innerHTML = "";
+  if (S.code.every(c => c !== null)) S.code.forEach(c => { const im = document.createElement("img");
+    im.src = `../img/code/${String(c).padStart(2, "0")}.png`; im.alt = CODE[c]; im.title = CODE[c]; ci.appendChild(im); });
+  save();
+}
+
+// the off-stream relic list for the open spot
+let showAll = false;
+function picker() {
+  const box = $("pk");
+  if (!PK) { box.innerHTML = `<div class="idle">Click one of a runner's six relic spots (between the name and the timer) to pick a relic here.</div>`; return; }
+  const [pi, k] = PK, P = S.p[pi];
+  const cols = [[], [], []];
+  UPN.forEach((nm, i) => {
+    if (P.ups.includes(i) && P.ups[k] !== i) return;           // (already in another of their spots)
+    const ok = offered(P, i);
+    if (!ok && !showAll) return;
+    cols[RTIER[i]].push(`<button type="button" class="ub${ok ? "" : " lock"}" data-u="${i}"><img src="${UPI(i)}" alt="">${nm} <small>${PRICE[i]}</small></button>`);
+  });
+  box.innerHTML = `<div class="pk"><div class="side"><h3>${(S.names[pi] || "PLAYER " + (pi + 1))}<br>RELIC ${k + 1}</h3>
+      <label><input type="checkbox" id="pkall" ${showAll ? "checked" : ""}> Show ones not offered yet</label>
+      <button type="button" id="pkclr">Empty this spot</button><button type="button" id="pkx">Close</button></div>
+    <div class="tiers">${["Tier 1 · 25-75", "Tier 2 · 75-150", "Tier 3 · 170-220"].map((t, j) => `<div><h4>${t}</h4><div class="ul">${cols[j].join("") || "<small>none yet</small>"}</div></div>`).join("")}</div></div>`;
+  box.querySelectorAll(".ub").forEach(b => b.addEventListener("click", () => { P.ups[k] = +b.dataset.u; PK = null; picker(); paint(); }));
+  $("pkall").addEventListener("change", e => { showAll = e.target.checked; picker(); });
+  $("pkclr").addEventListener("click", () => { P.ups[k] = null; PK = null; picker(); paint(); });
+  $("pkx").addEventListener("click", () => { PK = null; picker(); paint(); });
+}
+
+// another window of this page (a second tab, an OBS dock) changed the run: show it here too
+window.addEventListener("storage", e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { S = JSON.parse(e.newValue); } catch (err) { return; }
+  build(0); build(1); paint(); settings(); if (PK) picker();
+});
+
+// timers
+const now = () => performance.timeOrigin + performance.now();
+function fmt(ms) {
+  const t = Math.floor(ms / 100), d = t % 10, s = Math.floor(t / 10);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+  return `${h}:${String(m).padStart(2, "0")}:${String(ss).padStart(2, "0")}<small>.${d}</small>`;
+}
+function tick() {
+  [0, 1].forEach(pi => {
+    const P = S.p[pi], el = $("t" + (pi + 1));
+    const ms = P.acc + (P.run ? now() - P.t0 : 0);
+    el.innerHTML = fmt(ms);
+    el.classList.toggle("run", P.run);
+    el.classList.toggle("done", !P.run && ms > 0 && P.tri[8] === 2);
+  });
+  requestAnimationFrame(tick);
+}
+function toggle(pi) { const P = S.p[pi]; if (P.run) { P.acc += now() - P.t0; P.run = false; } else { P.t0 = now(); P.run = true; } save(); }
+[0, 1].forEach(pi => {
+  const el = $("t" + (pi + 1));
+  el.addEventListener("click", () => toggle(pi));
+  el.addEventListener("contextmenu", e => { e.preventDefault(); const P = S.p[pi]; P.acc = 0; P.run = false; save(); });
+});
+$("go").addEventListener("click", () => { const t = now(); S.p.forEach(P => { if (!P.run) { P.t0 = t; P.run = true; } }); save(); });
+const resetBtn = $("reset"); let armed = 0;
+resetBtn.addEventListener("click", () => {
+  if (!armed) { armed = setTimeout(() => { armed = 0; resetBtn.textContent = "Reset everything"; }, 2500); resetBtn.textContent = "Click again to reset"; return; }
+  clearTimeout(armed); armed = 0; resetBtn.textContent = "Reset everything";
+  const keep = { names: S.names, seed: S.seed, code: S.code, guide: S.guide, clear: S.clear }; S = Object.assign(fresh(), keep); PK = null; build(0); build(1); picker(); paint();
+});
+
+// settings
+for (let j = 0; j < 4; j++) {
+  const sel = $("c" + j);
+  sel.innerHTML = `<option value="">—</option>` + CODE.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+  sel.addEventListener("change", e => { S.code[j] = e.target.value === "" ? null : +e.target.value; paint(); });
+}
+function settings() {
+  ["n1", "n2"].forEach((id, pi) => { $(id).value = S.names[pi]; });
+  $("seed").value = S.seed || "";
+  for (let j = 0; j < 4; j++) $("c" + j).value = S.code[j] === null ? "" : String(S.code[j]);
+}
+["n1", "n2"].forEach((id, pi) => $(id).addEventListener("input", e => { S.names[pi] = e.target.value.toUpperCase(); paint(); }));
+$("seed").addEventListener("input", e => { S.seed = e.target.value.trim(); paint(); });
+function mode() {
+  document.body.classList.toggle("guide", $("guide").checked);
+  document.body.classList.toggle("obs", $("obsview").checked);
+  document.documentElement.classList.toggle("clear", $("clear").checked);
+  S.guide = $("guide").checked; S.clear = $("clear").checked; save(); fit();
+}
+$("guide").checked = S.guide !== false;
+$("obsview").checked = location.hash === "#obs";
+$("guide").addEventListener("change", mode);
+$("clear").checked = !!S.clear;
+$("clear").addEventListener("change", mode);
+$("obsview").addEventListener("change", mode);
+window.addEventListener("hashchange", () => { $("obsview").checked = location.hash === "#obs"; mode(); });
+
+// scale the 1920x1080 stage to the space it has
+function fit() {
+  const f = $("fit"), w = f.clientWidth, sc = w / 1920;
+  $("board").style.transform = `scale(${sc})`;
+  f.style.height = 1500 * sc + "px";
+}
+window.addEventListener("resize", fit);
+
+build(0); build(1); settings(); mode(); paint(); tick();
+window.scrollTo(0, 0);
+picker();
+</script>
+</body>
+</html>
