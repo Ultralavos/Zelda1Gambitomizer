@@ -580,7 +580,8 @@ It saves as you go, in your browser, and every tracker window you open shows the
 {shot("img/tracker_top.png", "Items, triforces and old men, shrines, relics and the overworld.", "full")}
 <h2>Setting Up</h2>
 <p>Pick your <b>overworld</b> (Gambit, 1Q, 2Q, Chaos) and tick the options you're playing: Gambitomized, Shrines,
-Relics, Leveling, Wood sword shuffled. <b>Start</b> runs the timer; <b>New run</b> clears everything.</p>
+Relics, Leveling. <b>Start</b> runs the timer; <b>New run</b> clears everything. Mark the wood sword cave
+(<b>SWORD</b>) yourself: on H8 before you start if it isn't shuffled, else wherever you find it.</p>
 <p><b>Keys</b> sets your own hotkeys. <b>Stream</b> and <b>One map</b> fit the tracker into a small window.</p>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE TRACKER (CONT.)</h1>

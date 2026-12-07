@@ -56,8 +56,10 @@ const FIXED_ALL = { [COAST]: ["COAST", "coast"], 119: ["SWORD", "fixed"] };
 // (owner 2026-12-01) "Wood sword shuffled" (the page's Shuffle the wood sword cave): H8 is an entrance like the rest
 // and a "Wood sword" mark goes where the cave is
 let FIXED = FIXED_ALL;
-const ents = () => (S.ws && !isChaos() ? [...ENTRANCES_(), 119] : ENTRANCES_());
-function setFixed() { FIXED = isChaos() ? {} : S.ws ? { [COAST]: FIXED_ALL[COAST] } : FIXED_ALL; }
+// (owner 2026-12-06) always so now (the toggle gone): the wood sword cave is marked wherever it's found, H8 a cave
+// like the rest
+const ents = () => (isChaos() ? ENTRANCES_() : [...new Set([...ENTRANCES_(), 119])]);
+function setFixed() { FIXED = isChaos() ? {} : { [COAST]: FIXED_ALL[COAST] }; }
 const MARKS = [   // value, label on the map, class, picker text
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`L${n}`, `${n}`, "lvl", `Level ${n}`]),
   ...["A", "B", "C", "D"].map((c) => [`S${c}`, c, "shr", `Shrine ${c}`]),
@@ -328,7 +330,7 @@ S.ug = false;                              // (Gambit: no relics in the item spo
 // (owner 2026-12-05) Relics on: the UG choice wherever the game can put a relic (the deck's spots: its relic card,
 // tier 1's; the old men; the shrines' prizes)
 const UGON = () => S.ug || OPT("rel");
-$("ws").addEventListener("change", (e) => { S.ws = e.target.checked; save(); renderAll(); });
+if ($("ws")) $("ws").addEventListener("change", (e) => { S.ws = e.target.checked; save(); renderAll(); });
 // (owner 2026-12-03) the seed's options: Gambitomized (the old men; no heart rooms), Heart shuffle (Gambitomize off:
 // the heart rooms hold the deck's items), Shrines, Relics (off: their panels, tabs and marks gone)
 const OPT = (k) => (S.opt || {})[k] !== false;
@@ -648,7 +650,6 @@ function openPicker(s, cell) {
   const grid = el("div", { className: "pgrid" });
   const triN = Object.entries(S.ow).filter(([k, x]) => +k !== s && /^tri\d$/.test(x)).length;
   for (const [v, label, cls, text] of MARKS) {
-    if (v === "wood" && !S.ws && !isChaos()) continue;            // (the wood sword cave: a mark only when shuffled)
     if (v === "coast" && !isChaos()) continue;
     if (/^S[A-D]$/.test(v) && !OPT("shr")) continue;
     if ((v === "relic" || v === "book") && !OPT("rel")) continue;      // (Chaos: the coast item anywhere)
