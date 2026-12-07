@@ -39,7 +39,7 @@ P(f'''<section class="page cover">
  <div class="ctitle"><span class="the">ZELDA 1</span>GAMBIT&shy;OMIZER</div>
  <div class="csub">The Legend of Zelda, dealt fresh every seed.</div>
  <ul class="cfeat">
-  <li>An item deck, old men who make you choose, and shops that grow with you</li>
+  <li>An item deck, the old men's gambits, and shops that grow with you</li>
   <li>New overworlds, reshaped dungeons and four shrines</li>
   <li>Experience, relics, and enemies that get tougher as Link does</li>
  </ul>
@@ -69,7 +69,7 @@ P('''<section class="page"><h1 class="band">BEFORE YOU BEGIN</h1>
 <p>The <b>Gambitomizer</b> rebuilds The Legend of Zelda from a <b>seed</b>. The seed decides where every cave and
 level is, what the old men offer, what the shops sell and at what price, and which item waits in each dungeon.
 Two players with the same seed and flags play exactly the same game.</p>
-<p>Some changes are always there. Old men in the dungeons make Link <b>choose</b> between two items. Shops sell
+<p>Some changes are always there. Old men in the dungeons offer Link a <b>gambit</b>: two items, and he takes one. Shops sell
 from lists that grow with Link. Text prints three times faster. Others are options you pick on the page: new
 overworlds, reshaped dungeons, four <b>shrines</b>, <b>experience</b>, <b>relics</b> and <b>new enemies</b>.</p>
 <table class="ctl">
@@ -187,10 +187,10 @@ arrows to silver arrows, boomerang to magical boomerang.</li>
 <div class="hint"><b>HINT</b> The deck follows Link, not the map: the first spot you reach gets the top card.</div>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
-<h2>Choose Wisely</h2>
-<div class="two">{shot("img/oldman.png", "Level 1's old man: bombs or a boomerang, for a heart.")}<div class="col">
-<p>In each of Levels 1-9, the old man nearest the entrance says <b>PICK ONE AND GIVE ME A HEART!</b> and offers
-<b>two</b> items. Take one and the other vanishes, and the one you take costs Link a <b>heart container</b> for
+<h2>The Old Man's Gambit</h2>
+<div class="two">{shot("img/oldman.png", "Level 1's gambit: bombs or a boomerang, for a heart.")}<div class="col">
+<p>In each of Levels 1-9, the old man nearest the entrance says <b>PICK ONE AND GIVE ME A HEART!</b> and offers a
+<b>gambit</b>: <b>two</b> items. Take one and the other vanishes, and the one you take costs Link a <b>heart container</b> for
 good. With 3 or fewer he can't pay, and can't take either.</p>
 <p>A heart given still counts wherever Link's strength is measured: the enemies, the old men's and shops' wares,
 leveling, the shrines.</p>
@@ -222,18 +222,18 @@ P('''<section class="page"><h1 class="band">DIFFICULTY</h1>
 <p>This booklet describes <b>Normal</b>, the default. The other two change only what's below.</p>
 <h2>Normal</h2>
 <ul>
-<li>The Choose Wisely old men take a heart container for the item Link picks; he needs 4 or more.</li>
+<li>An old man's gambit costs a heart container for the item Link picks; he needs 4 or more.</li>
 <li>Shops sell the magical sword and the silver arrows only once Link has all 8 triforce pieces.</li>
 </ul>
 <h2>Casual</h2>
 <ul>
-<li>The old men say <b>CHOOSE WISELY</b>, and their items are free.</li>
+<li>The old men say <b>CHOOSE WISELY</b>, and their gambits are free.</li>
 <li>Shops sell anything, any time.</li>
 </ul>
 <h2>Hardcore</h2>
 <ul>
 <li>Link starts with <b>1 heart container</b>.</li>
-<li>The old men take a heart container as long as Link has 2 or more.</li>
+<li>A gambit takes a heart container as long as Link has 2 or more.</li>
 <li>Shops also hold back the white sword and blue ring until 4 triforce pieces, and the red ring until all 8.</li>
 <li>After a death Link starts again with 3 full hearts, or with all of them if he has fewer than 3 containers.</li>
 </ul>
@@ -390,7 +390,7 @@ Link could use and hasn't been shown yet:</p>
 <table class="grid">
 <tr><th>Where</th><th>Tier</th><th>How</th></tr>
 <tr><td>The item deck</td><td>1</td><td>One card. Its spot keeps the relic until Link takes it.</td></tr>
-<tr><td>Choose Wisely old men</td><td>2</td><td>A relic is one of the things they may offer: rare at low levels, more
+<tr><td>The old men's gambits</td><td>2</td><td>A relic is one of the things they may offer: rare at low levels, more
 likely as Link grows, and always first from level 13. Take the other item and that relic is gone (another may
 come later). Take a relic from an old man and the old men offer no more.</td></tr>
 <tr><td>Shrine prizes</td><td>3</td><td>By the same odds, always first in the top table. Once a shrine shows one,
@@ -608,7 +608,7 @@ for its items and enemies.</li>
 # ---------------- tips
 P('''<section class="page"><h1 class="band">HINTS AND TIPS</h1>
 <ul class="tips">
-<li>Choose wisely. The old man's other item is gone for good, and the one you take costs a heart.</li>
+<li>Every gambit is final: the other item is gone for good, and the one you take costs a heart.</li>
 <li>A shop you can't afford today may sell something better tomorrow.</li>
 <li>The deck deals as you go: the first spot you reach gets the first card.</li>
 <li>The blue candle can't burn a green bush.</li>
