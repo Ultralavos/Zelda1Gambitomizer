@@ -51,7 +51,7 @@ P(f'''<section class="page cover">
 
 # ---------------- contents
 toc = [("Before You Begin", "BEFORE YOU BEGIN"), ("Building Your Game", "BUILDING YOUR GAME"),
-       ("The Options", "THE OPTIONS"), ("Gambitomized!", "GAMBITOMIZED!"),
+       ("The Options", "THE OPTIONS"), ("Gambitomized!", "GAMBITOMIZED!"), ("Difficulty", "DIFFICULTY"),
        ("The Overworld", "THE OVERWORLD"), ("Markers", "MARKERS"), ("Dungeons", "DUNGEONS"),
        ("Shrines", "SHRINES"), ("Leveling", "LEVELING"), ("Relics", "RELICS</h1>"),
        ("Relics at a Glance", "RELICS AT A GLANCE"), ("Relic Catalog", "RELIC CATALOG"), ("Enemies That Grow", "ENEMIES THAT GROW"),
@@ -138,12 +138,8 @@ P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dt>Leveling</dt><dd>Enemies give experience; every 50 XP is a heart container. Page @@LV@@.</dd>
 <dt>Shrines</dt><dd>Four small dungeons, A-D, each with a guardian and a prize. Page @@SH@@.</dd>
 <dt>New Enemies</dt><dd>Enemies change as Link grows stronger. Page @@EN@@.</dd>
-<dt>Difficulty</dt><dd>Gambitomize only. <b>Casual</b>: as the game. <b>Normal</b>: the Choose Wisely old men say
-"Pick one and give me a heart!": whichever item Link takes costs him a heart container for good, and he can't take
-one with 3 or fewer. Enemies, old men and shops still count the hearts he gave. Shops hold back the magical sword and
-silver arrows until he has all 8 triforce pieces. <b>Hardcore</b>: Link starts with 1 heart container; the old men
-take one as long as he has 2 or more; shops also hold back the white sword and blue ring until 4 pieces and the red
-ring until 8. After a death he starts again with 3 full hearts (all of them with fewer containers).</dd>
+<dt>Difficulty</dt><dd>Gambitomize only. <b>Casual</b>, <b>Normal</b> (the default, and the rules this booklet
+describes) or <b>Hardcore</b>. Page @@DF@@.</dd>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
 <dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
 anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
@@ -191,9 +187,12 @@ arrows to silver arrows, boomerang to magical boomerang.</li>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>Choose Wisely</h2>
-<div class="two">{shot("img/oldman.png", "Level 1's old man: the ladder or a sword.")}<div class="col">
-<p>In each of Levels 1-9, the old man nearest the entrance says <b>CHOOSE WISELY</b> and offers <b>two</b> free
-items. Take one and the other vanishes.</p>
+<div class="two">{shot("img/oldman.png", "Level 1's old man: bombs or a boomerang, for a heart.")}<div class="col">
+<p>In each of Levels 1-9, the old man nearest the entrance says <b>PICK ONE AND GIVE ME A HEART!</b> and offers
+<b>two</b> items. Take one and the other vanishes, and the one you take costs Link a <b>heart container</b> for
+good. With 3 or fewer he can't pay, and can't take either.</p>
+<p>A heart given still counts wherever Link's strength is measured: the enemies, the old men's and shops' wares,
+leveling, the shrines.</p>
 <p>What he offers depends on Link's level. Items Link already has are skipped, and a better version of something he
 lacks becomes the first version. Come back stronger and he may offer something else. With nothing left to give, he
 offers a red potion.</p></div></div>
@@ -215,7 +214,30 @@ are gone</b>, and that shop closes for good. There are four kinds, and each keep
 </table>
 <div class="two">{shot("img/shop_a.png", "Shop A: a raft, a potion, a sword.")}{shot("img/shop_c.png", "Shop C: wares for a growing hero.")}</div>
 <p>Until Link buys, the wares are worked out again each visit, so a shop you skipped may offer something better
-later.</p>
+later. The <b>magical sword</b> and the <b>silver arrows</b> wait for all 8 triforce pieces: no shop sells them
+before.</p>
+</section>''')
+P('''<section class="page"><h1 class="band">DIFFICULTY</h1>
+<p>This booklet describes <b>Normal</b>, the default. The other two change only what's below.</p>
+<h2>Normal</h2>
+<ul>
+<li>The Choose Wisely old men take a heart container for the item Link picks; he needs 4 or more.</li>
+<li>Shops sell the magical sword and the silver arrows only once Link has all 8 triforce pieces.</li>
+</ul>
+<h2>Casual</h2>
+<ul>
+<li>The old men say <b>CHOOSE WISELY</b>, and their items are free.</li>
+<li>Shops sell anything, any time.</li>
+</ul>
+<h2>Hardcore</h2>
+<ul>
+<li>Link starts with <b>1 heart container</b>.</li>
+<li>The old men take a heart container as long as Link has 2 or more.</li>
+<li>Shops also hold back the white sword and blue ring until 4 triforce pieces, and the red ring until all 8.</li>
+<li>After a death Link starts again with 3 full hearts, or with all of them if he has fewer than 3 containers.</li>
+</ul>
+<div class="hint"><b>HINT</b> On Hardcore, the first heart containers matter twice: Link needs 2 before an old man will
+deal, and every one he gives keeps counting toward his level.</div>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>The Bomb Upgrade <img class="ico" src="img/sp_bombup.png" alt=""></h2>
@@ -582,7 +604,7 @@ for its items and enemies.</li>
 # ---------------- tips
 P('''<section class="page"><h1 class="band">HINTS AND TIPS</h1>
 <ul class="tips">
-<li>Choose wisely. The old man's other item is gone for good.</li>
+<li>Choose wisely. The old man's other item is gone for good, and the one you take costs a heart.</li>
 <li>A shop you can't afford today may sell something better tomorrow.</li>
 <li>The deck deals as you go: the first spot you reach gets the first card.</li>
 <li>The blue candle can't burn a green bush.</li>
@@ -604,7 +626,7 @@ rows = "".join(f'<div class="tr"><span>{E(t)}</span><span class="dots"></span><s
                for t, m in toc)
 pages[1] = pages[1].replace("@@TOC@@", rows)
 refs = {"@@GZ@@": "GAMBITOMIZED!", "@@OW@@": "THE OVERWORLD", "@@MK@@": "MARKERS", "@@LV@@": "LEVELING",
-        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>"}
+        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>", "@@DF@@": "DIFFICULTY"}
 for k, m in refs.items():
     pages[:] = [pg.replace(k, str(find(m))) for pg in pages]
 for i, p in enumerate(pages):
