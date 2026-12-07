@@ -26,7 +26,7 @@ def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed, player, w
     log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeonset} {dungeons}, items {items}, shrines {shrines}, enemies {enemies}, leveling {leveling}, wood sword {woodsword}, start {start}, relics {relics}, gambitomize {gambitomize}, majors {majors}, candles {candles}, mix {mix}, enemy health {ehp} levels {elv}, boss health {bhp} levels {blv}, enemy level-up {elmode}, ganon and zelda {ganonzelda}, difficulty {hard}, boss mix {bossmix}, seed {seed}, player {\",\".join(player) or \"-\"}"
     from gambit import title as TI
     icons = [[TI.CODE_ICONS[i][0], f"img/code/{i:02d}.png"] for i in B.CODE]
-    log += "\nFile code: " + ", ".join(n for n, _ in icons)
+    log += "\\nFile code: " + ", ".join(n for n, _ in icons)
     return out, R.make_ips(src, out), log, icons
 `;
 
