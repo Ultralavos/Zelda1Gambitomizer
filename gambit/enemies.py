@@ -170,6 +170,10 @@ GLEE_AT = 11
 GLEEOK_FIRST = 0x42                     # (types $42-$45: its 1-4 heads; drawn in sprite palette 3, as the Darkernut)
 GFLAG = 0x012B                          # (gambit.ganon's: his fight's driver runs)
 HEAD_SHOT_AT, HEAD_SHOT_BYTES = 0xA48F, bytes.fromhex("a95620af82")
+GLEE_HP1, GLEE_HP2 = 0x80, 0xE0         # (owner 2026-12-07) the dark Gleeok's heads: the first 8, each after it 14 (the
+                                        # game's 10 and 6: one health shared by the heads, set again as a neck dies)
+NECK_DIED_AT, NECK_DIED_BYTES = 0xA724, bytes.fromhex("a9609d8504")   # bank 4: a neck died, the next head's 6
+GLEE_INIT_AT, GLEE_INIT_BYTES = 0xA0B5, bytes.fromhex("a9a09d8604")   # bank 4: the Gleeok's init, its parts' 10
 FIREBALL, BEAM, MAKE_SHOT, MAKE_BEAM, CLOCK = 0x56, 0x59, 0x82AF, 0xB180, 0x066C
 CLOUD_Y = (0xF3, 0x00, 0x0E, 0, 0, 0, 0xF3, 0x00, 0x0E)    # the other three clouds' offsets (two sets, + 6)
 CLOUD_X = (0xF9, 0x0E, 0x07, 0, 0, 0, 0x07, 0xF3, 0xF9)
@@ -564,6 +568,16 @@ def init_code(org, rom, plum: bool = False) -> Asm:
     a.abs(0x4C, WRITE_ITEM_SPRITES)
     # HSHOT (a flying Gleeok head's shot, X the head): below GLEE_AT the game's fireball; from it the red
     # Wizzrobe's beam (none while the clock stops time), straight at Link along the longer of the two distances
+    # GHP1 (the Gleeok's init, X 5..0: STA $0486,X): the first head's health - the game's 10, the dark one's GLEE_HP1
+    a.label("ghp1").abs(0xAD, GFLAG).br(0xD0, "g1_v").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
+    a.br(0x90, "g1_v").b(0xA9, SC.hp(0x42, GLEE_HP1)).br(0xD0, "g1_s")
+    a.label("g1_v").b(0xA9, 0xA0)
+    a.label("g1_s").abs(0x9D, 0x0486).b(0x60)
+    # GHP (a Gleeok neck died, X the head's slot): the next head's health - the game's 6, the dark one's GLEE_HP2
+    a.label("ghp").abs(0xAD, GFLAG).br(0xD0, "gh_v").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
+    a.br(0x90, "gh_v").b(0xA9, SC.hp(0x42, GLEE_HP2)).br(0xD0, "gh_s")
+    a.label("gh_v").b(0xA9, 0x60)
+    a.label("gh_s").abs(0x9D, 0x0485).b(0x60)
     a.label("hshot").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
     a.b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
     a.label("hs_b").abs(0xAD, CLOCK).br(0xD0, "hs_r").b(0x8A, 0x48, 0xA9, BEAM, 0x85, 0x00).abs(0x20, MAKE_BEAM)
@@ -632,6 +646,10 @@ def apply(rom: bytearray, kill: bool = True, plum: bool = False) -> dict:
     R.expect(rom, R.off(4, MAKE_BEAM), bytes.fromhex("20bbfef037a500"), "the Wizzrobe's beam made")
     assert rom[R.off(1, DMG + 0x3870 + BEAM)] == 4, "the beam's damage"
     rom[R.off(4, HEAD_SHOT_AT):R.off(4, HEAD_SHOT_AT) + 5] = bytes([0x20, L["hshot"] & 0xFF, L["hshot"] >> 8, 0xEA, 0xEA])
+    R.expect(rom, R.off(4, NECK_DIED_AT), NECK_DIED_BYTES, "a Gleeok neck's death: the next head's health")
+    rom[R.off(4, NECK_DIED_AT):R.off(4, NECK_DIED_AT) + 5] = bytes([0x20, L["ghp"] & 0xFF, L["ghp"] >> 8, 0xEA, 0xEA])
+    R.expect(rom, R.off(4, GLEE_INIT_AT), GLEE_INIT_BYTES, "the Gleeok's init: its parts' health")
+    rom[R.off(4, GLEE_INIT_AT):R.off(4, GLEE_INIT_AT) + 5] = bytes([0x20, L["ghp1"] & 0xFF, L["ghp1"] >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(4, GIB_AT_UPD), GIB_BYTES, "the Gibdo's walk")
     R.expect(rom, R.off(1, RING_TUNIC + 0x3870), RING_TUNIC_BYTES, "the tunic by the ring")
     R.expect(rom, R.off(4, EAT_AT), EAT_BYTES, "the Like Like's eating")
