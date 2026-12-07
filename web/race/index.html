@@ -44,7 +44,7 @@ body.obs { padding: 0; overflow: hidden; }
 /* see-through game windows: the page clear, the stage painted around two holes (OBS shows what's under the source) */
 html.clear, html.clear body { background: transparent; }
 html.clear .stage { background: transparent; }
-.bgfill { position: absolute; inset: 0; background: var(--ground); display: none;
+.bgfill { position: absolute; inset: 0; background: var(--ground) url(bg.jpg) 0 0 / 1920px 1080px; display: none;
   clip-path: path(evenodd, "M0 0H1920V1080H0Z M0 76H768V652H0Z M1152 76H1920V652H1152Z"); }
 html.clear .bgfill { display: block; }
 html.clear .game { background: none; }
@@ -54,7 +54,10 @@ body.obs .help { display: none; }
 /* the stage */
 .fit { position: relative; width: 100%; max-width: 100%; overflow: hidden; }
 .board { position: absolute; left: 0; top: 0; width: 1920px; height: 1500px; transform-origin: 0 0; user-select: none; -webkit-user-select: none; }
-.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--ground); }
+.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--ground) url(bg.jpg) 0 0 / 1920px 1080px; }
+/* (bg.jpg: Hyrule's overworld, faint; the middle's panel a shade darker so the items read) */
+.mid .cols, .mid .extras { background: rgba(9, 12, 17, .55); }
+.mid .extras { padding: 14px 0; border-radius: 0 0 10px 10px; }
 
 .game { position: absolute; top: 76px; width: 768px; height: 576px; }
 .game.p1 { left: 0; } .game.p2 { left: 1152px; }
@@ -133,6 +136,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 /* under each game: levels 1-9 */
 .dun { position: absolute; top: 676px; width: 768px; display: grid; grid-template-columns: repeat(9, 1fr); padding: 0 6px; box-sizing: border-box; }
 .dun.p1 { left: 0; } .dun.p2 { left: 1152px; }
+.dun { background: rgba(9, 12, 17, .55); padding-block: 10px 12px; border-radius: 0 0 10px 10px; }
 .lv { display: grid; justify-items: center; gap: 12px; }
 .tri { width: 74px; height: 66px; cursor: pointer; }
 .tri polygon { fill: transparent; stroke: var(--dim); stroke-width: 4; transition: fill .12s, stroke .12s; }
