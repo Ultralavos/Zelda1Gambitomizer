@@ -10,6 +10,8 @@
    windows at the edges, both players' items meeting in the middle, the levels under each game, the seed and its file
    code at the bottom of the middle. Single dark look, made for streams. */
 :root {
+  --p1: #bcdcf7;          /* runner 1: pastel blue */
+  --p2: #f7c6dc;          /* runner 2: pastel pink */
   --ground: #0d1117;      /* stage */
   --panel: #161c25;       /* tracker cells */
   --line: #2a3442;
@@ -63,8 +65,8 @@ body.obs .help { display: none; }
 .game.p1 { left: 0; } .game.p2 { left: 1152px; }
 /* the game windows: a light pastel each, no border (owner 2026-12-07: a color per runner) */
 .guide .game { display: grid; place-items: center; }
-.guide .game.p1 { background: #bcdcf7; }   /* runner 1: pastel blue */
-.guide .game.p2 { background: #f7c6dc; }   /* runner 2: pastel pink */
+.guide .game.p1 { background: var(--p1); }
+.guide .game.p2 { background: var(--p2); }
 .game span { font: 14px var(--pixel); color: rgba(20, 30, 45, .45); }
 body:not(.guide) .game span { display: none; }
 
@@ -72,6 +74,9 @@ body:not(.guide) .game span { display: none; }
 .head.p1 { left: 0; } .head.p2 { left: 1152px; }
 .name { font: 22px var(--pixel); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 250px; }
 .head.p2 .name { text-align: right; }
+/* the names boxed in their runner's color */
+.name { border: 3px solid; border-radius: 8px; padding: 10px 12px; box-sizing: border-box; }
+.head.p1 .name { border-color: var(--p1); } .head.p2 .name { border-color: var(--p2); }
 /* the relics: six spots, two rows of three, between the name and the timer */
 .head.p1 .slots { margin: 0 auto 0 14px; }
 .head.p2 .slots { margin: 0 14px 0 auto; }
@@ -93,7 +98,9 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .logo .race { font: 9px var(--pixel); color: #fff; background: var(--red); padding: 5px 5px 4px; letter-spacing: .15em; box-shadow: 2px 2px 0 #000; transform: rotate(-6deg); align-self: center; margin-top: 30px; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0; height: 576px; }
 .items { display: grid; grid-template-columns: repeat(3, 56px); grid-auto-rows: 64px; gap: 6px 4px; justify-content: center; align-content: center; }
-.cols .items:first-child { border-right: 2px solid var(--line); }
+/* between the two runners' items: two lines touching, each in its runner's color */
+.cols .items:first-child { border-right: 3px solid var(--p1); }
+.cols .items:last-child { border-left: 3px solid var(--p2); }
 .it { position: relative; display: grid; place-items: center; cursor: pointer; border-radius: 8px; }
 .it:hover { background: var(--panel); }
 .it img { width: 48px; height: 48px; image-rendering: pixelated; transition: filter .12s, opacity .12s; }
