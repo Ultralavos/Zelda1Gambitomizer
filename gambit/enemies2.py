@@ -233,6 +233,7 @@ D1_IMMUNE = 75                          # (owner 2026-12-05) the Keese's first f
 D1F, D1SAVE, D1SLOT, D1CNT, D1ROOM, D1KILL = 0x0177, 0x0178, 0x0179, 0x017A, 0x017B, 0x017C
 KILLS = 0x034F                          # (ObjType[0]: the room's kills; the room's memory keeps them as Link leaves)
 ROOM_E = 0x6A7E                         # WRAM: the level's rooms' E bytes (bit 7: dark)
+ROOM_C, ROOM_D = 0x697E, 0x69FE         # WRAM: their C bytes (bits 0-5: the monster, $3E Ganon), D's
 FADE = 0x6B7E + 0x7C                    # WRAM LevelInfo's fade: 4 steps (full -> dark) of palettes 2, 3 (PPU $3F08)
 KEESE_DIRS = 0xB24E                     # (bank 4: the Keese's init's directions; read at build time)
 # (owner 2026-12-05) the plum Manhandla from Lv11 (MAN_AT; Boss Levels moves it): the purple Gohma's colors (its
@@ -678,9 +679,13 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.abs(0xEE, MPREV).abs(0xCE, D1CNT).br(0xD0, "ks_l")           # (MPREV: gambit's Manhandla's count of them)
     a.label("ks_r").b(0x60)
     # DPAL: A = the fade's step (0 full, 8-11 into the dark: a dark room's look) to palettes 2, 3 (X kept)
-    # LITE (owner 2026-12-07): the lights back as the room's own - a dark room (Ganon's among them: the hard fight's
-    # plum helper) back to the dark rooms' step, else full
-    a.label("lite").b(0xA4, 0xEB).abs(0xB9, ROOM_E).b(0x10, 0x04, 0xA9, D1_DARK, 0xD0, 0x02, 0xA9, 0x00)
+    # LITE (owner 2026-12-07): the lights back as the room's own - a dark room back to the dark rooms' step, else
+    # full; Ganon's room full (the triforce held up lit it for good)
+    a.label("lite").b(0xA4, 0xEB).abs(0xB9, ROOM_D).br(0x30, "lt_e")                     # (his room: $3E, D's
+    a.abs(0xB9, ROOM_C).b(0x29, 0x3F, 0xC9, G.GANON).br(0xF0, "lt_0")                    #  bit 7 clear)
+    a.label("lt_e").abs(0xB9, ROOM_E).br(0x10, "lt_0")
+    a.b(0xA9, D1_DARK).br(0xD0, "dpal")
+    a.label("lt_0").b(0xA9, 0x00)
     a.label("dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
     a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
     a.b(0xA4, 0x0E, 0xA9, 0x08, 0x85, 0x0F)
