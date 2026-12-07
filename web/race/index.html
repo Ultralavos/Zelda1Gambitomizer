@@ -123,6 +123,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .tc { position: relative; width: 56px; height: 56px; cursor: pointer; display: grid; place-items: center; }
 .tc img { width: 52px; height: 52px; image-rendering: pixelated; }
 .tc b { position: absolute; font: 18px var(--pixel); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; top: 24px; }
+.tc b.rng { font-size: 12px; top: 30px; letter-spacing: -1px; }
 .tc.unk img { filter: grayscale(.85) brightness(.9); opacity: .75; }
 .lbl { font: 11px var(--pixel); color: var(--dim); }
 .cards { display: flex; gap: 10px; }
@@ -183,7 +184,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 </head>
 <body>
 
-<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 150 from the top. Track in the source's Interact window. Names, the seed, flags, file code, commentators, trackers and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: click the triforce for the pieces asked (3-8), tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
+<p class="help"><b>Link's Gambit race layout.</b> In OBS: a Browser source with this page's address plus <b>#obs</b>, 1920 × 1500, the bottom 420 cropped off; the runners' games above it (or below it, with See-through game windows on) at 768 × 576, at the left and right edges, 150 from the top. Track in the source's Interact window. Names, the seed, flags, file code, commentators, trackers and the timers' start are in the panel under the overlay.<br><b>Click</b> to mark or step an item up a tier, <b>right-click</b> (or Shift+click) to step it back down. The heart counts heart containers, the bomb bag bomb upgrades. Triangles: one click blue (found the level), two clicks gold (got its triforce). Triforce caves: the first asks for 3-5 pieces, the second 6-8; click the triforce to step through its values, tick the box when taken; the same boxes for the coast and Armos items. Under each level: its items, stairs ones left of the slash, floor ones right. Shrines A-D: lit when their prize is taken. Old man: lit when found. Timer: click to start or stop, right-click to reset that one. <b>Relics:</b> click a dashed spot between a name and its timer; the list opens in the panel under the overlay, which OBS crops off the stream. Right-click a spot to empty it.</p>
 
 <div class="fit" id="fit">
 <div class="board" id="board">
@@ -265,6 +266,8 @@ const CODE = ["Ring", "Wand", "Sword", "Magic Sword", "Candle", "Heart", "Heart 
   "Raft", "Ladder", "Triforce", "Compass", "Map", "Key", "Magic Key", "Book", "Recorder", "Boomerang", "Bait", "Magic Shield",
   "Clock", "Bow", "Arrow", "Rupee", "Bracelet"];
 const NREL = 6;
+// the triforce caves: the first asks for 3-5 pieces, the second 6-8 (shown as the range until it's known)
+const TC_SEQ = [[0, 3, 4, 5], [0, 6, 7, 8]], TC_RANGE = ["3-5", "6-8"];
 // each level's items: stairs / floor (owner 2026-12-07: 1 2/1, 2 2/0, 3-7 1/1, 8 1/2, 9 0/2)
 const SPOTS = [[2, 1], [2, 0], [1, 1], [1, 1], [1, 1], [1, 1], [1, 1], [1, 2], [0, 2]];
 let PK = null;          // the open pick: [player, slot]
@@ -321,11 +324,11 @@ function build(pi) {
   const tick1 = (key, title) => { const b = document.createElement("div"); b.className = "box tick"; b.dataset.b = key; b.title = title;
     on(b, () => { const [k, j] = key.split(":"); if (k === "tc") P.tc[+j][1] ^= 1; else P[k] ^= 1; paint(); }); return b; };
   const r1 = document.createElement("div"); r1.className = "row";
-  [0, 1].forEach(j => {       // a triforce cave: click the triforce for the pieces it asks (? then 3-8), the box once taken
+  [0, 1].forEach(j => {       // a triforce cave: click the triforce for the pieces it asks (its range, then each value), the box once taken
     const pr = document.createElement("div"); pr.className = "pair";
     const t = document.createElement("div"); t.className = "tc"; t.title = "Triforce cave " + (j + 1) + ": pieces it asks for";
     t.innerHTML = `<img src="${IMG("triforce")}" alt=""><b></b>`;
-    on(t, d => { const v = P.tc[j][0], seq = [0, 3, 4, 5, 6, 7, 8], i = seq.indexOf(v); P.tc[j][0] = seq[(i + d + seq.length) % seq.length]; paint(); });
+    on(t, d => { const seq = TC_SEQ[j], i = Math.max(0, seq.indexOf(P.tc[j][0])); P.tc[j][0] = seq[(i + d + seq.length) % seq.length]; paint(); });
     pr.append(t, tick1("tc:" + j, "Triforce cave " + (j + 1) + ": taken"));
     r1.appendChild(pr);
   });
@@ -384,7 +387,8 @@ function paint() {
       sl.title = u === null ? "Relic " + (k + 1) + ": click to pick" : UPN[u] + " (right-click: empty)";
     });
     const x = $("x" + (pi + 1));
-    x.querySelectorAll(".tc").forEach((el, j) => { const n = P.tc[j][0]; el.classList.toggle("unk", !n); el.querySelector("b").textContent = n || "?"; });
+    x.querySelectorAll(".tc").forEach((el, j) => { const n = P.tc[j][0]; el.classList.toggle("unk", !n);
+      el.querySelector("b").textContent = n || TC_RANGE[j]; el.querySelector("b").classList.toggle("rng", !n); });
     x.querySelectorAll(".tick").forEach(el => { const [k, j] = el.dataset.b.split(":"); el.classList.toggle("on", k === "tc" ? !!P.tc[+j][1] : !!P[k]); });
     x.querySelectorAll(".sh").forEach((el, j) => el.classList.toggle("on", !!P.shr[j]));
   });
