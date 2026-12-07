@@ -1,4 +1,7 @@
-"""Hard Mode (owner 2026-12-04; Gambitomize only).
+"""Hard Mode (owner 2026-12-04; Gambitomize only). Difficulty (owner 2026-12-06): Casual (Hard Mode off), Normal
+(Hard Mode on; the shops hold back only the magical sword and the silver arrows, for all 8 pieces) and Hardcore
+(Hard Mode on as below; a new file has 1 heart container; the Choose wisely old men take one from 2 containers (Normal:
+4); after a death 3 full hearts, fewer only with fewer containers).
 
   old men   the Choose wisely old men say "PICK ONE AND / GIVE ME A HEART!": taking either item costs Link a heart
             container for good (never below one). Everything that reads his level still counts it: LOST (the
@@ -16,12 +19,40 @@ gambit.relics' fixed-bank check sends every item through the gate (FN_TAKEALL: a
 before; else, in a level from the take-any old man ($0350 $6B, the Choose wisely old men), the heart)."""
 from .asm import Asm
 
-HARD = {"on": False}
+HARD = {"on": False, "core": False}     # (owner 2026-12-06: Difficulty - Casual (off), Normal (on), Hardcore (on, core))
+NEW_HEARTS = (bytes.fromhex("a9228d6f06"), bytes.fromhex("a018a92291c0"))   # bank 2: a new file's 3 containers,
+                                        # 3 hearts (the name's registration: file B's $18; the items' clearing)
+CONTINUE = bytes.fromhex("ad6f0629f009028d6f06")         # bank 5: after a death, 3 full hearts (PRG0 / PRG1 differ)
 LOST = 0x0673                           # (bits 4-7; gambit.bombup's FLAGS keeps bits 0-2)
 HEARTS = 0x066F
 FN_EFF, FN_TAKEALL = 0x1D, 0x1E
 WORDS = ["PICK ONE AND", "GIVE ME A HEART!"]
 TAKE_ANY = 0x6B
+
+
+def apply(rom: bytearray) -> None:
+    """(owner 2026-12-06) Hardcore: a new file starts with 1 heart container (and its heart); after a death (Continue,
+    Save, Retry) 3 full hearts, or as many as the containers when fewer (the game's 3 would overfill them)."""
+    from . import rom as R
+    from .shrines import _alloc5
+    if not HARD["core"]:
+        return
+    b2 = bytes(rom[R.off(2, 0x8000):R.off(2, 0x8000) + 0x4000])
+    for pat in NEW_HEARTS:
+        i = b2.find(pat)
+        assert i >= 0 and b2.find(pat, i + 1) < 0, "a new file's hearts"
+        k = pat.index(0x22)
+        rom[R.off(2, 0x8000 + i + k)] = 0x00
+    def fill(org):
+        a = Asm(org)
+        a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x03).br(0x90, "f_k").b(0xA9, 0x02)
+        a.label("f_k").b(0x85, 0x00).abs(0xAD, HEARTS).b(0x29, 0xF0, 0x05, 0x00).abs(0x8D, HEARTS).b(0x60)
+        return a
+    at = _alloc5(rom, fill).org
+    b5 = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
+    i = b5.find(CONTINUE)
+    assert i >= 0 and b5.find(CONTINUE, i + 1) < 0, "the continue's 3 hearts"
+    rom[R.off(5, 0x8000 + i):R.off(5, 0x8000 + i) + 10] = bytes([0x20, at & 0xFF, at >> 8]) + b"\xEA" * 7
 
 
 def eff(a: Asm) -> None:

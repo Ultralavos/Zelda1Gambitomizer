@@ -484,7 +484,8 @@ def bank8(org, tri, pr=None):
         from .enemies2 import RES
         # TREQ8 (gambit.hard; the cave's take test, bank 1's TRI): RES 1 when Link may take it: the Choose wisely
         # old man's (the take-any old man) with 4 heart containers or more; a triforce cave's with its pieces
-        a.label("treq8").abs(0xAD, 0x0350).b(0xC9, HD.TAKE_ANY).br(0xD0, "tq_t").abs(0xAD, HEARTS).b(0xC9, 0x30)
+        a.label("treq8").abs(0xAD, 0x0350).b(0xC9, HD.TAKE_ANY).br(0xD0, "tq_t").abs(0xAD, HEARTS)
+        a.b(0xC9, 0x10 if HD.HARD["core"] else 0x30)        # (Hardcore: from 2 containers; Normal: 4)
         a.br(0xB0, "tq_y").br(0x90, "tq_s")
         a.label("tq_t").b(0xA2, 0x00).abs(0xAD, 0x0671).br(0xF0, "tq_c")
         a.label("tq_l").b(0x4A).br(0x90, "tq_n").b(0xE8)
@@ -499,9 +500,10 @@ def bank8(org, tri, pr=None):
         # triforce pieces; the red ring, the magical sword and the silver arrows with all 8 ($FF: not here)
         a.label("hshop").b(0xA5, 0x10).br(0xD0, "hs_x").abs(0xAD, SHRINE).br(0xD0, "hs_x")
         a.abs(0xBD, 0x0104)
-        for nm in ("red ring", "magical sword", "silver arrows"):
+        core = HD.HARD["core"]          # (owner 2026-12-06: Normal holds back only the magical sword and the silvers)
+        for nm in (("red ring",) if core else ()) + ("magical sword", "silver arrows"):
             a.b(0xC9, NAMES.index(nm)).br(0xF0, "hs_8")
-        for nm in ("white sword", "blue ring"):
+        for nm in ("white sword", "blue ring") if core else ():
             a.b(0xC9, NAMES.index(nm)).br(0xF0, "hs_4")
         a.br(0xD0, "hs_x")
         a.label("hs_8").abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "hs_x").br(0xD0, "hs_no")
@@ -535,12 +537,12 @@ def bank8(org, tri, pr=None):
     a.label("k_x").b(0x60)
     # EOL8 (PICK's line run out): the broken gear Link lacks, the red ring then the magical sword, while picks remain
     a.label("eol8")
-    if HD.HARD["on"]:                   # (gambit.hard: a shop's broken gear only with all 8 pieces)
-        a.b(0xA5, 0x10).br(0xD0, "eo_g").abs(0xAD, SHRINE).br(0xD0, "eo_g").abs(0xAD, 0x0671).b(0xC9, 0xFF)
-        a.br(0xF0, "eo_g").b(0x60)
-        a.label("eo_g")
     a.b(0x98, 0x48)
     for bit, inv, have, idx in ((BROKE_RING, 0x0662, 1, i_rr), (BROKE_SWORD, 0x0657, 2, i_ms)):
+        if HD.HARD["on"] and (idx == i_ms or HD.HARD["core"]):   # (gambit.hard: a shop's broken gear only with
+            a.b(0xA5, 0x10).br(0xD0, f"eo_g{idx}").abs(0xAD, SHRINE).br(0xD0, f"eo_g{idx}")  # all 8 pieces;
+            a.abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xD0, f"e_{idx}")                           # Normal: the sword's)
+            a.label(f"eo_g{idx}")
         a.b(0xA5, N, 0xC5, WANT).br(0xB0, "e_x").abs(0xAD, BROKE).b(0x29, bit).br(0xF0, f"e_{idx}")
         a.abs(0xAD, inv).b(0xC9, have).br(0xD0, f"e_{idx}").b(0xA9, idx, 0xA4, N).abs(0x99, P).b(0xE6, N)
         a.label(f"e_{idx}")

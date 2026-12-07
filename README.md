@@ -157,6 +157,15 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+0.220 (owner 2026-12-06): Difficulty, where Hard Mode was (the option's values kept: off, on, random; hardcore
+after them, so old flags keep their meaning): Casual (off), Normal (on: Hard Mode, the shops holding back only the
+magical sword and the silver arrows for all 8 pieces) and Hardcore (Hard Mode as it was; a new file's 1 heart container,
+bank 2's two $22s; the Choose wisely old men take one from 2 containers, not 4; after a death bank 5's 3 full hearts
+become no more than the containers, gambit.hard's apply).
+0.218-0.219 (owner 2026-12-06): with leveling on, "LV-N  A-N" over -LIFE- (row 2, columns 22-30): the level enemies
+see + 1 and the attack (the sword's damage / 16); gambit.relics' LVDRAW in bank 9, from leveling's room routine and
+its heart containers.
+
 0.217 (owner 2026-12-06): six relics (gambit.relics' BOMB_RELICS; their bank 8 routines in bank 9, through TO9: the
 same bytes at $BF42 in banks 8 and 9, each JSR SWITCH going on in the other bank; DISP9 at bank 9's $8000).
 Tier 2: the Pouch of Extra Potions (125; gambit.hard's TAKEALL sends a potion to POUCH: it adds, at most 4; the

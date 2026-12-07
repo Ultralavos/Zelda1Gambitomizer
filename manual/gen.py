@@ -138,19 +138,21 @@ P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dt>Leveling</dt><dd>Enemies give experience; every 50 XP is a heart container. Page @@LV@@.</dd>
 <dt>Shrines</dt><dd>Four small dungeons, A-D, each with a guardian and a prize. Page @@SH@@.</dd>
 <dt>New Enemies</dt><dd>Enemies change as Link grows stronger. Page @@EN@@.</dd>
-<dt>Hard Mode</dt><dd>Gambitomize only. The Choose Wisely old men say "Pick one and give me a heart!": whichever
-item Link takes costs him a heart container for good, and he can't take one with 3 or fewer. Enemies, old men and
-shops still count the hearts he gave. Shops hold back the white sword and blue ring until Link has 4 triforce pieces,
-and the red ring, magical sword and silver arrows until he has all 8.</dd>
+<dt>Difficulty</dt><dd>Gambitomize only. <b>Casual</b>: as the game. <b>Normal</b>: the Choose Wisely old men say
+"Pick one and give me a heart!": whichever item Link takes costs him a heart container for good, and he can't take
+one with 3 or fewer. Enemies, old men and shops still count the hearts he gave. Shops hold back the magical sword and
+silver arrows until he has all 8 triforce pieces. <b>Hardcore</b>: Link starts with 1 heart container; the old men
+take one as long as he has 2 or more; shops also hold back the white sword and blue ring until 4 pieces and the red
+ring until 8. After a death he starts again with 3 full hearts (all of them with fewer containers).</dd>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
 <dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
 anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
-<dt>Enemy Level-Up</dt><dd><b>Normal</b>: Link's heart containers and gear. <b>Progression</b>: 3, plus 1 for
-each sword, ring and triforce piece he holds.</dd>
 </dl>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dl>
+<dt>Enemy Level-Up</dt><dd><b>Normal</b>: Link's heart containers and gear. <b>Progression</b>: 3, plus 1 for
+each sword, ring and triforce piece he holds.</dd>
 <dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
 changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
 </dl>

@@ -19,4 +19,12 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     assert not HD.HARD["on"] and OF.words(HD.WORDS) not in off
     build(van, seed=1)
     assert not HD.HARD["on"]
+    # (owner 2026-12-06) Difficulty's Hardcore: a new file's 1 container, the continue's hearts; Normal neither
+    from gambit import rom as R
+    for hard, core in (("hardcore", True), ("on", False)):
+        out = build(van, seed=3, hard=hard, enemies=True, leveling="on", relics="on")
+        assert HD.HARD["on"] and HD.HARD["core"] == core
+        b2 = bytes(out[R.off(2, 0x8000):R.off(2, 0x8000) + 0x4000])
+        b5 = bytes(out[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
+        assert all((p in b2) != core for p in HD.NEW_HEARTS) and (HD.CONTINUE in b5) != core, (var, hard)
     print(var, "ok")

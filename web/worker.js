@@ -23,7 +23,7 @@ def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed, player, w
     from gambit import build as B, rom as R
     src = _b(rom_bytes)
     out = B.build(src, overworld, markers, seed, dungeons, leveling, player, woodsword=woodsword, start=start, dungeonset=dungeonset, shrines=shrines, items=items, enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors, candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode, ganonzelda=ganonzelda, hard=hard, bossmix=bossmix)
-    log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeonset} {dungeons}, items {items}, shrines {shrines}, enemies {enemies}, leveling {leveling}, wood sword {woodsword}, start {start}, relics {relics}, gambitomize {gambitomize}, majors {majors}, candles {candles}, mix {mix}, enemy health {ehp} levels {elv}, boss health {bhp} levels {blv}, enemy level-up {elmode}, ganon and zelda {ganonzelda}, hard {hard}, boss mix {bossmix}, seed {seed}, player {\",\".join(player) or \"-\"}"
+    log = f"Gambitomizer {VERSION}: {R.version(src)}, overworld {overworld}, markers {markers}, dungeons {dungeonset} {dungeons}, items {items}, shrines {shrines}, enemies {enemies}, leveling {leveling}, wood sword {woodsword}, start {start}, relics {relics}, gambitomize {gambitomize}, majors {majors}, candles {candles}, mix {mix}, enemy health {ehp} levels {elv}, boss health {bhp} levels {blv}, enemy level-up {elmode}, ganon and zelda {ganonzelda}, difficulty {hard}, boss mix {bossmix}, seed {seed}, player {\",\".join(player) or \"-\"}"
     return out, R.make_ips(src, out), log
 `;
 

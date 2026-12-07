@@ -48,7 +48,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from .dungeons import GZ_MODES
     ganonzelda = pick(ganonzelda, GZ_MODES)     # (owner 2026-12-04: Shuffle Ganon and Zelda: no, linked, unlinked)
     from . import hard as HD            # (owner 2026-12-04: Hard Mode, Gambitomize only)
-    HD.HARD["on"] = onoff(hard) and gambitomize
+    # (owner 2026-12-06) Difficulty: off Casual, on Normal, hardcore Hardcore (Gambitomize only)
+    hard = pick({True: "on", False: "off"}.get(hard, hard), ("off", "on", "hardcore"))
+    HD.HARD["on"] = hard in ("on", "hardcore") and gambitomize
+    HD.HARD["core"] = hard == "hardcore" and gambitomize
     bossgroups = onoff(bossmix)         # (owner 2026-12-05: Boss Mix, gambit.bossgroups)
     bdeal = None
     if bossgroups:
@@ -190,6 +193,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
         BU.sellers(out, BU.amount(seed), BU.price(seed))
     GN.top_shutters(out)
+    HD.apply(out)                       # (owner 2026-12-06: Hardcore's 1 container, its hearts after a death)
     if bdeal:                           # (the tiles and frames, then the common block's load: last, after the markers)
         BG.load(out, BG.pack(out, bytes(src), bdeal)["common"])
         BG.set_tiers(out, btiers)
