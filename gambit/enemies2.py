@@ -130,6 +130,7 @@ DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 # RAM: the frost fight's flag and timer (FRF, FRT: frost_flag) the plum Aquamentus' AQF / AQK (not in a frost
 # Aquamentus' seed), else the grey Digdogger's DIGF / DFLUTE (a plum Aquamentus and a frost Digdogger).
 FROST_COLORS = (0x11, 0x21, 0x30)       # (dark blue, ice blue, white)
+ICE_LINK, LINK_REST = (0x21, 0x30, 0x11), (0x27, 0x17)   # (owner 2026-12-07) frozen Link: tunic, skin, the rest; his own
 FROST_T, FROST_MAX, FROST_FUSE, FREEZE_T = 90, 3, 200, 90
 FROST_TOUCH, FROST_BLAST, FROST_HIT = 1, 1, 4
 FROST_X, FROST_Y = (0x20, 0xD0), (0x60, 0xC0)
@@ -231,6 +232,7 @@ DIG1, DIG1_AT, D1MINI_HP, D1_KEESE, D1_SHOT, D1_DARK = 0x39, 9, 0xC0, 6, 64, 11 
 D1_IMMUNE = 75                          # (owner 2026-12-05) the Keese's first frames: no weapon touches them (ATTR $20)
 D1F, D1SAVE, D1SLOT, D1CNT, D1ROOM, D1KILL = 0x0177, 0x0178, 0x0179, 0x017A, 0x017B, 0x017C
 KILLS = 0x034F                          # (ObjType[0]: the room's kills; the room's memory keeps them as Link leaves)
+ROOM_E = 0x6A7E                         # WRAM: the level's rooms' E bytes (bit 7: dark)
 FADE = 0x6B7E + 0x7C                    # WRAM LevelInfo's fade: 4 steps (full -> dark) of palettes 2, 3 (PPU $3F08)
 KEESE_DIRS = 0xB24E                     # (bank 4: the Keese's init's directions; read at build time)
 # (owner 2026-12-05) the plum Manhandla from Lv11 (MAN_AT; Boss Levels moves it): the purple Gohma's colors (its
@@ -496,7 +498,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x4C, {"purple": "purple", "dark": "brown", "jade": "gji"}[f])
         a.label(f"gh{k}_x")
     a.b(0x60)
-    a.label("purple").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "pu_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    a.label("purple").abs(0xAD, G.GFLAG).br(0xD0, "pu_r").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "pu_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
     for k, v in enumerate((0x3F, 0x1D, 0x03) + PURPLE_COLORS):
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
     a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
@@ -605,7 +607,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.abs(0xAE, D1SLOT).b(0xA9, DMINI).abs(0x9D, 0x034F).abs(0xAD, D1SAVE).b(0x95, 0xAC)
     a.b(0xA9, 0x01).abs(0x9D, 0x046B).b(0xA9, SC.hp(DMINI, D1MINI_HP)).abs(0x9D, 0x0485)
     a.abs(0xAD, ATTR + DMINI).abs(0x9D, 0x04BF)
-    a.b(0xA9, 0x03).abs(0x8D, D1F).b(0xA9, D1_SHOT, 0x85, 0x27, 0xA9, 0x00).abs(0x4C, "dpal")
+    a.b(0xA9, 0x03).abs(0x8D, D1F).b(0xA9, D1_SHOT, 0x85, 0x27).abs(0x4C, "lite")
     a.label("d1_kh").b(0xA5, 0x15, 0x29, 0x1F).br(0xD0, "d1_r2").b(0xA9, D1_DARK).abs(0x4C, "dpal")
     a.label("d1_r2").b(0x60)
     # (the mini: gone, off; else every D1_SHOT frames (not on the clock) a bat from it at Link)
@@ -676,6 +678,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.abs(0xEE, MPREV).abs(0xCE, D1CNT).br(0xD0, "ks_l")           # (MPREV: gambit's Manhandla's count of them)
     a.label("ks_r").b(0x60)
     # DPAL: A = the fade's step (0 full, 8-11 into the dark: a dark room's look) to palettes 2, 3 (X kept)
+    # LITE (owner 2026-12-07): the lights back as the room's own - a dark room (Ganon's among them: the hard fight's
+    # plum helper) back to the dark rooms' step, else full
+    a.label("lite").b(0xA4, 0xEB).abs(0xB9, ROOM_E).b(0x10, 0x04, 0xA9, D1_DARK, 0xD0, 0x02, 0xA9, 0x00)
     a.label("dpal").b(0x0A, 0x0A, 0x0A, 0x85, 0x0E, 0x8A, 0x48).abs(0xAE, BUF)
     a.b(0xA9, 0x3F).abs(0x9D, BUF + 1).b(0xA9, 0x08).abs(0x9D, BUF + 2).abs(0x9D, BUF + 3)
     a.b(0xA4, 0x0E, 0xA9, 0x08, 0x85, 0x0F)
@@ -707,8 +712,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # one's, STA $0485,X; the gate's argument the slot)
     from . import enemies as EN
     a.label("ghp8").b(0xBA).abs(0xBD, 0x0104).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "gp_x").b(0xE8)
-    a.label("gp_x").abs(0xAD, EN.GFLAG).br(0xD0, "gp_v").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
-    a.br(0x90, "gp_v").b(0xA9, SC.hp(0x42, EN.GLEE_HP2)).abs(0xAC, RES).b(0xC0, 0xA0).br(0xD0, "gp_s")
+    a.label("gp_x").abs(0xAD, EN.GFLAG).br(0xD0, "gp_g").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
+    a.br(0x90, "gp_v").label("gp_g").b(0xA9, SC.hp(0x42, EN.GLEE_HP2)).abs(0xAC, RES).b(0xC0, 0xA0).br(0xD0, "gp_s")
     a.b(0xA9, SC.hp(0x42, EN.GLEE_HP1)).br(0xD0, "gp_s")
     a.label("gp_v").abs(0xAD, RES)
     a.label("gp_s").abs(0x9D, 0x0485).b(0x60)
@@ -779,6 +784,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # FRAME (WRAM $6E1D's start while ARMed: the play frame, before the buttons are copied): the stun (no buttons),
     # gambit.ganon's driver; neither: the WRAM routine back as it was
     a.label("frame").abs(0xAD, STUN).br(0xF0, "fr1").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA)
+    if FRF is not None:                 # (owner 2026-12-07: frozen, Link ice blue; at the stun's end his own colors)
+        a.abs(0xAD, STUN).b(0xC9, FREEZE_T - 1).br(0xD0, "fz_t").abs(0x20, "ice").abs(0x4C, "fr1")
+        a.label("fz_t").b(0xC9, 0x01).br(0xD0, "fr1").abs(0x20, "thaw")
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
     a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
     a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
@@ -813,6 +821,18 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
+    if FRF is not None:                 # ICE / THAW: sprite palette 0's colors 1-3 (Link's) through the tile buffer
+        a.label("ice").abs(0xAE, BUF)
+        for k, v in enumerate((0x3F, 0x11, 0x03) + ICE_LINK + (0xFF,)):
+            a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+        a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
+        a.label("thaw").abs(0xAE, BUF)
+        for k, v in enumerate((0x3F, 0x11, 0x03)):
+            a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+        a.abs(0xAD, EN.LINK_PAL).abs(0x9D, BUF + 4)
+        for k, v in enumerate(LINK_REST + (0xFF,)):
+            a.b(0xA9, v).abs(0x9D, BUF + 5 + k)
+        a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
     # ARM: WRAM $6E1D's start a JMP to FRAME's stub (nothing a frame otherwise)
     a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
     a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
@@ -869,8 +889,8 @@ def _aqua8(a, G) -> None:
     # AQP (gambit.enemies' init for Aquamentus, X it; out to its OUT): not with Ganon; from AQP_AT, 12 health, its
     # colors, the frame armed
     a.label("aqp").b(0xA9, 0x00).abs(0x8D, AQF).abs(0x8D, AQK).b(0xA5, 0x10).br(0xF0, "aqp_o")
-    a.abs(0xAD, G.GFLAG).br(0xD0, "aqp_o").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT)).br(0x90, "aqp_o")
-    a.b(0xA9, 0x01).abs(0x8D, AQF).abs(0x8E, D1SLOT).b(0xA9, SC.hp(AQUA, AQP_HP)).abs(0x9D, 0x0485)
+    a.abs(0xAD, G.GFLAG).br(0xD0, "aqp_g").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT)).br(0x90, "aqp_o")
+    a.label("aqp_g").b(0xA9, 0x01).abs(0x8D, AQF).abs(0x8E, D1SLOT).b(0xA9, SC.hp(AQUA, AQP_HP)).abs(0x9D, 0x0485)
     a.abs(0x20, "purple").abs(0x20, "arm")
     a.label("aqp_o").abs(0x4C, "out")
     # AQV (FN_BAT from its volley, ESLOT it): 3 bats from it at Link, the 2nd and 3rd fanned (+-AQ_FAN on y)
@@ -899,7 +919,7 @@ def _aqua8(a, G) -> None:
     a.abs(0x4C, "ebat")                                                                 # (an edge bat)
     # (the dark: Link gone, the lights back, off; the kills pinned; the Keese counted (young: immune), statue fire gone)
     a.label("af_2").b(0xA5, 0xEB).abs(0xCD, D1ROOM).br(0xF0, "af_in")
-    a.b(0xA9, 0x00).abs(0x8D, AQF).abs(0x8D, AQK).abs(0x4C, "dpal")
+    a.b(0xA9, 0x00).abs(0x8D, AQF).abs(0x8D, AQK).abs(0x4C, "lite")
     a.label("af_in").abs(0xAD, D1KILL).abs(0x8D, KILLS).b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0D)
     a.abs(0xAD, AQT).b(0xC9, AQ_GAP - AQ_YOUNG).br(0x90, "af_y").b(0xA9, 0x20, 0x85, 0x0D)
     a.label("af_y").b(0xA0, 0x0B)
@@ -926,7 +946,7 @@ def _aqua8(a, G) -> None:
     a.abs(0xAE, D1SLOT).b(0xA9, AQUA).abs(0x9D, 0x034F).abs(0xAD, D1SAVE).abs(0x9D, 0x0485).b(0xA9, 0x00, 0x95, 0xAC)
     a.abs(0xAD, ATTR + AQUA).abs(0x9D, 0x04BF).b(0xA9, 0x40, 0x95, 0x28)
     a.b(0xA9, 0x00).abs(0x8D, AQK).b(0xA9, 0x03).abs(0x8D, AQF).b(0xA9, AQ_EDGE).abs(0x8D, AQT)
-    a.b(0xA9, 0x00).abs(0x4C, "dpal")
+    a.abs(0x4C, "lite")
 
 
 def _traps8(a, rom, dig: bool) -> None:
@@ -1042,8 +1062,8 @@ def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
     dg_dmg, dm_dmg = _wram(rom, DMG + DIG), _wram(rom, DMG + DMINI)
     from . import ganon as G
     if aq:      # (not with Ganon: his helper's the game's)
-        a.label("aqfr").abs(0xAD, G.GFLAG).br(0xD0, "aqf_o").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT))
-        a.br(0x90, "aqf_o").abs(0x20, "fr_on").abs(0x20, "arm")
+        a.label("aqfr").abs(0xAD, G.GFLAG).br(0xD0, "aqf_g").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT))
+        a.br(0x90, "aqf_o").label("aqf_g").abs(0x20, "fr_on").abs(0x20, "arm")
         a.b(0xA9, SC.hp(AQUA, FROST_AQ_HP)).abs(0x9D, 0x0485)
         a.label("aqf_o").abs(0x4C, "out")
     if dg:
@@ -1058,7 +1078,7 @@ def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
     a.b(0xA9, FROST_TOUCH).abs(0x8D, DMG + BAT).b(0xA9, FROST_BLAST).abs(0x8D, DMG + BOMB)
     a.b(0xA9, FROST_HIT).abs(0x8D, DMG + 0x55).abs(0x8D, DMG + DIG).abs(0x8D, DMG + DMINI)
     # FROST: palettes 3 (theirs, the flames') and 2 (the blasts': gambit.enemies' red bomb draws in 2) ice
-    a.label("frost").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "fo_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    a.label("frost").abs(0xAD, G.GFLAG).br(0xD0, "fo_r").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "fo_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
     for k, v in enumerate((0x3F, 0x1D, 0x03) + FROST_COLORS + (0x3F, 0x19, 0x03) + FROST_COLORS):
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
     a.b(0xA9, 0xFF).abs(0x9D, BUF + 13).b(0x8A, 0x18, 0x69, 0x0C).abs(0x8D, BUF).b(0x68, 0xAA)
