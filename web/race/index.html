@@ -104,7 +104,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .it { position: relative; display: grid; place-items: center; cursor: pointer; border-radius: 8px; }
 .it:hover { background: var(--panel); }
 .it img { width: 48px; height: 48px; image-rendering: pixelated; transition: filter .12s, opacity .12s; }
-.it.off img { filter: grayscale(1) brightness(.55); opacity: .35; }
+.it.off img { filter: grayscale(.85) brightness(.9); opacity: .75; }   /* (not yet: nearly the game's brightness, the color mostly out) */
 .pips { position: absolute; bottom: 0; display: flex; gap: 3px; }
 .pips i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
 .pips i.on { background: var(--ink); }
@@ -122,7 +122,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .tc { position: relative; width: 56px; height: 56px; cursor: pointer; display: grid; place-items: center; }
 .tc img { width: 52px; height: 52px; image-rendering: pixelated; }
 .tc b { position: absolute; font: 18px var(--pixel); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; top: 24px; }
-.tc.unk img { filter: grayscale(1) brightness(.55); opacity: .5; }
+.tc.unk img { filter: grayscale(.85) brightness(.9); opacity: .75; }
 .lbl { font: 11px var(--pixel); color: var(--dim); }
 .cards { display: flex; gap: 10px; }
 .card { position: relative; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
@@ -154,7 +154,7 @@ body.obs .slot:not(.full):not(.pick) { border-color: transparent; }
 .tri.s1 polygon { fill: var(--blue); stroke: var(--blue); } .tri.s1 text { fill: #08121e; }
 .tri.s2 polygon { fill: var(--gold); stroke: var(--gold); } .tri.s2 text { fill: #2a1d00; }
 .om { width: 44px; height: 44px; image-rendering: pixelated; cursor: pointer; transition: filter .12s, opacity .12s; border-radius: 6px; }
-.om.off { filter: grayscale(1) brightness(.5); opacity: .35; }
+.om.off { filter: grayscale(.85) brightness(.9); opacity: .75; }
 .om.on { filter: drop-shadow(0 0 6px rgba(252,208,76,.8)); }
 .spots { display: flex; align-items: center; gap: 4px; min-height: 22px; }
 .spots .sl { font: 16px var(--pixel); color: var(--dim); padding: 0 1px; }
