@@ -157,6 +157,12 @@ gambit.leveling's room hook, at a scroll's start (mode 6; the overworld runs the
 heart while owned, REGEN $0171). FN_HEAL is Legend of Link's quarter heart: $40 onto the partial heart, a full one more
 on overflow, never past the containers.
 
+0.225 (owner 2026-12-06): shorter flags. Format "H": the options' choices as one mixed-radix number (the first option
+the lowest place; web/app.js' FORMATS holds each format's radices, never changed), in base 36 after the letter: 10
+characters at most for today's 23 options, "H0" all defaults. A new option goes at the end with its radix appended
+(old strings read it as 0); a list that outgrows its radix needs a new format letter, the old radices kept for
+reading. The first format, "G" (a letter per option), is still read. tests/test_flags.py checks the radices.
+
 0.220 (owner 2026-12-06): Difficulty, where Hard Mode was (the option's values kept: off, on, random; hardcore
 after them, so old flags keep their meaning): Casual (off), Normal (on: Hard Mode, the shops holding back only the
 magical sword and the silver arrows for all 8 pieces) and Hardcore (Hard Mode as it was; a new file's 1 heart container,

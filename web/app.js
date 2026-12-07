@@ -152,22 +152,42 @@ for (const id of TUNICS) {
 }
 playerBoxes.forEach((b) => b.addEventListener("change", playerSave));
 
-// the flags: one letter per game option (its choice's place in the list), after the format letter "G". New options
-// go at the end and new choices at the end of their list (never reordered), so old flags keep their meaning;
-// missing letters are the defaults.
+// the flags (owner 2026-12-06: shorter): the options' choices as one mixed-radix number (the first option the lowest
+// place), in base 36 after a format letter. A format's radices never change: new options go at the end (old strings
+// read them as 0, their defaults) and new choices at the end of their list; a list that grows past its radix needs a
+// new format letter (and its radices here), the old ones kept for reading. "G" (one letter per option, the first
+// format) is still read.
 const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
                   "enemies", "relics", "gambitomize", "majors", "candles", "mix", "ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix"];
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const FORMATS = { H: [5, 4, 4, 3, 3, 4, 3, 3, 5, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3] };   // (each list's length, 2026-12-06)
+const FORMAT = "H";
 const FLAGS_KEY = "gambitomizer-flags";
-function flagsOf() { return "G" + FLAG_IDS.map((id) => DIGITS[$(id).selectedIndex]).join(""); }
+function flagsOf() {
+  const rad = FORMATS[FORMAT];
+  let n = 0n;
+  for (let i = FLAG_IDS.length - 1; i >= 0; i--) n = n * BigInt(rad[i]) + BigInt($(FLAG_IDS[i]).selectedIndex);
+  return FORMAT + n.toString(36).toUpperCase();
+}
+function readFlags(f) {     // the choices' places, or null
+  if (f.startsWith("G")) {
+    if (f.length > FLAG_IDS.length + 1) return null;
+    return FLAG_IDS.map((id, i) => (f[i + 1] === undefined ? 0 : DIGITS.indexOf(f[i + 1])));
+  }
+  const rad = FORMATS[f[0]];
+  if (!rad || f.length < 2 || [...f.slice(1)].some((c) => DIGITS.indexOf(c) < 0)) return null;
+  let n = 0n;
+  for (const c of f.slice(1)) n = n * 36n + BigInt(DIGITS.indexOf(c));
+  const picks = FLAG_IDS.map((id, i) => {
+    if (i >= rad.length) return 0;
+    const k = Number(n % BigInt(rad[i])); n /= BigInt(rad[i]); return k;
+  });
+  return n === 0n ? picks : null;
+}
 function applyFlags(text) {
   const f = text.trim().toUpperCase();
-  if (!f.startsWith("G")) return false;
-  const picks = FLAG_IDS.map((id, i) => {
-    const c = f[i + 1];
-    return c === undefined ? 0 : DIGITS.indexOf(c);
-  });
-  if (f.length > FLAG_IDS.length + 1 || picks.some((k, i) => k < 0 || k >= $(FLAG_IDS[i]).options.length)) return false;
+  const picks = readFlags(f);
+  if (!picks || picks.some((k, i) => k < 0 || k >= $(FLAG_IDS[i]).options.length)) return false;
   picks.forEach((k, i) => { $(FLAG_IDS[i]).selectedIndex = k; });
   return true;
 }

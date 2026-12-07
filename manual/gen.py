@@ -90,10 +90,11 @@ P('''<section class="page"><h1 class="band">BUILDING YOUR GAME</h1>
 your computer: the whole build runs in your browser.</p>
 <h2>Seed and Flags</h2>
 <dl>
-<dt>Seed</dt><dd>Any word or number. Leave it blank and one is picked for you.</dd>
-<dt>Flags</dt><dd>Your options written as letters, such as <b>G312112113100001</b>. <b>Copy</b> puts them on the
-clipboard to share; paste someone else's to load all their options at once. A link to the page can carry flags
-too.</dd>
+<dt>Seed</dt><dd>Any word or number. Leave it blank and one is picked for you, or roll one with the <b>die</b>.
+<b>Copy</b> puts it on the clipboard.</dd>
+<dt>Flags</dt><dd>All your options in one short code, such as <b>HCCG00000</b>. <b>Copy</b> puts it on the
+clipboard to share; paste someone else's to load all their options at once (older codes starting with <b>G</b> still
+work). A link to the page can carry flags too.</dd>
 <dt>Gambitomize</dt><dd>The heart of the randomizer, on by default. See <b>Gambitomized!</b> (page @@GZ@@).</dd>
 </dl>
 <h2>Build</h2>
