@@ -349,9 +349,9 @@ function build(pi) {
   for (let L = 0; L < 9; L++) {
     const c = document.createElement("div"); c.className = "lv";
     c.innerHTML = `<svg class="tri" viewBox="0 0 74 66" role="button" aria-label="Level ${L + 1}"><polygon points="37,4 70,62 4,62"/><text x="37" y="55" text-anchor="middle">${L + 1}</text></svg>` +
-      (L < 8 ? `<img class="om" src="${IMG("oldman")}" alt="Old man, level ${L + 1}">` : `<div class="om"></div>`) + `<div class="spots"></div>`;
+      `<img class="om" src="${IMG("oldman")}" alt="Old man, level ${L + 1}"><div class="spots"></div>`;
     on(c.querySelector(".tri"), d => { P.tri[L] = (P.tri[L] + d + 3) % 3; paint(); });
-    if (L < 8) on(c.querySelector(".om"), () => { P.om[L] ^= 1; paint(); });
+    on(c.querySelector(".om"), () => { P.om[L] ^= 1; paint(); });
     const sp = c.querySelector(".spots"), [st, fl] = SPOTS[L];
     const mk = (i) => { const b = document.createElement("div"); b.className = "box"; b.dataset.i = i;
       b.title = i < 2 ? "Stairs item: taken" : "Floor item: taken"; on(b, () => { P.sp[L][i] ^= 1; paint(); }); sp.appendChild(b); };
