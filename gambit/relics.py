@@ -87,7 +87,8 @@ BSTONE, PATRA_X = 0x010C, 0x010D
 # $84D3: STA $010C, A 0; it never reads it): taken out, BSTONE kept
 BSTONE_CLR, BSTONE_CLR_BYTES = 0x84D3, bytes.fromhex("8d0c01")
 STONE_BIT = {"stone of aquamentus": 0x01, "stone of digdogger": 0x02, "stone of gleeok": 0x04,
-             "stone of manhandla": 0x08, "stone of dodongo": 0x40, "stone of ganon": 0x80}
+             "stone of manhandla": 0x08, "stone of dodongo": 0x40, "stone of ganon": 0x80,
+             "stone of the dueling wizard": 0x10}   # (owner 2026-12-08: the wand hurts Wizzrobes, gambit.enemies' WCHK)
 # bank 4 (both ROMs): Aquamentus' volley's second shot (JSR ShootFireball55: the stone returns from the volley); the
 # Dodongo's bloated jump table's Die (a pointer: the stone's help drop, a bomb, first); a little Digdogger's target
 # speed's INC (the stone: half its fraction | $80, $00A0-$00C0 for $0140-$0180; the split's too, DIG_SPLIT); the Gleeok's flying head's type (the
@@ -332,6 +333,8 @@ PICTURES = {
     "stone of manhandla": ["........", "..2222..", ".211112.", "23311332", "23133132", "21333312", "21333312", "23133132", "23311332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "stone of patra": ["........", "..2222..", ".211112.", "21133112", "21333312", "23311332", "23311332", "21333312", "21133112", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "stone of ganon": ["........", "..2222..", ".211112.", "21133112", "21133112", "21333312", "21333312", "23333332", "23333332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    # (owner 2026-12-08) a wizard's hat
+    "stone of the dueling wizard": ["........", "..2222..", ".211112.", "21113112", "21133112", "21333112", "21333312", "23333332", "21311312", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "regeneration stone": ["........", "...22...", "..2222..", ".223322.", ".2331122", "23111112", "21111112",
                            "21111112", "21111112", "21111112", ".211112.", "..2112..", "...22...", "........",
                            "........", "........"],
@@ -413,6 +416,7 @@ CATALOG = {
     "bomb bag of replenishment": (3, 200, 1, "bombup"),    # (a bomb upgrade first: more than 8 bombs)
     "explosive charm": (3, 175, 2, None),
     "bomb emblem": (3, 200, 2, "bombs"),
+    "stone of the dueling wizard": (2, 75, 2, "wand"),     # (owner 2026-12-08)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -427,6 +431,7 @@ NAMES = {
     "shield breaker": "Stone of the Broken Shield",
     "holy fire": "Symbol of Holy Fire",
     "stone of ghoma": "Stone of Ghoma",
+    "stone of the dueling wizard": "Stone of the Dueling Wizard",
     "sword beams": "Beam Emblem",
     "skull ring": "Skull Ring",
     "divining rod": "Divining Rod",
@@ -454,6 +459,7 @@ EFFECTS = {
     "shield breaker": "Darknuts can't parry: they're hit from the front",
     "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice), and they don't resist them",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
+    "stone of the dueling wizard": "the wand and its beam hurt Wizzrobes",
     "sword beams": "the sword shoots its beam at any health",
     "mystical map": "every level's map, the shrines' too",
     "gem of haste": "Link walks faster the more rupees he carries",

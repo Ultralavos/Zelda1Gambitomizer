@@ -45,7 +45,8 @@ SHRINE_NAMES = {"red candle": "THE RED CANDLE", "magical sword": "THE MAGIC SWOR
                 "relic": "A RELIC"}
 SHORT = {"Stone of the Broken Shield": "BROKEN SHIELD STONE", "Amulet of Blast Protection": "BLAST AMULET",
          "Bomb Bag of Replenishment": "REPLENISHING BAG", "Pouch of Extra Potions": "EXTRA POTION POUCH",
-         "Glasses of True Sight": "TRUE SIGHT GLASSES", "Stone of Bombsmithing": "BOMBSMITH STONE"}
+         "Glasses of True Sight": "TRUE SIGHT GLASSES", "Stone of Bombsmithing": "BOMBSMITH STONE",
+         "Stone of the Dueling Wizard": "DUELING WIZARD STONE"}
 BOSSES = {"dodongo": "DODONGOS", "aquamentus": "AQUAMENTUS", "digdogger": "DIGDOGGERS", "patra": "PATRAS",
           "gleeok": "GLEEOKS", "manhandla": "MANHANDLAS"}
 FORM_NAMES = {"grey": "GREY", "dark": "DARK", "plum": "PLUM", "frost": "FROST", "jade": "JADE",
