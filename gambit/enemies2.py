@@ -1483,6 +1483,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
                    FN_DOD: "dodec", FN_DEATH: "death8", FN_GHP: "ghp8", FN_GX: "gx8"},
               lambda org: bank8(org, rom, src, True, helper, var, groups, standin))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
+    RL.extend9(rom, {G.FN_GTILE: "gtile"},    # (owner 2026-12-08: the Ganon fight's tiles, bank 9 - bank 8 full)
+               lambda org: G.tiles9(org, rom, src, True, helper, groups, standin))
     out = {}
     makers = blobs(L, out, var)
     at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()}, spare=("bank4",))

@@ -111,6 +111,7 @@ KILL_WRAM, VAMP, VAMP2 = 0x7C76, 0xB751, 0xADFA
 # routine's argument is at $0106 + S (TO9's JSR), the others' $0104.
 FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART = 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33
 FN_LVDRAW = 0x34                        # (owner 2026-12-06: gambit.leveling's "LV-N" over -LIFE-)
+FN_COUNT = 0x48                         # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64)
 FNS9 = (FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART, FN_LVDRAW)
 LV_PPU = 0x2056                         # the status bar's row 2, columns 22-30: "LV-N  A-N" over -LIFE- (row 3,
                                         # columns 23-28; column 21 is the white palette's)
@@ -542,7 +543,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
     fns = {FN_RDECK: "rdeck", FN_RSHR: "rshr", FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw", FN_HEAL: "heal"}
-    names = [fns.get(i, "none") for i in range(0x40)]
+    names = [fns.get(i, "none") for i in range(FN_COUNT)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
     a.label("none").b(0x60)
@@ -1218,7 +1219,7 @@ def bank9(seed_relics) -> Asm:
     a.label("disp9").abs(0xBD, "f9hi").b(0x48).abs(0xBD, "f9lo").b(0x48, 0x60)
     names = {FN_DIED: "died", FN_POUCH: "pouch", FN_PFIX: "pfix", FN_CHARM: "charm", FN_CYCLE: "cycle",
              FN_BDET: "bdet", FN_LVDRAW: "lvdraw"}
-    fl = [names.get(i, "none9") for i in range(0x40)]
+    fl = [names.get(i, "none9") for i in range(FN_COUNT)]
     a.label("f9lo").out += [("lo", f + "_1") for f in fl]
     a.label("f9hi").out += [("hi", f + "_1") for f in fl]
     a.label("none9").b(0x60)
@@ -1455,7 +1456,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         e = make(space.next_free(rom, "bank9"))
         assert space.alloc(rom, "bank9", e.bytes()) == e.org
         for fn, lab in fns.items():
-            assert fn not in FNS9 and fn < 0x40
+            assert fn not in FNS9 and fn < FN_COUNT
             rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
             rom[R.off(8, a.labels["fhi"]) + fn] = (TO9 - 1) >> 8
             rom[R.off(9, nine.labels["f9lo"]) + fn] = (e.labels[lab] - 1) & 0xFF
@@ -1475,7 +1476,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         e = make(space.next_free(rom, "bank8"))
         assert space.alloc(rom, "bank8", e.bytes()) == e.org
         for fn, lab in fns.items():
-            assert a.labels.get("none") is not None and fn < 0x40
+            assert a.labels.get("none") is not None and fn < FN_COUNT
             none = (a.labels["none"] - 1) & 0xFFFF            # (owner 2026-12-05: FN_BAT took $24, picture slot 0's
             cur = rom[R.off(8, a.labels["flo"]) + fn] | rom[R.off(8, a.labels["fhi"]) + fn] << 8   #  draw: never again)
             assert cur == none, (hex(fn), "already taken")
