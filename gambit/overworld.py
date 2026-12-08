@@ -268,8 +268,19 @@ def chaos_plan(van: bytes, rng) -> dict:
     if island:
         fixed.add("D15")
         variants["D15"] = "island"
+    # (owner 2026-12-08) the raft isle: D8, E8, D9 as one card - dealt one (D8's door always is), a coin flip: D8 shut
+    # in (its east wall closed, no bridge, D9's bridge gone too), reached by raft from a dock on E8's shore (column 6:
+    # the game's raft); E8 and D9 each a coin flip, with their bush's secret or none
+    raft_out = set()
+    if any(n in fixed for n in RAFT_ISLE) and rng.random() < 0.5:
+        variants["D8"] = "raft"
+        for n in RAFT_ISLE[1:]:
+            if rng.random() < 0.5:
+                fixed.add(n)
+            else:
+                raft_out.add(n)
     pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"}
-                  - ({"C15"} if island else set()), key=screen)
+                  - ({"C15"} if island else set()) - raft_out, key=screen)
     rng.shuffle(pool)
 
     def is_rec(n):                                  # (a recorder secret: the list's room is RECORDER_MAX)
@@ -330,6 +341,22 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candle
         if s in fq and rom[F + s] >> 6 == 2:
             continue
         rom[F + s] &= 0x3F
+    for n, (door, walls) in TREES.items():         # (owner 2026-12-08) a door in a big tree for a cave mouth
+        ts = screen(n)
+        L = layout(rom, ts)
+        dc, dr = door
+        assert all(L[c][r] == 0x0E for c in range(dc - 1, dc + 2) for r in (dr - 1, dr)), (n, "no room for the tree")
+        sq = [(c, r, 0x1B) for c, r in walls]
+        sq += [(dc - 1 + k, dr - 1, t) for k, t in enumerate(TREE_DOOR[0])]
+        sq += [(dc - 1 + k, dr, t) for k, t in enumerate(TREE_DOOR[1])]
+        # (owner 2026-12-08: a screen that shares the layout - Chaos' second-quest H5 is F15's - gets the tree too:
+        # the overworld has only 3 new layouts' room)
+        lay = rom[D + ts] & 0x7F
+        mates = [x for x in range(128) if rom[D + x] & 0x7F == lay]
+        paint(rom, ts, sq, shared=True)
+        for x in mates:
+            rom[A + x] = dc << 4 | rom[A + x] & 0x0F     # (Link comes out of the door)
+            rom[F + x] = rom[F + x] & 0xF8 | (dr - 1)
     for n, v in plan.get("variants", {}).items():   # (Chaos) a screen's second version
         VARIANTS[v](rom, screen(n))
     for n, (kind, col, row, dst) in list(plan["designed"].items()) + \
@@ -429,6 +456,10 @@ LADDER = 0x0A                           # (the ladder square: C3's to D3)
 DOCK = 0x0B
 TREE_DOOR = ((0x1C, 0x1D, 0x1E), (0x1F, SQ_OPEN, 0x20))     # rows top, bottom; columns left, door, right
 # More squares a designed secret needs (owner): screen: [(column 0-15, row 0-10, square), ...]
+# (owner 2026-12-08) a big tree with a door (D8's, TREE_DOOR) in place of a cave mouth: screen: ((the door's column,
+# row), [the old mouth's squares, rock again]); every overworld built from the Gambit base (Gambit, Chaos)
+TREES = {"F15": ((7, 5), [(7, 1)])}     # (between its four bushes, the mouth in the north wall closed; Chaos' second-
+                                        # quest H5 shares its layout: the tree too)
 PAINT = {
     "G8": [(7, 1, 0x1B)],               # (2026-12-02) the bomb wall at 8-B: plain rock again
     # (2026-12-02) D16 and F16 stay as they are, no secret (owner); D16's bridge-and-tree design was tried and dropped
@@ -539,7 +570,37 @@ def east_island(rom: bytearray, s: int) -> None:
         paint(rom, screen(n), sq)
 
 
-VARIANTS = {"lake": c3_lake, "island": east_island}
+# (owner 2026-12-08, Chaos) the raft isle: D8 shut in, reached by raft from E8 (as D16's dock to C16: the dock at
+# column 6, row 4; the lane's two squares in D8's south wall); D8's east wall whole (as its west: the same column);
+# D9's bridge gone (water, the shore on its east)
+RAFT_ISLE = ("D8", "E8", "D9")
+RAFT_SQUARES = [("D8", 14, 5, 0x1B, 0x0E), ("D8", 14, 6, 0x1B, 0x1A), ("D8", 15, 5, 0x05, DOCK), ("D8", 6, 9, LADDER, 0x1A),
+                ("D8", 6, 10, LADDER, 0x1B), ("E8", 6, 4, DOCK, 0x07)] + \
+               [("D9", c, 5, 0x05, DOCK) for c in range(6)] + [("D9", 6, 5, 0x09, DOCK)]
+
+
+def raft_isle(rom: bytearray, s: int) -> None:
+    """(Owner 2026-12-08, Chaos) the raft isle's squares on D8, E8 and D9 (s: D8)."""
+    for n in RAFT_ISLE:
+        L = layout(rom, screen(n))
+        sq = []
+        for m, c, r, v, was in RAFT_SQUARES:
+            if m == n:
+                assert L[c][r] == was, (n, c, r, hex(L[c][r]), "not as the raft isle expects")
+                sq.append((c, r, v))
+        paint(rom, screen(n), sq)
+    # the raft's object is made only on D16 and F6 (bank 5 $8941: LDA $EB; CMP #$3F; BEQ; CMP #$55; BNE): E8 too,
+    # through a stub (Z: one of the three)
+    from . import space
+    at = R.off(5, RAFT_SCREENS)
+    R.expect(rom, at, bytes([0xA5, 0xEB, 0xC9, 0x3F, 0xF0, 0x04, 0xC9, 0x55, 0xD0, 0x05, 0xA9, 0x61]), "the raft's screens")
+    stub = bytes([0xC9, 0x3F, 0xF0, 0x06, 0xC9, 0x55, 0xF0, 0x02, 0xC9, screen("E8"), 0x60])
+    to = space.best_fit(rom, ("bank5d", "bank5e", "bank5", "bank5b"), {"raft": stub})["raft"]
+    rom[at + 2:at + 10] = bytes([0x20, to & 0xFF, to >> 8, 0xD0, 0x08, 0xEA, 0xEA, 0xEA])
+
+
+RAFT_SCREENS = 0x8941                   # bank 5 (both ROMs): the screens the raft's object is made on
+VARIANTS = {"lake": c3_lake, "island": east_island, "raft": raft_isle}
 
 
 # The Gambit overworld's dungeons (owner 2026-12-02): level: screen. Every other screen that led to a level leads

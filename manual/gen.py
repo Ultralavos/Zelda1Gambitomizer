@@ -283,7 +283,10 @@ cave stays home (unless <b>Wood Sword Shuffle</b> moves it).</p>
 quest's land. All eleven recorder secrets work.</dd>
 <dt>1st Quest / 2nd Quest</dt><dd>The original maps and their secrets.</dd>
 <dt>Chaos</dt><dd>75 entrances drawn from every map, different each seed. Some screens come in two versions: one of
-them may be a lake only the recorder can drain.</dd>
+them may be a lake only the recorder can drain. Some come as a set: the <b>East Island</b> (C16, C15, D15: a path
+from the raft's landing down to stairs in D15's lake) or the <b>Raft Isle</b> (D8 walled in, reached only by raft from
+a dock on E8's shore; D9's bridge gone).</dd>
+<dt>F15</dt><dd>In Gambit and Chaos, F15's cave is a hollow tree with a door, like D8's.</dd>
 </dl>
 <h2>Candles</h2>
 <p>With <b>Blue/Red Candle Changes</b>, the <b>blue</b> candle burns only <b>brown</b> and white bushes. The

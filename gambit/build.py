@@ -124,6 +124,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if secret and secret["spot"]:
         sp = secret["spot"]
         extra = [(sp["screen"], sp["col"], sp["row"], sp["icon"], sp["base"], SC.ON, SC.ON_BIT)]
+    from . import columns as CL
+    CL.trim(out)                        # (the overworld's columns all in: their heaps packed, room for the markers)
     M.apply(out, overworld.marks(out, quest if ow in ("1q", "2q") else 0), mode, extra)   # (the markers, after)
     assert start in overworld.STARTS, start
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))

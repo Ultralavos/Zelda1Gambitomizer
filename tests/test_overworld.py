@@ -37,7 +37,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             O.name(s)                   # (B's destination: DUNGEONS may change it)
     q2full = O.second_quest(van)        # every other gambit screen's layout is one a quest has
     for s in range(128):
-        if O.name(s) in O.REWORKED or O.GAMBIT not in fl[s]:
+        if O.name(s) in O.REWORKED or O.name(s) in O.TREES or O.GAMBIT not in fl[s]:
             continue
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)

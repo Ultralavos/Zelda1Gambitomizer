@@ -125,3 +125,42 @@ def add(rom: bytearray, squares) -> int:
         assert O.column(rom, code) == list(squares)
         return code
     raise AssertionError("no heap has room for a column")
+
+
+def trim(rom: bytearray) -> int:
+    """(2026-12-08) The moved heaps packed tight, once the overworld has all its columns (before the markers): each
+    was moved with room for 16 columns, most of it unused. Only when the region holds nothing but the heaps (else
+    it is left as it is). Returns the bytes freed."""
+    bank, lo, hi = space.REGIONS["columns"]
+    top = space.next_free(rom, "columns")
+    heaps = {_heap(rom, h): h for h in range(HEAPS) if lo <= _heap(rom, h) < hi}
+    spans, at = [], lo
+    while at < top:                                      # count byte, columns, padding; heap after heap
+        h = heaps.get(at + 1)
+        if h is None:
+            return 0
+        n, start = rom[R.off(5, at)], R.off(5, at + 1)
+        end, seen = start, 0
+        while seen < n or not rom[end] & 0x80 and rom[end] != 0xFF:
+            if rom[end] & 0x80:
+                seen += 1
+            end += 1
+        spans.append((h, bytes(rom[R.off(5, at):end])))
+        at += 1 + end - start
+        while at < top and rom[R.off(5, at)] == 0xFF:
+            at += 1
+    before = [list(column_of(rom, h << 4 | i)) for h, _ in spans for i in range(rom[R.off(5, _heap(rom, h)) - 1])]
+    rom[R.off(5, lo):R.off(5, top)] = b"\xFF" * (top - lo)
+    at = lo
+    for h, data in spans:
+        rom[R.off(5, at):R.off(5, at) + len(data)] = data
+        p = at + 1
+        rom[O.COLUMN_DIRECTORY + 2 * h], rom[O.COLUMN_DIRECTORY + 2 * h + 1] = p & 0xFF, p >> 8
+        if h == 0:
+            q = R.off(5, HEAP0_POINTER)
+            rom[q], rom[q + 1] = p & 0xFF, p >> 8
+        at += len(data)
+    after = [list(column_of(rom, h << 4 | i)) for h, _ in spans for i in range(rom[R.off(5, _heap(rom, h)) - 1])]
+    assert before == after
+    space._next[(id(rom), "columns")] = at              # (no column added after: the heaps have no room left)
+    return top - at
