@@ -1955,6 +1955,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
         RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
+    RL.extend9(rom, {G.FN_GTILE: "gtile"},    # (owner 2026-12-08: the Ganon fight's tiles, bank 9 - bank 8 full)
+               lambda org: G.tiles9(org, rom, src, True, helper, groups, standin))
     if frost_flag(var) is not None or fg:   # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok)
         RL.extend9(rom, {FN_ICE: "ice", FN_THAW: "thaw", **({FN_GHP: "fghp", FN_FGFR: "fgfr", FN_FGS: "fgs",
                                                              FN_FGT: "fgt"} if fg else {})},

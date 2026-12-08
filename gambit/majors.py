@@ -168,7 +168,7 @@ class Overworld:
         """Link can open the screen's way in one of its ways (a door, a bomb wall, ... a lake)."""
         I = _items()[0]
         for k in kinds:
-            if k in ("open", "waterfall", "armos", "grave", "bomb"):
+            if k in ("open", "waterfall", "armos", "grave", "bomb", "stairs"):
                 return True
             if k == "bracelet" and I.POWER_BRACELET in held:
                 return True
@@ -193,7 +193,7 @@ class Overworld:
             return any((s, r) in reached for r in range(g["regions"][s].count))
         L = O.layout(self.rom, s)
         sq = [(c, r) for c in range(16) for r in range(11)
-              if L[c][r] in (O.SQ_OPEN, O.SQ_BOMB, O.SQ_TREE, O.SQ_ROCK, O.SQ_GRAVE)]
+              if L[c][r] in (O.SQ_OPEN, O.SQ_BOMB, O.SQ_TREE, O.SQ_ROCK, O.SQ_GRAVE, O.SQ_STAIRS)]
         arm = list(self.rom[O.ARMOS_SCREENS:O.ARMOS_SCREENS + 14])
         if s in arm[1:7]:
             sq.append((arm[7 + arm.index(s)] >> 4, 4))

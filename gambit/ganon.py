@@ -137,17 +137,11 @@ def rank_table() -> list:
     return out
 
 
-def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False,
-          standin: str = "darkernut") -> None:
-    """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME). groups:
-    gambit.bossgroups on - the helper's tiles are the levels' common block's (no streaming)."""
-    from . import enemies2 as E2, enemies as E1, scaling as SC
-    if standin == "bomber":             # (owner 2026-12-06: the seed's stand-in, Darkernuts or Bomber Wizzrobes)
-        SI, si_flag, si_hp, si_first, si_dmg = E1.WIZ, E1.WIZF, SC.hp(E1.WIZ, E1.WIZ_HP), E1._wram(rom, E1.FRAMES + E1.WIZ + 1), None
-        si_n, si_tile = 4, WIZ_FIRST
-    else:
-        SI, si_flag, si_hp, si_first, si_dmg = DARKNUT, E1.BRN, SC.hp(DARKNUT, E1.BROWN_HP), E1._wram(rom, E1.FRAMES + DARKNUT + 1), E1.BROWN_DMG
-        si_n, si_tile = E1._wram(rom, E1.FRAMES + E1.BLUE + 1) - si_first, DK_FIRST
+def tile_lists(rom, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False,
+               standin: str = "darkernut") -> tuple:
+    """The fight's tiles' runs: (normal, hard, dark), each [(dest tile, data)]."""
+    from . import enemies as E1
+    si_tile = WIZ_FIRST if standin == "bomber" else DK_FIRST
     lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
     normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 32))]
     if lanmola:                         # (owner 2026-12-06: the whole set back, the Darkernuts' set streamed over it)
@@ -161,6 +155,67 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
         second = [(0xC0, _tiles(src, 3, BOSS_A, 20))]
     hard = ([(0x9E, _tiles(src, 3, SET_B, 4))] if lanmola else []) + second
     dark = ([(0x9E, _tiles(rom, 3, dk_set(rom, src, si_tile), SET_TILES))] if lanmola else []) + second
+    return normal, hard, dark
+
+
+FN_GTILE = 0x40                         # (owner 2026-12-08: bank 9's GTILE - bank 8 full; past the gate's first 64)
+
+
+def tiles9(org: int, rom, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False,
+           standin: str = "darkernut") -> Asm:
+    """(owner 2026-12-08: from bank 8, full) GTILE (FN_GTILE, bank 9, DRV's): the buffer free, tile CP of list CM
+    into it (its run: dest, count, data), CP on; the list done: CP $FF. The runs and the tiles' data."""
+    normal, hard, dark = tile_lists(rom, src, lanmola, helper, groups, standin)
+    a = Asm(org)
+    a.label("gtile").abs(0xAD, BUF).br(0xF0, "Gd_go").b(0x60)                          # (the buffer busy)
+    a.label("Gd_go").abs(0xAD, CP).b(0x85, 0x04).abs(0xAC, CM).abs(0xB9, "Gstart").b(0xA8)
+    a.label("Gd_l").abs(0xB9, "Gruns").br(0xF0, "Gd_done")
+    a.b(0xA5, 0x04).abs(0xD9, "runs1").br(0x90, "Gd_in")
+    a.abs(0xF9, "runs1").b(0x85, 0x04, 0xC8, 0xC8, 0xC8, 0xC8).br(0xD0, "Gd_l")
+    a.label("Gd_done").b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
+    a.label("Gd_in").abs(0xB9, "Gruns").b(0x18, 0x65, 0x04, 0x85, 0x02)                 # $02 the tile
+    a.abs(0xB9, "runs2").b(0x85, 0x00).abs(0xB9, "runs3").b(0x85, 0x01)
+    a.b(0xA5, 0x04, 0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x65, 0x01, 0x85, 0x01)
+    a.b(0xA5, 0x04, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x00).br(0x90, "Gd_nc").b(0xE6, 0x01)
+    a.label("Gd_nc").b(0xA2, 0x00, 0xA5, 0x02, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x9D, BUF + 1)
+    a.b(0xA5, 0x02, 0x0A, 0x0A, 0x0A, 0x0A).abs(0x9D, BUF + 2).b(0xA9, 0x10).abs(0x9D, BUF + 3).b(0xA0, 0x00)
+    a.label("Gd_cp").b(0xB1, 0x00).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC0, 0x10).br(0xD0, "Gd_cp")
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xA9, 0x13).abs(0x8D, BUF)
+    a.abs(0xEE, CP).b(0x60)
+    blobs, tab, starts = [], [], []
+    for lst in (normal, hard, dark):
+        starts.append(4 * len(tab))
+        for d, data in lst:
+            k = len(blobs)
+            blobs.append(data)
+            tab.append((d, len(data) // 16, f"Gtile{k}"))
+        tab.append(None)
+    a.label("Gstart").b(*starts)
+    a.label("Gruns")
+    for k, r in enumerate(tab):
+        if r is None:
+            a.b(0, 0, 0, 0)
+        else:
+            a.b(r[0], r[1]).out += [("lo", r[2]), ("hi", r[2])]
+    a.labels["runs1"] = a.labels["Gruns"] + 1
+    a.labels["runs2"] = a.labels["Gruns"] + 2
+    a.labels["runs3"] = a.labels["Gruns"] + 3
+    for k, data in enumerate(blobs):
+        a.label(f"Gtile{k}").b(*data)
+    return a
+
+
+def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool = False,
+          standin: str = "darkernut") -> None:
+    """Into gambit.enemies2's bank 8 code (its LVL, ARM and FRAME: the driver DRV is called from FRAME). groups:
+    gambit.bossgroups on - the helper's tiles are the levels' common block's (no streaming)."""
+    from . import enemies2 as E2, enemies as E1, scaling as SC
+    if standin == "bomber":             # (owner 2026-12-06: the seed's stand-in, Darkernuts or Bomber Wizzrobes)
+        SI, si_flag, si_hp, si_first, si_dmg = E1.WIZ, E1.WIZF, SC.hp(E1.WIZ, E1.WIZ_HP), E1._wram(rom, E1.FRAMES + E1.WIZ + 1), None
+        si_n, si_tile = 4, WIZ_FIRST
+    else:
+        SI, si_flag, si_hp, si_first, si_dmg = DARKNUT, E1.BRN, SC.hp(DARKNUT, E1.BROWN_HP), E1._wram(rom, E1.FRAMES + DARKNUT + 1), E1.BROWN_DMG
+        si_n, si_tile = E1._wram(rom, E1.FRAMES + E1.BLUE + 1) - si_first, DK_FIRST
     # GAN (Ganon's update, E2.ESLOT his slot): the hard fight, else the guards
     a.label("gan").abs(0xAE, E2.ESLOT).abs(0x20, "Ghard").br(0x90, "Gguards").b(0x60)
     a.label("Gguards").abs(0x20, "lvl").b(0xC9, GUARDS_AT).br(0xB0, "Gg_on").b(0x60)
@@ -242,22 +297,8 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gd_t").abs(0xAD, CP).b(0xC9, 0xFF).br(0xD0, "Gd_go")
     a.abs(0xAD, CM).br(0xD0, "Gd_r").b(0xA9, 0x00).abs(0x8D, GFLAG)                   # (the level's own back: done)
     a.label("Gd_r").b(0x60)
-    a.label("Gd_go").abs(0xAD, BUF).br(0xD0, "Gd_r")                                    # (the buffer busy)
-    # tile CP of list CM: its run (dest, count, data)
-    a.abs(0xAD, CP).b(0x85, 0x04).abs(0xAC, CM).abs(0xB9, "Gstart").b(0xA8)
-    a.label("Gd_l").abs(0xB9, "Gruns").br(0xF0, "Gd_done")
-    a.b(0xA5, 0x04).abs(0xD9, "runs1").br(0x90, "Gd_in")
-    a.abs(0xF9, "runs1").b(0x85, 0x04, 0xC8, 0xC8, 0xC8, 0xC8).br(0xD0, "Gd_l")
-    a.label("Gd_done").b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
-    a.label("Gd_in").abs(0xB9, "Gruns").b(0x18, 0x65, 0x04, 0x85, 0x02)                 # $02 the tile
-    a.abs(0xB9, "runs2").b(0x85, 0x00).abs(0xB9, "runs3").b(0x85, 0x01)
-    a.b(0xA5, 0x04, 0x4A, 0x4A, 0x4A, 0x4A, 0x18, 0x65, 0x01, 0x85, 0x01)
-    a.b(0xA5, 0x04, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x00).br(0x90, "Gd_nc").b(0xE6, 0x01)
-    a.label("Gd_nc").b(0xA2, 0x00, 0xA5, 0x02, 0x4A, 0x4A, 0x4A, 0x4A).abs(0x9D, BUF + 1)
-    a.b(0xA5, 0x02, 0x0A, 0x0A, 0x0A, 0x0A).abs(0x9D, BUF + 2).b(0xA9, 0x10).abs(0x9D, BUF + 3).b(0xA0, 0x00)
-    a.label("Gd_cp").b(0xB1, 0x00).abs(0x9D, BUF + 4).b(0xE8, 0xC8, 0xC0, 0x10).br(0xD0, "Gd_cp")
-    a.b(0xA9, 0xFF).abs(0x9D, BUF + 4).b(0xA9, 0x13).abs(0x8D, BUF)
-    a.abs(0xEE, CP).b(0x60)
+    from .relics import TO9
+    a.label("Gd_go").b(0xA2, FN_GTILE).abs(0x4C, TO9)                                 # (bank 9's GTILE: the tile)
     # HFRAME (the fight's room, every frame): helpers marked (a dying one: no XP, not counted); the states
     a.label("Ghframe").b(0xA0, 0x0B)
     a.label("Gh_m").abs(0xB9, 0x034F).b(0xC9, LANMOLA).br(0xF0, "Gh_my").b(0xC9, helper).br(0xF0, "Gh_my")
@@ -339,29 +380,6 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     for k, v in enumerate((0x3F, 0x1C, 0x04) + PAL_NORMAL + (0xFF,)):
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
     a.b(0x8A, 0x18, 0x69, 0x07).abs(0x8D, BUF).b(0x60)
-    # the runs: dest, count, data (lo, hi); a 0 ends a list
-    blobs = []
-    tab = []
-    starts = []
-    for lst in (normal, hard, dark):
-        starts.append(4 * len(tab))
-        for d, data in lst:
-            k = len(blobs)
-            blobs.append(data)
-            tab.append((d, len(data) // 16, f"Gtile{k}"))
-        tab.append(None)
-    a.label("Gstart").b(*starts)
-    a.label("Gruns")
-    for k, r in enumerate(tab):
-        if r is None:
-            a.b(0, 0, 0, 0)
-        else:
-            a.b(r[0], r[1]).out += [("lo", r[2]), ("hi", r[2])]
-    a.labels["runs1"] = a.labels["Gruns"] + 1
-    a.labels["runs2"] = a.labels["Gruns"] + 2
-    a.labels["runs3"] = a.labels["Gruns"] + 3
-    for k, data in enumerate(blobs):
-        a.label(f"Gtile{k}").b(*data)
 
 
 BUF = 0x0301
@@ -404,8 +422,8 @@ def top_bank8(rom: bytearray) -> None:
         a.label("top8").b(0xA9, 0x01).abs(0x8D, OPEN_REQ).b(0xA9, 0x00, 0x85, DOOR_WAIT).abs(0xAD, 0x0302)
         a.b(0xC9, 0xFF).br(0xD0, "t8_z").b(0xA5, 0x28, 0x29, 0x07, 0xC9, 0x04, 0xA9, 0x18).br(0x90, "t8_s")
         a.b(0xA9, 0x78)
-        a.label("t8_s").abs(0x8D, RES).b(0x60)
-        a.label("t8_z").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
+        a.label("t8_s").b(0xA8, 0x60)                  # (Y: the gate keeps it - the bank switch is A's only)
+        a.label("t8_z").b(0xA0, 0x00, 0x60)
         return a
     RL.extend(rom, {FN_TOP: "top8"}, make)
 
@@ -418,6 +436,7 @@ def top_shutters(rom: bytearray) -> None:
     b1 = lambda x: R.off(1, x)
     R.expect(rom, b1(TOP_HOLD), TOP_HOLD_BYTES, "the Triforce of Power's fanfare")
     stub = Asm(0)
-    stub.label("hold").b(0xA2, FN_TOP).abs(0x20, GATE).abs(0xAC, RES).abs(0x4C, TOP_STY)
+    stub.label("hold").b(0xA2, FN_TOP).abs(0x20, GATE).abs(0x4C, TOP_STY)   # (owner 2026-12-08: TOP8 answers in
+                                                                           #  Y - 8 bytes, the fixed bank's room)
     h = space.best_fit(rom, TOP_REGIONS, {"hold": stub.bytes()})["hold"]
     rom[b1(TOP_HOLD):b1(TOP_HOLD) + 4] = bytes([0x4C, h & 0xFF, h >> 8, 0xEA])

@@ -38,6 +38,8 @@ NO_SECRET = (E3,)                       # (owner 2026-12-02) the second quest's 
                                         # recorder lake and its Level 7 door are gone)
 # squares (indexes into the game's square table) that are a way in
 SQ_OPEN, SQ_ROCK, SQ_BOMB, SQ_TREE, SQ_GRAVE, SQ_ARMOS = 0x0C, 0x26, 0x27, 0x28, 0x29, 0x2C
+SQ_STAIRS = 0x12                        # (owner 2026-12-08) stairs always in sight (the East Island's; no vanilla
+                                        # screen has them: a secret's stairs show only once found)
 WATER_SQUARES = (0x05, 0x06, 0x07, 0x08, 0x09)
 WATERFALL = 0x1A                        # B11: the way in is through the waterfall
 
@@ -124,7 +126,7 @@ def ways_in(rom: bytes, s: int, quest: int, recorder_all: bool = False) -> list:
         return []
     sq = {x for col in layout(rom, s) for x in col}
     out = [k for k, v in (("open", SQ_OPEN), ("bomb", SQ_BOMB), ("candle", SQ_TREE), ("bracelet", SQ_ROCK),
-                          ("grave", SQ_GRAVE)) if v in sq]
+                          ("grave", SQ_GRAVE), ("stairs", SQ_STAIRS)) if v in sq]
     if s == WATERFALL:
         out.append("waterfall")
     arm = list(rom[ARMOS_SCREENS:ARMOS_SCREENS + 14])
@@ -259,14 +261,22 @@ def chaos_plan(van: bytes, rng) -> dict:
     if rng.random() < 0.5:                         # (owner 2026-12-03) H5: either quest's
         first.add(H5)
     variants = {"C3": "lake"} if rng.random() < 0.5 else {}     # (owner 2026-12-03) C3: its own, or the lake
-    pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"},
-                  key=screen)
+    # (owner 2026-12-08) the East Island (Legend of Link's): C16, C15 and D15 come as one card - dealt one of them
+    # (C16, the magic sword cave's open door, always is), a coin flip: the island's path (C16's west wall open, land
+    # through C15 and down into D15's lake) to stairs, D15's way in; C15 no secret; Link back out on D15's shore
+    island = any(n in fixed for n in ISLAND) and rng.random() < 0.5
+    if island:
+        fixed.add("D15")
+        variants["D15"] = "island"
+    pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"}
+                  - ({"C15"} if island else set()), key=screen)
     rng.shuffle(pool)
 
     def is_rec(n):                                  # (a recorder secret: the list's room is RECORDER_MAX)
         s = screen(n)
         return (s in RECORDER_SCREENS and (s != D13 or not d13_first)) or \
-            (n in DESIGNED and DESIGNED[n][0] == "recorder") or variants.get(n) == "lake"
+            (n in DESIGNED and DESIGNED[n][0] == "recorder" and not (island and n == "D15")) or \
+            variants.get(n) == "lake"
     nrec = sum(map(is_rec, fixed))
     assert nrec <= RECORDER_MAX
     drawn = set(fixed)
@@ -280,6 +290,8 @@ def chaos_plan(van: bytes, rng) -> dict:
         drawn.add(n)
     reworked = {n: d for n, d in REWORKED.items() if n in drawn and rng.random() < 0.5}
     designed = {n: d for n, d in DESIGNED.items() if n in drawn}
+    if island:
+        designed["D15"] = ("stairs",) + ISLAND_STAIRS + (DESIGNED["D15"][3],)
     rec = [s for s in RECORDER_SCREENS if name(s) in drawn and (s != D13 or not d13_first)]
     rec += [screen(n) for n, d in designed.items() if d[0] == "recorder"]
     rec += [screen(n) for n, v in variants.items() if v == "lake"]
@@ -330,7 +342,7 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candle
             ex, ey = col, row
         else:                                           # (col, row): the secret's square; Link comes out on it
             square = {"bomb": SQ_BOMB, "candle": SQ_TREE, "bracelet": SQ_ROCK, "grave": SQ_GRAVE,
-                      "open": SQ_OPEN}[kind]
+                      "open": SQ_OPEN, "stairs": SQ_STAIRS}[kind]
             if n in REWORKED:                           # the reworked screen's old secret: plain
                 L = layout(rom, s)
                 old = [(c, r, PLAIN[L[c][r]]) for c in range(16) for r in range(11) if L[c][r] in PLAIN]
@@ -347,6 +359,8 @@ def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candle
                 elif ex is None:                                            # or above them
                     assert row > 1 and L[col][row - 1] == 0x0E, (n, "no ground beside, below or above the stairs")
                     ex, ey = col, row - 2
+        if kind == "stairs":                            # (the East Island: out on D15's south shore)
+            ex, ey = ISLAND_EXIT
         rom[A + s] = ex << 4 | rom[A + s] & 0x0F
         rom[F + s] = rom[F + s] & 0xF8 | ey
         if kind in ("grave", "bracelet"):               # a push's stairs: one of the level's 4 spots (F bits 4-5)
@@ -494,7 +508,38 @@ def c3_lake(rom: bytearray, s: int) -> None:
     assert rom[B + s] >> 2, (name(s), "no entrance")
 
 
-VARIANTS = {"lake": c3_lake}
+# (owner 2026-12-08, Chaos) the East Island, Legend of Link's (lol_island): squares (screen, column, row, square)
+# over C16's rock wall, C15's sea and D15's lake: 0E sand, 05-09 water (06-09 with land above / below / left /
+# right), 15 water with land above and left. The stairs at the path's end are D15's designed way in (ISLAND_STAIRS),
+# Link back out at ISLAND_EXIT (column, the game's row: one above the shore's)
+ISLAND = ("C16", "C15", "D15")
+ISLAND_STAIRS, ISLAND_EXIT = (12, 2), (12, 4)
+_IX = 12
+ISLAND_SQUARES = ([("C16", 0, 6, 0x0E, 0x1B)] +
+                  [("C15", _IX - 1, r, 0x09, 0x05) for r in range(6, 11)] +
+                  [("C15", c, 5, 0x07, 0x05) for c in range(_IX, 16)] +
+                  [("C15", c, 6, 0x0E, 0x05) for c in range(_IX, 16)] +
+                  [("C15", _IX, r, 0x0E, 0x05) for r in range(7, 11)] +
+                  [("C15", _IX + 1, 7, 0x15, 0x05)] + [("C15", c, 7, 0x06, 0x05) for c in range(_IX + 2, 16)] +
+                  [("C15", _IX + 1, r, 0x08, 0x05) for r in range(8, 11)] +
+                  [("D15", _IX - 1, r, 0x09, 0x05) for r in range(0, 3)] +
+                  [("D15", _IX, 0, 0x0E, 0x05), ("D15", _IX, 1, 0x0E, 0x05), ("D15", _IX, 3, 0x06, 0x05)] +
+                  [("D15", _IX + 1, r, 0x08, 0x05) for r in range(0, 3)])     # (the last: the square it covers)
+
+
+def east_island(rom: bytearray, s: int) -> None:
+    """(Owner 2026-12-08, Chaos) the East Island's path on C16, C15 and D15 (s: D15); D15's stairs come with its
+    designed way in."""
+    for n in ISLAND:
+        sq = [(c, r, v) for m, c, r, v, was in ISLAND_SQUARES if m == n]
+        L = layout(rom, screen(n))
+        for m, c, r, v, was in ISLAND_SQUARES:
+            if m == n:
+                assert L[c][r] == was, (n, c, r, hex(L[c][r]), "not as the island expects")
+        paint(rom, screen(n), sq)
+
+
+VARIANTS = {"lake": c3_lake, "island": east_island}
 
 
 # The Gambit overworld's dungeons (owner 2026-12-02): level: screen. Every other screen that led to a level leads
