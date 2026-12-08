@@ -314,7 +314,9 @@ P('''<section class="page"><h1 class="band">DUNGEONS</h1>
 <dt>Dungeon Quest</dt><dd>The levels' designs: the 1st Quest's, the 2nd Quest's, or <b>Random Shapes</b>, new
 outlines grown each seed with their rooms dealt into them. In Random Shapes no level has more solid walls between
 its rooms than its 1st Quest version. A level may come in up to three separate pieces (three rooms each at least),
-joined by stairways as in the 2nd Quest; a new stairway's ends are diamond stair rooms. Shrines are always one piece.</dd>
+joined by stairways as in the 2nd Quest. A new stairway's ends are stair rooms of every kind: open stairs (diamond,
+spiral, east-side corridor) that keep the room's item, or the 2nd Quest's push-block stairs in a room that gives up
+a minor drop (bombs, a key, rupees). Shrines are always one piece.</dd>
 <dt>Dungeon Room Shuffle</dt><dd><b>Own Dungeon</b> deals each level's rooms over its own map, with their enemies and
 items; doors and bomb walls are dealt again. <b>All Dungeons</b> also trades rooms between levels. Every room can
 always be reached.</dd>

@@ -30,6 +30,15 @@ WIDTH = 8
 # free cell and, at each end, a plain room (no item, person or special) made a diamond stair room (the block shows
 # the stairs). Shrines (gambit.shrines' own shapes) stay one piece.
 MAX_PIECES, MIN_PIECE, PIECE_WEIGHTS = 3, 3, (50, 30, 20)
+# (owner 2026-12-08) a new stairway's ends, each type as likely: the open stairs (diamond, spiral, the east-side
+# corridor's) keep the room's item, standing or dropped, where the type has a place for it (ZORA's T5 rows); a room
+# whose drop is minor (bombs, a key, rupees) may instead give it up for one of the second quest's push-block stairs
+OPEN_STAIRS = ((RoomType.DIAMOND_STAIR_ROOM, True), (RoomType.SPIRAL_STAIR_ROOM, False),
+               (RoomType.NARROW_STAIR_ROOM, False))
+PUSH_STAIRS = (RoomType.FIVE_PAIR_ROOM, RoomType.REVERSE_C, RoomType.ZIGZAG_ROOM, RoomType.GOHMA_ROOM,
+               RoomType.THREE_ROWS, RoomType.MAZE_ROOM, RoomType.SINGLE_BLOCK_ROOM, RoomType.DOUBLE_BLOCK,
+               RoomType.SPIKE_TRAP_ROOM)
+MINOR_DROPS = (Item.BOMBS, Item.KEY, Item.FIVE_RUPEES)
 SPECIAL = (RoomType.ENTRANCE_ROOM, RoomType.ZELDA_ROOM, RoomType.GANON_ROOM, RoomType.TRIFORCE_ROOM)
 
 
@@ -191,16 +200,14 @@ def make(world, rng) -> tuple:
     """Reshape world's first-quest levels. Returns ({level: {old cell: new cell}}, {level: door pools})."""
     from zora.generate.shapes.minimap import command_block, synthesize_minimap
     from zora.model.levels import LevelBlock
-    from zora.model.rooms import Room, WallSet, SecretInfo, ItemInfo
+    from zora.model.rooms import Room, WallSet, SecretInfo, ItemInfo, LayoutInfo
+    from zora.model.enums import ItemPosition
+    from zora.generate.shapes.t5_positions import item_slots_for
     counts = roll_counts(world, rng)
     from .dungeons import has_stairs
     trans = {lv.level_num: [st for st in lv.staircase_rooms if st.room_type == RoomType.TRANSPORT_STAIRCASE
                             and st.left_exit is not None] for lv in world.levels}
     t_room = copy.deepcopy(next(t for ts in trans.values() for t in ts))       # (a new stairway: the game's own)
-    t_end = next(r for lv in world.levels for c, r in _rooms(lv).items()       # (a new end: a diamond stair room)
-                 if has_stairs(r) and r.room_type == RoomType.DIAMOND_STAIR_ROOM and r.movable_block
-                 and r.room_action == RoomAction.NONE)
-    t_layout, t_secret = copy.deepcopy(t_end.layout_info), copy.deepcopy(t_end.secret_info)
     pools = {lv.level_num: _pools(lv) for lv in world.levels}
     # the cards: each level's own, its plain ones over its count to the pile; then the short ones from the pile
     cards, pile = {}, []
@@ -237,7 +244,7 @@ def make(world, rng) -> tuple:
             extra[lv].append((lay, mon))
     # (owner 2026-12-08) the pieces a level can have: its transports join some; a new stairway takes two plain rooms
     plain = lambda r: (not r.is_person and r.room_type not in SPECIAL and not has_stairs(r)
-                       and r.item_info.item == Item.NOTHING and r.room_action in (RoomAction.NONE, RoomAction.ALL_DEAD))
+                       and r.room_action in (RoomAction.NONE, RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM))
     most = {lv.level_num: 1 + len(trans[lv.level_num]) + (sum(plain(r) for r in cards[lv.level_num])
                                                           + len(extra[lv.level_num]) - 2) // 2 for lv in world.levels}
     # the shapes
@@ -303,29 +310,58 @@ def make(world, rng) -> tuple:
             ends_old = {where.get(e) for e in _ends(level)}
             special = lambda c, r: (r.is_person or r.room_type in SPECIAL or c == cells[0] or has_stairs(r)
                                     or c == where.get(level.boss_room) or c in pinned or c in ends_old)
-            plain = lambda c, r: (not special(c, r) and r.item_info.item == Item.NOTHING
-                                  and r.room_action in (RoomAction.NONE, RoomAction.ALL_DEAD)
-                                  and not monster_barred(r.enemy_info.monster_value, int(t_layout.room_type))
-                                  and not boss_barred(int(t_layout.room_type), True, r.enemy.value))
-            for pa, pb in joins[len(trans[lv]):]:   # (new stairways: a plain room - brought into the piece from
-                pair = []                           #  anywhere in the level - at each end, made a stair room)
+            ptab = list(level.item_position_table)
+
+            def kinds(c, r):
+                """(owner 2026-12-08) the stair rooms room r may become: [(type, block, trigger, item, position)]"""
+                if special(c, r):
+                    return []
+                out = []
+                it, trig = r.item_info.item, r.room_action
+                if trig in (RoomAction.NONE, RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM):
+                    for t, blk in OPEN_STAIRS:      # (open stairs: its item, standing or dropped, kept where the
+                        pos = r.secret_info.item_position   #  room type has a place for it)
+                        if it != Item.NOTHING:
+                            slots = item_slots_for(int(t) | (0x40 if blk else 0), ptab, False)
+                            if not slots:
+                                continue
+                            if int(pos) not in slots:
+                                pos = ItemPosition(slots[0])
+                        out.append((t, blk, trig, it, pos))
+                if trig == RoomAction.ALL_DEAD_ITEM and it in MINOR_DROPS:   # (a minor drop given up for a
+                    out += [(t, True, RoomAction.BLOCK_STAIRS, Item.NOTHING, r.secret_info.item_position)
+                            for t in PUSH_STAIRS]                          #  push block's stairs)
+                return [k for k in out if not monster_barred(r.enemy_info.monster_value, int(k[0]))
+                        and not boss_barred(int(k[0]), k[1], r.enemy.value)]
+            plain = lambda c, r: r.item_info.item == Item.NOTHING and kinds(c, r)
+            for pa, pb in joins[len(trans[lv]):]:   # (new stairways: a room at each end made a stair room - of its
+                pair = []                           #  piece, else a plain one brought in from the level)
                 for j in (pa, pb):
-                    spots = [c for c in pieces[j] if not special(c, new_rooms[c])]
-                    donors = [c for c in cells if plain(c, new_rooms[c]) and c not in pair]
-                    if not spots or not donors:
-                        raise RuntimeError("Random Shapes: no room for a stairway's end")
-                    c, d = rng.choice(spots), rng.choice(donors)
-                    if c != d:
-                        new_rooms[c], new_rooms[d] = new_rooms[d], new_rooms[c]
-                        new_rooms[c].room_num, new_rooms[d].room_num = c, d
-                        for k, v in list(where.items()):
-                            if v in (c, d):
-                                where[k] = d if v == c else c
+                    spots = [(c, k) for c in pieces[j] if c not in pair for k in kinds(c, new_rooms[c])]
+                    if spots:
+                        t = rng.choice(sorted({k[0] for _, k in spots}))   # (each type as likely)
+                        c, k = rng.choice([x for x in spots if x[1][0] == t])
+                    else:
+                        tos = [c for c in pieces[j] if not special(c, new_rooms[c]) and c not in pair]
+                        donors = [c for c in cells if plain(c, new_rooms[c]) and c not in pair]
+                        if not tos or not donors:
+                            raise RuntimeError("Random Shapes: no room for a stairway's end")
+                        c, d = rng.choice(tos), rng.choice(donors)
+                        if c != d:
+                            new_rooms[c], new_rooms[d] = new_rooms[d], new_rooms[c]
+                            new_rooms[c].room_num, new_rooms[d].room_num = c, d
+                            for kk, v in list(where.items()):
+                                if v in (c, d):
+                                    where[kk] = d if v == c else c
+                        k = rng.choice(kinds(c, new_rooms[c]))
+                    t, blk, trig, it, pos = k
+                    r = new_rooms[c]
+                    r.layout_info = LayoutInfo(t, blk)
+                    r.secret_info = SecretInfo(trig, pos)
+                    from dataclasses import replace as _rp
+                    r.item_info = _rp(r.item_info, item=it)
                     pair.append(c)
                     pinned.add(c)
-                for c in pair:
-                    new_rooms[c].layout_info = copy.deepcopy(t_layout)
-                    new_rooms[c].secret_info = copy.deepcopy(t_secret)
                 new_ends.append(pair)
             for c, r in new_rooms.items():
                 block[c] = r
