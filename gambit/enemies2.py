@@ -118,7 +118,7 @@ FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each bos
          # (traps), either way round (the seed's one draw of the six)
          "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark"),
          "patra": ("dark", "jade"),
-         "gleeok": ("dark", "firebat"),
+         "gleeok": ("dark", "firebat", "frost"),   # (owner 2026-12-08: the frost Gleeok, FG below)
          "manhandla": ("plum", "grey")}   # (owner 2026-12-07: the plum Manhandla or the bone grey one, GMAN below)   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
@@ -320,6 +320,22 @@ FB_NEAR, FB_BHP, FN_FBS, FN_FBU, FN_FBFR, FB_WAIT = 0x0C, 0x10, 0x38, 0x39, 0x3A
 FBF, FBN, FBH, FBS, FBI, FBX, FBY, FBP, FBK, FBQ, FBR = range(0x0155, 0x0160)   # (MPOS's 11; FBS the dark's bats to make)
 FBSH_AT, FBSH_BYTES, A784, NECK_IX, DEAD_NECKS, NECK_BIT = 0xA52A, bytes.fromhex("a95620af82"), 0xA784, 0x04D7, 0x0511, 0xE6BE
 GLEE_HEAD = 0x46
+# (owner 2026-12-08) the frost Gleeok, the seed's third Gleeok: from Lv13 or once Link has the magical sword (FB_AT, as
+# the firebat's; Ganon's helper always), ice colors (FROST_COLORS: it and its flying heads), the first head 12 health,
+# each after 8 (FG_HP1, FG_HP2). A neck's head's shot ($A52A: gambit.enemies' HSHOT, FN_FGS) is an ice flame (the
+# frost family's: BAT state 2, FROST_FUSE frames, then a red bomb's blast, frozen within $18) 16 px in front of it,
+# FG_MAX up at most; a head cut drops one on a random square next to Link (any count). A head on its neck is hurt by
+# fire only (slot 5's mask, the necks' head; the Fire Bracelet: the sword too); touching the Gleeok (slots 1-6) or a
+# sword or wand swing at a head on its neck (no Fire Bracelet) freezes Link FREEZE_T frames; its body's touch
+# FROST_HIT hearts (its types' damage; a head on its neck is slot 5, type 0: the game's). The flying heads are the game's (their fireballs, their
+# touch). All bank 9 (bank 8 full): FGHP (FN_GHP: the heads' health and the fight's start; GHP8 not in its seeds),
+# FGFR (the armed play frame: the mask, the fuses, the swing's freeze; the Gleeok gone, off), FGS (the head's shot),
+# FGT (Link touched: bank 8's HARM). RAM: GLF the firebat's FBF (no firebat in its seed; a red Moblin's MPOS +1 may
+# leave garbage there: each routine checks slot 1's type).
+FG_HP1, FG_HP2, FG_MAX, FG_AHEAD = 0xC0, 0x80, 3, 0x10
+GLF = FBF
+FN_ICE, FN_THAW, FN_FGFR, FN_FGS, FN_FGT = 0x3C, 0x3D, 0x3E, 0x3F, 0x12
+NECK_X, NECK_Y = 0xA4C6, 0xA4CE          # bank 4: the necks' x and y tables' pointers (lo 4, hi 4; the head 4th)
 
 
 def _wram(rom, addr) -> int:
@@ -353,6 +369,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     fr_aq, fr_dg = var["aquamentus"] == "frost", var["digdogger"] == "frost"
     pjade = var["patra"] == "jade"
     FRF = frost_flag(var)
+    fg = var["gleeok"] == "frost"       # (owner 2026-12-08: the frost Gleeok, bank 9's FG9)
+    frosty = FRF is not None or fg      # (Link frozen: his ice colors, bank 9's ICE / THAW)
+    from . import relics as RL
     gform = gohma_forms(var)
     gt = {f: t for t, f in gform.items()}   # (form -> its Gohma's type)
     gjade = "jade" in gt
@@ -537,11 +556,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x4C, {"purple": "purple", "dark": "brown", "jade": "gji"}[f])
         a.label(f"gh{k}_x")
     a.b(0x60)
-    a.label("purple").abs(0xAD, G.GFLAG).br(0xD0, "pu_r").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "pu_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
-    for k, v in enumerate((0x3F, 0x1D, 0x03) + PURPLE_COLORS):
-        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
-    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
-    a.label("pu_r").b(0x60)
+    _purple_code(a)
     # BSPAWN (FN_BAT, ESLOT the bat, its wait over): a random spot on the room's edge (the side away from Link when
     # he's near it), its velocity straight at him (BAT_SPEED along the longer axis, 8.8: $0412/$041F x, $0437/$0444
     # y), state 1
@@ -716,16 +731,14 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # head's health, else the game's (RES: the game's, $A0 the first head's - the init's STA $0486,X - $60 a later
     # one's, STA $0485,X; the gate's argument the slot)
     from . import enemies as EN
-    a.label("ghp8").b(0xBA).abs(0xBD, 0x0104).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "gp_x").b(0xE8)
-    a.label("gp_x")
-    if var["gleeok"] == "firebat":      # (owner 2026-12-07: the firebat Gleeok, FB above)
-        _fbhp8(a)
-    else:
+    if var["gleeok"] == "dark":         # (the firebat and frost Gleeoks': bank 9's FBGHP, FGHP)
+        a.label("ghp8").b(0xBA).abs(0xBD, 0x0104).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "gp_x").b(0xE8)
+        a.label("gp_x")
         a.abs(0xAD, EN.GFLAG).br(0xD0, "gp_g").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", EN.GLEE_AT))
         a.br(0x90, "gp_v").label("gp_g").b(0xA9, SC.hp(0x42, EN.GLEE_HP2)).abs(0xAC, RES).b(0xC0, 0xA0).br(0xD0, "gp_s")
         a.b(0xA9, SC.hp(0x42, EN.GLEE_HP1)).br(0xD0, "gp_s")
-    a.label("gp_v").abs(0xAD, RES)
-    a.label("gp_s").abs(0x9D, 0x0485).b(0x60)
+        a.label("gp_v").abs(0xAD, RES)
+        a.label("gp_s").abs(0x9D, 0x0485).b(0x60)
     EN.gx8(a)
     a.label("death8").abs(0xAE, ESLOT)
     if var["gleeok"] == "firebat":      # (owner 2026-12-07: the firebat Gleeok's dark's bats drop nothing)
@@ -759,6 +772,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # HARM (Link hit by the object ESLOT, before its knockback and damage): RES 1: no harm (a Charger's boomerang:
     # the stun); a leveled Keese's bite: 1 heart and a rupee, or 2; a Charger that touches him ends its charge
     a.label("harm").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
+    if fg:                  # (owner 2026-12-08: the frost Gleeok's touch: bank 9's FGT)
+        a.b(0xA2, FN_FGT).abs(0x20, RL.TO9).abs(0xAE, ESLOT)
     if FRF is not None:     # (owner 2026-12-07: a frost boss' body: frozen too)
         a.abs(0xAD, FRF).br(0xF0, "h_fn").abs(0xBD, 0x034F)
         if fr_aq:
@@ -797,9 +812,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # FRAME (WRAM $6E1D's start while ARMed: the play frame, before the buttons are copied): the stun (no buttons),
     # gambit.ganon's driver; neither: the WRAM routine back as it was
     a.label("frame").abs(0xAD, STUN).br(0xF0, "fr1").abs(0xCE, STUN).b(0xA9, 0x00, 0x85, 0xF8, 0x85, 0xFA)
-    if FRF is not None:                 # (owner 2026-12-07: frozen, Link ice blue; at the stun's end his own colors)
-        a.abs(0xAD, STUN).b(0xC9, FREEZE_T - 1).br(0xD0, "fz_t").abs(0x20, "ice").abs(0x4C, "fr1")
-        a.label("fz_t").b(0xC9, 0x01).br(0xD0, "fr1").abs(0x20, "thaw")
+    if frosty:                          # (owner 2026-12-07: frozen, Link ice blue; at the stun's end his own colors:
+        a.abs(0xAD, STUN).b(0xC9, FREEZE_T - 1).br(0xD0, "fz_t").b(0xA2, FN_ICE).abs(0x20, RL.TO9).abs(0x4C, "fr1")
+        a.label("fz_t").b(0xC9, 0x01).br(0xD0, "fr1").b(0xA2, FN_THAW).abs(0x20, RL.TO9)   # bank 9's ICE, THAW)
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
     a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
     a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
@@ -814,6 +829,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if FRF is not None and FRF != DIGF:     # (DIGF's: fr1d's DFR is the frost frame then)
         a.abs(0xAD, FRF).br(0xF0, "fr1j").abs(0x20, "frfr")
     a.label("fr1j")
+    if fg:                              # (owner 2026-12-08: the frost Gleeok's frame, bank 9's FGFR)
+        a.abs(0xAD, GLF).br(0xF0, "fr1m").b(0xA2, FN_FGFR).abs(0x20, RL.TO9)
+        a.label("fr1m")
     if pjade:
         a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr1k").abs(0x20, "jpfr")
     a.label("fr1k")
@@ -830,7 +848,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x0D, DODF)
     if gjade:
         a.abs(0x0D, GJF)
-    if var["gleeok"] == "firebat":
+    if var["gleeok"] in ("firebat", "frost"):     # (GLF is FBF)
         a.abs(0x0D, FBF)
     if FRF is not None and FRF != DIGF and not plum:
         a.abs(0x0D, FRF)
@@ -840,18 +858,6 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
-    if FRF is not None:                 # ICE / THAW: sprite palette 0's colors 1-3 (Link's) through the tile buffer
-        a.label("ice").abs(0xAE, BUF)
-        for k, v in enumerate((0x3F, 0x11, 0x03) + ICE_LINK + (0xFF,)):
-            a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
-        a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
-        a.label("thaw").abs(0xAE, BUF)
-        for k, v in enumerate((0x3F, 0x11, 0x03)):
-            a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
-        a.abs(0xAD, EN.LINK_PAL).abs(0x9D, BUF + 4)
-        for k, v in enumerate(LINK_REST + (0xFF,)):
-            a.b(0xA9, v).abs(0x9D, BUF + 5 + k)
-        a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
     # ARM: WRAM $6E1D's start a JMP to FRAME's stub (nothing a frame otherwise)
     _arm_code(a)
     G.code8(a, rom, src, lanmola, helper, groups, standin)
@@ -899,6 +905,17 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.b(0x95, 0x84, 0x60)
     a.label("e_3").b(0xB5, 0x84, 0x18, 0x69, 0x02, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84, 0x60)     # up
     return a
+
+
+def _purple_code(a) -> None:
+    """PURPLE: the purple Gohma's colors to sprite palette 3 (once a frame; not with Ganon; X kept): bank 8's, and
+    bank 9's own copy (the firebat Gleeok's)."""
+    from . import ganon as G
+    a.label("purple").abs(0xAD, G.GFLAG).br(0xD0, "pu_r").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "pu_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + PURPLE_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("pu_r").b(0x60)
 
 
 def _aim_code(a) -> None:
@@ -981,7 +998,8 @@ def _gman8(a) -> None:
 
 
 def _fbhp8(a) -> None:
-    """GHP8's firebat part (X the slot; RES $A0 the init's, $60 a neck's death): FBON at the init (the first head
+    """(owner 2026-12-08: bank 9's now, FBGHP - bank 8 full) FN_GHP for the firebat Gleeok (X the slot; RES $A0 the
+    init's, $60 a neck's death): FBON at the init (the first head
     FB_HP1); at a neck's death (FBF on), not the last and FB_PHASES not yet: FBDARK, the gate's answer $FF (bank 4: on
     at $A784, the head kept); else the next head FB_HP2."""
     from . import enemies as EN
@@ -1133,6 +1151,163 @@ def fb9(org, rom) -> Asm:
     _aim_code(a)
     _lite_code(a)
     _arm_code(a)
+    # FBGHP (FN_GHP, the argument the slot; owner 2026-12-08: bank 9, bank 8 full): the heads' health
+    a.label("fbghp").b(0xBA).abs(0xBD, 0x0106).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "gp_x").b(0xE8)
+    a.label("gp_x")
+    _fbhp8(a)
+    a.label("gp_v").abs(0xAD, RES)
+    a.label("gp_s").abs(0x9D, 0x0485).b(0x60)
+    lvl_code(a)
+    _purple_code(a)
+    return a
+
+
+def fg9(org, rom, var) -> Asm:
+    """(owner 2026-12-08) The frost family's bank 9 code (relics.extend9: the argument and the answer at $0106 + S):
+    ICE / THAW (Link frozen: his colors, bank 8's FRAME); the frost Gleeok's (FG above) FGHP, FGFR, FGS, FGT and their
+    own LVL, ARM."""
+    from .enemies import BOMB, ROCKB, LINK_PAL
+    from .relics import BSTONE, FB_BIT
+    from . import ganon as G
+    var = {**DEFAULT_FORMS, **(var or {})}
+    a = Asm(org)
+    # ICE / THAW: sprite palette 0's colors 1-3 (Link's) through the tile buffer
+    a.label("ice").abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x11, 0x03) + ICE_LINK + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
+    a.label("thaw").abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x11, 0x03)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4)
+    for k, v in enumerate(LINK_REST + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 5 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
+    if var["gleeok"] != "frost":
+        return a
+    lvl_code(a)
+    _arm_code(a)
+    gtypes = (0x42, 0x43, 0x44, 0x45)       # (not type 0's, slot 5's - the necks' head: $7A4A is a routine's RTS too)
+    gdmg = [_wram(rom, DMG + t) for t in gtypes]
+    px = list(rom[R.off(4, NECK_X):R.off(4, NECK_X) + 8])
+    py = list(rom[R.off(4, NECK_Y):R.off(4, NECK_Y) + 8])
+    assert px == [0x38, 0x52, 0x6C, 0x95, 4, 4, 4, 3] and py == [0x45, 0x5F, 0x79, 0xBD, 4, 4, 4, 3], (px, py)
+    # FGHP (FN_GHP, the argument the slot; RES $A0 the init's - STA $0486,X - $60 a neck's death's): at the init, from
+    # FB_AT or the magical sword (Ganon's helper always) the fight on - GLF, the damage table's ice, its colors, the
+    # frame armed - and the first head FG_HP1; at a neck's death (X 5) in the fight, the flying head's slot freed of a
+    # flame, a flame by Link, the next head FG_HP2; else the game's
+    a.label("fghp").b(0xBA).abs(0xBD, 0x0106).b(0xAA).abs(0xAD, RES).b(0xC9, 0xA0).br(0xD0, "fh_d").b(0xE8)
+    a.abs(0xAD, G.GFLAG).br(0xD0, "fh_on").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", FB_AT)).br(0xB0, "fh_on")
+    a.abs(0xAD, SWORD).b(0xC9, 0x03).br(0xF0, "fh_on")
+    a.b(0xA9, 0x00).abs(0x8D, GLF)
+    a.label("fh_v").abs(0xAD, RES)
+    a.label("fh_s").abs(0x9D, 0x0485).b(0x60)
+    a.label("fh_on").b(0xA9, 0x01).abs(0x8D, GLF)
+    a.b(0xA9, FROST_TOUCH).abs(0x8D, DMG + BAT).b(0xA9, FROST_BLAST).abs(0x8D, DMG + BOMB).b(0xA9, FROST_HIT)
+    for t in gtypes:
+        a.abs(0x8D, DMG + t)
+    a.abs(0x20, "fpal").abs(0x20, "arm").b(0xA9, SC.hp(0x42, FG_HP1)).br(0xD0, "fh_s")
+    a.label("fh_d").abs(0xAD, GLF).br(0xF0, "fh_v")
+    a.abs(0xAD, NECK_IX).b(0x18, 0x69, 0x07, 0xA8, 0x85, 0x02)      # (its flying head's slot fresh: a flame there,
+    a.b(0xA9, 0x00).abs(0x99, 0x00AC).abs(0x99, 0x0028).abs(0x99, 0x04BF).abs(0x99, 0x0405)   # or one's attribute, gone)
+    a.abs(0x20, "fcut").b(0xA2, 0x05, 0xA9, SC.hp(0x42, FG_HP2)).br(0xD0, "fh_s")
+    # FCUT: a flame on a square next to Link's (one of 8 at random; the room's edge: the other side), not in slot $02
+    a.label("fcut").b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x00)
+    a.b(0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x85, 0x01)
+    a.b(0xA5, 0x18, 0x29, 0x07, 0xA8)
+    a.b(0xA5, 0x00, 0x18).abs(0x79, "cdx").b(0xC9, 0x20).br(0x90, "fc_x").b(0xC9, 0xD1).br(0x90, "fc_xo")
+    a.label("fc_x").b(0xA5, 0x00, 0x38).abs(0xF9, "cdx")
+    a.label("fc_xo").b(0x85, 0x00)
+    a.b(0xA5, 0x01, 0x18).abs(0x79, "cdy").b(0xC9, 0x5D).br(0x90, "fc_y").b(0xC9, 0xBE).br(0x90, "fc_yo")
+    a.label("fc_y").b(0xA5, 0x01, 0x38).abs(0xF9, "cdy")
+    a.label("fc_yo").b(0x85, 0x01).abs(0x4C, "fsq")
+    a.label("cdx").b(0x10, 0xF0, 0x00, 0x00, 0x10, 0x10, 0xF0, 0xF0)
+    a.label("cdy").b(0x00, 0x00, 0x10, 0xF0, 0x10, 0xF0, 0x10, 0xF0)
+    # FGS (FN_FGS: a neck's head's shot, the head in slot 5): a flame FG_AHEAD px in front of it (FG_MAX up at most)
+    a.label("fgs").b(0xA5, 0x75, 0x85, 0x00, 0xA5, 0x89, 0x18, 0x69, FG_AHEAD, 0xC9, 0xC0).br(0x90, "fg_y").b(0xA9, 0xC0)
+    a.label("fg_y").b(0x85, 0x01, 0xA9, 0x00, 0x85, 0x02)
+    # FSP: an ice flame at $00 / $01 (FG_MAX up at most; FSQ: any count) in a free slot 7-11, not $02
+    a.b(0xA9, 0x00, 0x85, 0x03, 0xA0, 0x0B)
+    a.label("fp_c").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fp_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fp_n")
+    a.b(0xE6, 0x03)
+    a.label("fp_n").b(0x88, 0xC0, 0x07).br(0xB0, "fp_c").b(0xA5, 0x03, 0xC9, FG_MAX).br(0xB0, "fp_r")
+    a.label("fsq").b(0xA0, 0x07)
+    a.label("fp_f").b(0xC4, 0x02).br(0xF0, "fp_x").abs(0xB9, 0x034F).br(0xF0, "fp_go")
+    a.label("fp_x").b(0xC8, 0xC0, 0x0C).br(0x90, "fp_f")
+    a.label("fp_r").b(0x60)
+    a.label("fp_go").b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, FROST_FUSE).abs(0x99, 0x0028)
+    a.b(0xA5, 0x00).abs(0x99, 0x0070).b(0xA5, 0x01).abs(0x99, 0x0084)
+    a.b(0xA9, 0x00).abs(0x99, 0x0492).abs(0x99, 0x0405).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, 0xA9).abs(0x99, 0x04BF).b(0x60)                          # (BAT's attribute: no weapon's checks)
+    # FGT (FN_FGT, bank 8's HARM: Link touched by ESLOT): the Gleeok (slot 1) or a head on its neck (slots 2-6) in the
+    # fight: frozen (not already)
+    a.label("fgt").abs(0xAD, GLF).br(0xF0, "ft_r").abs(0xAE, ESLOT).b(0xE0, 0x07).br(0xB0, "ft_r")
+    a.abs(0x20, "fglee").br(0x90, "ft_r")
+    a.label("frz").abs(0xAD, STUN).br(0xD0, "ft_r").b(0xA9, FREEZE_T).abs(0x8D, STUN)
+    a.label("ft_r").b(0x60)
+    # FGLEE: C set: slot 1 is a Gleeok ($42-$45)
+    a.label("fglee").abs(0xAD, 0x0350).b(0xC9, 0x46).br(0xB0, "fl_n").b(0xC9, 0x42).b(0x60)
+    a.label("fl_n").b(0x18, 0x60)
+    # FGFR (FN_FGFR, the armed play frame, GLF on): the Gleeok gone, off - the damage table the game's, palette 2 the
+    # level's; else the necks' head's mask (fire only; the Fire Bracelet owned, the sword too), the flames' fuses
+    # (a flame's time out: a red bomb's blast) and blasts (Link within $18: frozen), a swing's freeze
+    a.label("fgfr").abs(0x20, "fglee").br(0xB0, "fg_on")
+    a.b(0xA9, 0x00).abs(0x8D, GLF).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).abs(0xAD, DMG + ROCKB).abs(0x8D, DMG + BOMB)
+    for t, v in zip(gtypes, gdmg):
+        a.b(0xA9, v).abs(0x8D, DMG + t)
+    a.abs(0x4C, "fr_back")
+    a.label("fg_on").abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xF0, "fg_m0").b(0xA9, 0xFF ^ FIRE_BIT ^ SWORD_BIT).br(0xD0, "fg_m1")
+    a.label("fg_m0").b(0xA9, 0xFF ^ FIRE_BIT)
+    a.label("fg_m1").abs(0x8D, 0x04B2 + 5)
+    a.b(0xA0, 0x0B)
+    a.label("fg_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fg_m").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fg_n")
+    a.abs(0xB9, 0x0028).b(0xC9, 0x02).br(0xB0, "fg_n")
+    a.b(0xA9, BOMB).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, 0x10).abs(0x99, 0x0028)
+    a.abs(0x8D, 0x0603).b(0xA9, 0xFF).abs(0x99, 0x04B2).abs(0x99, 0x0098)
+    a.abs(0xB9, 0x04BF).b(0x09, 0x20).abs(0x99, 0x04BF).br(0xD0, "fg_n")
+    a.label("fg_m").b(0xC9, BOMB).br(0xD0, "fg_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fg_n")
+    a.b(0xA5, 0x70, 0x38).abs(0xF9, 0x0070).br(0xB0, "fg_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("fg_x").b(0xC9, 0x18).br(0xB0, "fg_n")
+    a.b(0xA5, 0x84, 0x38).abs(0xF9, 0x0084).br(0xB0, "fg_yy").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("fg_yy").b(0xC9, 0x18).br(0xB0, "fg_n").abs(0x20, "frz")
+    a.label("fg_n").b(0x88, 0xC0, 0x07).br(0xB0, "fg_l")
+    # (the swing: the sword's (slot $0D, state 2) or the wand's ($12, $30 up), its center as FF_SW's; each head on
+    # its neck, its center +4 / +8, within $0C x $10 (by Link's facing): frozen)
+    a.abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xD0, "fk_q").abs(0xAD, STUN).br(0xD0, "fk_q")
+    a.b(0xA2, 0x0D, 0xA5, 0xB9, 0xC9, 0x02).br(0xF0, "fk_w").b(0xA2, 0x12, 0xA5, 0xBE, 0xC9, 0x30).br(0xB0, "fk_w")
+    a.label("fk_q").b(0x60)
+    a.label("fk_w").b(0xA9, 0x06, 0x85, 0x02, 0xA9, 0x08, 0x85, 0x03, 0xA9, 0x0C, 0x85, 0x06, 0xA9, 0x10, 0x85, 0x07)
+    a.b(0xA5, 0x98, 0x29, 0x0C).br(0xD0, "fk_v")
+    a.b(0xA9, 0x08, 0x85, 0x02, 0xA9, 0x06, 0x85, 0x03, 0xA9, 0x10, 0x85, 0x06, 0xA9, 0x0C, 0x85, 0x07)
+    a.label("fk_v").b(0xB5, 0x70, 0x18, 0x65, 0x02, 0x85, 0x02, 0xB5, 0x84, 0x18, 0x65, 0x03, 0x85, 0x03)
+    a.abs(0xAD, 0x0350).b(0x38, 0xE9, 0x42, 0x85, 0x0C)                   # (the necks: $0C the last's)
+    a.label("fk_l").b(0xA4, 0x0C).abs(0xB9, NECK_BIT).abs(0x2D, DEAD_NECKS).br(0xD0, "fk_n")
+    a.abs(0xB9, "hxl").b(0x85, 0x08).abs(0xB9, "hxh").b(0x85, 0x09).abs(0xB9, "hyl").b(0x85, 0x0A).abs(0xB9, "hyh")
+    a.b(0x85, 0x0B, 0xA0, 0x04)                                         # (the 5th of each: the head)
+    a.b(0xB1, 0x08, 0x18, 0x69, 0x04, 0x38, 0xE5, 0x02).br(0xB0, "fk_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("fk_x").b(0xC5, 0x06).br(0xB0, "fk_n")
+    a.b(0xB1, 0x0A, 0x18, 0x69, 0x08, 0x38, 0xE5, 0x03).br(0xB0, "fk_y").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("fk_y").b(0xC5, 0x07).br(0xB0, "fk_n").abs(0x4C, "frz")
+    a.label("fk_n").b(0xC6, 0x0C).br(0x10, "fk_l")
+    a.label("fk_r").b(0x60)
+    a.label("hxl").b(*px[:4])
+    a.label("hxh").b(*px[4:])
+    a.label("hyl").b(*py[:4])
+    a.label("hyh").b(*py[4:])
+    # FPAL: palettes 3 (it, its flames) and 2 (the flying heads, the blasts) ice (once a frame; not with Ganon: his)
+    a.label("fpal").abs(0xAD, G.GFLAG).br(0xD0, "fo_r").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "fo_r").abs(0x8D, PALF)
+    a.b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + FROST_COLORS + (0x3F, 0x19, 0x03) + FROST_COLORS):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 13).b(0x8A, 0x18, 0x69, 0x0C).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("fo_r").b(0x60)
+    # FR_BACK: palette 2 the level's again (LevelInfo's, WRAM PAL2)
+    a.label("fr_back").abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x19, 0x03)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    for k in range(3):
+        a.abs(0xAD, PAL2 + k).abs(0x9D, BUF + 4 + k)
+    a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
     return a
 
 
@@ -1395,9 +1570,13 @@ def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
         a.b(0xC9, AQUA).br(0xD0, "ff_n")
     else:
         a.b(0xC9, DIG).br(0xD0, "ff_k")
-        a.abs(0xB9, 0x04BF).b(0x29, 0xDF).abs(0x99, 0x04BF).b(0xA9, 0xFF ^ FIRE_BIT).abs(0x99, 0x04B2)
-        a.br(0xD0, "ff_sw")
-    a.label("ff_k").abs(0xB9, 0x04B2).b(0x09, SWORD_BIT, 0x29, 0xFF ^ FIRE_BIT).abs(0x99, 0x04B2)
+        a.abs(0xB9, 0x04BF).b(0x29, 0xDF).abs(0x99, 0x04BF).b(0xA9, 0xFF ^ FIRE_BIT).br(0xD0, "ff_st")
+    a.label("ff_k").abs(0xB9, 0x04B2).b(0x09, SWORD_BIT, 0x29, 0xFF ^ FIRE_BIT)
+    a.label("ff_st").abs(0x99, 0x04B2)
+    from . import relics as RL
+    if "fire bracelet" in RL.SEED:      # (owner 2026-12-08: the Fire Bracelet owned - the sword hurts, no freeze)
+        a.abs(0xAD, RL.BSTONE).b(0x29, RL.FB_BIT).br(0xF0, "ff_sw")
+        a.abs(0xB9, 0x04B2).b(0x29, 0xFF ^ SWORD_BIT).abs(0x99, 0x04B2).b(0x60)
     # FF_SW (Y the boss): the sword's swing (slot $0D, state 2) or the rod's ($12, $30 up) on it, as the game's test
     # ($7D29: the weapon's center +6/+8 by Link's facing, the boss' +8 / +4 wide, within $0C x $10): Link frozen
     a.label("ff_sw").abs(0xAD, STUN).br(0xD0, "ff_n2").b(0xA2, 0x0D, 0xA5, 0xB9, 0xC9, 0x02).br(0xF0, "fs_w")
@@ -1767,13 +1946,19 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
+    fv = {**DEFAULT_FORMS, **(var or {})}
+    fg = fv["gleeok"] == "frost"
     RL.extend(rom, {FN_INIT: "init8", FN_HARM: "harm", FN_GOR: "gor8", FN_FRAME: "frame", G.FN_GAN: "gan", FN_BAT: "bspawn",
-                   FN_DOD: "dodec", FN_DEATH: "death8", FN_GHP: "ghp8", FN_GX: "gx8",
+                   FN_DOD: "dodec", FN_DEATH: "death8", FN_GX: "gx8", **({FN_GHP: "ghp8"} if fv["gleeok"] == "dark" else {}),
                    },
               lambda org: bank8(org, rom, src, True, helper, var, groups, standin))   # (owner 2026-12-04: Lanmolas with Enemy Mix too: its
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
-        RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr"}, lambda org: fb9(org, rom))
+        RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
+    if frost_flag(var) is not None or fg:   # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok)
+        RL.extend9(rom, {FN_ICE: "ice", FN_THAW: "thaw", **({FN_GHP: "fghp", FN_FGFR: "fgfr", FN_FGS: "fgs",
+                                                             FN_FGT: "fgt"} if fg else {})},
+                   lambda org: fg9(org, rom, var))
     out = {}
     makers = blobs(L, out, var)
     at = space.best_fit(rom, REGIONS4, {k: bytes(len(m(0x8000).bytes())) for k, m in makers.items()}, spare=("bank4",))
@@ -1843,9 +2028,10 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         R.expect(rom, R.off(4, at_), old, "the Gleeok's heads' health")
         rom[R.off(4, at_):R.off(4, at_) + 5] = J(0x20, lab) + b"\xEA\xEA"
     R.expect(rom, R.off(4, FBSH_AT), FBSH_BYTES, "a Gleeok neck's head's shot")
-    if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":   # (the firebat Gleeok's: its heads' bats -
+    if {**DEFAULT_FORMS, **(var or {})}["gleeok"] in ("firebat", "frost"):   # (the firebat Gleeok's: its heads' bats -
         rom[R.off(4, FBSH_AT):R.off(4, FBSH_AT) + 5] = bytes([0x20, L["hshot"] & 0xFF, L["hshot"] >> 8, 0xEA, 0xEA])
-                                                    #  gambit.enemies' HSHOT, the flying heads' too)
+                                                    #  gambit.enemies' HSHOT, the flying heads' too; the frost
+                                                    #  one's: its ice flames, the necks' heads only)
     assert _wram(rom, FRAMES + KEESE + 1) == KEESE_FRAME and _wram(rom, FRAMES + CAVE_FLAME + 1) == FLAME_FRAME
     rom[R.off(1, FRAMES + BAT + 1 + 0x3870)] = KEESE_FRAME
     rom[R.off(1, DMG + BAT + 0x3870)] = BAT_DMG

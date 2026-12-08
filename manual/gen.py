@@ -440,7 +440,8 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Explosive Charm": "When a shot hits Link, a bomb blast goes off around him: 4 damage to every enemy in it. It never hurts Link.",
     "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
     "Stone of the Dueling Wizard": "Wizzrobes no longer shrug off the wand: its swing and its beam both hurt them.",
-    "Anti-Magic Charm": "Beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells; rings still halve that), but Link shoots no beams of his own: no sword beam, no wand shot. Never in a seed with the Beam Emblem, the Boomstick or the Stone of the Dueling Wizard.",
+    "Anti-Magic Charm": "Beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells; rings still halve that), but Link shoots no beams of his own: no sword beam, no wand shot. Never in a seed with the Beam Emblem, the Boomstick, the Stone of the Dueling Wizard or the Fire Bracelet.",
+    "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger and Gleeok), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
@@ -478,7 +479,7 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Ganon": "Ganon stays visible",
     "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
     "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
-    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame",
 }
 
 
@@ -535,7 +536,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus</td></tr>
 <tr><td>11</td><td>Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma</td></tr>
-<tr><td>13</td><td>Red Wizzrobes, Patra, the firebat Gleeok (or once Link has the magical sword)</td></tr>
+<tr><td>13</td><td>Red Wizzrobes, Patra, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
 </section>''')
@@ -553,7 +554,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10")]),
-    ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13")]),
+    ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),
     ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11"), ("manhandla_grey", "Lv11")]),

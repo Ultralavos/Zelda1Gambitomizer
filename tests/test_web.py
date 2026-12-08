@@ -70,6 +70,8 @@ _tier = json.loads(re.search(r"const RTIER = (\[.*?\]);", _js).group(1))
 assert _ups == [RL.NAMES[n] for n in RL.CATALOG], "tracker.js UPGRADES out of step with gambit.relics"
 assert len(_eff) == len(RL.CATALOG), "tracker.js REFFECT: one per relic"
 assert _tier == [c[0] - 1 for c in RL.CATALOG.values()], "tracker.js RTIER out of step with the tiers"
+_price = json.loads(re.search(r"const PRICE = (\[.*?\]);", _js).group(1))     # (owner 2026-12-08: two were missing)
+assert _price == [c[1] for c in RL.CATALOG.values()], "tracker.js PRICE out of step with the base prices"
 for i in range(len(RL.CATALOG)):
     assert os.path.exists(os.path.join(ROOT, "web", "tracker", "img", f"rel_{i:02d}.png")), f"rel_{i:02d}.png missing"
 print("tracker relics ok")

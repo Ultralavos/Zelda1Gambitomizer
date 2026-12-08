@@ -587,6 +587,12 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
         from .relics import GATE
         a.label("hshot").abs(0xAD, FBF).br(0xF0, "hs_v").b(0x8A, 0xA2, FN_FBS).abs(0x20, GATE).b(0xAA, 0x60)
         a.label("hs_v").b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
+    elif gleeok == "frost":             # (owner 2026-12-08: the frost Gleeok on, a neck's head's (X 5) ice flame -
+        from .enemies2 import GLF, FN_FGS   #  gambit.enemies2's FGS; the flying heads' fireballs as the game's)
+        from .relics import GATE
+        a.label("hshot").b(0xE0, 0x05).br(0xD0, "hs_v").abs(0xAD, GLF).br(0xF0, "hs_v")
+        a.b(0x8A, 0xA2, FN_FGS).abs(0x20, GATE).b(0xAA, 0x60)
+        a.label("hs_v").b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
     else:
         a.label("hshot").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
         a.b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)

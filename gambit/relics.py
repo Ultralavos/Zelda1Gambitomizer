@@ -92,6 +92,19 @@ WMASK_AT, WMASK_BYTES, CHECK_STAB = 0xA040, bytes.fromhex("a9f69db204"), 0x7D5F
 STONE_BIT = {"stone of aquamentus": 0x01, "stone of digdogger": 0x02, "stone of gleeok": 0x04,
              "stone of manhandla": 0x08, "stone of dodongo": 0x40, "stone of ganon": 0x80,
              "stone of the dueling wizard": 0x10}   # (owner 2026-12-08: the wand hurts Wizzrobes, gambit.enemies' WCHK)
+# (owner 2026-12-08) the Fire Bracelet (power bracelet first; only in a seed with a frost boss, never with the
+# Boomstick or the Anti-Magic Charm): BSTONE's last bit (FLAG_BITS: set as the stones' are). Link's own flames never
+# hurt him (the fixed bank's flame touch, $F8D9's LDA $04F0: FB_TOUCH ORs the bit in - FB_STUB, WRAM); the frost bosses
+# take the sword (its swing, its beam, the wand's swing) and its swing freezes Link no more (gambit.enemies2: FRFR's
+# masks, the frost Gleeok's FGFR); the wand's shot ends in a flame (BOOM: the book's own flame, $F3DE) and so does the
+# sword's beam ($F416, its spread: FN_BEND, bank 9's BEND - the book's flame made the same way).
+FB_BIT = 0x20
+FLAG_BITS = {"fire bracelet": FB_BIT}
+FN_BEND = 0x13
+BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
+FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
+MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
+FB_STUB = 0xADFA                        # bank 1's free 10 bytes (WRAM $758A; once the Vampiric Boomerang's plan, unused)
 # bank 4 (both ROMs): Aquamentus' volley's second shot (JSR ShootFireball55: the stone returns from the volley); the
 # Dodongo's bloated jump table's Die (a pointer: the stone's help drop, a bomb, first); a little Digdogger's target
 # speed's INC (the stone: half its fraction | $80, $00A0-$00C0 for $0140-$0180; the split's too, DIG_SPLIT); the Gleeok's flying head's type (the
@@ -115,7 +128,7 @@ KILL_WRAM, VAMP, VAMP2 = 0x7C76, 0xB751, 0xADFA
 # routine's argument is at $0106 + S (TO9's JSR), the others' $0104.
 FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART = 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x33
 FN_LVDRAW = 0x34                        # (owner 2026-12-06: gambit.leveling's "LV-N" over -LIFE-)
-FNS9 = (FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART, FN_LVDRAW)
+FNS9 = (FN_DIED, FN_POUCH, FN_PFIX, FN_CHARM, FN_CYCLE, FN_BDET, FN_PART, FN_LVDRAW, FN_BEND)
 LV_PPU = 0x2056                         # the status bar's row 2, columns 22-30: "LV-N  A-N" over -LIFE- (row 3,
                                         # columns 23-28; column 21 is the white palette's)
 TO9 = 0xBF42                            # banks 8 and 9 (gambit.space's bank8 / bank9 end before it)
@@ -144,7 +157,8 @@ ROD_SHOT_HOOK, ROD_SHOT_BYTES = 0xF816, bytes.fromhex("e012d040")   # (fixed, ba
 BOOM_HOOK, BOOM_BYTES = 0xF3D9, bytes.fromhex("ad6106f035")   # (fixed) the shot blocked: LDA $0661 / BEQ (the book's fire)
 EXCLUSIVE = ("divining rod", "boomstick")
 # (owner 2026-12-08) never in one seed (pick): the Anti-Magic Charm with the Beam Emblem or the Dueling Wizard's stone
-MUTEX = {"anti-magic charm": ("sword beams", "stone of the dueling wizard", "boomstick")}   # (+ the Boomstick: its shot)
+MUTEX = {"anti-magic charm": ("sword beams", "stone of the dueling wizard", "boomstick"),   # (+ the Boomstick: its shot)
+         "fire bracelet": ("boomstick", "anti-magic charm")}     # (owner 2026-12-08: its beams' flames)
 # (owner 2026-12-03) The book old man: a third potion shop (shop A's cave, the old man drawn: $0350 $6A). "BRING ME A
 # BOOK WHEN YOU'RE LEVEL N" (N 8-12 a seed; Link's level: his heart containers); at level N with the book: one relic
 # of each tier not seen yet (in its line, Link may have it) at half price; one bought (Link may then hold 4), the
@@ -270,7 +284,7 @@ SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUO
 SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
 POTION_SHOP = 0x1A
 PREREQ = {None: (0x57, 0), "sword": (0x57, 1), "bombs": (0x58, 1), "boomerang": (0x74, 1), "candle": (0x5B, 1),
-          "bow": (0x5A, 1), "wand": (0x5F, 1), "bombup": (0x7C, 9)}   # (page $06 byte, at least; $067C the most bombs)
+          "bow": (0x5A, 1), "wand": (0x5F, 1), "bombup": (0x7C, 9), "bracelet": (0x65, 1)}   # (page $06 byte, at least; $067C the most bombs)
 PREREQ2 = {"boomerang": (0x75, 1)}      # (or this one)
 
 
@@ -349,6 +363,9 @@ PICTURES = {
     "stone of ganon": ["........", "..2222..", ".211112.", "21133112", "21133112", "21333312", "21333312", "23333332", "23333332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     # (owner 2026-12-08) a charm on its cord, crossed
     "anti-magic charm": ["...22...", "..2..2..", "..2222..", ".231132.", "21311312", "21133112", "21133112", "21311312", ".231132.", "..2222..", "........", "........", "........", "........", "........", "........"],
+    # (owner 2026-12-08) a flame over a bracelet
+    "fire bracelet": ["....2...", "...22...", "..2232..", "..2332..", ".233332.", ".233332.", "..2332..", "...22...",
+                      "........", "..1111..", ".1....1.", "1..33..1", "1......1", ".1....1.", "..1111..", "........"],
     # (owner 2026-12-08) a wizard's hat
     "stone of the dueling wizard": ["........", "..2222..", ".211112.", "21113112", "21133112", "21333112", "21333312", "23333332", "21311312", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "regeneration stone": ["........", "...22...", "..2222..", ".223322.", ".2331122", "23111112", "21111112",
@@ -434,6 +451,7 @@ CATALOG = {
     "bomb emblem": (3, 200, 2, "bombs"),
     "stone of the dueling wizard": (2, 75, 2, "wand"),     # (owner 2026-12-08)
     "anti-magic charm": (2, 125, 2, None),                 # (owner 2026-12-08; never with MUTEX's)
+    "fire bracelet": (2, 150, 2, "bracelet"),              # (owner 2026-12-08; a frost boss's seeds only, MUTEX)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -450,6 +468,7 @@ NAMES = {
     "stone of ghoma": "Stone of Ghoma",
     "stone of the dueling wizard": "Stone of the Dueling Wizard",
     "anti-magic charm": "Anti-Magic Charm",
+    "fire bracelet": "Fire Bracelet",
     "sword beams": "Beam Emblem",
     "skull ring": "Skull Ring",
     "divining rod": "Divining Rod",
@@ -502,6 +521,7 @@ EFFECTS = {
     "skull ring": "bubbles can't touch Link",
     "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
     "boomstick": "the wand's shot ends in a bomb's blast (walls, monsters)",
+    "fire bracelet": "Link's own flames never burn him; the sword hurts the frost bosses and swinging at them doesn't freeze him; sword and wand beams end in a flame",
 }
 
 
@@ -729,7 +749,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
                     used.add(at)
     # (owner 2026-12-06) the boss stones: BSTONE's bits, PATRA_X
     a.b(0xA9, 0x00).abs(0x8D, BSTONE).b(0xA9, 0x01).abs(0x8D, PATRA_X)
-    for name, bit in [*STONE_BIT.items(), ("stone of patra", None)]:
+    for name, bit in [*STONE_BIT.items(), *FLAG_BITS.items(), ("stone of patra", None)]:
         if name not in seed_relics:
             continue
         a.b(0xA0, seed_relics.index(name)).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, f"bs_{bit}")
@@ -880,6 +900,8 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     # 2026-12-03): the caller's return becomes the shot's end ($F411).
     bk = seed_relics.index("boomstick") if "boomstick" in seed_relics else None
     a.label("boom").abs(0x8C, SAVY)
+    if "fire bracelet" in seed_relics:      # (owner 2026-12-08: the Fire Bracelet owned - the book's flame, $F3DE)
+        a.abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xD0, "bo_f")
     if bk is not None:
         a.b(0xA0, bk).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, "bo_x")
         a.b(0xA0, 0x10).abs(0xB9, 0x00AC).br(0xF0, "bo_put").b(0xC8).abs(0xB9, 0x00AC).br(0xD0, "bo_inv")
@@ -887,7 +909,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
         a.b(0xA5, 0x70 + 0x0E).abs(0x99, 0x0070).b(0xA5, 0x84 + 0x0E).abs(0x99, 0x0084)
         a.label("bo_inv").b(0xA9, 0x00, 0xA0, 0x0B).label("bo_v").abs(0x99, 0x04F0).b(0x88).br(0xD0, "bo_v")
     a.label("bo_x").b(0xBA, 0xA9, (SHOT_DONE - 1) & 0xFF).abs(0x9D, 0x0105).b(0xA9, (SHOT_DONE - 1) >> 8)
-    a.abs(0x9D, 0x0106).abs(0xAC, SAVY).b(0x60)
+    a.abs(0x9D, 0x0106).label("bo_f").abs(0xAC, SAVY).b(0x60)
     bs = seed_relics.index("bombsmith") if "bombsmith" in seed_relics else None
     # dtype: Y = side (0 N, 1 S, 2 W, 3 E), X = the room -> A = its door's type (bank 5's $A3F6; X kept)
     a.label("dtype").b(0xC0, 0x02).br(0xB0, "dt_we").abs(0xBD, 0x687E).br(0x90, "dt_s")
@@ -1250,7 +1272,7 @@ def bank9(seed_relics) -> Asm:
     a = Asm(0x8000)
     a.label("disp9").abs(0xBD, "f9hi").b(0x48).abs(0xBD, "f9lo").b(0x48, 0x60)
     names = {FN_DIED: "died", FN_POUCH: "pouch", FN_PFIX: "pfix", FN_CHARM: "charm", FN_CYCLE: "cycle",
-             FN_BDET: "bdet", FN_LVDRAW: "lvdraw"}
+             FN_BDET: "bdet", FN_LVDRAW: "lvdraw", **({FN_BEND: "bend"} if has("fire bracelet") else {})}
     fl = [names.get(i, "none9") for i in range(0x40)]
     a.label("f9lo").out += [("lo", f + "_1") for f in fl]
     a.label("f9hi").out += [("hi", f + "_1") for f in fl]
@@ -1362,6 +1384,17 @@ def bank9(seed_relics) -> Asm:
     a.label("lv_w").b(0x98).abs(0x9D, BUF + 11)
     a.label("lv_e").b(0x8A, 0x18, 0x69, 0x0C, 0xAA, 0xA9, 0xFF).abs(0x9D, BUF).abs(0x8E, BUF - 1).b(0x60)
     SC.lvl_code(a, LVT, SWORD, RING, HEARTS)
+    if has("fire bracelet"):
+        # BEND (FN_BEND, the fixed bank's sword beam blocked, X lost: $0E's): the Fire Bracelet owned, the book's
+        # flame at the beam (as $F3DE makes it: the candle's flame, its once a screen let be, Link's state kept;
+        # one in a slot $10-$11, then still where the beam is); its spread as the game's; X back $0E
+        a.label("bend").b(0xA2, 0x0E).abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xF0, "be_x")
+        a.b(0xA5, 0xAC, 0x48).abs(0xAD, CANDLE_USED).b(0x48, 0xA9, 0x00).abs(0x8D, CANDLE_USED).abs(0x20, MAKE_FIRE)
+        a.b(0x68).abs(0x8D, CANDLE_USED).b(0x68, 0x85, 0xAC)
+        a.b(0xB5, 0xAC, 0xC9, 0x21).br(0xD0, "be_r").b(0xF6, 0xAC)
+        a.b(0xA5, 0x70 + 0x0E, 0x95, 0x70, 0xA5, 0x84 + 0x0E, 0x95, 0x84, 0xA5, 0x98 + 0x0E, 0x95, 0x98, 0xA9, 0x4F, 0x95, 0x28)
+        a.label("be_r").b(0xA2, 0x0E)
+        a.label("be_x").b(0xF6, 0xAC, 0xA9, 0xFE, 0x95, 0x98, 0x60)
     for f in set(fl):
         a.labels[f + "_1"] = a.labels[f] - 1
     return a
@@ -1447,14 +1480,16 @@ def _six(rom: bytearray, seed_relics) -> None:
         rom[R.off(7, BLAST_AT):R.off(7, BLAST_AT) + 5] = bytes([0x20, b & 0xFF, b >> 8, 0xEA, 0xEA])
 
 
-def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None, gambit: bool = True) -> dict:
+def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, prize=None, gambit: bool = True,
+            frost: bool = True) -> dict:
     """The gate in every switchable bank, bank 8's routines and the seed's relics, the hooks. Relics off (enabled
     False: the website's option): the gate, bank 8 and the flames' hook only (the red candle's 2, the undead), no
     relic shops (gambit.build places none), no relics' hooks: the book's fire, the submenu, the take as vanilla."""
     import random
     from .shrines import _alloc5
     rng = rng or random.Random(0)
-    seed_relics = pick(rng, () if gambit else ("ring of bargaining",)) if enabled else [None] * NREL
+    seed_relics = pick(rng, (() if gambit else ("ring of bargaining",)) + (() if frost else ("fire bracelet",))) \
+        if enabled else [None] * NREL       # (owner 2026-12-08: the Fire Bracelet only with a frost boss)
     SEED[:] = seed_relics
     for b in BANKS:
         o = R.off(b, DRAW)
@@ -1662,6 +1697,15 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
                          (BOOM_HOOK, BOOM_BYTES, bytes([0xA2, FN_BOOM, 0x20, GATE & 0xFF, GATE >> 8]))):
         R.expect(rom, R.off(7, at), old, "the wand (Divining Rod, Boomstick)")
         rom[R.off(7, at):R.off(7, at) + len(new)] = new
+    if "fire bracelet" in seed_relics:      # (owner 2026-12-08: the sword beam's flame; Link's flames never his harm)
+        R.expect(rom, R.off(7, BEAM_END), BEAM_END_BYTES, "the sword beam blocked")
+        rom[R.off(7, BEAM_END):R.off(7, BEAM_END) + 5] = bytes([0xA2, FN_BEND, 0x4C, GATE & 0xFF, GATE >> 8])
+        ft = bytes([0xAD, BSTONE & 0xFF, BSTONE >> 8, 0x29, FB_BIT, 0x0D, 0xF0, 0x04, 0x60])   # (the flames' update
+        R.expect(rom, R.off(1, FB_STUB), b"\xFF" * len(ft), "bank 1's free room ($ADFA, copied to WRAM)")
+        rom[R.off(1, FB_STUB):R.off(1, FB_STUB) + len(ft)] = ft     # runs with bank 4, 5 or 2 in: WRAM's copy)
+        R.expect(rom, R.off(7, FB_TOUCH), FB_TOUCH_BYTES, "Link's flame's touch")
+        w = FB_STUB - 0x3870
+        rom[R.off(7, FB_TOUCH):R.off(7, FB_TOUCH) + 3] = bytes([0x20, w & 0xFF, w >> 8])
     R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
     rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(5, ROOM4_HOOK), bytes.fromhex("8d1f0560"), "mode 4's last step")

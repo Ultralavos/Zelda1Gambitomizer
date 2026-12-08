@@ -202,8 +202,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
              DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None)
     l9 = [lv for lv in (DG.LAST.levels if DG.LAST else ()) if lv.level_num == 9]   # (owner 2026-12-07: Ganon's guard
     GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)
+    from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)
+    fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok")]
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
-               SR.PRIZE if shrines else None, gambitomize)                                 #  8-14; the seed's relics)
+               SR.PRIZE if shrines else None, gambitomize, fz)                             #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
         BU.sellers(out, BU.amount(seed), BU.price(seed))
     GN.top_shutters(out)

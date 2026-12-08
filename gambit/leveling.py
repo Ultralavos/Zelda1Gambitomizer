@@ -77,9 +77,13 @@ ICON = ("........",
         "........")
 
 
+FN_XPV = 0x06                           # (owner 2026-12-08: bank 9's XPV, bank 4 nearly full - through the gate)
+
+
 def kill_code(org: int, enemies=None) -> Asm:
-    """enemies: gambit.enemies' labels (its new enemies' XP)."""
+    """enemies: gambit.enemies' labels (its new enemies' XP). The kill's value is bank 9's XPV (xpv_code)."""
     from . import hard as HD
+    from .enemies2 import ESLOT
     a = Asm(org)
     if enemies:                                                 # (gambit.enemies: a Bomber Wizzrobe's last bomb)
         a.abs(0x20, enemies["wdeath"])
@@ -88,34 +92,9 @@ def kill_code(org: int, enemies=None) -> Asm:
     a.label("known").b(0xA8)                                    # TAY
     HD.hearts(a)
     a.b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")                    # sixteen containers: no XP
-    a.label("val").abs(0xB9, "table").br(0xD0, "val2").abs(0x4C, "orig")   # LDA table,Y: nothing
+    a.label("val").abs(0x8E, ESLOT).b(0xA2, FN_XPV).abs(0x20, RL.GATE).abs(0xAE, ESLOT).b(0x09, 0x00)   # (Y the type)
+    a.br(0xD0, "val2").abs(0x4C, "orig")                        # nothing
     a.label("val2")
-    if enemies:                                                 # (gambit.enemies: a Darkernut's, a blue
-        from . import enemies as EN                             #  Aquamentus' own, by the level enemies see)
-        a.b(0xC0, EN.ROPE).br(0xF0, "e_hd").b(0xC0, EN.STALFOS).br(0xF0, "e_hd")
-        a.b(0xC0, EN.OCT_SLOW).br(0xF0, "e_oc").b(0xC0, EN.OCT_FAST).br(0xF0, "e_oc")
-        a.b(0xC0, EN.GIBDO).br(0xF0, "e_gb").b(0xC0, EN.WIZ).br(0xF0, "e_wz")
-        from . import enemies2 as E2
-        a.b(0xC0, E2.RED_MOBLIN).br(0xD0, "e_1").abs(0xAD, E2.RMOB).br(0xF0, "e_t").b(0xA9, E2.MOB_XP).br(0xD0, "e_n")
-        a.label("e_1").b(0xC0, E2.GORIYA).br(0xD0, "e_2").abs(0xAD, E2.GORF).br(0xF0, "e_t").b(0xA9, E2.GOR_XP).br(0xD0, "e_n")
-        a.label("e_2").b(0xC0, E2.KEESE).br(0xF0, "e_k").b(0xC0, E2.KEESE2).br(0xD0, "e_3")
-        a.label("e_k").abs(0xAD, E2.KEESEF).br(0xF0, "e_t").b(0xA9, E2.KEESE_XP).br(0xD0, "e_n")
-        a.label("e_3").b(0xC0, E2.GOHMAS[0]).br(0xF0, "e_g").b(0xC0, E2.GOHMAS[1]).br(0xD0, "e_4")
-        gx = (enemies or {}).get("goh_xp", E2.GOH_XP)    # (owner 2026-12-05: by the seed's Gohma forms)
-        a.label("e_g").abs(0xAD, E2.GOHF).br(0xF0, "e_t").b(0xA9, BOSS | gx[E2.GOHMAS[1]]).b(0xC0, E2.GOHMAS[0])
-        a.br(0xD0, "e_n").b(0xA9, BOSS | gx[E2.GOHMAS[0]]).br(0xD0, "e_n")
-        a.label("e_4")
-        a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_n")
-        a.abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("aquamentus", (enemies or {}).get("aqua_at", EN.AQUA_AT))).br(0x90, "e_t")
-        a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")
-        a.label("e_dk").abs(0x20, enemies["lvl"]).b(0xC9, SC.lv("darknut", EN.BROWN_AT)).br(0x90, "e_t")
-        a.b(0xA9, VALUES[EN.BLUE] + EN.BROWN_XP).br(0xD0, "e_n")
-        a.label("e_hd").abs(0xAD, EN.HARD).br(0xF0, "e_t").b(0xA9, EN.HARD_XP).br(0xD0, "e_n")   # (second quest's)
-        a.label("e_oc").abs(0xAD, EN.ROK).br(0xF0, "e_t").b(0xA9, EN.OCT_XP).br(0xD0, "e_n")
-        a.label("e_gb").abs(0xAD, EN.GIBF).br(0xF0, "e_t").b(0xA9, VALUES[EN.GIBDO] + EN.GIB_XP).br(0xD0, "e_n")
-        a.label("e_wz").abs(0xAD, EN.WIZF).br(0xF0, "e_t").b(0xA9, EN.WIZ_XP).br(0xD0, "e_n")
-        a.label("e_t").abs(0xB9, "table")
-        a.label("e_n").b(0x09, 0x00)                            # (the flags: N for a boss)
     a.br(0x10, "calc")                                          # not a boss
     a.b(0x29, 0x7F).br(0x10, "add")                             # a boss: flat
     a.label("calc").abs(0x8D, TMP)
@@ -138,6 +117,44 @@ def kill_code(org: int, enemies=None) -> Asm:
     a.label("draw")
     draw(a)
     a.b(0x60)
+    return a
+
+
+def xpv_code(org: int, enemies=None) -> Asm:
+    """(owner 2026-12-08: moved from bank 4's kill code - bank 4 nearly full) XPV (FN_XPV, bank 9: the argument and the
+    answer at $0106 + S; Y the type, X the gate's): the kill's value (0 none; BOSS | n a boss's), by the table and
+    gambit.enemies' new enemies."""
+    a = Asm(org)
+    a.label("xpv").abs(0xB9, "table").br(0xD0, "val2").abs(0x4C, "e_n")    # (nothing: the answer 0)
+    a.label("val2")
+    if enemies:                                                 # (gambit.enemies: a Darkernut's, a blue
+        from . import enemies as EN                             #  Aquamentus' own, by the level enemies see)
+        a.b(0xC0, EN.ROPE).br(0xF0, "e_hd").b(0xC0, EN.STALFOS).br(0xF0, "e_hd")
+        a.b(0xC0, EN.OCT_SLOW).br(0xF0, "e_oc").b(0xC0, EN.OCT_FAST).br(0xF0, "e_oc")
+        a.b(0xC0, EN.GIBDO).br(0xF0, "e_gb").b(0xC0, EN.WIZ).br(0xF0, "e_wz")
+        from . import enemies2 as E2
+        a.b(0xC0, E2.RED_MOBLIN).br(0xD0, "e_1").abs(0xAD, E2.RMOB).br(0xF0, "e_t").b(0xA9, E2.MOB_XP).br(0xD0, "e_n")
+        a.label("e_1").b(0xC0, E2.GORIYA).br(0xD0, "e_2").abs(0xAD, E2.GORF).br(0xF0, "e_t").b(0xA9, E2.GOR_XP).br(0xD0, "e_n")
+        a.label("e_2").b(0xC0, E2.KEESE).br(0xF0, "e_k").b(0xC0, E2.KEESE2).br(0xD0, "e_3")
+        a.label("e_k").abs(0xAD, E2.KEESEF).br(0xF0, "e_t").b(0xA9, E2.KEESE_XP).br(0xD0, "e_n")
+        a.label("e_3").b(0xC0, E2.GOHMAS[0]).br(0xF0, "e_g").b(0xC0, E2.GOHMAS[1]).br(0xD0, "e_4")
+        gx = (enemies or {}).get("goh_xp", E2.GOH_XP)    # (owner 2026-12-05: by the seed's Gohma forms)
+        a.label("e_g").abs(0xAD, E2.GOHF).br(0xF0, "e_t").b(0xA9, BOSS | gx[E2.GOHMAS[1]]).b(0xC0, E2.GOHMAS[0])
+        a.br(0xD0, "e_n").b(0xA9, BOSS | gx[E2.GOHMAS[0]]).br(0xD0, "e_n")
+        a.label("e_4")
+        a.b(0xC0, EN.RED).br(0xF0, "e_dk").b(0xC0, EN.AQUA).br(0xD0, "e_t")
+        a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", (enemies or {}).get("aqua_at", EN.AQUA_AT))).br(0x90, "e_t")
+        a.b(0xA9, VALUES[EN.AQUA] + EN.AQUA_XP).br(0xD0, "e_n")
+        a.label("e_dk").abs(0x20, "lvl").b(0xC9, SC.lv("darknut", EN.BROWN_AT)).br(0x90, "e_t")
+        a.b(0xA9, VALUES[EN.BLUE] + EN.BROWN_XP).br(0xD0, "e_n")
+        a.label("e_hd").abs(0xAD, EN.HARD).br(0xF0, "e_t").b(0xA9, EN.HARD_XP).br(0xD0, "e_n")   # (second quest's)
+        a.label("e_oc").abs(0xAD, EN.ROK).br(0xF0, "e_t").b(0xA9, EN.OCT_XP).br(0xD0, "e_n")
+        a.label("e_gb").abs(0xAD, EN.GIBF).br(0xF0, "e_t").b(0xA9, VALUES[EN.GIBDO] + EN.GIB_XP).br(0xD0, "e_n")
+        a.label("e_wz").abs(0xAD, EN.WIZF).br(0xF0, "e_t").b(0xA9, EN.WIZ_XP).br(0xD0, "e_n")
+    a.label("e_t").abs(0xB9, "table")
+    a.label("e_n").b(0xBA).abs(0x9D, 0x0106).b(0x60)           # (the answer)
+    from . import enemies2 as E2l
+    E2l.lvl_code(a)                                             # (its own LVL, gambit.enemies2's)
     a.label("table").b(*[VALUES.get(t, 0) for t in range(TABLE_SIZE)])
     return a
 
@@ -236,6 +253,7 @@ def apply(rom: bytearray, enemies=None, prize: bool = False) -> None:
         assert space.alloc(rom, region, a.bytes()) == a.org
         return a.org
     kill = put("bank4", lambda org: kill_code(org, enemies))
+    RL.extend9(rom, {FN_XPV: "xpv"}, lambda org: xpv_code(org, enemies))     # (owner 2026-12-08: bank 4's room)
     room_hook(rom, True, prize)
     R.expect(rom, R.off(7, KILL_HOOK), KILL_BYTES, "the death routine's kill count")
     rom[R.off(7, KILL_HOOK):R.off(7, KILL_HOOK) + 10] = bytes([0x20, kill & 0xFF, kill >> 8]) + b"\xEA" * 7
