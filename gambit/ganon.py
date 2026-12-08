@@ -171,13 +171,14 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     # (his kind: the strongest of Level 9's rooms' monsters, ranked: the seed's - guard_kind - or, rooms unknown,
     # the room table's, once a visit)
     gk = guard_kind(rom)
-    if gk is not None:
-        a.b(0xA9, gk).br(0xD0, "Gg_kk")
-    a.b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0F, 0xA0, 0x7F)
-    a.label("Gg_k").abs(0xB9, 0x69FE).br(0x30, "Gg_kn").abs(0xB9, 0x697E).b(0x29, 0x3F, 0xC9, 0x31).br(0xB0, "Gg_kn")
-    a.b(0xAA).abs(0xBD, "Grank").b(0xC5, 0x0F).br(0x90, "Gg_kn").br(0xF0, "Gg_kn").b(0x85, 0x0F, 0x86, 0x0E)
-    a.label("Gg_kn").b(0x88).br(0x10, "Gg_k")
-    a.b(0xA5, 0x0E).br(0xD0, "Gg_kk").b(0xA9, 0x24)                       # (none: a red Wizzrobe)
+    if gk is not None:                  # (the seed's: no scan, no rank table in bank 8)
+        a.b(0xA9, gk)
+    else:
+        a.b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0F, 0xA0, 0x7F)
+        a.label("Gg_k").abs(0xB9, 0x69FE).br(0x30, "Gg_kn").abs(0xB9, 0x697E).b(0x29, 0x3F, 0xC9, 0x31).br(0xB0, "Gg_kn")
+        a.b(0xAA).abs(0xBD, "Grank").b(0xC5, 0x0F).br(0x90, "Gg_kn").br(0xF0, "Gg_kn").b(0x85, 0x0F, 0x86, 0x0E)
+        a.label("Gg_kn").b(0x88).br(0x10, "Gg_k")
+        a.b(0xA5, 0x0E).br(0xD0, "Gg_kk").b(0xA9, 0x24)                   # (none: a red Wizzrobe)
     a.label("Gg_kk").abs(0x8D, SPT).abs(0xAE, E2.ESLOT)
     a.label("Gg_same").abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gg_r")                   # (phase 2: the fight)
     a.abs(0xBD, 0x042C).br(0xD0, "Gg_kill")                                               # (his dying count)
@@ -204,7 +205,8 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gbit").b(*[1 << i for i in range(8)])
     a.label("Gsx").b(*[x for x, _ in SPOTS])
     a.label("Gsy").b(*[y for _, y in SPOTS])
-    a.label("Grank").b(*rank_table())
+    if gk is None:
+        a.label("Grank").b(*rank_table())
     # HARD (X Ganon): C set in the hard fight (no guards); a hit that doesn't turn him brown starts his leaving
     a.label("Ghard").abs(0xAD, E2.SWORD).b(0xC9, 0x03).br(0xD0, "Gh_no").abs(0xAD, E2.RING).b(0xC9, 0x02).br(0xD0, "Gh_no")
     a.b(0xA4, 0xEB).abs(0xB9, 0x69FE).br(0x30, "Gh_no")
