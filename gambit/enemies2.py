@@ -118,7 +118,8 @@ FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each bos
          # (traps), either way round (the seed's one draw of the six)
          "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark"),
          "patra": ("dark", "jade"),
-         "gleeok": ("dark", "firebat")}   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
+         "gleeok": ("dark", "firebat"),
+         "manhandla": ("plum", "grey")}   # (owner 2026-12-07: the plum Manhandla or the bone grey one, GMAN below)   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
 
@@ -245,6 +246,12 @@ KEESE_DIRS = 0xB24E                     # (bank 4: the Keese's init's directions
 # off the kills again). MANF 3 the fight on (0 not); MPREV the Keese last seen, MBITE the bites since.
 MANH, MAN_AT, MAN_HP, MAN_KEESE = 0x3C, 10, 0x60, 2
 MANF, MPREV, MBITE = 0x017D, 0x017E, 0x017F
+# (owner 2026-12-07) the bone grey Manhandla (the seed's other Manhandla) from Lv11 (MAN_AT): Bombamentus' colors, each
+# head 6 health; its heads shoot nothing; each volley (STATUE_TIMES, its own timer MPREV) a red bomb for each head
+# still on, GM_GAP frames apart: the first on Link's square, the rest on random ones; bombs don't hurt it (its parts'
+# masks, each frame), the wand's beam twice (WBEAM, every bank's common stub: WRAM $7CCA's beam damage). MBITE the
+# volley's bombs left, MIMM their gap (the plum's RAM: one Manhandla form a seed). GMFR: the armed play frame.
+GM_GAP, GM_FIRST, BOMB_BIT, WAND_BIT, WBEAM_AT, WBEAM_BYTES = 16, 60, 0x08, 0x10, 0x7CCA, bytes.fromhex("9820867d")
 MIMM = D1SAVE                           # (never in the plum Digdogger's room) the newest Keese's immune frames left
 MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
 MDIE_AT, MDIE_BYTES = 0xA279, bytes.fromhex("ee830360")        # bank 4: a head gone (INC its speed-up / RTS)
@@ -444,7 +451,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # (the plum Manhandla: MANF 3, the heads' health (its init copies it), its colors, the frame armed)
     a.label("man").b(0xA9, 0x00).abs(0x8D, MANF).abs(0x8D, MPREV).abs(0x8D, MBITE).abs(0x8D, MIMM).abs(0x20, "lvl")
     a.b(0xC9, SC.lv("manhandla", MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
-    a.b(0xA9, SC.hp(MANH, MAN_HP)).abs(0x9D, 0x0485).abs(0x20, "purple").abs(0x4C, "arm")
+    if var["manhandla"] == "grey":      # (owner 2026-12-07: the bone grey one, its first volley soon)
+        a.b(0xA9, GM_FIRST).abs(0x8D, MPREV)
+    a.b(0xA9, SC.hp(MANH, MAN_HP)).abs(0x9D, 0x0485).abs(0x20, "grey" if var["manhandla"] == "grey" else "purple")
+    a.abs(0x4C, "arm")
     a.label("mn_n").b(0x60)
     # (the Darkernut Patra: PATF 1, its center's frame in palette 3, its colors, the timer, the frame armed)
     ppal = _wram(rom, PALT + PAT_FRAME)
@@ -630,6 +640,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("mf_s").b(0xA5, 0x0E).abs(0x8D, MPREV).b(0xA9, 0x00).abs(0x8D, MBITE)
     a.b(0xA5, 0x0E, 0x05, 0x0F).br(0xD0, "mf_r").abs(0x8D, MANF)
     a.label("mf_r").b(0x60)
+    if var["manhandla"] == "grey":
+        _gman8(a)
     # PFR (the play frame, PATF): no center, off; else (n = the eyes gone / 2, not 0; not on the clock) every PAT_T
     # frames n beams from it
     # PFIRE (FN_BAT from its center's update, ESLOT: PTIME out): n = its eyes gone / 2; not 0 (not on the clock): n
@@ -786,7 +798,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
     a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
     a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
-    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr1g").abs(0x20, "mfr")
+    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr1g").abs(0x20, "gmfr" if var["manhandla"] == "grey" else "mfr")
     a.label("fr1g")
     if plum:
         a.abs(0xAD, AQF).br(0xF0, "fr1h").abs(0x20, "afr")
@@ -940,6 +952,27 @@ def _lite_code(a) -> None:
 def _arm_code(a) -> None:
     a.label("arm").b(0xA9, 0x4C).abs(0x8D, FRAME_WRAM).b(0xA9, FRAME_STUB & 0xFF).abs(0x8D, FRAME_WRAM + 1)
     a.b(0xA9, FRAME_STUB >> 8).abs(0x8D, FRAME_WRAM + 2).b(0x60)
+
+
+def _gman8(a) -> None:
+    """GMFR (the armed play frame, MANF; the bone grey Manhandla): its parts' masks (bombs), no part left: off; the
+    clock: nothing; a volley's next bomb each GM_GAP frames; MPREV out: a volley (one bomb each head on: its parts
+    less the center), the first on Link's square at once."""
+    a.label("gmfr").b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("gm_l").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "gm_n").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04B2).b(0x09, BOMB_BIT).abs(0x99, 0x04B2)
+    a.label("gm_n").b(0x88).br(0xD0, "gm_l").b(0xA5, 0x0E).br(0xD0, "gm_on").abs(0x8D, MANF).b(0x60)
+    a.label("gm_on").abs(0xAD, 0x066C).br(0xD0, "gm_r").abs(0xAD, MBITE).br(0xF0, "gm_t")
+    a.abs(0xCE, MIMM).br(0xD0, "gm_r").b(0xA9, GM_GAP).abs(0x8D, MIMM).abs(0xCE, MBITE)
+    a.b(0xA5, 0x1A, 0x29, 0x70, 0x18, 0x69, 0x30, 0x85, 0x02)                       # a random square: x $30-$A0
+    a.b(0xA5, 0x1B, 0x29, 0x70, 0x18, 0x69, 0x5D, 0xC9, 0xBE).br(0x90, "gm_y").b(0xE9, 0x40)
+    a.label("gm_y").b(0x85, 0x03).abs(0x4C, "rb")   #  y $5D-$BD
+    a.label("gm_t").abs(0xCE, MPREV).br(0xD0, "gm_r")
+    a.b(0xA5, 0x18, 0x29, 0x03, 0xA8).abs(0xB9, "dtimes").abs(0x8D, MPREV)
+    a.b(0xA6, 0x0E, 0xCA, 0xCA).br(0x30, "gm_r").abs(0x8E, MBITE).b(0xA9, GM_GAP).abs(0x8D, MIMM)   # (heads - 1 more)
+    a.b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x02)                     # Link's square: x
+    a.b(0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x85, 0x03).abs(0x4C, "rb")   # and y
+    a.label("gm_r").b(0x60)
 
 
 def _fbhp8(a) -> None:
@@ -1465,6 +1498,7 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     """The bank 4 hooks, each its own blob (placed in bank 4's free runs): name -> make(org) -> Asm."""
     from .relics import GATE
     fb = {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat"
+    mgrey = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "grey"
     from . import ganon as G
 
     def mob(org):
@@ -1644,6 +1678,16 @@ def blobs(L: dict, L4=None, var=None) -> dict:
 
     def man(org):
         a = Asm(org)
+        if mgrey:                       # (owner 2026-12-07) the bone grey Manhandla: no shot; WBEAM (WRAM $7CCA, the
+            # beam's damage Y into $7D86: bank 4 in, as the monsters' collisions run) the wand's twice on it
+            a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").b(0x60)
+            a.label("ms_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
+            a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0x0D, MANF).b(0x60)
+            # (A the damage, the TYA kept; Y its copy again after)
+            a.label("wbeam").b(0xA4, 0x09, 0xC0, WAND_BIT).br(0xD0, "wb_n").abs(0xBC, 0x034F).b(0xC0, MANH)
+            a.br(0xD0, "wb_n").abs(0xAC, MANF).br(0xF0, "wb_n").b(0x0A)
+            a.label("wb_n").b(0xA8).abs(0x4C, 0x7D86)
+            return a
         # MSHOT (a head's fireball): plum, a bat (bank 8); MDIE (a head gone): plum, its Keese (bank 8); MPAL (its
         # draw's palette): 1, plum 3 (MANF)
         a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").abs(0x4C, L4g())
@@ -1759,7 +1803,12 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     rom[R.off(4, GSPD_AT):R.off(4, GSPD_AT) + 6] = J(0x20, "gspd") + b"\xEA\xEA\xEA"
     R.expect(rom, R.off(4, GPAL_AT), GPAL_BYTES, "the Gohma's palette")
     rom[R.off(4, GPAL_AT):R.off(4, GPAL_AT) + 3] = J(0x4C, "gpal")
-    for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"), (MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),   # ($A27C's RTS stays: a branch's)
+    mg = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "grey"
+    if mg:                              # (the bone grey Manhandla's: the wand's beam twice)
+        R.expect(rom, R.off(1, WBEAM_AT + 0x3870), WBEAM_BYTES, "the beam's damage")
+        rom[R.off(1, WBEAM_AT + 0x3870) + 1:R.off(1, WBEAM_AT + 0x3870) + 4] = J(0x20, "wbeam")   # (its TYA kept)
+    for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"),
+                          *(() if mg else ((MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),)),   # ($A27C's RTS stays: a branch's)
                           (MPAL_AT, MPAL_BYTES, J(0x20, "mpal") + b"\xEA" + MPAL_BYTES[4:]),
                           (OPAL_AT, OPAL_BYTES, J(0x20, "opal")),
                           (PTICK_AT, bytes([0x20, PAT_UPD & 0xFF, PAT_UPD >> 8]), J(0x20, "ptick"))):

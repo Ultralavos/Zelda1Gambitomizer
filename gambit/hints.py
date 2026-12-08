@@ -46,7 +46,7 @@ SHORT = {"Stone of the Broken Shield": "BROKEN SHIELD STONE", "Amulet of Blast P
          "Bomb Bag of Replenishment": "REPLENISHING BAG", "Pouch of Extra Potions": "EXTRA POTION POUCH",
          "Glasses of True Sight": "TRUE SIGHT GLASSES", "Stone of Bombsmithing": "BOMBSMITH STONE"}
 BOSSES = {"dodongo": "DODONGOS", "aquamentus": "AQUAMENTUS", "digdogger": "DIGDOGGERS", "patra": "PATRAS",
-          "gleeok": "GLEEOKS"}
+          "gleeok": "GLEEOKS", "manhandla": "MANHANDLAS"}
 FORM_NAMES = {"grey": "GREY", "dark": "DARK", "plum": "PLUM", "frost": "FROST", "jade": "JADE",
               "purple": "PURPLE", "firebat": "FIREBAT"}
 GUARD_ROW = 24
