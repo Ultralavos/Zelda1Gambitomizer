@@ -160,7 +160,7 @@ def flags(van: bytes) -> dict:
             if name(s) not in GAMBIT_SWAP:
                 f.add(GAMBIT)
         if name(s) in OPEN or name(s) in BRACELET or name(s) in RECORDER or name(s) in BOMB or \
-                name(s) in REWORKED or name(s) in GAMBIT_SWAP.values():  # (the open and bracelet screens: Gambit's too)
+                name(s) in REWORKED or name(s) in GAMBIT_SWAP.values() and name(s) not in GAMBIT_DROPPED:  # (the open and bracelet screens: Gambit's too)
             f.add(GAMBIT)
         out[s] = frozenset(f)
     return out
@@ -226,8 +226,9 @@ def gambit_plan(van: bytes) -> dict:
             dest[GAMBIT_SWAP.get(n, n)] = d
     return {"first_quest": set(FIRST_QUEST_SCREENS) | {screen(n) for n in GAMBIT_FIRST},
             "designed": {n: d for n, d in DESIGNED.items() if n not in GAMBIT_SWAP}, "reworked": dict(REWORKED),
-            "drawn": drawn, "dest": dest, "no_zora": list(NO_ZORA),
-            "recorder": [s for s in RECORDER_SCREENS if s != D13 and name(s) in drawn] +
+            "drawn": drawn, "dest": dest, "no_zora": list(NO_ZORA), "variants": dict(GAMBIT_VARIANTS),
+            "recorder": [s for s in RECORDER_SCREENS if s != D13 and name(s) in drawn and name(s) not in
+                         GAMBIT_VARIANTS] +
                         [screen(n) for n, d in DESIGNED.items() if d[0] == "recorder" and n not in GAMBIT_SWAP]}
 
 
@@ -482,7 +483,7 @@ STAIRS = {"G6": (9, 5), "G8": (4, 5)}                 # (2026-12-02) "move rock 
 
 # The Gambit overworld's open screens (owner 2026-12-02): a way in that needs no item (a door, the waterfall, an
 # Armos to touch). Every other entrance is behind a secret.
-OPEN = ("A5 A11 A12 A13 A15 A16 B11 B13 B16 C3 C6 C16 D5 D8 D13 D14 E5 E6 E11 E15 F15 G5 G7 G16 H1 H5 H6 "
+OPEN = ("A5 A11 C10 A12 A13 A15 A16 B11 B13 B16 C3 C6 C16 D5 D8 D13 D14 E5 E6 E11 E15 F15 G5 G7 G16 H1 H5 H6 "
         "H8").split()
 
 # The Gambit overworld's power bracelet screens from the quests (owner 2026-12-02): a rock to push
@@ -504,13 +505,14 @@ GAMBIT_SWAP = {
     "F6": "E3",                         # recorder: the first quest's lake (Level 7's there)
     "D12": "C12",                       # ... and one of the second quest's
 }
+GAMBIT_DROPPED = ("C12",)            # (owner 2026-12-08: C10 in, C12 out - D12 stays left out too)
 GAMBIT_FIRST = ("C8", "H12", "G12", "E8", "E3")      # (the first quest's only)
 # (owner 2026-12-03, Gambitomize on) the second quest's three candle shops the first quest hasn't: secrets ($22 the
 # large, 100 in the vanilla game; $21 the medium, 30)
 Q2_CANDLE_SECRETS = {"A15": 0x22, "B6": 0x22, "H5": 0x21}
 CANDLE_Q = "C9 E12 F7 G12 E8 F4 G13".split()          # Gambit's bushes from the quests
 BOMB_Q = "B9 A3 C8 H12".split()                     # ... bomb walls from one quest
-RECORDER_Q = "E3 C12".split()                       # ... recorder screens
+RECORDER_Q = "E3".split()                           # (C12: GAMBIT_DROPPED)                       # ... recorder screens
 
 # Recorder screens whose stair comes up in water without draining it (owner)
 NO_DRAIN = ("F6",)                      # (2026-12-02) the stair in the river's mouth, Link steps on from the bank
@@ -621,13 +623,30 @@ def c10_mouth(rom: bytearray, s: int) -> None:
     rom[F + s] = rom[F + s] & 0xF8 | MOUTH_EXIT[1]
 
 
+# (owner 2026-12-08, Gambit) A5: C16's dungeon opening on its open ground, its cave in the cliff walled over
+A5_DOOR = [(12, 1, 0x1B), (11, 4, 0x21), (12, 4, 0x22), (13, 4, 0x23), (11, 5, 0x24), (12, 5, SQ_OPEN), (13, 5, 0x25)]
+
+
+def a5_door(rom: bytearray, s: int) -> None:
+    """(Owner 2026-12-08, Gambit) A5's entrance: C16's opening, as A5_DOOR; Link comes out of it."""
+    L = layout(rom, s)
+    assert L[12][1] == SQ_OPEN and all(L[c][r] == 0x0E for c, r, _ in A5_DOOR[1:]), "A5 not as A5_DOOR expects"
+    assert [x for x in range(128) if rom[D + x] & 0x7F == rom[D + s] & 0x7F] == [s], "A5's layout shared"
+    paint(rom, s, A5_DOOR)
+    rom[A + s] = 12 << 4 | rom[A + s] & 0x0F
+    rom[F + s] = rom[F + s] & 0xF8 | 4
+
+
+GAMBIT_VARIANTS = {"C10": "mouth", "A5": "a5door"}   # (owner 2026-12-08: the Gambit map's own)
 RAFT_SCREENS = 0x8941                   # bank 5 (both ROMs): the screens the raft's object is made on
-VARIANTS = {"lake": c3_lake, "island": east_island, "raft": raft_isle, "mouth": c10_mouth}
+VARIANTS = {"lake": c3_lake, "island": east_island, "raft": raft_isle, "mouth": c10_mouth, "a5door": a5_door}
 
 
 # The Gambit overworld's dungeons (owner 2026-12-02): level: screen. Every other screen that led to a level leads
 # to a placeholder (TAKE_ANY) until the caves are dealt.
-DUNGEONS = {1: "A11", 2: "D8", 3: "C11", 4: "E4", 5: "A5", 6: "E2", 7: "G8", 8: "F14", 9: "D10"}
+# (owner 2026-12-08) moved: 1 H5, 3 C10 (level 6's mouth), 4 D13, 6 E6, 7 A12, 8 A16, 9 C16; 5 A5 with C16's
+# opening; C12 no entrance (its recorder secret off; D12's cave to A11)
+DUNGEONS = {1: "H5", 2: "D8", 3: "C10", 4: "D13", 5: "A5", 6: "E6", 7: "A12", 8: "A16", 9: "C16"}
 TAKE_ANY = 0x11
 PLACEHOLDER = 0x23
 # The Gambit overworld's caves, as the owner places them: destination ($10 + the cave's index): screens. Every other
@@ -640,20 +659,20 @@ CAVES = {
     0x1E: "A13 F15 G7".split(),                 # (2026-12-02) the candle shop (shield 160, key 100, candle 60),
                                                 # where the first quest has its three
     0x1D: "D6 G16 D11 G2".split(),              # (2026-12-02) shop A (shield 130, bombs 20, arrows 80)
-    0x1F: "D7 E13 A10 H5".split(),              # (2026-12-02) shop C (shield 90, bait 100, heart 10)
+    0x1F: "D7 E13 A10 C11".split(),             # (2026-12-08: H5's to C11)              # (2026-12-02) shop C (shield 90, bait 100, heart 10)
     0x20: ["G10"],                              # (2026-12-02) shop D (key 80, blue ring 250, bait 60)
-    0x22: "A16 B2 H15 E6".split(),              # (2026-12-02) the secrets: 100, 10, 30 rupees (the first: where
-    0x23: "E15 C15 D12 F8".split(),          # a quest has it on a gambit screen; the rest the owner's)
+    0x22: "F14 B2 H15 E2".split(),              # (2026-12-08: A16's to F14, E6's to E2)              # (2026-12-02) the secrets: 100, 10, 30 rupees (the first: where
+    0x23: "E15 C15 A11 F8".split(),          # a quest has it on a gambit screen; the rest the owner's)
     0x21: "C14 D14 C3 F9 A9 C6 D2 F13".split(),
     0x17: "A2 B5 D3 D15 F5 F3 F10 H4 B8 F11".split(),   # (2026-12-02) door repair (B8, F11: picked; F5 for E5)
-    0x1A: "A15 B12 D13 E1 E5 E16 G5".split(),   # (2026-12-02) the potion shop (with the letter), spread out
-    0x16: "A12 B1 B16 E11 F6".split(),          # (2026-12-02) the money-making game, spread out
+    0x1A: "A15 B12 E4 E1 E5 E16 G5".split(),    # (2026-12-08: D13's to E4)   # (2026-12-02) the potion shop (with the letter), spread out
+    0x16: "G8 B1 B16 E11 F6".split(),           # (2026-12-08: A12's to G8)          # (2026-12-02) the money-making game, spread out
     0x15: ["B13"],                              # (2026-12-02) the free hints, the pay-me hints: where they are
     0x19: ["H6"],
     0x1B: ["B11"],
     0x1C: ["H1"],
     0x12: ["D9"],                               # (2026-12-02) the white sword cave
-    0x13: ["C16"],                              # (2026-12-02) the magic sword cave
+    0x13: ["D10"],                              # (2026-12-02) the magic sword cave (2026-12-08: C16's to D10)
 }
 
 # Screens with no Zora (owner): table A bit 3 off

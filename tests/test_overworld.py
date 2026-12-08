@@ -37,7 +37,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             O.name(s)                   # (B's destination: DUNGEONS may change it)
     q2full = O.second_quest(van)        # every other gambit screen's layout is one a quest has
     for s in range(128):
-        if O.name(s) in O.REWORKED or O.name(s) in O.TREES or O.GAMBIT not in fl[s]:
+        if O.name(s) in O.REWORKED or O.name(s) in O.TREES or O.name(s) in O.GAMBIT_VARIANTS or O.GAMBIT not in fl[s]:
             continue
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
             assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
@@ -61,12 +61,12 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     for s in range(128):                # flagged 1q / 2q exactly where the quests have a way in
         assert (O.Q1 in fl[s]) == bool(O.ways_in(van, s, 1)) and (O.Q2 in fl[s]) == bool(O.ways_in(q2, s, 2)), O.name(s)
     assert {O.name(s) for s in range(128) if O.GAMBIT in fl[s]} == (set(O.DESIGNED) - set(O.GAMBIT_SWAP)) | set(O.OPEN) | \
-        set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED) | set(O.GAMBIT_SWAP.values())
-    from gambit import markers as M      # markers: none changes nothing more; have / on mark the 46 item secrets and the grave that pushes
+        set(O.BRACELET) | set(O.RECORDER) | set(O.BOMB) | set(O.REWORKED) | (set(O.GAMBIT_SWAP.values()) - set(O.GAMBIT_DROPPED))
+    from gambit import markers as M      # markers: none changes nothing more; have / on mark the 45 item secrets and the grave that pushes (2026-12-08: C12 out)
     assert build(van, "gambit", "none", deal=False) == g
     for mode in ("have", "on"):
         gm = build(van, "gambit", mode, deal=False)
-        assert len(O.marks(gm)) == 47 and O.marks(gm) == O.marks(g)
+        assert len(O.marks(gm)) == 46 and O.marks(gm) == O.marks(g)
     assert M.pick("random", 1) in M.MODES
     for ow, q, n in (("1q", 1, 44), ("2q", 2, 53)):     # the quests' overworlds: their own item secrets marked
         assert build(van, ow, "none", deal=False) == (q1 if ow == "1q" else q2)
