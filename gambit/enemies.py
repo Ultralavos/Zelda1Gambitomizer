@@ -481,7 +481,9 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     a.abs(0x20, "wbomb")
     a.label("wd_r").b(0xB5, 0xAC, 0xC9, 0xB0, 0x60)
     # WCHK (its bomb / fire checks, X): the game's; a Bomber's the fire only, blue 4, red kills
-    a.label("wchk").abs(0xAD, WIZF).br(0xD0, "wc_u").b(0xA0, 0x10).abs(0x20, CHECK_BF).b(0xA0, 0x11).abs(0x4C, CHECK_BF)
+    # (owner 2026-12-07: a red one's only - WIZF, the stack page's, stale or never set, had the blue ones bomb-proof)
+    a.label("wchk").abs(0xBD, 0x034F).b(0xC9, WIZ).br(0xD0, "wc_o").abs(0xAD, WIZF).br(0xD0, "wc_u")
+    a.label("wc_o").b(0xA0, 0x10).abs(0x20, CHECK_BF).b(0xA0, 0x11).abs(0x4C, CHECK_BF)
     a.label("wc_u").b(0xA9, WIZ_MASK).abs(0x9D, 0x04B2).b(0xA0, 0x10).abs(0x20, "wfire").b(0xA0, 0x11)
     a.label("wfire").b(0x84, 0x00).abs(0xB9, 0x00AC).b(0xC9, 0x20).br(0x90, "wf_r")          # (a fire: $20 and up)
     a.b(0xA9, 0x20, 0x85, 0x09).abs(0xAD, CANDLE).b(0xC9, 0x02, 0xA9, WIZ_BLUE).br(0x90, "wf_d").b(0xA9, WIZ_RED)
