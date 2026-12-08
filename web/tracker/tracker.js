@@ -52,6 +52,7 @@ const ARMOS_OPTS = [...ITEMS.flatMap(([id, steps, names]) => id === "bomb" ? [] 
 // (owner 2026-11-28) F16 (95): the coast's item - click: a window of what it can be; click a picture: seen (shown
 // grey on the map), right-click it: taken (in colour, given)
 const COAST = 95;
+const C5 = 0x24;                              // (owner 2026-12-08) C5: any mark, every map
 const FIXED_ALL = { [COAST]: ["COAST", "coast"], 119: ["SWORD", "fixed"] };
 // (owner 2026-12-01) "Wood sword shuffled" (the page's Shuffle the wood sword cave): H8 is an entrance like the rest
 // and a "Wood sword" mark goes where the cave is
@@ -398,7 +399,7 @@ function renderMap() {
           save(); renderMap();
         };
         // (Gambit) once its sword is taken (with leveling: at 9 heart containers) the cave is a shop: its wares
-        if (S.owDone[s] || (S.lev && S.hearts >= 9)) {
+        if (woodShop(s)) {
           cell.querySelectorAll(".tag, .xmark").forEach((x) => x.remove()); cell.classList.remove("xd");
           cell.append(el("span", { className: "tag shop", textContent: "SHOP" }));
           cell.title = "H8: the wood sword cave's shop: click for what you bought (right-click: the sword not taken)";
@@ -422,6 +423,11 @@ function renderMap() {
       } else if (m && m[0] === "relic" && UPI(S.owBuy[s] || "")) {   // a relic shop: the relic bought
         const t = markTag("upg", ""); t.append(icon(S.owBuy[s])); cell.append(t);
         cell.title += ": relic shop, bought " + UPGRADES[+UPI(S.owBuy[s])[1]];
+      } else if (m && m[0] === "wood" && woodShop(s)) {   // (owner 2026-12-08) its sword taken (or level 8): the shop
+        const t = markTag("shop", ""); t.append(icon("sword1")); cell.append(t);
+        cell.title += ": the wood sword shop (click: what you bought; right-click: change the mark)";
+      } else if (m && m[0] === "wood") {
+        cell.append(markTag(m[2], m[1])); cell.title += ": the wood sword cave (click: the sword taken)";
       } else if (m) cell.append(markTag(m[2], m[1]));
       else cell.classList.add("open");
       if (S.owDone[s]) cell.append(el("span", { className: "check", textContent: "✓" }));
@@ -448,6 +454,13 @@ function renderMap() {
       };
       const xout = () => { if (S.owX[s]) delete S.owX[s]; else S.owX[s] = 1; save(); renderMap(); };
       cell.onclick = (e) => { e.stopPropagation(); xout(); };
+      if (m && m[0] === "wood") {                    // (owner 2026-12-08) the placed wood sword cave: a click takes the sword
+        cell.onclick = (e) => {                      //  (it turns into the shop), then opens the shop's wares
+          e.stopPropagation();
+          if (woodShop(s)) { openWoodShop(s, cell); return; }
+          S.owDone[s] = 1; if (!(S.items.sword > 0)) S.items.sword = 1; save(); renderMap(); renderItems();
+        };
+      }
       cell.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menu(); };
       longPress(cell, menu);
       cell.onmouseenter = () => { hover = { t: "ow", s }; };
@@ -654,7 +667,8 @@ function openPicker(s, cell) {
     if (/^S[A-D]$/.test(v) && !OPT("shr")) continue;
     if ((v === "relic" || v === "book") && !OPT("rel")) continue;      // (Chaos: the coast item anywhere)
     if (v === "armos" && !ARMOS_().includes(s)) continue;
-    if (v !== "armos" && !ents().includes(s) && !(s in FIXED)) continue;   // (an Armos screen with no cave: the Armos only)
+    if (v !== "armos" && !ents().includes(s) && !(s in FIXED) && s !== C5) continue;   // (an Armos screen with no cave: the
+                                                    //  Armos only - but C5, anything: owner 2026-12-08)
     if (cls === "tri") {                          // (one button for the six: its own window picks the number)
       if (v !== "tri3") continue;
       const full = triN >= TRI_MAX && !/^tri\d$/.test(S.ow[s] || "");
@@ -773,7 +787,9 @@ function openShop(s, cell) {
   p.style.top = owTop(p, r, host) + "px";
 }
 // (1.0) the wood sword cave's shop (heart level 11 on): its wares, each bought or not (it stays open)
-const WOOD_WARES = [["key", "Key", null], ["bomb", "Bomb pack", null], ["heart", "Pity heart", null]];
+const WOOD_WARES = [["key", "Key", null], ["bomb", "Bomb pack", null], ["potion1", "Blue potion", null]];   // (0.236: a blue potion, not a heart)
+// (owner 2026-12-08) the wood sword cave a shop: its sword taken, or Link at level 8 (0.236: either way)
+const woodShop = (s) => !!S.owDone[s] || (S.hearts || 0) >= 8;
 function openWoodShop(s, cell) {
   const p = $("picker"); picking = s; p.replaceChildren();
   S.woodBuys = S.woodBuys || {};
