@@ -1078,7 +1078,7 @@ def _book_words(rom: bytearray, level: int, table=None) -> None:
     R.expect(rom, b1(QUOTE_LDY), bytes([0xAC, 0x15, 0x04, 0xB9, 0x00, 0x80, 0x85, 0x00, 0xC8, 0xB9, 0x00, 0x80,
                                         0x85, 0x01]), "the quote's pointer read")
     after = QUOTE_LDY + 14
-    regions = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07")
+    regions = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07", "q0a")   # (q0a: gambit.hints frees it, first)
     from .enemies2 import RES
 
     def stub(org):                      # (bank 1) X kept; RES 1: ours, $00/$01 set, on past the reads
@@ -1088,10 +1088,12 @@ def _book_words(rom: bytearray, level: int, table=None) -> None:
         q.label("q_n").b(0xAC, 0x15, 0x04, 0x60)
         return q
     ask = words(["BRING ME A BOOK AT", f"LEVEL {level}."])
-    ins = words(["CHOOSE THE ENCHANTMENT", "FOR ME TO INSCRIBE", "IN YOUR BOOK."])
-    for thanks in (words(["THANKS FOR THE BOOK."]), words(["THANK YOU!"])):
+    rooms = sorted((space.REGIONS[r][2] - space.next_free(rom, r) for r in regions), reverse=True)
+    # (2026-12-08) bank 1 is all but full in some seeds: the shorter words when the longer don't fit
+    for ins, thanks in ((i, t) for i in (words(["CHOOSE THE ENCHANTMENT", "FOR ME TO INSCRIBE", "IN YOUR BOOK."]),
+                                         words(["CHOOSE THE ENCHANTMENT", "FOR YOUR BOOK."]))
+                        for t in (words(["THANKS FOR THE BOOK."]), words(["THANK YOU!"]))):
         need = sorted([len(ask), len(thanks), len(ins), len(stub(0).bytes())], reverse=True)
-        rooms = sorted((space.REGIONS[r][2] - space.next_free(rom, r) for r in regions), reverse=True)
         if all(n <= r for n, r in zip(need, rooms)):
             break
     at = space.best_fit(rom, regions, {"ask": ask, "thanks": thanks, "ins": ins, "qsel": bytes(len(stub(0).bytes()))})
