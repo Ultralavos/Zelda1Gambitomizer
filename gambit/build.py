@@ -133,6 +133,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if bdeal:                           # (each level's block: every block in 3 of the levels and shrines at least)
         btiers = BG.tiers(seed, [sh["boss_set"] for sh in plan or ()])
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
+    DG.return_fix(out)                  # (owner 2026-12-07: out of a level, Link back where he came in, always)
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it,
                             ganonzelda)
     if bdeal:                           # (the boss rooms from their blocks; before the majors' walk)
