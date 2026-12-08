@@ -415,7 +415,7 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Divining Rod": "The wand becomes a rod: it only stabs, a little weaker, but Link gets every level's compass.",
     "Boomstick": "The wand's shot ends in a bomb blast where it hits a wall or a monster.",
     "Glasses of True Sight": "In levels and shrines, a wall you can bomb glows grey and a wall you can walk through glows orange.",
-    "Symbol of Holy Fire": "Fire burns the undead (Ghini, Stalfos, Gibdos, Pols Voice) twice as hard.",
+    "Symbol of Holy Fire": "Fire burns the undead (Ghini, Stalfos, Gibdos, Pols Voice, and Peahats, the ghosts of flowers) twice as hard.",
     "Boomerang Emblem": "Boomerangs hit 1 harder, so they hurt as well as stun.",
     "Bow Emblem": "Arrows hit 2 harder: wood 4, silver 6.",
     "Sword Emblem": "Every sword hits 1 harder.",
@@ -439,6 +439,7 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Bomb Bag of Replenishment": "Link gets a bomb back every time the drop cycle comes round (every 10 kills), up to his most.",
     "Explosive Charm": "When a shot hits Link, a bomb blast goes off around him: 4 damage to every enemy in it. It never hurts Link.",
     "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
+    "Stone of the Dueling Wizard": "Wizzrobes no longer shrug off the wand: its swing and its beam both hurt them.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
@@ -476,7 +477,7 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Ganon": "Ganon stays visible",
     "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
     "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
-    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes",
 }
 
 

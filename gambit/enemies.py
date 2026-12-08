@@ -152,11 +152,6 @@ DROP_AT, WIZ_MASK = 0x84, 0xDE          # (the game's mask $F6: fire now hurts (
 WIZ_BLUE, WIZ_RED = 0x40, 0xFF          # the candles' fire
 WDROP_AT, WDROP_BYTES = 0xA035, bytes.fromhex("b5acc9b0")                    # bank 4: its visible time's count
 WCHK_AT, WCHK_BYTES = 0xA052, bytes.fromhex("a01020dc7ca01120dc7c")        # its bomb / fire checks
-# (owner 2026-12-08, the Stone of the Dueling Wizard) WRAM's checks of a shot (Y $0E: the wand's beam, $10, $20) and of
-# slot $12 (state $30 up: the wand's stab, as the sword's $01, $20; below, an arrow)
-CHECK_SHOT, CHECK_STAB = 0x7C9D, 0x7D5F
-# (the same) the Wizzrobe's mask each frame, before the game's own beam check ($A04D): LDA #$F6 / STA $04B2,X (bank 4)
-WMASK_AT, WMASK_BYTES = 0xA040, bytes.fromhex("a9f69db204")
 CHECK_BF, COLLIDE, HIT, KNOCK, CANDLE = 0x7CDC, 0x7DFB, 0x7C16, 0x7E26, 0x065B   # (WRAM; the candle)
 FIND_EMPTY, SET_TYPE = 0xFEBB, 0xFEB3
 KILL_AT, KILL_BYTES = 0xFCBD, bytes.fromhex("bd4f03c911f003ee4f03")      # bank 7: the death's kill count
@@ -487,14 +482,7 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     a.label("wd_r").b(0xB5, 0xAC, 0xC9, 0xB0, 0x60)
     # WCHK (its bomb / fire checks, X): the game's; a Bomber's the fire only, blue 4, red kills
     # (owner 2026-12-07: a red one's only - WIZF, the stack page's, stale or never set, had the blue ones bomb-proof)
-    # (owner 2026-12-08) the Stone of the Dueling Wizard owned (BSTONE's bit): WMASK (the game's mask each frame,
-    # before its own beam check) without the wand's bit ($10); WCHK the wand's stab (slot $12) checked too
-    from .relics import BSTONE, STONE_BIT
-    a.label("wmask").abs(0xAD, BSTONE).b(0x29, STONE_BIT["stone of the dueling wizard"], 0xF0, 0x02, 0xA9, 0x10)
-    a.b(0x49, 0xF6).abs(0x9D, 0x04B2).b(0x60)     # ($F6, or $E6 with the stone: the wand's bit out)
-    a.label("wchk").abs(0xAD, BSTONE).b(0x29, STONE_BIT["stone of the dueling wizard"]).br(0xF0, "wc_w")
-    a.b(0xA0, 0x12).abs(0x20, CHECK_STAB)        # (the beam: the game's own check, WMASK's mask)
-    a.label("wc_w").abs(0xBD, 0x034F).b(0xC9, WIZ).br(0xD0, "wc_o").abs(0xAD, WIZF).br(0xD0, "wc_u")
+    a.label("wchk").abs(0xBD, 0x034F).b(0xC9, WIZ).br(0xD0, "wc_o").abs(0xAD, WIZF).br(0xD0, "wc_u")
     a.label("wc_o").b(0xA0, 0x10).abs(0x20, CHECK_BF).b(0xA0, 0x11).abs(0x4C, CHECK_BF)
     a.label("wc_u").b(0xA9, WIZ_MASK).abs(0x9D, 0x04B2).b(0xA0, 0x10).abs(0x20, "wfire").b(0xA0, 0x11)
     a.label("wfire").b(0x84, 0x00).abs(0xB9, 0x00AC).b(0xC9, 0x20).br(0x90, "wf_r")          # (a fire: $20 and up)
@@ -634,8 +622,6 @@ def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "
     a = init_code(space.next_free(rom, "bank4"), rom, plum, gleeok)
     assert space.alloc(rom, "bank4", a.bytes()) == a.org
     L = a.labels
-    R.expect(rom, R.off(4, WMASK_AT), WMASK_BYTES, "the Wizzrobe's mask")
-    rom[R.off(4, WMASK_AT):R.off(4, WMASK_AT) + 5] = bytes([0x20, L["wmask"] & 0xFF, L["wmask"] >> 8, 0xEA, 0xEA])
     for at, old, lab in ((WDROP_AT, WDROP_BYTES, "wdrop"), (WCHK_AT, WCHK_BYTES, "wchk")):
         R.expect(rom, R.off(4, at), old, "the red Wizzrobe's " + lab)
         new = bytes([0x20, L[lab] & 0xFF, L[lab] >> 8])

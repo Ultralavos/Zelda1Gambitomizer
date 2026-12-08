@@ -86,6 +86,9 @@ BSTONE, PATRA_X = 0x010C, 0x010D
 # (owner 2026-12-07, bug: the stones were off after a room change) the game clears $010C at a room's load (bank 5
 # $84D3: STA $010C, A 0; it never reads it): taken out, BSTONE kept
 BSTONE_CLR, BSTONE_CLR_BYTES = 0x84D3, bytes.fromhex("8d0c01")
+# (owner 2026-12-08, the Stone of the Dueling Wizard) the Wizzrobe's mask each frame, before the game's own beam check
+# ($A04D): LDA #$F6 / STA $04B2,X (bank 4); WRAM's check of slot $12 (state $30 up: the wand's stab, as the sword's)
+WMASK_AT, WMASK_BYTES, CHECK_STAB = 0xA040, bytes.fromhex("a9f69db204"), 0x7D5F
 STONE_BIT = {"stone of aquamentus": 0x01, "stone of digdogger": 0x02, "stone of gleeok": 0x04,
              "stone of manhandla": 0x08, "stone of dodongo": 0x40, "stone of ganon": 0x80,
              "stone of the dueling wizard": 0x10}   # (owner 2026-12-08: the wand hurts Wizzrobes, gambit.enemies' WCHK)
@@ -150,6 +153,7 @@ EXCLUSIVE = ("divining rod", "boomstick")
 # (owner 2026-12-06) and every boss stone: a new one goes in BOSS_STONES and so on his list
 BOSS_STONES = ("stone of ghoma", "stone of aquamentus", "stone of dodongo", "stone of digdogger", "stone of gleeok",
                "stone of manhandla", "stone of patra", "stone of ganon")
+ENEMY_STONES = ("stone of the dueling wizard",)   # (owner 2026-12-08) stones for monsters, not bosses (STONE_BIT too)
 BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste") + BOSS_STONES
 BOOK_N, BOOK_SLOTS = 2, (0, 2)
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
@@ -160,7 +164,8 @@ QUOTE_LDY = 0x8834                      # bank 1: LDY $0415 / LDA $8000,Y (the q
 SHOT_DONE = 0xF411                      # (fixed) LDX #$0E / JMP: the shot ends
 FIRE_HOOK = 0xB588                      # bank 1 (WRAM $7D18): a bomb's or flame's hit: JSR $7C16 (the damage, $07)
 FIRE_BYTES = bytes.fromhex("20167cbdb2042509")   # / LDA $04B2,X / AND $09 (the weapon checks run with bank 4 in)
-UNDEAD = (0x21, 0x22, 0x2A, 0x30, 0x16)  # (owner 2026-12-03) Ghini, Stalfos, Gibdo, Pols Voice
+UNDEAD = (0x21, 0x22, 0x2A, 0x30, 0x16, 0x1A)   # (owner 2026-12-03) Ghini, Stalfos, Gibdo, Pols Voice; (2026-12-08)
+                                                #  Peahats, the ghosts of flowers
 CANDLE = 0x065B
 ROOM4_HOOK = 0x87C2                     # bank 5: mode 4's last step (STA $13) / STA $051F / RTS: a room shown at once
 XRAY_TAIL = bytes.fromhex("a22b20e1b0e61360")  # bank 5: LDX #$2B / JSR $B0E1 / INC $13 / RTS (a room change's step
@@ -457,7 +462,7 @@ EFFECTS = {
     "unlimited blue candle": "the blue candle burns as often as Link likes, not once a screen",
     "bow mastery": "arrows deal +2: wood 4, silver 6 (were 2 and 4)",
     "shield breaker": "Darknuts can't parry: they're hit from the front",
-    "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice), and they don't resist them",
+    "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice, Peahats), and they don't resist them",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
     "stone of the dueling wizard": "the wand and its beam hurt Wizzrobes",
     "sword beams": "the sword shoots its beam at any health",
@@ -1611,6 +1616,16 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     j.label("bu_no").b(0xA9, 0x00)
     j.label("bu_r").b(0x60)
     assert space.alloc(rom, "bank4", j.bytes()) == j.org
+    if "stone of the dueling wizard" in seed_relics:    # (owner 2026-12-08; only its seeds: bank 4's room)
+        # WMASK (the Wizzrobe's mask each frame, before the game's own beam check, X): $F6, or $E6 without the
+        # wand's bit when owned - and then the wand's stab (slot $12, WRAM's check; the game checks only the sword's)
+        w = Asm(space.next_free(rom, "bank4"))
+        w.label("wmask").abs(0xAD, BSTONE).b(0x29, STONE_BIT["stone of the dueling wizard"], 0x48, 0x49, 0xF6)
+        w.abs(0x9D, 0x04B2).b(0x68).br(0xF0, "wm_r").b(0xA0, 0x12).abs(0x20, CHECK_STAB)
+        w.label("wm_r").b(0x60)
+        assert space.alloc(rom, "bank4", w.bytes()) == w.org
+        R.expect(rom, R.off(4, WMASK_AT), WMASK_BYTES, "the Wizzrobe's mask")
+        rom[R.off(4, WMASK_AT):R.off(4, WMASK_AT) + 5] = bytes([0x20, w.org & 0xFF, w.org >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(1, FIRE_HOOK), FIRE_BYTES, "a bomb's or a flame's hit")
     f = j.labels["fire"]
     rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, f & 0xFF, f >> 8])
