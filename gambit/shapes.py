@@ -312,12 +312,20 @@ def make(world, rng) -> tuple:
                                     or c == where.get(level.boss_room) or c in pinned or c in ends_old)
             ptab = list(level.item_position_table)
 
-            def kinds(c, r):
-                """(owner 2026-12-08) the stair rooms room r may become: [(type, block, trigger, item, position)]"""
-                if special(c, r):
+            def kinds(c, r, restyle=False):
+                """(owner 2026-12-08) the stair rooms room r may become: [(type, block, trigger, item, position)].
+                restyle: r is a stair room already (a stairway's end) - a push block's stairs then need no drop."""
+                if special(c, r) if not restyle else (r.is_person or r.room_type in SPECIAL):
                     return []
                 out = []
                 it, trig = r.item_info.item, r.room_action
+                if restyle and trig not in (RoomAction.NONE, RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM,
+                                            RoomAction.BLOCK_STAIRS):
+                    return []
+                if restyle and it == Item.NOTHING:      # (no item: any stairs)
+                    out += [(t, True, RoomAction.BLOCK_STAIRS, it, r.secret_info.item_position) for t in PUSH_STAIRS]
+                if trig == RoomAction.BLOCK_STAIRS:
+                    trig = RoomAction.NONE              # (open stairs need no push)
                 if trig in (RoomAction.NONE, RoomAction.ALL_DEAD, RoomAction.ALL_DEAD_ITEM):
                     for t, blk in OPEN_STAIRS:      # (open stairs: its item, standing or dropped, kept where the
                         pos = r.secret_info.item_position   #  room type has a place for it)
@@ -363,6 +371,20 @@ def make(world, rng) -> tuple:
                     pair.append(c)
                     pinned.add(c)
                 new_ends.append(pair)
+            # (owner 2026-12-08) every stairway's end - the item cellars', the level's own transports' - a stair room
+            # of any kind as well, by the same rules (each type as likely)
+            for c in sorted({where[e] for e in _ends(level) if e in where}):
+                ks = kinds(c, new_rooms[c], restyle=True)
+                if not ks:
+                    continue
+                t = rng.choice(sorted({k[0] for k in ks}))
+                t, blk, trig, it, pos = rng.choice([k for k in ks if k[0] == t])
+                r = new_rooms[c]
+                r.layout_info = LayoutInfo(t, blk)
+                r.secret_info = SecretInfo(trig, pos)
+                from dataclasses import replace as _rp
+                r.item_info = _rp(r.item_info, item=it)
+                assert has_stairs(r)
             for c, r in new_rooms.items():
                 block[c] = r
             stairs = []
