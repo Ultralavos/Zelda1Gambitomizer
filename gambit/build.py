@@ -55,6 +55,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     hard = pick({True: "on", False: "off"}.get(hard, hard), ("off", "on", "hardcore"))
     HD.HARD["on"] = hard in ("on", "hardcore") and gambitomize
     HD.HARD["core"] = hard == "hardcore" and gambitomize
+    # (owner 2026-12-07) Normal: one heart container card more in the deck
+    extra_hc = 1 if HD.HARD["on"] and not HD.HARD["core"] else 0
     bossgroups = onoff(bossmix)         # (owner 2026-12-05: Boss Mix, gambit.bossgroups)
     bdeal = None
     if bossgroups:
@@ -91,6 +93,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
             s = overworld.screen(n)
             assert out[overworld.B + s] >> 2 == 0x1E, n
             out[overworld.B + s] = d << 2 | out[overworld.B + s] & 3
+    overworld.top_up_large(out, 2 if ow == "2q" else 1)   # (owner 2026-12-07: four large secrets, before the deal)
     if deal:                            # (owner 2026-12-03: always; deal=False, the designed placements, tests only)
         overworld.shuffle_armos(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} armos"))
     if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
@@ -146,7 +149,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
                        "hearts" if leveling == "on" else "taken", secret, gambitomize,   #  the wood sword cave's
                        relics)                                                          #  shop; Relics: the relic odds)
     if gambitomize:                     # (off: the levels' old men as vanilla)
-        oldman.apply(out, moved, eng["labels"], men)
+        oldman.apply(out, moved, eng["labels"], men, oldman.takers(seed))
     shrine = None
     if shrines:
         SR.roars(plan)
@@ -159,7 +162,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         LV.hearts_to_potions(out, bytes(src), dungeonset)
     if gambitomize:                     # (off: no item deck)
         deck.apply(out, bytes(src), seed,   # (the item deck; after the dungeon shuffle; leveling off: 9
-                   0 if leveling == "on" else deck.HEART_CARDS, dungeonset, shrine, None,       #  heart
+                   (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc, dungeonset, shrine, None,       #  heart
                    relics)                                                                      #  containers)
     push = overworld.push_screens(out, quest)
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
@@ -194,9 +197,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     GN.top_bank8(out)                   # (always: his shutters open as the Triforce of Power is touched)
     from . import hints as HN           # (owner 2026-12-07: the seed's hints, every vanilla one gone; bank 8's words)
     m9 = (men or {lv: oldman.room_num(n) for lv, n in oldman.ROOMS.items()}).get(9)
-    HN.apply(out, seed, dict(deck=gambitomize, hearts=0 if leveling == "on" else deck.HEART_CARDS, relics=relics,
+    HN.apply(out, seed, dict(deck=gambitomize, hearts=(0 if leveling == "on" else deck.HEART_CARDS) + extra_hc, relics=relics,
                              shrines=shrines, enemies=enemies, quest=quest),
              DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None)
+    l9 = [lv for lv in (DG.LAST.levels if DG.LAST else ()) if lv.level_num == 9]   # (owner 2026-12-07: Ganon's guard
+    GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
                SR.PRIZE if shrines else None, gambitomize)                                 #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)

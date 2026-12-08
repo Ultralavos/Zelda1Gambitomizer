@@ -189,9 +189,10 @@ arrows to silver arrows, boomerang to magical boomerang.</li>
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>The Old Man's Gambit</h2>
 <div class="two">{shot("img/oldman.png", "Level 1's gambit: bombs or a boomerang, for a heart.")}<div class="col">
-<p>In each of Levels 1-9, the old man nearest the entrance says <b>PICK ONE AND GIVE ME A HEART!</b> and offers a
-<b>gambit</b>: <b>two</b> items. Take one and the other vanishes, and the one you take costs Link a <b>heart container</b> for
-good. With 3 or fewer he can't pay, and can't take either.</p>
+<p>In each of Levels 1-9, the old man nearest the entrance offers a <b>gambit</b>: <b>two</b> items. Take one and the
+other vanishes. About half of them (the seed decides which) say <b>PICK ONE AND GIVE ME A HEART!</b>: the one you take
+costs Link a <b>heart container</b> for good, and with 3 or fewer he can't pay and can't take either. The others say
+<b>CHOOSE WISELY</b>, and their gambit is free.</p>
 <p>A heart given still counts wherever Link's strength is measured: the enemies, the old men's and shops' wares,
 leveling, the shrines.</p>
 <p>What he offers depends on Link's level. Items Link already has are skipped, and a better version of something he
@@ -222,8 +223,11 @@ P('''<section class="page"><h1 class="band">DIFFICULTY</h1>
 <p>This booklet describes <b>Normal</b>, the default. The other two change only what's below.</p>
 <h2>Normal</h2>
 <ul>
-<li>An old man's gambit costs a heart container for the item Link picks; he needs 4 or more.</li>
+<li>Each old man's gambit is a coin flip of the seed's: <b>PICK ONE AND GIVE ME A HEART!</b> costs a heart container
+for the item Link picks (he needs 4 or more), <b>CHOOSE WISELY</b> is free.</li>
 <li>Shops sell the magical sword and the silver arrows only once Link has all 8 triforce pieces.</li>
+<li>The item deck holds one <b>heart container</b> card.</li>
+<li>From level 8, a shop with nothing left to sell offers a <b>heart container</b> instead (about 100 rupees).</li>
 </ul>
 <h2>Casual</h2>
 <ul>
@@ -233,7 +237,7 @@ P('''<section class="page"><h1 class="band">DIFFICULTY</h1>
 <h2>Hardcore</h2>
 <ul>
 <li>Link starts with <b>1 heart container</b>.</li>
-<li>A gambit takes a heart container as long as Link has 2 or more.</li>
+<li>Every old man takes a heart container for his gambit, as long as Link has 2 or more.</li>
 <li>Shops also hold back the white sword and blue ring until 4 triforce pieces, and the red ring until all 8.</li>
 <li>After a death Link starts again with 3 full hearts, or with all of them if he has fewer than 3 containers.</li>
 </ul>
@@ -261,10 +265,11 @@ P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 that many and take his prize: the first thing on the seed's list Link doesn't have yet. Two hint old men tell where
 each cave is: WITH N TRIFORCE PIECES, A PRIZE AWAITS...</p></div></div>
 <h2>The Wood Sword Cave</h2>
-<p>Once its sword is taken (with Leveling: once Link has 9 heart containers), the old man there opens a little shop
-that never closes: a <b>key</b>, a <b>bomb pack</b> and a <b>heart</b>, one purchase a visit.</p>
+<p>Once its sword is taken, or once Link reaches level 8, the old man there opens a little shop that never closes:
+a <b>key</b> (about 40 rupees), a <b>bomb pack</b> (about 10) and a <b>heart</b>, one purchase a visit.</p>
 <h2>Secret Rupees</h2>
-<p>The seed sets how much each size of secret holds: small 1-20, medium 20-45, large 51-150 rupees.</p>
+<p>The seed sets how much each size of secret holds: small 1-20, medium 20-45, large 51-150 rupees. Every overworld
+has at least <b>4 large</b> secrets: where it had fewer, door repairs became large secrets.</p>
 <div class="hint"><b>GAMBITOMIZE OFF</b> The shops, sword caves, hint folk and old men are the game's own, and there
 is no deck. Then <b>Major Item Shuffle</b> can deal the big items instead.</div>
 </section>''')
