@@ -44,7 +44,7 @@ SELL_PRICE, SELL_ADD = 0x8B71, 0x8B86   # bank 1: LDA #100 / CMP $066D; LDA $067
 SELL_PRICE_BYTES, SELL_ADD_BYTES = bytes.fromhex("a964cd6d06"), bytes.fromhex("ad7c06186904")
 SELL_SHOWN = 0xA2A2                     # bank 6: the price shown (hundreds, tens, ones)
 BLANK = 0x24
-REGIONS = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07")
+REGIONS = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07", "q0a")   # (q0a: after the hints)
 # (owner 2026-12-04) the game's own bomb (sprite tiles $34 / $35), a plus in white over its lower right
 PLUS = ((10, 6), (11, 5), (11, 6), (11, 7), (12, 6))
 

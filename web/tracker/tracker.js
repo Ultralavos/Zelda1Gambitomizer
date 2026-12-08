@@ -41,7 +41,10 @@ const isChaos = () => owm() === "chaos";
 const ALLSCREENS = [...Array(128).keys()];
 const CHAOS_ENTS = 75;                     // (a Chaos overworld's caves, the wood sword cave's too: every seed)
 const NOT_ENT = new Set(["armos", "coast"]);   // (marks that aren't a cave)   // (Chaos: the coast and the wood sword cave move too)
-const FLIPS = { 11: "A12", 116: "H5", 60: "D13", 34: "C3" };   // (C3: its own, or the lake)   // (Chaos: the screens with two versions)
+const FLIPS = { 11: "A12", 116: "H5", 60: "D13", 34: "C3", 41: "C10",
+  55: "D8", 56: "D9", 71: "E8", 47: "C16", 46: "C15", 62: "D15" };
+// (owner 2026-12-08) screens that flip together: the Raft Isle (D8, D9, E8) and the East Island (C16, C15, D15)
+const FLIP_SETS = [[55, 56, 71], [47, 46, 62]];   // (C3: its own, or the lake)   // (Chaos: the screens with two versions)
 const ENTRANCES_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].ents);
 // the Armos screens (seven: one hides the item; Chaos: anywhere)
 const ARMOS_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].armos);
@@ -364,7 +367,8 @@ function renderMap() {
     const row = s >> 4, col = s & 15;
     const cell = el("button", { type: "button", className: "cell", title: "ABCDEFGH"[row] + (col + 1) });
     cell.dataset.s = s; cell.dataset.n = "ABCDEFGH"[row] + (col + 1);
-    // (owner 2026-12-03) Chaos: A12, H5 and D13 are either quest's screen, C3 its own or the lake; the middle mouse button flips the picture
+    // (owner 2026-12-03) Chaos: A12, H5 and D13 are either quest's screen, C3 its own or the lake (2026-12-08: C10 its
+    // own or level 6's mouth; the Raft Isle's and the East Island's three together); the middle mouse button flips the picture
     if (isChaos() && FLIPS[s]) {
       const v = (S.flip || {})[s] ? "2q" : "1q";
       cell.classList.add("flip");
@@ -374,7 +378,9 @@ function renderMap() {
       cell.addEventListener("auxclick", (e) => {
         if (e.button !== 1) return;
         e.preventDefault(); e.stopPropagation();
-        S.flip = S.flip || {}; S.flip[s] = !S.flip[s]; save(); renderMap();
+        S.flip = S.flip || {}; const on = !S.flip[s];
+        for (const x of FLIP_SETS.find((g) => g.includes(s)) || [s]) S.flip[x] = on;
+        save(); renderMap();
       });
     }
     cell.style.left = `${col * 6.25}%`; cell.style.top = `${row * 12.5}%`;

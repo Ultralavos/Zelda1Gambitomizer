@@ -271,6 +271,11 @@ def chaos_plan(van: bytes, rng) -> dict:
     # (owner 2026-12-08) the raft isle: D8, E8, D9 as one card - dealt one (D8's door always is), a coin flip: D8 shut
     # in (its east wall closed, no bridge, D9's bridge gone too), reached by raft from a dock on E8's shore (column 6:
     # the game's raft); E8 and D9 each a coin flip, with their bush's secret or none
+    # (owner 2026-12-08) C10 a coin flip: the second quest's recorder screen, or open - level 6's mouth (C3's) in the
+    # desert, brown trees for its Armos; open, so always dealt (and the wood sword's, a start, may be there)
+    if rng.random() < 0.5:
+        variants["C10"] = "mouth"
+        fixed.add("C10")
     raft_out = set()
     if any(n in fixed for n in RAFT_ISLE) and rng.random() < 0.5:
         variants["D8"] = "raft"
@@ -285,7 +290,7 @@ def chaos_plan(van: bytes, rng) -> dict:
 
     def is_rec(n):                                  # (a recorder secret: the list's room is RECORDER_MAX)
         s = screen(n)
-        return (s in RECORDER_SCREENS and (s != D13 or not d13_first)) or \
+        return (s in RECORDER_SCREENS and (s != D13 or not d13_first) and variants.get(n) != "mouth") or \
             (n in DESIGNED and DESIGNED[n][0] == "recorder" and not (island and n == "D15")) or \
             variants.get(n) == "lake"
     nrec = sum(map(is_rec, fixed))
@@ -303,7 +308,8 @@ def chaos_plan(van: bytes, rng) -> dict:
     designed = {n: d for n, d in DESIGNED.items() if n in drawn}
     if island:
         designed["D15"] = ("stairs",) + ISLAND_STAIRS + (DESIGNED["D15"][3],)
-    rec = [s for s in RECORDER_SCREENS if name(s) in drawn and (s != D13 or not d13_first)]
+    rec = [s for s in RECORDER_SCREENS if name(s) in drawn and (s != D13 or not d13_first) and
+           variants.get(name(s)) != "mouth"]
     rec += [screen(n) for n, d in designed.items() if d[0] == "recorder"]
     rec += [screen(n) for n, v in variants.items() if v == "lake"]
     assert len(rec) <= RECORDER_MAX, len(rec)
@@ -599,8 +605,24 @@ def raft_isle(rom: bytearray, s: int) -> None:
     rom[at + 2:at + 10] = bytes([0x20, to & 0xFF, to >> 8, 0xD0, 0x08, 0xEA, 0xEA, 0xEA])
 
 
+# (owner 2026-12-08, Chaos) C10 open: level 6's mouth (C3's squares) on its sand, the Armos' places brown trees
+MOUTH = [(6, 3, 0x21), (7, 3, 0x2D), (8, 3, 0x2D), (9, 3, 0x23), (6, 4, 0x24), (7, 4, SQ_OPEN), (8, 4, SQ_OPEN),
+         (9, 4, 0x25)] + [(c, r, 0x19) for r in (4, 6) for c in (3, 4, 5, 10, 11, 12)]
+MOUTH_EXIT = (7, 3)                     # (as C3: out of the door's left half)
+
+
+def c10_mouth(rom: bytearray, s: int) -> None:
+    """(Owner 2026-12-08, Chaos) C10 open: level 6's mouth, as MOUTH; Link comes out of it."""
+    L = layout(rom, s)
+    assert all(L[c][r] == 0x37 for c, r, _ in MOUTH), "C10 not the desert MOUTH expects"
+    assert [x for x in range(128) if rom[D + x] & 0x7F == rom[D + s] & 0x7F] == [s], "C10's layout shared"
+    paint(rom, s, MOUTH)
+    rom[A + s] = MOUTH_EXIT[0] << 4 | rom[A + s] & 0x0F
+    rom[F + s] = rom[F + s] & 0xF8 | MOUTH_EXIT[1]
+
+
 RAFT_SCREENS = 0x8941                   # bank 5 (both ROMs): the screens the raft's object is made on
-VARIANTS = {"lake": c3_lake, "island": east_island, "raft": raft_isle}
+VARIANTS = {"lake": c3_lake, "island": east_island, "raft": raft_isle, "mouth": c10_mouth}
 
 
 # The Gambit overworld's dungeons (owner 2026-12-02): level: screen. Every other screen that led to a level leads

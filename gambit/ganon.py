@@ -409,7 +409,7 @@ TOP_HOLD, TOP_HOLD_BYTES = 0xA185, bytes.fromhex("a018a528")
 TOP_STY = 0xA193                        # (STY $14 / RTS)
 OPEN_REQ = 0x04CE
 DOOR_WAIT = 0x27
-TOP_REGIONS = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07", "fixed")
+TOP_REGIONS = ("bank1", "bank1b", "bank1c", "bank1d", "bank1e", "q01", "q07", "q0a", "fixed")   # (q0a: after the hints)
 
 
 def top_bank8(rom: bytearray) -> None:
