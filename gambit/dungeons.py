@@ -942,6 +942,22 @@ def exit_hook(out: bytearray) -> None:
     out[R.off(5, EXIT_HOOK):R.off(5, EXIT_HOOK) + 4] = bytes([0x4C, a.org & 0xFF, a.org >> 8, 0xEA])
 
 
+# (owner 2026-12-07) The room's load ($EA11, bank 7): the overworld's way back ($0526, $FF none: the start screen) is
+# taken as the overworld loads - and the game also cleared it when a level's way in had the number of the overworld
+# screen Link came from (a shrine's or a Random Shapes level's can): out of it, Link stood at the start screen. Now
+# only the overworld's load takes it.
+RETURN_AT = 0xEA11
+RETURN_BYTES = bytes.fromhex("a510d007ad2605c9ffd003adad6b85ebcd2605d005a9ff8d2605")
+
+
+def return_fix(out: bytearray) -> None:
+    from . import rom as R
+    R.expect(out, R.off(7, RETURN_AT), RETURN_BYTES, "the room's load: the way back")
+    new = bytes.fromhex("a510d010ad2605c9fff00985eba9ff8d2605d006adad6b85ebea")
+    assert len(new) == len(RETURN_BYTES) == 26
+    out[R.off(7, RETURN_AT):R.off(7, RETURN_AT) + 26] = new
+
+
 GZ_MODES = ("no", "linked", "unlinked")     # (owner 2026-12-04) Shuffle Ganon and Zelda
 
 

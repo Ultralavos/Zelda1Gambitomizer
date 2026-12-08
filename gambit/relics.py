@@ -681,6 +681,11 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     for name, flag in FLAG_RELICS.items():                  # (not in the seed: the flag 0, the stack page uncleared)
         if name not in seed_relics:
             a.b(0xA9, 0x00).abs(0x8D, flag)
+    for name, pokes in WRAM_POKES.items():                  # (owner 2026-12-07: not in the seed, its RAM flags off
+        if name not in seed_relics:                         #  - the Divining Rod's RODPAL 0 had the wand in Link's
+            for at, off, on in pokes:                       #  colors and made no shot)
+                if at < 0x0800:
+                    a.b(0xA9, off).abs(0x8D, at)
     # (owner 2026-12-06) the boss stones: BSTONE's bits, PATRA_X
     a.b(0xA9, 0x00).abs(0x8D, BSTONE).b(0xA9, 0x01).abs(0x8D, PATRA_X)
     for name, bit in [*STONE_BIT.items(), ("stone of patra", None)]:

@@ -202,6 +202,7 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("drv").b(0xA5, 0x10, 0xC9, 0x09).br(0xF0, "Gd9")
     a.b(0xA9, 0x00).abs(0x8D, GFLAG).abs(0x8D, HRM).abs(0x8D, CM).b(0xA9, 0xFF).abs(0x8D, CP).b(0x60)
     a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_out")
+    a.abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gd_d")       # (owner 2026-12-07: his entrance, his own tiles yet)
     a.abs(0x20, "Gbar").br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")             # (list 2: the Darkernuts')
     a.label("Gd_1").b(0xA0, 0x01).br(0xD0, "Gd_d")
     # (owner 2026-12-06) out of the fight's room (left, or a death: the continue starts at the level's entrance):
