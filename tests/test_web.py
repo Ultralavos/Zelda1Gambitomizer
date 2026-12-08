@@ -58,3 +58,18 @@ print("ok")
     r = subprocess.run([sys.executable, "-I", "-c", code], cwd=g, capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.strip().endswith("ok"), r.stderr[-2000:]
 print("worker glue ok")
+
+# (owner 2026-12-08) the tracker's relic lists (names, effects, tiers) one each per relic, in the catalog's order
+import json, re
+sys.path.insert(0, ROOT)
+import gambit.relics as RL
+_js = open(os.path.join(ROOT, "web", "tracker", "tracker.js")).read()
+_ups = json.loads(re.search(r"const UPGRADES = (\[.*?\]);", _js).group(1))
+_eff = json.loads(re.search(r"const REFFECT = (\[.*?\]);", _js).group(1))
+_tier = json.loads(re.search(r"const RTIER = (\[.*?\]);", _js).group(1))
+assert _ups == [RL.NAMES[n] for n in RL.CATALOG], "tracker.js UPGRADES out of step with gambit.relics"
+assert len(_eff) == len(RL.CATALOG), "tracker.js REFFECT: one per relic"
+assert _tier == [c[0] - 1 for c in RL.CATALOG.values()], "tracker.js RTIER out of step with the tiers"
+for i in range(len(RL.CATALOG)):
+    assert os.path.exists(os.path.join(ROOT, "web", "tracker", "img", f"rel_{i:02d}.png")), f"rel_{i:02d}.png missing"
+print("tracker relics ok")

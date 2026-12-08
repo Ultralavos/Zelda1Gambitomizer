@@ -188,7 +188,7 @@ arrows to silver arrows, boomerang to magical boomerang.</li>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>The Old Man's Gambit</h2>
-<div class="two">{shot("img/oldman.png", "Level 1's gambit: bombs or a boomerang, for a heart.")}<div class="col">
+<div class="two">{shot("img/oldman.png", "Level 3's gambit: bombs or a relic, for a heart.")}<div class="col">
 <p>In each of Levels 1-9, the old man nearest the entrance offers a <b>gambit</b>: <b>two</b> items. Take one and the
 other vanishes. About half of them (the seed decides which) say <b>PICK ONE AND GIVE ME A HEART!</b>: the one you take
 costs Link a <b>heart container</b> for good, and with 3 or fewer he can't pay and can't take either. The others say
