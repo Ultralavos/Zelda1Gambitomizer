@@ -591,11 +591,12 @@ def bank8(org, tri, pr=None):
 # words over $1E's; gambit.secret's quotes point at bank 1's free run
 SPARE_QUOTES = (0x1A, 0x1D, 0x1E)
 WOOD_QUOTE = 0x1E
-WOOD_WORDS = ["KEYS, BOMBS AND HEARTS."]
-# (owner 2026-12-02) the wood sword cave's shop: a key, a bomb pack and a pity heart (Legend of Link's prices
+WOOD_WORDS = ["KEYS, BOMBS AND POTIONS."]     # (owner 2026-12-08: a blue potion, not a heart)
+# (owner 2026-12-02) the wood sword cave's shop: a key, a bomb pack and a blue potion (owner 2026-12-08; was a pity heart) (Legend of Link's prices
 # 90 / 20 / 5, +-20% per seed): leveling off, once its sword is taken; leveling on, once Link has 9 heart
 # containers. Shop A's keeper and flags; one buy a visit (as every shop), never closed.
-WOOD_ITEMS = (("key", 0x19, 40), ("bomb pack", 0x00, 10), ("pity heart", 0x22, 5))   # (owner 2026-12-07: was 90 / 20 / 5)
+WOOD_ITEMS = (("key", 0x19, 40), ("bomb pack", 0x00, 10), ("blue potion", 0x1F, 25))   # (owner 2026-12-07: was 90 / 20 / 5;
+                                                                                        #  2026-12-08 a blue potion, not a heart)
 WOOD_LEVEL = 8                          # (owner 2026-12-07) open at this level too, its sword taken or not
 # (owner 2026-12-07) Normal: a shop with nothing to offer, Link at level SHOP_HC_LEVEL up: a heart container in its
 # middle place, HC_PRICE +-20% (each shop kind its own, rolled per seed)

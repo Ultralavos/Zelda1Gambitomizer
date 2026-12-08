@@ -266,7 +266,7 @@ that many and take his prize: the first thing on the seed's list Link doesn't ha
 each cave is: WITH N TRIFORCE PIECES, A PRIZE AWAITS...</p></div></div>
 <h2>The Wood Sword Cave</h2>
 <p>Once its sword is taken, or once Link reaches level 8, the old man there opens a little shop that never closes:
-a <b>key</b> (about 40 rupees), a <b>bomb pack</b> (about 10) and a <b>heart</b>, one purchase a visit.</p>
+a <b>key</b> (about 40 rupees), a <b>bomb pack</b> (about 10) and a <b>blue potion</b> (about 25), one purchase a visit.</p>
 <h2>Secret Rupees</h2>
 <p>The seed sets how much each size of secret holds: small 1-20, medium 20-45, large 51-150 rupees. Every overworld
 has at least <b>4 large</b> secrets: where it had fewer, door repairs became large secrets.</p>
@@ -440,6 +440,7 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Explosive Charm": "When a shot hits Link, a bomb blast goes off around him: 4 damage to every enemy in it. It never hurts Link.",
     "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
     "Stone of the Dueling Wizard": "Wizzrobes no longer shrug off the wand: its swing and its beam both hurt them.",
+    "Anti-Magic Charm": "Beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells; rings still halve that), but Link shoots no beams of his own: no sword beam, no wand shot. Never in a seed with the Beam Emblem, the Boomstick or the Stone of the Dueling Wizard.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
@@ -477,7 +478,7 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Ganon": "Ganon stays visible",
     "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
     "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
-    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams",
 }
 
 

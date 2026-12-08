@@ -143,6 +143,8 @@ ROD_PAL_HOOK, ROD_PAL_BYTES = 0xF7E6, bytes.fromhex("09014cf2f7")   # (fixed, ba
 ROD_SHOT_HOOK, ROD_SHOT_BYTES = 0xF816, bytes.fromhex("e012d040")   # (fixed, bank 5 in) the wand's stab: the shot
 BOOM_HOOK, BOOM_BYTES = 0xF3D9, bytes.fromhex("ad6106f035")   # (fixed) the shot blocked: LDA $0661 / BEQ (the book's fire)
 EXCLUSIVE = ("divining rod", "boomstick")
+# (owner 2026-12-08) never in one seed (pick): the Anti-Magic Charm with the Beam Emblem or the Dueling Wizard's stone
+MUTEX = {"anti-magic charm": ("sword beams", "stone of the dueling wizard", "boomstick")}   # (+ the Boomstick: its shot)
 # (owner 2026-12-03) The book old man: a third potion shop (shop A's cave, the old man drawn: $0350 $6A). "BRING ME A
 # BOOK WHEN YOU'RE LEVEL N" (N 8-12 a seed; Link's level: his heart containers); at level N with the book: one relic
 # of each tier not seen yet (in its line, Link may have it) at half price; one bought (Link may then hold 4), the
@@ -236,6 +238,13 @@ WRAM_POKES = {
     "amulet of blast protection": [(0x7A4A + 0x29, 0x04, 0x02), (0x7A4A + 0x54, 0x04, 0x02)],
     # (the stab, WRAM $7D6D: LDA #$20 / STA $07, $10 with the rod; the wand in the hand in Link's colors)
     "divining rod": [(0x7D6D, 0x20, 0x10), (RODPAL, 0x01, 0x00)],
+    # (owner 2026-12-08) Anti-Magic Charm: no wand shot (RODPAL 0, the Divining Rod's: the wand in Link's colors) and
+    # no sword beam (WRAM $711F, the shot's start - the fixed bank's only call, $F82E, for the wand's or the sword's;
+    # the wand's stopped already - JMP $F855: the slot cleared, RTS); the beams Link takes - the Lynel's sword ($57),
+    # the Wizzrobes' spells ($58 blue, $59 red), $5A - a quarter (2 hearts: a half; 4: 1)
+    "anti-magic charm": [(0x711F, 0xA0, 0x4C), (0x7120, 0xF0, 0x55), (0x7121, 0x85, 0xF8), (RODPAL, 0x01, 0x00),
+                         (0x7A4A + 0x57, 0x02, 0x80), (0x7A4A + 0x58, 0x02, 0x80), (0x7A4A + 0x59, 0x04, 0x01),
+                         (0x7A4A + 0x5A, 0x04, 0x01)],
 }
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
 DOOR_TYPE = 0xA3F6
@@ -338,6 +347,8 @@ PICTURES = {
     "stone of manhandla": ["........", "..2222..", ".211112.", "23311332", "23133132", "21333312", "21333312", "23133132", "23311332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "stone of patra": ["........", "..2222..", ".211112.", "21133112", "21333312", "23311332", "23311332", "21333312", "21133112", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "stone of ganon": ["........", "..2222..", ".211112.", "21133112", "21133112", "21333312", "21333312", "23333332", "23333332", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
+    # (owner 2026-12-08) a charm on its cord, crossed
+    "anti-magic charm": ["...22...", "..2..2..", "..2222..", ".231132.", "21311312", "21133112", "21133112", "21311312", ".231132.", "..2222..", "........", "........", "........", "........", "........", "........"],
     # (owner 2026-12-08) a wizard's hat
     "stone of the dueling wizard": ["........", "..2222..", ".211112.", "21113112", "21133112", "21333112", "21333312", "23333332", "21311312", ".211112.", "..2222..", "........", "........", "........", "........", "........"],
     "regeneration stone": ["........", "...22...", "..2222..", ".223322.", ".2331122", "23111112", "21111112",
@@ -422,6 +433,7 @@ CATALOG = {
     "explosive charm": (3, 175, 2, None),
     "bomb emblem": (3, 200, 2, "bombs"),
     "stone of the dueling wizard": (2, 75, 2, "wand"),     # (owner 2026-12-08)
+    "anti-magic charm": (2, 125, 2, None),                 # (owner 2026-12-08; never with MUTEX's)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -437,6 +449,7 @@ NAMES = {
     "holy fire": "Symbol of Holy Fire",
     "stone of ghoma": "Stone of Ghoma",
     "stone of the dueling wizard": "Stone of the Dueling Wizard",
+    "anti-magic charm": "Anti-Magic Charm",
     "sword beams": "Beam Emblem",
     "skull ring": "Skull Ring",
     "divining rod": "Divining Rod",
@@ -465,6 +478,7 @@ EFFECTS = {
     "holy fire": "flames deal double damage to the undead (Ghini, Stalfos, Gibdos, Pols Voice, Peahats), and they don't resist them",
     "stone of ghoma": "bombs hurt Gohma, its eye open or shut",
     "stone of the dueling wizard": "the wand and its beam hurt Wizzrobes",
+    "anti-magic charm": "beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells); Link shoots no sword or wand beams",
     "sword beams": "the sword shoots its beam at any health",
     "mystical map": "every level's map, the shrines' too",
     "gem of haste": "Link walks faster the more rupees he carries",
@@ -506,11 +520,17 @@ def pick(rng, exclude=()) -> list:
     """The seed's relics: index i = 5 * (tier - 1) + its place in the tier's line; None where the tier runs out.
     exclude: names left out (Gambitomize off: the Ring of Bargaining, whose shops aren't there)."""
     out = [None] * NREL
+    clash = lambda n: any(n in MUTEX.get(o, ()) or o in MUTEX.get(n, ()) for o in out if o)
     for t in range(1, TIERS + 1):
         names = sorted(n for n, c in CATALOG.items() if c[0] == t and n not in exclude)
         rng.shuffle(names)
-        for k, n in enumerate(names[:PER_TIER]):
-            out[PER_TIER * (t - 1) + k] = n
+        k = 0
+        for n in names:                 # (a clash with one picked already: the next one)
+            if k == PER_TIER:
+                break
+            if not clash(n):
+                out[PER_TIER * (t - 1) + k] = n
+                k += 1
     return out
 
 
@@ -686,25 +706,27 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.abs(0x8C, SAVY)
     a.b(0xA0, 0x02).abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xF0, "sw_bk").b(0x88)   # (the book: blue once traded)
     a.label("sw_bk").abs(0x8C, BOOK_PAL)
-    for name, pokes in WRAM_POKES.items():
-        if name not in seed_relics:
-            continue
-        a.b(0xA0, seed_relics.index(name)).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, f"wp_off_{name}")
-        for at, off, on in pokes:
-            a.b(0xA9, on).abs(0x8D, at)
-        a.abs(0x4C, f"wp_x_{name}")
-        a.label(f"wp_off_{name}")
+    # (owner 2026-12-08) the seed's poke relics: every one's "off" values first, then the owned ones' "on" - two that
+    # share an address (RODPAL: the Divining Rod and the Anti-Magic Charm) can't undo each other
+    mine = {n: p for n, p in WRAM_POKES.items() if n in seed_relics}
+    for name, pokes in mine.items():
         for at, off, on in pokes:
             a.b(0xA9, off).abs(0x8D, at)
+    for name, pokes in mine.items():
+        a.b(0xA0, seed_relics.index(name)).abs(0x20, "state").b(0xC9, OWNED).br(0xD0, f"wp_x_{name}")
+        for at, off, on in pokes:
+            a.b(0xA9, on).abs(0x8D, at)
         a.label(f"wp_x_{name}")
     for name, flag in FLAG_RELICS.items():                  # (not in the seed: the flag 0, the stack page uncleared)
         if name not in seed_relics:
             a.b(0xA9, 0x00).abs(0x8D, flag)
+    used = {at for p in mine.values() for at, _o, _n in p}  # (owner 2026-12-08: never an address the seed's own set)
     for name, pokes in WRAM_POKES.items():                  # (owner 2026-12-07: not in the seed, its RAM flags off
         if name not in seed_relics:                         #  - the Divining Rod's RODPAL 0 had the wand in Link's
             for at, off, on in pokes:                       #  colors and made no shot)
-                if at < 0x0800:
+                if at < 0x0800 and at not in used:
                     a.b(0xA9, off).abs(0x8D, at)
+                    used.add(at)
     # (owner 2026-12-06) the boss stones: BSTONE's bits, PATRA_X
     a.b(0xA9, 0x00).abs(0x8D, BSTONE).b(0xA9, 0x01).abs(0x8D, PATRA_X)
     for name, bit in [*STONE_BIT.items(), ("stone of patra", None)]:
