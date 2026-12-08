@@ -898,8 +898,8 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None, gz: str = "n
     from .oldman import ROOMS, room_num
     for attempt in range(20):
         world = parse(src)
-        reloc, pools = SH.make(world, rng)
         try:
+            reloc, pools = SH.make(world, rng)      # (owner 2026-12-08: a piece's stairway end may find no room)
             shutters = mix(world, rng) if mode == "all" else {}
             ch = _choice_rooms()
             moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True, bombs=True,

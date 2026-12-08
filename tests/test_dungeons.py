@@ -83,7 +83,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 assert rooms[man].is_person and rooms[man].enemy in D.ELDERS, (mode, seed, b.level_num)
         g = build(van, dungeons=mode, seed=3, dungeonset="2q")
         assert R.apply_ips(van, R.make_ips(van, g)) == g
-    # (2026-12-02) Random Shapes: counts in range, one piece no wider than 8 columns, the way in on the bottom row,
+    # (2026-12-02) Random Shapes: counts in range, at most 3 pieces no wider than 8 columns, the way in on the bottom row,
     # cellars on free cells, every room reached and left, the old men moved with their rooms
     from gambit import shapes as SH
     for mode in ("vanilla", "own", "all"):
@@ -100,7 +100,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 lo, hi = SH.RANGES[b.level_num]
                 assert len(b.room_nums) <= hi and (len(b.room_nums) >= lo or len(b.room_nums) == len(SH.essential(b)))
                 cols = {c % 16 for c in b.room_nums}
-                assert max(cols) - min(cols) < 8 and len(D._pieces(b.room_nums)) == 1
+                ps = D._pieces(b.room_nums)     # (owner 2026-12-08: up to 3 pieces, 3 rooms each at least, joined by
+                assert max(cols) - min(cols) < 8 and len(ps) <= SH.MAX_PIECES   # stairways - the reach below)
+                assert all(len(p) >= SH.MIN_PIECE for p in ps)
                 assert D.neighbor(b.entrance_room, D.S) not in b.room_nums
                 rooms = {r.room_num: r for r in b.rooms if r.room_num in b.room_nums}
                 tr = {c: D._Trial(r.room_type, D._sides(r)) for c, r in rooms.items()}

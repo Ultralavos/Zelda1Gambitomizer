@@ -4,7 +4,8 @@ one, 7-9 on the other), built from the first quest's rooms by the first quest's 
 Room counts (Legend of Link's ranges, rolled per seed until a grid holds its shapes and its cellars):
   levels 1-3 12-20, 4-5 15-30, 6-8 20-45, 9 30-60.
 Shapes: each grows from a cell anywhere on the grid in a style of its own, at random: blob, snake, branch (a tree)
-or arms (straight lines); no wider than 8 columns (the map's window); one piece. The way in can be anywhere
+or arms (straight lines); no wider than 8 columns (the map's window); up to 3 pieces joined by transport stairways
+(owner 2026-12-08: MAX_PIECES below). The way in can be anywhere
 (owner 2026-12-02: south out of it leaves the level, gambit.dungeons.exit_hook). Level 9's shape has the cell above
 its first cell (the gate's old man).
 
@@ -23,6 +24,12 @@ RANGES = {1: (12, 20), 2: (12, 20), 3: (12, 20), 4: (15, 30), 5: (15, 30), 6: (2
 STYLES = ("blob", "snake", "branch", "arms")
 GRIDS = ((1, 2, 3, 4, 5, 6), (7, 8, 9))
 WIDTH = 8
+# (owner 2026-12-08) a level may come in pieces, joined only by transport stairways (as the second quest's): at most
+# MAX_PIECES, each MIN_PIECE rooms at least, by PIECE_WEIGHTS (1, 2, 3 pieces); never touching each other (else a
+# door could join them). The level's own transports join them first; past those a new one each: a stairway room on a
+# free cell and, at each end, a plain room (no item, person or special) made a diamond stair room (the block shows
+# the stairs). Shrines (gambit.shrines' own shapes) stay one piece.
+MAX_PIECES, MIN_PIECE, PIECE_WEIGHTS = 3, 3, (50, 30, 20)
 SPECIAL = (RoomType.ENTRANCE_ROOM, RoomType.ZELDA_ROOM, RoomType.GANON_ROOM, RoomType.TRIFORCE_ROOM)
 
 
@@ -105,11 +112,23 @@ def grow(n: int, start: int, taken: set, style: str, rng, lo: int, up: bool = Fa
     return cells if len(cells) == n else None
 
 
-def geometry(counts: dict, grid: tuple, cellars: int, rng):
-    """{level: cells} for one grid, or None."""
-    taken, out = set(), {}
+def pieces_of(n: int, rng, most: int = MAX_PIECES) -> list:
+    """(owner 2026-12-08) A level's piece sizes: 1-3 pieces by PIECE_WEIGHTS (most at most), each MIN_PIECE at least."""
+    k = rng.choices(range(1, MAX_PIECES + 1), weights=PIECE_WEIGHTS)[0]
+    k = max(1, min(k, n // MIN_PIECE, most))
+    sizes = [MIN_PIECE] * k
+    for _ in range(n - MIN_PIECE * k):
+        sizes[rng.randrange(k)] += 1
+    return sorted(sizes, reverse=True)
+
+
+def geometry(counts: dict, grid: tuple, cellars: int, rng, trans: dict = None, most: dict = None):
+    """{level: [piece cells, ...]} for one grid (the first piece holds the way in, its first cell), or None.
+    trans: {level: its transport stairways} (a piece past them takes a stairway cell more)."""
+    taken, out, more = set(), {}, 0
     for lv in sorted(grid, key=lambda lv: -counts[lv]):
         style = rng.choice(STYLES)
+        sizes = pieces_of(counts[lv], rng, (most or {}).get(lv, MAX_PIECES))
         starts = [c for c in range(16 if lv == 9 else 0, 128) if c not in taken and (lv != 9 or c - 16 not in taken)]
         rng.shuffle(starts)
         got = None
@@ -117,16 +136,33 @@ def geometry(counts: dict, grid: tuple, cellars: int, rng):
             col = st % 16
             lo = rng.randint(max(0, col - WIDTH + 1), min(col, 16 - WIDTH))
             for _ in range(6):
-                got = grow(counts[lv], st, taken, style, rng, lo, up=lv == 9)
+                got = grow(sizes[0], st, taken, style, rng, lo, up=lv == 9)
                 if got:
                     break
+            if got:
+                got = [got]
+                for size in sizes[1:]:      # (each next piece off the level's cells and their neighbors)
+                    mine = {c for p in got for c in p}
+                    near = taken | mine | {y for x in mine for y in _nbrs(x)}
+                    ps = [c for c in range(128) if c not in near and lo <= c % 16 < lo + WIDTH]
+                    rng.shuffle(ps)
+                    piece = None
+                    for st2 in ps[:12]:
+                        piece = grow(size, st2, near, rng.choice(STYLES), rng, lo)
+                        if piece:
+                            break
+                    if not piece:
+                        got = None
+                        break
+                    got.append(piece)
             if got:
                 break
         if not got:
             return None
         out[lv] = got
-        taken |= set(got)
-    if 128 - len(taken) < cellars:
+        taken |= {c for p in got for c in p}
+        more += max(0, len(got) - 1 - len((trans or {}).get(lv, ())))
+    if 128 - len(taken) < cellars + more:
         return None
     return out
 
@@ -157,6 +193,14 @@ def make(world, rng) -> tuple:
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, WallSet, SecretInfo, ItemInfo
     counts = roll_counts(world, rng)
+    from .dungeons import has_stairs
+    trans = {lv.level_num: [st for st in lv.staircase_rooms if st.room_type == RoomType.TRANSPORT_STAIRCASE
+                            and st.left_exit is not None] for lv in world.levels}
+    t_room = copy.deepcopy(next(t for ts in trans.values() for t in ts))       # (a new stairway: the game's own)
+    t_end = next(r for lv in world.levels for c, r in _rooms(lv).items()       # (a new end: a diamond stair room)
+                 if has_stairs(r) and r.room_type == RoomType.DIAMOND_STAIR_ROOM and r.movable_block
+                 and r.room_action == RoomAction.NONE)
+    t_layout, t_secret = copy.deepcopy(t_end.layout_info), copy.deepcopy(t_end.secret_info)
     pools = {lv.level_num: _pools(lv) for lv in world.levels}
     # the cards: each level's own, its plain ones over its count to the pile; then the short ones from the pile
     cards, pile = {}, []
@@ -191,12 +235,17 @@ def make(world, rng) -> tuple:
             if pile and lay is pile[0]:
                 pile.pop(0)
             extra[lv].append((lay, mon))
+    # (owner 2026-12-08) the pieces a level can have: its transports join some; a new stairway takes two plain rooms
+    plain = lambda r: (not r.is_person and r.room_type not in SPECIAL and not has_stairs(r)
+                       and r.item_info.item == Item.NOTHING and r.room_action in (RoomAction.NONE, RoomAction.ALL_DEAD))
+    most = {lv.level_num: 1 + len(trans[lv.level_num]) + (sum(plain(r) for r in cards[lv.level_num])
+                                                          + len(extra[lv.level_num]) - 2) // 2 for lv in world.levels}
     # the shapes
     for _ in range(400):
         shapes = {}
         for grid in GRIDS:
             cellars = sum(len(world.levels[lv - 1].staircase_nums) for lv in grid)
-            g = geometry(counts, grid, cellars, rng)
+            g = geometry(counts, grid, cellars, rng, trans, most)
             if g is None:
                 break
             shapes.update(g)
@@ -209,11 +258,12 @@ def make(world, rng) -> tuple:
     for bi, grid in enumerate(GRIDS):
         old_block = world.blocks[bi]
         block = LevelBlock([Room.blank(n) for n in range(128)])
-        used = {c for lv in grid for c in shapes[lv]}
+        used = {c for lv in grid for p in shapes[lv] for c in p}
         free = [c for c in range(128) if c not in used]
         for lv in grid:
             level = world.levels[lv - 1]
-            cells = list(shapes[lv])
+            pieces = shapes[lv]
+            cells = [c for p in pieces for c in p]
             mine = list(cards[lv])
             where = {}
             ent = next(r for r in mine if r.room_num == level.entrance_room)
@@ -222,6 +272,17 @@ def make(world, rng) -> tuple:
                 gate = next((r for r in mine if r.room_num == level.entrance_room - 16 and r.is_person), None)
                 if gate is not None:
                     where[gate.room_num] = cells[1]
+            # (owner 2026-12-08) the pieces' joins: each next piece to one before it, the level's own transports'
+            # ends first (one at each end), new ones after
+            joins = [(rng.randrange(j), j) for j in range(1, len(pieces))]
+            open_ = {j: [c for c in p if c not in where.values()] for j, p in enumerate(pieces)}
+            for p in open_.values():
+                rng.shuffle(p)
+            for (pa, pb), st in zip(joins, trans[lv]):
+                ends = [st.left_exit, st.right_exit]
+                assert all(any(r.room_num == e for r in mine) for e in ends), (lv, ends)   # (its ends: essential)
+                rng.shuffle(ends)
+                where[ends[0]], where[ends[1]] = open_[pa].pop(), open_[pb].pop()
             rest_cells = [c for c in cells if c not in where.values()]
             rest_cards = [r for r in mine if r.room_num not in where]
             new_rooms = {}
@@ -237,6 +298,35 @@ def make(world, rng) -> tuple:
                                     item_info=ItemInfo(Item.NOTHING), secret_info=SecretInfo(RoomAction.NONE),
                                     palette_0=lay.palette_0, palette_1=lay.palette_1)
             assert len(new_rooms) == len(cells) == counts[lv], (lv, len(new_rooms), len(cells))
+            new_ends = []
+            pinned = {where[e] for st in trans[lv] for e in (st.left_exit, st.right_exit)}
+            ends_old = {where.get(e) for e in _ends(level)}
+            special = lambda c, r: (r.is_person or r.room_type in SPECIAL or c == cells[0] or has_stairs(r)
+                                    or c == where.get(level.boss_room) or c in pinned or c in ends_old)
+            plain = lambda c, r: (not special(c, r) and r.item_info.item == Item.NOTHING
+                                  and r.room_action in (RoomAction.NONE, RoomAction.ALL_DEAD)
+                                  and not monster_barred(r.enemy_info.monster_value, int(t_layout.room_type))
+                                  and not boss_barred(int(t_layout.room_type), True, r.enemy.value))
+            for pa, pb in joins[len(trans[lv]):]:   # (new stairways: a plain room - brought into the piece from
+                pair = []                           #  anywhere in the level - at each end, made a stair room)
+                for j in (pa, pb):
+                    spots = [c for c in pieces[j] if not special(c, new_rooms[c])]
+                    donors = [c for c in cells if plain(c, new_rooms[c]) and c not in pair]
+                    if not spots or not donors:
+                        raise RuntimeError("Random Shapes: no room for a stairway's end")
+                    c, d = rng.choice(spots), rng.choice(donors)
+                    if c != d:
+                        new_rooms[c], new_rooms[d] = new_rooms[d], new_rooms[c]
+                        new_rooms[c].room_num, new_rooms[d].room_num = c, d
+                        for k, v in list(where.items()):
+                            if v in (c, d):
+                                where[k] = d if v == c else c
+                    pair.append(c)
+                    pinned.add(c)
+                for c in pair:
+                    new_rooms[c].layout_info = copy.deepcopy(t_layout)
+                    new_rooms[c].secret_info = copy.deepcopy(t_secret)
+                new_ends.append(pair)
             for c, r in new_rooms.items():
                 block[c] = r
             stairs = []
@@ -249,6 +339,13 @@ def make(world, rng) -> tuple:
                         setattr(ns, f, where[v])
                 block[ns.room_num] = ns
                 stairs.append(ns.room_num)
+            for a, b in new_ends:
+                ns = copy.deepcopy(t_room)
+                ns.room_num = free.pop(0)
+                ns.left_exit, ns.right_exit = a, b
+                block[ns.room_num] = ns
+                stairs.append(ns.room_num)
+            assert len(stairs) <= 10, (lv, len(stairs))
             level.block = block
             block.levels.append(level)
             level.room_nums = sorted(cells)
