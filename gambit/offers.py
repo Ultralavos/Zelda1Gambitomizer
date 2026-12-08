@@ -314,7 +314,7 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
-def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
+def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None):
     from .relics import GATE, FN_RSHOP
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
@@ -414,6 +414,8 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
     a.abs(0x8D, TP).b(0xA6, 0x00)                                                   #  bank 8's PRICE8)
     a.label("s_put").abs(0xAC, T3).abs(0xB9, WARES).b(0x29, 0xC0).abs(0x0D, T4).abs(0x99, WARES)
     a.abs(0xAD, TP).abs(0x99, PRICE_RAM).abs(0xEE, T3).b(0xE8, 0xE0, 0x03).br(0xD0, "s_w")
+    if hcp:                             # (Normal: nothing to offer at level 8 up - a heart container: bank 9's SHC9)
+        a.b(0xA2, FN_SHC).abs(0x20, GATE)
     a.abs(0xAC, SY)
     a.label("s_out").b(0x60)
     # tables
@@ -434,15 +436,14 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True):
         # WCHK (InitCave's LDA $0350, before its take test): the wood sword cave as the wood shop (shop A's
         # keeper; past the take test: never closed): once its sword is taken, or (leveling) at 9 hearts
         a.label("wchk").b(0xA9, 0x00).abs(0x8D, WOOD).abs(0xAD, 0x0350).b(0xC9, WOOD_CAVE).br(0xD0, "wc_x")
-        if wood["when"] == "taken":
-            a.abs(0x20, 0x7314).br(0xF0, "wc_n")                                 # (Z set: not taken yet)
-        else:                                                                    # 9 heart containers ($8x)
-            if HD.HARD["on"]:
-                HD.level_hi(a)
-                a.b(0xC9, 0x08).br(0x90, "wc_n")
-            else:
-                a.abs(0xAD, HEARTS).b(0xC9, 0x80).br(0x90, "wc_n")
-        a.b(0xA9, WOOD_KEEPER).abs(0x8D, 0x0350).b(0xA9, 0x01).abs(0x8D, WOOD)
+        # (owner 2026-12-07: either way, its sword taken or Link at level WOOD_LEVEL - was: leveling 9 hearts only)
+        a.abs(0x20, 0x7314).br(0xD0, "wc_o")                                     # (Z clear: taken)
+        if HD.HARD["on"]:
+            HD.level_hi(a)
+            a.b(0xC9, WOOD_LEVEL - 1).br(0x90, "wc_n")
+        else:                                                                    # (bank 1's room: the byte itself)
+            a.abs(0xAD, HEARTS).b(0xC9, (WOOD_LEVEL - 1) << 4).br(0x90, "wc_n")
+        a.label("wc_o").b(0xA9, WOOD_KEEPER).abs(0x8D, 0x0350).b(0xA9, 0x01).abs(0x8D, WOOD)
         a.b(0x68, 0x68).abs(0x4C, 0x85F9)
         a.label("wc_n").b(0xA9, WOOD_CAVE)
         a.label("wc_x").b(0x60)
@@ -594,7 +595,11 @@ WOOD_WORDS = ["KEYS, BOMBS AND HEARTS."]
 # (owner 2026-12-02) the wood sword cave's shop: a key, a bomb pack and a pity heart (Legend of Link's prices
 # 90 / 20 / 5, +-20% per seed): leveling off, once its sword is taken; leveling on, once Link has 9 heart
 # containers. Shop A's keeper and flags; one buy a visit (as every shop), never closed.
-WOOD_ITEMS = (("key", 0x19, 90), ("bomb pack", 0x00, 20), ("pity heart", 0x22, 5))
+WOOD_ITEMS = (("key", 0x19, 40), ("bomb pack", 0x00, 10), ("pity heart", 0x22, 5))   # (owner 2026-12-07: was 90 / 20 / 5)
+WOOD_LEVEL = 8                          # (owner 2026-12-07) open at this level too, its sword taken or not
+# (owner 2026-12-07) Normal: a shop with nothing to offer, Link at level SHOP_HC_LEVEL up: a heart container in its
+# middle place, HC_PRICE +-20% (each shop kind its own, rolled per seed)
+SHOP_HC_LEVEL, HC_PRICE, HEART_CONTAINER, FN_SHC = 8, 100, 0x1A, 0x3B   # (bank 1 is full: bank 9's SHC9)
 WOOD_CAVE, WOOD_KEEPER = 0x6A, 0x77
 WOOD = 0x0164                           # RAM: this cave is the wood shop (stack page)
 TAKE_TEST_LDA = 0x85D7                  # bank 1, InitCave: LDA $0350 (before the take test)
@@ -721,6 +726,27 @@ def tri_hints(rom: bytearray, tri) -> dict:
     return out
 
 
+def _shc9(org, hcp):
+    """(bank 9, from the shop's wares: Normal) SHC9: no item to offer (N 0) and Link at level SHOP_HC_LEVEL up (his
+    hearts given counted): a heart container in the middle place (T3 - 2), at the kind's price."""
+    from . import hard as HD
+    a = Asm(org)
+    a.label("shc9").abs(0xAD, N).br(0xD0, "sh_r")
+    HD.eff(a)
+    a.b(0xC9, (SHOP_HC_LEVEL - 1) << 4).br(0x90, "sh_r").abs(0xAC, T3).b(0x88, 0x88)
+    a.abs(0xB9, WARES).b(0x29, 0xC0, 0x09, HEART_CONTAINER).abs(0x99, WARES)
+    a.abs(0xAE, KIND).abs(0xBD, "hcp").abs(0x99, PRICE_RAM)
+    a.label("sh_r").b(0x60)
+    a.label("hcp").b(*hcp)
+    return a
+
+
+def hc_prices(seed):
+    """(owner 2026-12-07, Normal) the shops' heart container price, each kind (A-D) its own: HC_PRICE +-20%."""
+    r = random.Random(f"gambitomizer {seed} heart container price")
+    return [r.randint(round(HC_PRICE * 0.8), round(HC_PRICE * 1.2)) for _ in SHOP_TYPES]
+
+
 def wood_prices(seed):
     r = random.Random(f"gambitomizer {seed} wood shop")
     return [max(1, min(255, r.randint(round(p * 0.8), round(p * 1.2)))) for _, _, p in WOOD_ITEMS]
@@ -775,7 +801,12 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
         _secret(sx, secret, lib.labels)
         assert space.alloc(rom, "bank1d", sx.bytes()) == sx.org
         secret = dict(secret, labels=dict(sx.labels, **lib.labels))
-    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret, gambit)
+    from . import hard as HD
+    hcp = hc_prices(seed) if gambit and HD.HARD["on"] and not HD.HARD["core"] else None
+    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret, gambit, hcp)
+    if hcp:
+        from . import relics as RL
+        RL.extend9(rom, {FN_SHC: "shc9"}, lambda org: _shc9(org, hcp))
     code = a.bytes()
     # the data's address in the reader's ADC #lo / ADC #hi
     d = a.labels["data"]

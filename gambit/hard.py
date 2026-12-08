@@ -94,6 +94,8 @@ def bank8(a: Asm, hard: bool = True, ring: bool = False, pouch: bool = False) ->
     a.label("takeall")
     if hard:
         a.b(0xA5, 0x10).br(0xF0, "ta_r").abs(0xAD, 0x0350).b(0xC9, TAKE_ANY).br(0xD0, "ta_r")
+        from .oldman import QUOTE                                            # (owner 2026-12-07: Normal's free ones
+        a.abs(0xAD, 0x0415).b(0xC9, 2 * QUOTE).br(0xD0, "ta_r")              #  say CHOOSE WISELY: no heart)
         a.abs(0xAD, HEARTS).b(0xC9, 0x10).br(0x90, "ta_r")                  # (one container: none to give)
         a.b(0x38, 0xE9, 0x10).abs(0x8D, HEARTS)                              # a container fewer
         a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, RES)                           # (RES: the new containers - 1)

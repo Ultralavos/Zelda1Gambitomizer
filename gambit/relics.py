@@ -238,6 +238,7 @@ SWORD_DAMAGE, SWORD_BASE = 0x7D26, (0x10, 0x20, 0x40)   # WRAM: the swords' dama
 BOX_ROW0 = 14                           # the item screen's RELICS box: nametable rows 14-17, left of the B box
 BANKS = [b for b in range(R.BANKS - 1) if b != 7]
 FN_TOV, FN_PIC1, FN_SHOP, FN_TAKE, FN_RSHOP = 1, 2, 3, 4, 5
+RESET_RET, RESET_RET2 = 0xE475, 0xE451                      # (the reset's JSR $E625 at $E473: its return address - 1)
 FN_RDECK, FN_RSHR = 0x19, 0x1A          # (owner 2026-12-04) a relic for a deck spot / Level 9's stair; a shrine's prize
 # (owner 2026-12-04) Relics beyond the shops (Relics on): the deck's relic card the first of tier 1's line Link may
 # have (gone from the line as it is dealt: the spot keeps it); the levels' old men the first of tier 2's, a shrine's
@@ -598,8 +599,15 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.label("n_n").b(0x88).br(0x10, "next").b(0x38, 0x60)
     # tov: the screen is off: every slot as wanted, to the PPU ($00/$01 and Y kept). Bank 3's call: all unknown, no offers.
     # (first the WRAM pokes: bank 1's copy into WRAM comes again with a level's load)
-    a.label("tov").abs(0x20, "sword").b(0xBA).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
-    a.b(0xA2, SLOTS - 1)
+    # (owner 2026-12-07) the reset's call ($E473 in $E45E: its return $E475 at $0107+S; $E45E's from the reset's
+    # $E440, $E451 at $0109+S - a level's load calls $E45E too, from $E9FD): the stack page's bottom
+    # ($0110-$01BF, gambit.ram: the build's flags) cleared - at power on it holds anything (a stun left, a Bomber's flag)
+    a.label("tov").b(0xBA).abs(0xBD, 0x0108).b(0xC9, RESET_RET >> 8).br(0xD0, "t_s").abs(0xBD, 0x0107)
+    a.b(0xC9, RESET_RET & 0xFF).br(0xD0, "t_s").abs(0xBD, 0x010A).b(0xC9, RESET_RET2 >> 8).br(0xD0, "t_s")
+    a.abs(0xBD, 0x0109).b(0xC9, RESET_RET2 & 0xFF).br(0xD0, "t_s").b(0xA9, 0x00, 0xA0, 0xB0)
+    a.label("t_z").abs(0x99, 0x010F).b(0x88).br(0xD0, "t_z").br(0xF0, "t_un")   # (then as bank 3's: all unknown)
+    a.label("t_s").abs(0x20, "sword").b(0xBA).abs(0xBD, 0x0103).b(0xC9, 0x03).br(0xD0, "t_go")
+    a.label("t_un").b(0xA2, SLOTS - 1)
     a.label("t_u").b(0xA9, 0xFD).abs(0x9D, LOADED).b(0xA9, 0xFF).abs(0x9D, OFFER).b(0xCA).br(0x10, "t_u")
     a.abs(0x8D, CURSH).abs(0x8D, PEND).b(0x60)
     a.label("t_go").abs(0x8C, SAVY).b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48, 0xA0, SLOTS - 1)

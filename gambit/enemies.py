@@ -118,7 +118,7 @@ RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: 
 # charge, faster than the Rope's, until it turns.
 GIBDO, GIBF = 0x30, 0x01BA
 GIB_AT, GIB_HP, GIB_XP = 7, 0x90, 3     # (XP on the Gibdo's)
-GIB_WALK, GIB_CHARGE = 0x28, 0x68       # (owner 2026-12-03: the Gibdo's $20 a bit faster; the Rope's charge $60)
+GIB_WALK, GIB_CHARGE = 0x20, 0x60       # (owner 2026-12-07: a step down from $28, $68 - the Gibdo's own walk, the Rope's charge)
 # (owner 2026-12-03) Grey Gibdos: whenever Link has the red ring (any level), the orange ones' health, walk and
 # charge, in the Darkernut's colors (palette 3: no clash with a Darkernut); charging into Link (with the red ring
 # still on) it explodes: its touch is the blast's (BOMB_DMG), one of Link's own bombs blasts where it stood (the

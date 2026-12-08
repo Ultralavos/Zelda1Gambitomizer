@@ -720,6 +720,22 @@ def swap_take_anys(rom: bytearray, quest: int, rng) -> dict:
     return {name(s): dst for s, dst in zip(screens, dests)}
 
 
+LARGE_SECRET, DOOR_REPAIR, LARGE_MIN = 0x22, 0x17, 4
+
+
+def top_up_large(rom: bytearray, quest: int) -> list:
+    """(owner 2026-12-07) The overworld's own caves, before the deal: with fewer than LARGE_MIN large secrets the quest
+    reaches, door repairs become large secrets until it has them (the first ones by screen: the deal moves them all
+    anyway) - the first quest one, the second two; the Gambit and Chaos overworlds have four. Returns the screens."""
+    reach = [s for s in range(128) if ways_in(rom, s, quest, True)]
+    large = [s for s in reach if rom[B + s] >> 2 == LARGE_SECRET]
+    doors = [s for s in reach if rom[B + s] >> 2 == DOOR_REPAIR]
+    out = doors[:max(0, LARGE_MIN - len(large))]
+    for s in out:
+        rom[B + s] = (rom[B + s] & 0x03) | (LARGE_SECRET << 2)
+    return out
+
+
 def deal_entrances(rom: bytearray, quest: int, rng) -> None:
     """(owner 2026-12-02) The overworld picks only the entrance screens: its dungeons and caves (its own counts) are
     dealt over them at random, but the wood sword cave stays at H8."""

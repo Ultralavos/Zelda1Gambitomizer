@@ -97,6 +97,29 @@ def _tiles(rom, bank, addr, n) -> bytes:
     return bytes(rom[o:o + 16 * n])
 
 
+# (owner 2026-12-07: garbled guards) Level 9's rooms share their room table with Levels 7 and 8, whose monsters'
+# tiles (with Enemy Mix, other sprite groups) aren't loaded in Level 9: the guard is picked when the seed is built,
+# from Level 9's own rooms (GUARD: its room numbers and the level set, gambit.build), as the game's scan ranked them
+GUARD = {"rooms": None, "dset": "1q"}
+
+
+def guard_kind(rom) -> int:
+    """The strongest ordinary monster of Level 9's own rooms (rank_table; the game's scan: room $7F down, a strictly
+    higher rank replaces), a red Wizzrobe when none; None when the rooms aren't known (the game's scan then)."""
+    from . import dungeons as D
+    if GUARD["rooms"] is None:
+        return None
+    base = D.block_address(D.slots(GUARD["dset"])[1])
+    rank, best, kind = rank_table(), 0, 0
+    for c in sorted(GUARD["rooms"], reverse=True):
+        if rom[base + 3 * 0x80 + c] & 0x80:
+            continue
+        t = rom[base + 2 * 0x80 + c] & 0x3F
+        if t < 0x31 and rank[t] > best:
+            best, kind = rank[t], t
+    return kind or 0x24
+
+
 def rank_table() -> list:
     """A rank for each ordinary monster type below $31 (0: never a guard)."""
     from .leveling import VALUES
@@ -145,7 +168,11 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.b(0xA9, FIRST & 0xFF).abs(0x8D, TL).b(0xA9, FIRST >> 8).abs(0x8D, TH)
     a.b(0xA9, 0x00, 0xA0, 0x0B)
     a.label("Gg_c0").abs(0x99, MK).b(0x88).br(0x10, "Gg_c0")
-    # (his kind: the strongest of Level 9's rooms' monsters, ranked: once a visit)
+    # (his kind: the strongest of Level 9's rooms' monsters, ranked: the seed's - guard_kind - or, rooms unknown,
+    # the room table's, once a visit)
+    gk = guard_kind(rom)
+    if gk is not None:
+        a.b(0xA9, gk).br(0xD0, "Gg_kk")
     a.b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0F, 0xA0, 0x7F)
     a.label("Gg_k").abs(0xB9, 0x69FE).br(0x30, "Gg_kn").abs(0xB9, 0x697E).b(0x29, 0x3F, 0xC9, 0x31).br(0xB0, "Gg_kn")
     a.b(0xAA).abs(0xBD, "Grank").b(0xC5, 0x0F).br(0x90, "Gg_kn").br(0xF0, "Gg_kn").b(0x85, 0x0F, 0x86, 0x0E)

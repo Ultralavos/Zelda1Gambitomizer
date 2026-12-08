@@ -11,7 +11,7 @@ Who says them:
   the levels' old men (1-8, not the Choose Wisely ones: they offer their gambit) a hint, free
   Level 9's old men  (not the guard, not the gambit's) where Zelda is, and Ganon: the quadrant of Level 9's map
 How: the hints' words live in bank 9 (bank 1, the game's words', is full). A hint is a quote number past the game's
-  ($26 up: HINT0); the text box's two reads of a quote's byte (bank 1 $8848 and $8858: LDA ($00),Y / AND #...) become
+  ($29 up: HINT0, past the book old man's); the text box's two reads of a quote's byte (bank 1 $8848 and $8858: LDA ($00),Y / AND #...) become
   JSRs to FETCH (in the room the vanilla pay-me hints' words leave, quotes $0A-$0D): a game quote's byte as before,
   a hint's from bank 9 through the gate and TO9 (HCHR: its pointer, the byte Y). The pay-me caves' quotes by price (bank 1
   $893B: three for cave $0B, three for $0C) and the levels' persons' quotes by type ($8A1B levels 1, 2, 5, 7;
@@ -21,7 +21,8 @@ import random
 from . import rom as R, space
 from .asm import Asm
 
-HINT0 = 0x26                            # the first hint's quote number (the game has $00-$25)
+HINT0 = 0x29                            # the first hint's quote number (the game has $00-$25; the book old man's
+                                        # $26-$28, gambit.relics: owner 2026-12-07, $26 had his line the first hint)
 FETCH_AT = (0x8848, 0x8858)             # bank 1: the text box's reads: LDA ($00),Y / AND #$3F, AND #$C0
 FETCH_BYTES = (bytes.fromhex("b100293f"), bytes.fromhex("b10029c0"))
 FREE_LO, FREE_HI = 0x81AE, 0x8241       # bank 1: quotes $0A-$0D's words (the vanilla pay-me hints): "q0a"
@@ -142,6 +143,8 @@ def apply(rom: bytearray, seed, opts: dict, world=None, choice=None) -> None:
     rng = random.Random(f"gambitomizer {seed} hint prices")
     # the pay-me caves: six hints, their prices
     R.expect(rom, b1(PAY_TABLE), PAY_BYTES, "the pay-me caves' quotes")
+    from .relics import BOOK_Q, THANKS_Q, INSCRIBE_Q
+    assert HINT0 > max(BOOK_Q, THANKS_Q, INSCRIBE_Q), "the hints' quotes over the book old man's"
     rom[b1(PAY_TABLE):b1(PAY_TABLE) + N_PAY] = bytes(2 * (HINT0 + k) for k in range(N_PAY))
     for c in PAY_CAVES:
         for k in range(3):

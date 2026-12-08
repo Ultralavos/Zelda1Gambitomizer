@@ -186,7 +186,11 @@ STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (bank 4 $8639: the statues' reloads)
 # DIGF (the grey's flag; the forms are one a seed) JDF: 1 on, 2 the split under way; DFLUTE its timer. All bank 8.
 JADE_AT, JADE_GAP, JADE_SPD, JADE_T, TRAP, JADE_DMG, TRAP_MAX = 10, 48, 2, 90, 0x49, 2, 4   # (TRAP_MAX: 6 lagged)   # (JADE_DMG: its traps' touch, 2 hearts)
 JADE_COLORS = (0x09, 0x1A, 0x3A)        # (owner 2026-12-05: dark green, green, pale green)
-JADE_TIMES = (90, 45, 30, 22)           # (1, 2, 3, 4 up)
+JADE_TIMES = (120, 90, 75, 60)          # (1, 2, 3, 4 up; owner 2026-12-07: was 90, 45, 30, 22 - too fast)
+# (owner 2026-12-07) each trap first a jade puff (the game's spawn cloud from its first drawn step, $0405 $41: no
+# touch, not moved) TRAP_PUFF frames that step (the game's 6 each of the two after: about 36 in all); the cloud's palette (fixed bank $FA2F: LDA #1)
+# 3 for a trap (PUFF_PAL, a jade seed's)
+TRAP_PUFF, PUFF_AT, PUFF_BYTES = 24, 0xFA2F, bytes.fromhex("a901208879")
 JDF, JT = DIGF, DFLUTE
 # (owner 2026-12-05) the Gohmas from Lv10 (GOH_AT; Boss Levels moves it): the blue ($33) purple, 10 health, 25 XP;
 # each fireball it shoots sends BAT_N purple Keese (type BAT, unused in the game: no weapon touches them), one
@@ -210,7 +214,7 @@ GFORM_XP = {"purple": 25, "dark": 20, "jade": 30}
 # frames, up-down and left-right by turns. Bank 8: its init (GJF, GPREV its health, the traps jade), its frame (GFR:
 # the traps moved, the burst); FN_BAT from its shot (GTR). RAM: the plum Aquamentus' AQN/AQT/AQI and D1KILL, never in
 # its room (GJF its flag, GPREV its health last frame, GBN the burst's pairs left, GBT their timer).
-JGOH_AT, JG_BURST, JG_GAP = 11, 10, 12
+JGOH_AT, JG_BURST, JG_GAP = 11, 4, 24     # (owner 2026-12-07: was 10 pairs 12 apart)
 GJF, GPREV, GBN, GBT = 0x013E, 0x017C, 0x013C, 0x013D
 PURPLE_COLORS = (0x04, 0x14, 0x30)      # (Legend of Link's Hydra Gohma's: dark purple, purple, white)
 BAT_N, BAT_GAP, BAT_MAX, FLAME_T, BAT_SPEED, BAT_DMG, GOH_VSPD = 3, 16, 6, 90, 0x180, 2, 0xE0
@@ -426,7 +430,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if pjade:   # (owner 2026-12-06: the jade Patra: PTIME its phase, 0; jade, its traps jade; armed at an eye's death)
         a.label("pat").b(0xA9, 0x02).abs(0x8D, PATF).b(0xA9, 0x00).abs(0x8D, PTIME).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME)
         a.abs(0x20, "lvl").b(0xC9, SC.lv("patra", PAT_AT)).br(0x90, "pt_n").b(0xA9, 0x03).abs(0x8D, PATF)
-        a.b(0xA9, (ppal & 0xFC) | 0x03).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "tr_on").abs(0x4C, "jade")
+        # (owner 2026-12-07: armed here - its eyes' deaths aren't kill-counted, DEATH8 never saw them: no traps ever)
+        a.b(0xA9, (ppal & 0xFC) | 0x03).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "tr_on").abs(0x20, "jade").abs(0x4C, "arm")
     else:
         a.label("pat").b(0xA9, 0x02).abs(0x8D, PATF).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "lvl")
         a.b(0xC9, SC.lv("patra", PAT_AT)).br(0x90, "pt_n").b(0xA9, 0x03).abs(0x8D, PATF).b(0xA9, PAT_T).abs(0x8D, PTIME)
@@ -955,7 +960,8 @@ def _traps8(a, rom, dig: bool) -> None:
     a.label("ja_r").b(0x60)
     # TMOVE: charging at speed 0 (their own touch and draw, not their move), slid JADE_SPD a frame; at the stop gone
     a.label("tmove").b(0xA0, 0x0B)
-    a.label("tm_l").abs(0xB9, 0x034F).b(0xC9, TRAP).br(0xD0, "tm_nj").abs(0xB9, 0x0437).br(0xD0, "tm_go")
+    a.label("tm_l").abs(0xB9, 0x034F).b(0xC9, TRAP).br(0xD0, "tm_nj").abs(0xB9, 0x0405).br(0xD0, "tm_nj")
+    a.abs(0xB9, 0x0437).br(0xD0, "tm_go")
     a.label("tm_nj").abs(0x4C, "tm_n")
     a.label("tm_go").b(0xA9, 0x01).abs(0x99, 0x00AC).b(0xA9, 0x00).abs(0x99, 0x03BC)
     a.abs(0xB9, 0x0437).b(0x29, 0x02).br(0xD0, "tm_hz")
@@ -995,7 +1001,8 @@ def _traps8(a, rom, dig: bool) -> None:
     a.label("ts_c").abs(0xB9, 0x034F).b(0xC9, TRAP).br(0xD0, "ts_cn").abs(0xB9, 0x0437).br(0xF0, "ts_cn").b(0xE6, 0x0E)
     a.label("ts_cn").b(0x88).br(0xD0, "ts_c").b(0xA5, 0x0E, 0xC9, TRAP_MAX).br(0xB0, "ts_f")
     a.abs(0x20, 0xFEBB).br(0xF0, "ts_f").b(0x98, 0xAA, 0xA9, TRAP)
-    a.abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x9D, 0x0492).b(0x95, 0xAC)
+    a.abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0492).b(0x95, 0xAC).b(0xA9, 0x41).abs(0x9D, 0x0405)
+    a.b(0xA9, TRAP_PUFF, 0x95, 0x28)                                                       # (the jade puff first)
     a.abs(0xAD, ATTR + TRAP).abs(0x9D, 0x04BF)
     a.b(0x68).abs(0x9D, 0x0437).b(0x29, 0x02).br(0xD0, "ts_h")
     a.b(0x68, 0x95, 0x84, 0xA5, 0x70, 0x95, 0x70, 0xA5, 0x84).abs(0x9D, 0x0444).b(0x60)     # (up-down: Link's x)
@@ -1176,7 +1183,9 @@ def _jgoh8(a, gt: int) -> None:
     frame, GTR its shot's two pairs (FN_BAT)."""
     a.label("gji").abs(0xBD, 0x0485).abs(0x8D, GPREV).b(0xA9, 0x00).abs(0x8D, GBN).b(0xA9, 0x01).abs(0x8D, GJF)
     a.abs(0x20, "jade").abs(0x20, "tr_on").abs(0x4C, "arm")
-    a.label("gtr").abs(0x20, "tpair_v").abs(0x20, "tpair_h").abs(0xAE, ESLOT).b(0x60)
+    # (owner 2026-12-07: one pair a shot, up-down and left-right by turns - two at once came too fast)
+    a.label("gtr").b(0xA5, 0x15, 0x4A).br(0xB0, "gt_h").abs(0x20, "tpair_v").abs(0xAE, ESLOT).b(0x60)
+    a.label("gt_h").abs(0x20, "tpair_h").abs(0xAE, ESLOT).b(0x60)
     a.label("gfr").b(0xA2, 0x0B)
     a.label("gf_l").abs(0xBD, 0x034F).b(0xC9, gt).br(0xF0, "gf_on").b(0xCA).br(0xD0, "gf_l")
     a.b(0xA9, 0x00).abs(0x8D, GJF).abs(0x4C, "jg_back")              # (gone: off, the game's traps', ours gone)
@@ -1482,6 +1491,14 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         rom[R.off(4, at[k]):R.off(4, at[k]) + len(h.bytes())] = h.bytes()
         out.update(h.labels)
     J = lambda op, lab: bytes([op, out[lab] & 0xFF, out[lab] >> 8])
+    fv = {**DEFAULT_FORMS, **(var or {})}
+    if "jade" in (fv["digdogger"], fv["patra"]) or "jade" in fv["gohma"]:   # (owner 2026-12-07: the traps' puff jade)
+        R.expect(rom, R.off(7, PUFF_AT), PUFF_BYTES, "the spawn cloud's palette")
+        pp = Asm(space.next_free(rom, "bank4"))     # (bank 4: the cloud's draw is the object dispatch's, bank 4 in -
+        pp.b(0xA9, 0x01).abs(0xBC, 0x034F).b(0xC0, TRAP).br(0xD0, "pp_n").b(0xA9, 0x03)   # the fixed bank's room is full)
+        pp.label("pp_n").abs(0x4C, 0x7988)
+        at_pp = space.alloc(rom, "bank4", pp.bytes())
+        rom[R.off(7, PUFF_AT):R.off(7, PUFF_AT) + 5] = bytes([0x20, at_pp & 0xFF, at_pp >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(4, MOB_HOOK - 8), bytes.fromhex("a9a09d1f04209480") + MOB_BYTES, "UpdateMoblin")
     R.expect(rom, R.off(4, MOB_SHOOT), bytes.fromhex("bd5104d006"), "the shooter walk past its type checks")
     R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
