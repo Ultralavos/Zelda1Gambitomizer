@@ -12,6 +12,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     amounts = {OF.CAVE_PRICES + 3 * c + 1 for c in OF.SECRETS}
     from gambit import hints as HN       # (and the pay-me caves' prices: gambit.hints)
     amounts |= {OF.CAVE_PRICES + 3 * c + k for c in HN.PAY_CAVES for k in range(3)}
+    amounts |= {O.F + s for s in range(128) if q1[O.B + s] >> 2 == O.ANY_ROAD}   # (and the Any roads' exits: on their stairs)
     assert all(q1[t + s] == van[t + s] for t in (O.C, O.D, O.E, O.F) for s in range(128) if t + s not in amounts)
     from gambit import oldman as OM      # (and the "Choose wisely" old men: every overworld)
     for lv in OM.ROOMS:
