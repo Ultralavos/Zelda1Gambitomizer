@@ -559,7 +559,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols, Red Lynels</td></tr>
-<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus</td></tr>
+<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
@@ -571,6 +571,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Octorok", ["octo_red", "octo_blue"], [("octo_up", "Lv9")]),
     ("Moblin", ["moblin_red", "moblin_blue"], [("moblin_up", "Lv8")]),
     ("Lynel", ["lynel_red", "lynel_blue"], [("lynel_up", "Lv9")]),
+    ("Peahat", ["peahat"], [("peahat_up", "Lv10")]),
     ("Stalfos", ["stalfos"], [("stalfos_up", "Lv6")]),
     ("Rope", ["rope"], [("rope_up", "Lv6")]),
     ("Keese", ["keese"], [("keese_up", "Lv6")]),

@@ -154,14 +154,17 @@ def xpv_code(org: int, enemies=None) -> Asm:
         a.label("e_oc").abs(0xAD, EN.ROK).br(0xF0, "e_t").b(0xA9, EN.OCT_XP).br(0xD0, "e_n")
         a.label("e_gb").abs(0xAD, EN.GIBF).br(0xF0, "e_t").b(0xA9, VALUES[EN.GIBDO] + EN.GIB_XP).br(0xD0, "e_n")
         a.label("e_wz").abs(0xAD, EN.WIZF).br(0xF0, "e_t").b(0xA9, EN.WIZ_XP).br(0xD0, "e_n")
-        a.label("e_t").b(0xC0, EN.LYNEL).br(0xF0, "e_ly")         # (owner 2026-12-09: the Darkernut Lynel, below)
-        a.label("e_tt").abs(0xB9, "table")
+        a.label("e_t").abs(0x4C, "e_sp")          # (owner 2026-12-09: the Darkernut Lynel, the blue Peahat: below)
     else:
         a.label("e_t").abs(0xB9, "table")
     a.label("e_n").b(0xBA).abs(0x9D, 0x0106).b(0x60)           # (the answer)
     if enemies:
+        a.label("e_sp").b(0xC0, EN.LYNEL).br(0xF0, "e_ly").b(0xC0, EN.PEAHAT).br(0xF0, "e_ph")
+        a.label("e_tt").abs(0xB9, "table").abs(0x4C, "e_n")
         a.label("e_ly").abs(0x20, "lvl").b(0xC9, SC.lv("lynel", EN.LYN_AT)).br(0x90, "e_tt")
         a.b(0xA9, EN.LYN_XP).abs(0x4C, "e_n")
+        a.label("e_ph").abs(0x20, "lvl").b(0xC9, SC.lv("peahat", EN.PEA_AT)).br(0x90, "e_tt")
+        a.b(0xA9, EN.PEA_XP).abs(0x4C, "e_n")
     from . import enemies2 as E2l
     E2l.lvl_code(a)                                             # (its own LVL, gambit.enemies2's)
     a.label("table").b(*[VALUES.get(t, 0) for t in range(TABLE_SIZE)])

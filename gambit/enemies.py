@@ -23,6 +23,8 @@ Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 8 (9 c
   moves, drawn as a bomb), blasting as Bombamentus' do on a wall, the room's edge, Link or his shield (its touch 4,
   the blast's). Hooks: the walkers' shot (bank 4 $8832, once a shot), a rock's draw ($832A: the game's loop of four
   INC $00 made an add, so a rock costs fewer cycles than the game's), a shot's end ($833B, once a shot).
+Blue Peahats (owner 2026-12-09): every Peahat ($1A) from Link's Lv10 (PEA_AT): blue, a touch 2 hearts and Link
+  frozen (FREEZE_T, the frost bosses'), XP 12, fire hurts it in flight too (PCOL).
 Darkernut Lynels (owner 2026-12-09): every red Lynel ($02) from Link's Lv9 (LYN_AT): 8 health, 2 on touch (the
   blue's), XP 12 (gambit.leveling), drawn in the Darkernut's colors (its four frames on sprite palette 3, the colors
   sent; a push screen: red); with 3 monsters or fewer in the room its sword goes four ways at once (SHOT: three more
@@ -116,6 +118,12 @@ OCT_SLOW, OCT_FAST, OCT_BLUE, ROCK, ROCKB, ROK = 0x07, 0x08, 0x09, 0x53, 0x54, 0
 OCT_AT, OCT_HP, OCT_XP = 8, 0x40, 12           # (owner 2026-12-04: one level later, Lv9)
 LYNEL, LYN_AT, LYN_HP, LYN_XP, LYN_DMG = 0x02, 8, 0x80, 12, 2    # (owner 2026-12-09) the Darkernut Lynel: red Lynels, Lv9
 LYN_DIRS = (0x01, 0x02, 0x04, 0x08)     # (its swords' four ways: right, left, down, up)
+# (owner 2026-12-09) blue Peahats: every Peahat ($1A) from Link's Lv10 (PEA_AT): blue (its two frames on sprite
+# palette 1), its touch 2 hearts and Link frozen (gambit.enemies2's HARM: the frost bosses' freeze), XP 12; fire
+# hurts it in flight too (PCOL, bank 4 $9051: UpdatePeahat's flying collision - the weapons' check with every weapon
+# but fire blocked; landed, the game's)
+PEAHAT, PEA_AT, PEA_DMG, PEA_XP = 0x1A, 9, 0x02, 12
+PCOL_AT, PCOL_BYTES, LINK_COL, MON_COL = 0x9051, bytes.fromhex("4ca77a"), 0x7AA7, 0x79D0
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
@@ -259,6 +267,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     assert yn == 4, yn
     ypal = _wram(rom, PALT + yfirst) & 0x03
     ydmg = _wram(rom, DMG + LYNEL)
+    hfirst = _wram(rom, FRAMES + PEAHAT + 1)
+    hpal, hdmg = _wram(rom, PALT + hfirst) & 0x03, _wram(rom, DMG + PEAHAT)
     # INIT (InitObject's health store; X the object, [00] its type)
     a.label("init8").abs(0xAE, E2.ESLOT).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
     a.label("i_go").abs(0x4C, "go")
@@ -280,7 +290,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     else:
         a.label("i_5")
     a.label("i_6").b(0xC9, LYNEL).br(0xD0, "i_7").abs(0x4C, "ly")
-    a.label("i_7").abs(0x4C, "e2init")
+    a.label("i_7").b(0xC9, PEAHAT).br(0xD0, "i_8").abs(0x4C, "ph")
+    a.label("i_8").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, SC.lv("wizzrobe", WIZ_AT)).br(0x90, "wz_n")
     a.b(0xA9, SC.hp(0x24, WIZ_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
@@ -335,6 +346,14 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.b(0x68, 0xAA, 0x60)
     a.label("ly_n").b(0xA9, ydmg).abs(0x8D, DMG + LYNEL).b(0xA2, yn - 1)
     a.label("ly_q").abs(0xBD, PALT + yfirst).b(0x29, 0xFC, 0x09, ypal).abs(0x9D, PALT + yfirst).b(0xCA).br(0x10, "ly_q")
+    a.b(0x68, 0xAA, 0x60)
+    # (owner 2026-12-09: a Peahat - blue from PEA_AT: its touch, its two frames' palette 1; else the game's)
+    a.label("ph").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, SC.lv("peahat", PEA_AT)).br(0x90, "ph_n")
+    a.b(0xA9, PEA_DMG).abs(0x8D, DMG + PEAHAT).b(0xA2, 0x01)         # ($00 not touched: the type, the init's)
+    a.label("ph_b").abs(0xBD, PALT + hfirst).b(0x29, 0xFC, 0x09, 0x01).abs(0x9D, PALT + hfirst).b(0xCA).br(0x10, "ph_b")
+    a.b(0x68, 0xAA, 0x60)
+    a.label("ph_n").b(0xA9, hdmg).abs(0x8D, DMG + PEAHAT).b(0xA2, 0x01)
+    a.label("ph_l").abs(0xBD, PALT + hfirst).b(0x29, 0xFC, 0x09, hpal).abs(0x9D, PALT + hfirst).b(0xCA).br(0x10, "ph_l")
     a.b(0x68, 0xAA, 0x60)
     # (a Rope or a Stalfos: HARD, the quest's or 1 at the level)
     a.label("hd").b(0x98, 0x48, 0xA4, 0x16).abs(0xB9, 0x062D).br(0xD0, "hd_s")
@@ -554,6 +573,10 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     a.label("sh_ok").b(0x38)
     a.label("sh_r").b(0x60)
     a.label("lydirs").b(*LYN_DIRS)
+    # PCOL (UpdatePeahat flying, X it): a blue one also takes the weapons' check, all but fire blocked, its mask back
+    a.label("pcol").abs(0x20, "lvl").b(0xC9, SC.lv("peahat", PEA_AT)).br(0xB0, "pc_b").abs(0x4C, LINK_COL)
+    a.label("pc_b").abs(0xBD, 0x04B2).b(0x48, 0xA9, 0xDF).abs(0x9D, 0x04B2).abs(0x20, MON_COL)
+    a.b(0x68).abs(0x9D, 0x04B2).b(0x60)
     # RDRAW (a rock's draw, Y its type; the game's loop of four INC $00, faster): a red bomb is drawn as a bomb,
     # or on the shield blasts
     a.label("rdraw").b(0xA5, 0x00, 0x18, 0x69, 0x04, 0x85, 0x00, 0xC0, ROCKB).br(0xF0, "rd_b").b(0xA9, 0x00, 0x60)
@@ -704,6 +727,8 @@ def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "
     rom[R.off(4, EAT_AT):R.off(4, EAT_AT) + 5] = bytes([0x20, L["eat"] & 0xFF, L["eat"] >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(7, 0xEA2B), bytes.fromhex("a616bc0eeab904688d926b"), "the tunic sent")
     rom[R.off(4, GIB_AT_UPD):R.off(4, GIB_AT_UPD) + 3] = bytes([0x4C, L["gib"] & 0xFF, L["gib"] >> 8])
+    R.expect(rom, R.off(4, PCOL_AT), PCOL_BYTES, "UpdatePeahat's flying collision")
+    rom[R.off(4, PCOL_AT):R.off(4, PCOL_AT) + 3] = bytes([0x4C, L["pcol"] & 0xFF, L["pcol"] >> 8])
     R.expect(rom, R.off(4, SHOT_AT), SHOT_BYTES, "the walkers' shot")
     rom[R.off(4, SHOT_AT):R.off(4, SHOT_AT) + 3] = bytes([0x20, L["shot"] & 0xFF, L["shot"] >> 8])
     R.expect(rom, R.off(4, RDRAW_AT), RDRAW_BYTES, "a rock's draw")

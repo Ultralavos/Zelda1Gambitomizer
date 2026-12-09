@@ -404,7 +404,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     pjade = bool(pj)
     FRF = frost_flag(var)
     fg = var["gleeok"] == "frost"       # (owner 2026-12-08: the frost Gleeok, bank 9's FG9)
-    frosty = FRF is not None or fg      # (Link frozen: his ice colors, bank 9's ICE / THAW)
+    frosty = True                       # (Link frozen: his ice colors, bank 9's ICE / THAW; owner 2026-12-09: the
+                                        #  blue Peahats freeze him in every seed)
     from . import relics as RL
     gform = gohma_forms(var)
     gt = {f: t for t, f in gform.items()}   # (form -> its Gohma's type)
@@ -823,6 +824,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.br(0xD0, "h_fn")
         a.label("h_f").abs(0xAD, STUN).br(0xD0, "h_fn").b(0xA9, FREEZE_T).abs(0x8D, STUN)
         a.label("h_fn")
+    from . import enemies as EN    # (owner 2026-12-09: a blue Peahat's touch: frozen, as a frost boss')
+    a.abs(0xBD, 0x034F).b(0xC9, EN.PEAHAT).br(0xD0, "h_pn").abs(0x20, "lvl").b(0xC9, SC.lv("peahat", EN.PEA_AT))
+    a.br(0x90, "h_pn").abs(0xAD, STUN).br(0xD0, "h_pn").b(0xA9, FREEZE_T).abs(0x8D, STUN)
+    a.label("h_pn")
     a.abs(0xEC, CSLOT).br(0xD0, "h_0").abs(0xAD, CTIME).br(0xF0, "h_0").b(0xA9, 0x01).abs(0x8D, CTIME)
     a.label("h_0").abs(0xBD, 0x034F).b(0xC9, BOOMERANG).br(0xD0, "h_k").abs(0xAD, GORF).br(0xF0, "h_r")
     a.abs(0xBC, 0x042C).abs(0xB9, 0x034F).b(0xC9, GORIYA).br(0xD0, "h_r")
@@ -2078,7 +2083,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     RL.extend9(rom, {FN_VINIT: "vinit", FN_VSPL: "vspl"}, lambda org: vire9(org, rom, vtab))   # (the orange Vire)
     RL.extend9(rom, {G.FN_GTILE: "gtile"},    # (owner 2026-12-08: the Ganon fight's tiles, bank 9 - bank 8 full)
                lambda org: G.tiles9(org, rom, src, True, helper, groups, standin))
-    if frost_flag(var) is not None or fg:   # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok)
+    if True:        # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok; 2026-12-09: every seed's,
+                    #  the blue Peahats')
         RL.extend9(rom, {FN_ICE: "ice", FN_THAW: "thaw", **({FN_GHP: "fghp", FN_FGFR: "fgfr", FN_FGS: "fgs",
                                                              FN_FGT: "fgt"} if fg else {})},
                    lambda org: fg9(org, rom, var))
