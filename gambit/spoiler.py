@@ -100,8 +100,11 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
             else:
                 names.append(FILLER[k - DK.FILL_KIND])
         out += ["ITEM DECK (in the order it deals)"] + [f"  {i + 1:2}. {n}" for i, n in enumerate(names)] + [""]
-    if not gz:                          # (owner 2026-12-09: Gambitomize off - no deck: where the items are)
-        out += _items(rom)
+    if not gz:                          # (owner 2026-12-09: Gambitomize off - no deck: where the items are;
+        items = _items(rom)             #  Leveling on: the containers left are blue potions, gambit.leveling)
+        if opts.get("leveling") == "on":
+            items = [l.replace("Heart container", "Blue potion") for l in items]
+        out += items
     if rel and any(RL.SEED):
         out.append("RELICS (tier: name - price)")
         for i, n in enumerate(RL.SEED):

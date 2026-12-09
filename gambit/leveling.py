@@ -305,4 +305,7 @@ def hearts_to_potions(rom: bytearray, src: bytes, dset: str = "1q") -> int:
         if rom[o + 1] == DK.HEART_CONTAINER:
             rom[o + 1] = DK.BLUE_POTION
             n += 1
+    if rom[MJ.WS_ITEM] & 0x3F == DK.HEART_CONTAINER:   # (owner 2026-12-09: the white sword cave, a majors spot)
+        rom[MJ.WS_ITEM] = rom[MJ.WS_ITEM] & 0xC0 | DK.BLUE_POTION
+        n += 1
     return n
