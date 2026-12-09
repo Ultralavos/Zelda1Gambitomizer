@@ -131,10 +131,24 @@ FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each bos
          # (owner 2026-12-05) the two Gohmas, blue/red: two different of the purple (bats), Darkernut (beams), jade
          # (traps), either way round (the seed's one draw of the six)
          "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark"),
-         "patra": ("dark", "jade"),
+         "patra": ("dark", "jade"),        # (the first Patra's, $47; owner 2026-12-09: each its own draw)
+         "patra2": ("dark", "jade"),       # (the second's, $48)
          "gleeok": ("dark", "firebat", "frost"),   # (owner 2026-12-08: the frost Gleeok, FG below)
          "manhandla": ("plum", "grey")}   # (owner 2026-12-07: the plum Manhandla or the bone grey one, GMAN below)   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
+
+
+def patra_jade(var) -> tuple:
+    """(owner 2026-12-09) the jade Patras' types: each Patra ($47 "patra", $48 "patra2") its own form. Both forms in a
+    seed: the code tells them apart by the center's type (slot 1: $0350, the room's first monster; never together)."""
+    fv = {**DEFAULT_FORMS, **(var or {})}
+    return tuple(t for t, k in zip(PATRA, ("patra", "patra2")) if fv[k] == "jade")
+
+
+def _pj(a, no: str, pj: tuple) -> None:
+    """A mixed seed's test: on to `no` unless the room's Patra is the jade one (nothing when all its Patras are)."""
+    if len(pj) == 1:
+        a.abs(0xAD, 0x0350).b(0xC9, pj[0]).br(0xD0, no)
 
 
 # (owner 2026-12-06) the frost family: the frost Aquamentus (from AQP_AT) and Digdogger (from JADE_AT): palette 3 ice
@@ -156,6 +170,11 @@ FROST_X, FROST_Y = (0x20, 0xD0), (0x60, 0xC0)
 # Digdogger only fire - the recorder still splits it - its minis the game's but the sword). FRFR keeps their masks
 # each frame (their own inits write them) and the swing's freeze (FF_SW: the sword's hit test as the game's, $7D29).
 FROST_AQ_HP, SWORD_BIT, FIRE_BIT = 0xC0, 0x01, 0x20
+# (owner 2026-12-09) the frost Aquamentus' rush: every RUSH_T frames (its timer $045E,X; its state $046B,X - 1 out,
+# 2 back - both spare in its slot) it runs left RUSH_SPD a frame to RUSH_X and walks back to RUSH_HOME, a frame a
+# pixel; its own pacing (bank 4 $97A2, AQ_MOVE_AT's call: its clamp at $88) not meanwhile; not Ganon's helper
+AQ_MOVE_AT, AQ_MOVE_BYTES, AQ_MOVE = 0x978B, bytes.fromhex("20a297"), 0x97A2
+RUSH_T, RUSH_SPD, RUSH_X, RUSH_HOME, RUSH_ROAR = 240, 2, 0x30, 0xB0, 0x10
 PAL2 = 0x6B7E + 3 + 24 + 1              # WRAM: LevelInfo's sprite palette 2's colors (gambit.enemies' red bomb's)   # (where an ice flame may be: the room's floor; 24 px from Link at least)
 
 
@@ -381,7 +400,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     jade = var["digdogger"] == "jade"
     dgrey = var["digdogger"] == "grey"
     fr_aq, fr_dg = var["aquamentus"] == "frost", var["digdogger"] == "frost"
-    pjade = var["patra"] == "jade"
+    pj = patra_jade(var)
+    pjade = bool(pj)
     FRF = frost_flag(var)
     fg = var["gleeok"] == "frost"       # (owner 2026-12-08: the frost Gleeok, bank 9's FG9)
     frosty = FRF is not None or fg      # (Link frozen: his ice colors, bank 9's ICE / THAW)
@@ -497,13 +517,15 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # (the Darkernut Patra: PATF 1, its center's frame in palette 3, its colors, the timer, the frame armed)
     ppal = _wram(rom, PALT + PAT_FRAME)
     # (owner 2026-12-06, the lag: PATF is the eyes' palette, 2 or 3 the Darkernut's - their draw stores it at once)
+    if len(pj) == 1:    # (owner 2026-12-09: the seed's two Patras one of each - this one's type: A)
+        a.label("pat").b(0xC9, pj[0]).br(0xF0, "pat_j").abs(0x4C, "pat_d")
     if pjade:   # (owner 2026-12-06: the jade Patra: PTIME its phase, 0; jade, its traps jade; armed at an eye's death)
-        a.label("pat").b(0xA9, 0x02).abs(0x8D, PATF).b(0xA9, 0x00).abs(0x8D, PTIME).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME)
+        a.label("pat_j" if len(pj) == 1 else "pat").b(0xA9, 0x02).abs(0x8D, PATF).b(0xA9, 0x00).abs(0x8D, PTIME).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME)
         a.abs(0x20, "lvl").b(0xC9, SC.lv("patra", PAT_AT)).br(0x90, "pt_n").b(0xA9, 0x03).abs(0x8D, PATF)
         # (owner 2026-12-07: armed here - its eyes' deaths aren't kill-counted, DEATH8 never saw them: no traps ever)
         a.b(0xA9, (ppal & 0xFC) | 0x03).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "tr_on").abs(0x20, "jade").abs(0x4C, "arm")
-    else:
-        a.label("pat").b(0xA9, 0x02).abs(0x8D, PATF).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "lvl")
+    if len(pj) < 2:
+        a.label("pat_d" if pj else "pat").b(0xA9, 0x02).abs(0x8D, PATF).b(0xA9, ppal).abs(0x8D, PALT + PAT_FRAME).abs(0x20, "lvl")
         a.b(0xC9, SC.lv("patra", PAT_AT)).br(0x90, "pt_n").b(0xA9, 0x03).abs(0x8D, PATF).b(0xA9, PAT_T).abs(0x8D, PTIME)
         a.b(0xA9, (ppal & 0xFC) | 0x03).abs(0x8D, PALT + PAT_FRAME).abs(0x4C, "brown")
     a.label("pt_n").b(0x60)
@@ -762,7 +784,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.label("d_fb")
     if pjade:                           # (an eye of the jade Patra: the frame armed, its traps')
         a.abs(0xBD, 0x034F).b(0xC9, ORBIT[0]).br(0xF0, "d_j").b(0xC9, ORBIT[1]).br(0xD0, "d_z")
-        a.label("d_j").abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "d_z").abs(0x20, "arm").abs(0xAE, ESLOT)
+        a.label("d_j").abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "d_z")
+        _pj(a, "d_z", pj)
+        a.abs(0x20, "arm").abs(0xAE, ESLOT)
         a.label("d_z")
     a.abs(0xBD, 0x034F).b(0xC9, ZOL).br(0xD0, "d_o").abs(0xBD, ZMARK).br(0x10, "d_o")
     a.abs(0xCE, 0x034F)
@@ -849,7 +873,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0xAD, GLF).br(0xF0, "fr1m").b(0xA2, FN_FGFR).abs(0x20, RL.TO9)
         a.label("fr1m")
     if pjade:
-        a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr1k").abs(0x20, "jpfr")
+        a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr1k")
+        _pj(a, "fr1k", pj)
+        a.abs(0x20, "jpfr")
     a.label("fr1k")
     if dplum:
         a.abs(0xAD, DODF).br(0xF0, "fr1l").abs(0x20, "pdfr")
@@ -870,7 +896,12 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x0D, FRF)
     a.br(0xD0, "fr3")
     if pjade:                           # (the jade Patra's fight: PATF 3)
-        a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xF0, "fr3")
+        a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr3p")
+        if len(pj) == 1:
+            a.abs(0xAD, 0x0350).b(0xC9, pj[0]).br(0xF0, "fr3")
+        else:
+            a.br(0xF0, "fr3")
+        a.label("fr3p")
     for k, v in enumerate(FRAME_WRAM_BYTES + (0xA9,)):
         a.b(0xA9, v).abs(0x8D, FRAME_WRAM + k)
     a.label("fr3").b(0x60)
@@ -1508,7 +1539,8 @@ def _frost8(a, rom, aq: bool, dg: bool, FRF: int) -> None:
     dg_dmg, dm_dmg = _wram(rom, DMG + DIG), _wram(rom, DMG + DMINI)
     from . import ganon as G
     if aq:      # (not with Ganon: his helper's the game's)
-        a.label("aqfr").abs(0xAD, G.GFLAG).br(0xD0, "aqf_g").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT))
+        a.label("aqfr").b(0xA9, 0x00).abs(0x9D, 0x046B).b(0xA9, RUSH_T).abs(0x9D, 0x045E)   # (its rush: AQMV)
+        a.abs(0xAD, G.GFLAG).br(0xD0, "aqf_g").abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQP_AT))
         a.br(0x90, "aqf_o").label("aqf_g").abs(0x20, "fr_on").abs(0x20, "arm")
         a.b(0xA9, SC.hp(AQUA, FROST_AQ_HP)).abs(0x9D, 0x0485)
         a.label("aqf_o").abs(0x4C, "out")
@@ -1906,11 +1938,33 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         # (OPAL: the Patra's eyes' palette, PATF: 2, Darkernut 3; A 2 back, their animation's count as the game's)
         a.label("opal").abs(0xAD, PATF).b(0x85, 0x04, 0x85, 0x05, 0xA9, 0x02, 0x60)
         # PTICK (its center's update, X): Darkernut, its beams' timer; out: bank 8's PFIRE (lag: not armed a frame)
-        if (var or {}).get("patra") == "jade":   # (owner 2026-12-06: the jade Patra away, PTIME 1-24: no update at all)
-            a.label("ptick").abs(0xAD, PTIME).br(0xF0, "pk_o").b(0xC9, JP_BACK).br(0xB0, "pk_o").b(0x68, 0x68, 0x60)
-        else:
-            a.label("ptick").abs(0xAD, PATF).b(0x4A).br(0x90, "pk_o").abs(0xCE, PTIME).br(0xD0, "pk_o").abs(0x20, L4g())
+        pj = patra_jade(var)
+        a.label("ptick")
+        if len(pj) == 1:                # (owner 2026-12-09: one of each - X the center: its type)
+            a.abs(0xBD, 0x034F).b(0xC9, pj[0]).br(0xD0, "pk_d")
+        if pj:                          # (owner 2026-12-06: the jade Patra away, PTIME 1-24: no update at all)
+            a.abs(0xAD, PTIME).br(0xF0, "pk_o").b(0xC9, JP_BACK).br(0xB0, "pk_o").b(0x68, 0x68, 0x60)
+        if len(pj) < 2:
+            a.label("pk_d").abs(0xAD, PATF).b(0x4A).br(0x90, "pk_o").abs(0xCE, PTIME).br(0xD0, "pk_o").abs(0x20, L4g())
         a.label("pk_o").abs(0x4C, PAT_UPD)
+        return a
+
+    FRF0 = frost_flag(var)
+
+    def aqr(org):
+        # AQMV (UpdateAquamentus' move, X it; not with the clock out - its caller's test): the rush, else its pacing
+        a = Asm(org)
+        a.label("aqmv").abs(0xAD, FRF0).br(0xF0, "ar_v").abs(0xAD, G.GFLAG).br(0xD0, "ar_v")
+        a.abs(0xBD, 0x046B).br(0xD0, "ar_go")
+        a.abs(0xDE, 0x045E).br(0xD0, "ar_v").b(0xA9, 0x01).abs(0x9D, 0x046B).b(0xA9, RUSH_ROAR).abs(0x8D, 0x0601)
+        a.b(0x60)
+        a.label("ar_v").abs(0x4C, AQ_MOVE)
+        a.label("ar_go").b(0xC9, 0x01).br(0xD0, "ar_bk")
+        a.b(0xB5, 0x70, 0x38, 0xE9, RUSH_SPD, 0x95, 0x70, 0xC9, RUSH_X + 1).br(0xB0, "ar_r")
+        a.b(0xA9, RUSH_X, 0x95, 0x70, 0xA9, 0x02).abs(0x9D, 0x046B).b(0x60)
+        a.label("ar_bk").b(0xF6, 0x70, 0xB5, 0x70, 0xC9, RUSH_HOME).br(0x90, "ar_r")
+        a.b(0xA9, 0x00).abs(0x9D, 0x046B).abs(0x9D, 0x0394).b(0xA9, RUSH_T).abs(0x9D, 0x045E)
+        a.label("ar_r").b(0x60)
         return a
 
     def aq(org):
@@ -1938,6 +1992,8 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         out["dsmk"] = dsmk      # (the Darkernut and plum Dodongos' only)
     if aplum:
         out["aq"] = aq          # (the plum Aquamentus' only; after the Gohmas': GSHOT's way into bank 8)
+    if var["aquamentus"] == "frost":
+        out["aqr"] = aqr        # (owner 2026-12-09: the frost Aquamentus' rush)
     return out
 
 
@@ -2035,7 +2091,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         out.update(h.labels)
     J = lambda op, lab: bytes([op, out[lab] & 0xFF, out[lab] >> 8])
     fv = {**DEFAULT_FORMS, **(var or {})}
-    if "jade" in (fv["digdogger"], fv["patra"]) or "jade" in fv["gohma"]:   # (owner 2026-12-07: the traps' puff jade)
+    if "jade" in (fv["digdogger"], fv["patra"], fv["patra2"]) or "jade" in fv["gohma"]:   # (owner 2026-12-07: the traps' puff jade)
         R.expect(rom, R.off(7, PUFF_AT), PUFF_BYTES, "the spawn cloud's palette")
         pp = Asm(space.next_free(rom, "bank4"))     # (bank 4: the cloud's draw is the object dispatch's, bank 4 in -
         pp.b(0xA9, 0x01).abs(0xBC, 0x034F).b(0xC0, TRAP).br(0xD0, "pp_n").b(0xA9, 0x03)   # the fixed bank's room is full)
@@ -2055,6 +2111,9 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     vs = vs4(vat)
     rom[R.off(4, vat):R.off(4, vat) + len(vs.bytes())] = vs.bytes()
     rom[R.off(4, VSPLIT_AT):R.off(4, VSPLIT_AT) + 7] = bytes([0x20, vat & 0xFF, vat >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
+    if "aqmv" in out:       # (owner 2026-12-09: the frost Aquamentus' rush)
+        R.expect(rom, R.off(4, AQ_MOVE_AT), AQ_MOVE_BYTES, "UpdateAquamentus' move")
+        rom[R.off(4, AQ_MOVE_AT):R.off(4, AQ_MOVE_AT) + 3] = J(0x20, "aqmv")
     R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
     rom[R.off(4, KFLY_AT):R.off(4, KFLY_AT) + 3] = J(0x20, "kfly")
     R.expect(rom, R.off(4, SPLIT_AT), SPLIT_BYTES, "the split's new Gel")

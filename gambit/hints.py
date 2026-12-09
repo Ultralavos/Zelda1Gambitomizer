@@ -102,6 +102,11 @@ def pool(seed, rom, opts: dict) -> list:
         from . import enemies2 as E2
         var = E2.variants(seed)
         for b, f in var.items():
+            if b == "patra2":
+                continue
+            if b == "patra" and f != var["patra2"]:     # (owner 2026-12-09: each Patra its own form)
+                out.append(("bosses", ["THE PATRAS WILL BECOME", f"{FORM_NAMES[f]} AND", FORM_NAMES[var["patra2"]] + "."]))
+                continue
             if b == "gohma":
                 a, c = f.split("/")
                 out.append(("bosses", ["THE BLUE AND RED GOHMAS", f"WILL BECOME {FORM_NAMES[a]}",
