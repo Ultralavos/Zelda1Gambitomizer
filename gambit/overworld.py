@@ -920,21 +920,23 @@ def _road_appear(org: int, tab: list):
     return a
 
 
-# (owner 2026-12-09) Out of an Any road's doorway, Link a square below it, not in it: mode 4's first step puts him
-# at the exit (ADC #$4D / STA $84, $87FE); JSR ROAD_DOOR adds a square on a room of the Any road list come out of by
-# a door (not the stairs tile, $65 = $24) - the exit itself stays the doorway: going in, Link walks to it.
+# (owner 2026-12-09) Out of an Any road: mode 4's first step puts Link at the exit (ADC #$4D / STA $84, $87FE);
+# JSR ROAD_DOOR puts him where he appears on a room of the Any road list (a door's a square below the doorway - the
+# exit itself stays the doorway: going in, Link walks to it). Whatever way he went in ($65: the stairs tile walks
+# him out, step 1 - ROAD_APPEAR; else no step 1) he stands there.
 ROAD_DOOR_AT, ROAD_DOOR_BYTES = 0x87FE, bytes.fromhex("694d8584")
 
 
-def _road_door(org: int):
+def _road_door(org: int, tab: list):
     from .asm import Asm
     a = Asm(org)
     a.label("rdo").b(0x69, 0x4D, 0x85, 0x84, 0xA0, 0x03)
     a.label("rd_l").abs(0xB9, ROAD_LIST).b(0xC5, 0xEB).br(0xF0, "rd_f").b(0x88).br(0x10, "rd_l")
     a.label("rd_x").b(0xA5, 0x84, 0x60)
     a.label("rd_f").b(0xA5, 0xEB).abs(0xCD, 0x6BAD).br(0xF0, "rd_x")
-    a.b(0xA5, 0x65, 0xC9, 0x24).br(0xF0, "rd_x")
-    a.b(0xA5, 0x84, 0x18, 0x69, 0x10, 0x85, 0x84, 0x60)
+    a.abs(0xB9, "tab").b(0x85, 0x00, 0xA4, 0xEB)
+    a.abs(0xB9, 0x6AFE).b(0x29, 0x07, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x84, 0x60)
+    a.label("tab").b(*tab)
     return a
 
 
@@ -942,10 +944,14 @@ def _install_road_appear(rom: bytearray, tab: list) -> None:
     o = R.off(5, ROAD_DOOR_AT)
     if rom[o:o + 4] == ROAD_DOOR_BYTES:
         from . import space
-        size = len(_road_door(0x8000).bytes())
+        size = len(_road_door(0x8000, tab).bytes())
         at = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"rdo": bytes(size)})["rdo"]
-        rom[R.off(5, at):R.off(5, at) + size] = _road_door(at).bytes()
+        rom[R.off(5, at):R.off(5, at) + size] = _road_door(at, tab).bytes()
         rom[o:o + 4] = bytes([0x20, at & 0xFF, at >> 8, 0xEA])
+    else:                               # (made already: its table again)
+        at = rom[o + 1] | rom[o + 2] << 8
+        t = _road_door(at, tab).labels["tab"]
+        rom[R.off(5, t):R.off(5, t) + 4] = bytes(tab)
     o = R.off(5, ROAD_APPEAR_AT)
     if rom[o:o + 7] == ROAD_APPEAR_BYTES:
         from . import space
