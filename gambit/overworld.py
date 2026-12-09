@@ -288,7 +288,7 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
             else:
                 raft_out.add(n)
     # (owner 2026-12-08) Overworld Shuffle: Vanilla - the levels where a map (Gambit, 1st or 2nd quest, one picked)
-    # has them; Dungeons Only - levels 1-8 on 8 of the three maps' level 1-8 screens, 9 on one of their level 9 screens;
+    # has them; Dungeons Only - the 9 levels on 9 of the three maps' level screens (any level on any of them);
     # each screen as the map it comes from has it. (Open 1-8: below, once the screens are drawn.)
     targets = {}
     if shuffle in ("vanilla", "dungeons"):
@@ -318,19 +318,13 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
                     break
             assert len(targets) == 9 and len(set(targets.values())) == 9, targets
         else:
-            low = {}
+            low = {}                                # (owner 2026-12-08: Level 9 shuffled with the rest)
             for m, lv in sorted(spots.items()):
                 for k, n in lv.items():
-                    if k <= 8:
-                        low.setdefault(n, []).append(m)
-            nine = {}
-            for m, lv in sorted(spots.items()):
-                nine.setdefault(lv[9], []).append(m)
-            names = srng.sample(sorted(low, key=screen), 8)
-            n9 = srng.choice(sorted(set(nine) - set(names), key=screen))
+                    low.setdefault(n, []).append(m)
+            names = srng.sample(sorted(low, key=screen), 9)
             targets = {k + 1: n for k, n in enumerate(names)}
-            targets[9] = n9
-            src = {n: srng.choice(low[n] if n in low else nine[n]) for n in targets.values()}
+            src = {n: srng.choice(low[n]) for n in targets.values()}
         for n, m in sorted(src.items()):
             if n == "A12":
                 first.add(A12)
