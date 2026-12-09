@@ -209,6 +209,10 @@ BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM:
 OLD_MAN = 0x6A
 BOOK_Q, THANKS_Q = 0x26, 0x27           # two quotes past the game's 38 (QUOTE_LDY)
 INSCRIBE_Q = 0x28                       # (owner 2026-12-04) his words with the relics out: a third
+RELIC_Q = 0x29                          # (owner 2026-12-09) the relic shops' own words (with the book old man's
+RELIC_WORDS = (["YOU CAN ONLY BUY ONE", "OF MY RELICS.", "CHOOSE WISELY!"],   #  quotes; bank 1's room: the shorter
+               ["ONLY ONE OF MY RELICS.", "CHOOSE WISELY!"])                 #  when the longer doesn't fit; none:
+RELIC_Q_ON = [False]                                                        #  shop A's)
 QUOTE_LDY = 0x8834                      # bank 1: LDY $0415 / LDA $8000,Y (the quote's pointer)
 SHOT_DONE = 0xF411                      # (fixed) LDX #$0E / JMP: the shot ends
 FIRE_HOOK = 0xB588                      # bank 1 (WRAM $7D18): a bomb's or flame's hit: JSR $7C16 (the damage, $07)
@@ -753,6 +757,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.br(0xD0, "p_end")
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
+    RELIC_Q_ON[0] = len(shops) > 2      # (the quote selector is there with the book old man)
     _shop_take(a, seed_relics, book_level, bombs, prize, book_list)
     # RCAP: C set when Link holds 3 relics, the book's not counted (Y kept, X lost)
     a.label("rcap").b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, CNT).b(0xA0, NREL - 1)
@@ -1089,7 +1094,7 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None,
     a.label("r_shop")
     a.b(0x8A, 0x48, 0x48).abs(0x20, "shop").b(0x68, 0x68)          # (SHOP's argument where it looks: $0104 + S)
     a.b(0xBA, 0xC9, 0xFF).br(0xF0, "r_d")
-    a.b(0xA9, 2 * SHOP_QUOTE).abs(0x8D, 0x0415).b(0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
+    a.b(0xA9, 2 * (RELIC_Q if RELIC_Q_ON[0] else SHOP_QUOTE)).abs(0x8D, 0x0415).b(0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
     a.label("r_d").b(0xA9, 0x7A).abs(0x9D, 0x0104).b(0x60)
     # BOOK (the book old man's visit; TMPO = 3 * the cave; Y kept): CURSH 2; his words, his wares (none unless Link
     # is at level N with the book: his list's first BOOK_N Link doesn't own and may have, at half price, in
@@ -1177,6 +1182,9 @@ def place(rom: bytearray, quest: int, rng) -> list:
     return picks
 
 
+QUOTES_PTR = 0x8000                     # bank 1: the quotes' pointers
+
+
 def _book_words(rom: bytearray, level: int, table=None) -> None:
     """The book old man's three quotes, past the game's 38 (BOOK_Q, THANKS_Q, INSCRIBE_Q: owner 2026-12-04, with
     the relics out at half price "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK."). The game reads a quote's pointer from
@@ -1208,13 +1216,24 @@ def _book_words(rom: bytearray, level: int, table=None) -> None:
         if all(n <= r for n, r in zip(need, rooms)):
             break
     at = space.best_fit(rom, regions, {"ask": ask, "thanks": thanks, "ins": ins, "qsel": bytes(len(stub(0).bytes()))})
+    rel = None                          # (owner 2026-12-09: the relic shops' words, where there's room)
+    for w in RELIC_WORDS:
+        try:
+            rel = space.best_fit(rom, regions, {"rel": words(w)})["rel"]
+            rom[b1(rel):b1(rel) + len(words(w))] = words(w)
+            break
+        except AssertionError:
+            continue
+    if rel is None:                     # (shop A's own words)
+        rel = rom[b1(QUOTES_PTR) + 2 * SHOP_QUOTE] | rom[b1(QUOTES_PTR) + 2 * SHOP_QUOTE + 1] << 8
     code = stub(at["qsel"]).bytes()
     rom[b1(at["qsel"]):b1(at["qsel"]) + len(code)] = code
     rom[b1(QUOTE_LDY):b1(QUOTE_LDY) + 3] = bytes([0x20, at["qsel"] & 0xFF, at["qsel"] >> 8])
     # bank 8: QSEL8 (RES 1 and $00/$01 for our three quotes; else RES 0)
     q8 = Asm(space.next_free(rom, "bank8"))
     q8.label("qsel8").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAD, 0x0415)
-    for k, (qn, lab) in enumerate(((BOOK_Q, "ask"), (THANKS_Q, "thanks"), (INSCRIBE_Q, "ins"))):
+    at["rel"] = rel
+    for k, (qn, lab) in enumerate(((BOOK_Q, "ask"), (THANKS_Q, "thanks"), (INSCRIBE_Q, "ins"), (RELIC_Q, "rel"))):
         t = at[lab]
         q8.b(0xC9, 2 * qn).br(0xD0, f"q8_{k}").b(0xA9, t & 0xFF, 0x85, 0x00, 0xA9, t >> 8, 0x85, 0x01)
         q8.abs(0xEE, RES).b(0x60).label(f"q8_{k}")

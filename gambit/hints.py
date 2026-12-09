@@ -7,7 +7,7 @@ The pool (each kind only when its option is on; picked at random, no two the sam
   bosses          "THE DIGDOGGERS / WILL BECOME / FROST."           (New Enemies: the seed's boss forms)
   levels          "LEVEL 5 IS / UP ON DEATH MOUNTAIN."              (where each level's entrance is, by area)
 Who says them:
-  the pay-me caves  (two, three prices each: six hints, all different) each price rolled 5-100
+  the pay-me caves  (two, three prices each: six hints, all different) each price rolled 5-55
   the levels' old men (1-8, not the Choose Wisely ones: they offer their gambit) a hint, free
   Level 9's old men  (not the guard, not the gambit's) where Zelda is, and Ganon: the quadrant of Level 9's map
 How: the hints' words live in bank 9 (bank 1, the game's words', is full). A hint is a quote number past the game's
@@ -21,8 +21,9 @@ import random
 from . import rom as R, space
 from .asm import Asm
 
-HINT0 = 0x29                            # the first hint's quote number (the game has $00-$25; the book old man's
-                                        # $26-$28, gambit.relics: owner 2026-12-07, $26 had his line the first hint)
+HINT0 = 0x2A                            # the first hint's quote number (the game has $00-$25; the book old man's
+                                        # $26-$28, gambit.relics: owner 2026-12-07, $26 had his line the first hint;
+                                        # $29 the relic shops', owner 2026-12-09)
 FETCH_AT = (0x8848, 0x8858)             # bank 1: the text box's reads: LDA ($00),Y / AND #$3F, AND #$C0
 FETCH_BYTES = (bytes.fromhex("b100293f"), bytes.fromhex("b10029c0"))
 FREE_LO, FREE_HI = 0x81AE, 0x8241       # bank 1: quotes $0A-$0D's words (the vanilla pay-me hints): "q0a"
@@ -32,7 +33,7 @@ PERSON_HINTS = (0, 1, 2, 3, 5, 7)       # the old men's types ($4B + i) in those
                                         # mugger keep theirs
 L9_TABLE = 0x8A80                       # Level 9: $4B the guard (his own), $4C-$4E
 PAY_CAVES = (0x0B, 0x0C)                # the cave table's pay-me caves (dests $1B, $1C)
-PRICE_LO, PRICE_HI = 5, 100
+PRICE_LO, PRICE_HI = 5, 55                 # (owner 2026-12-09: was 5-100)
 FN_HCHR = 0x37
 N_PAY, Z_ID, G_ID, P0 = 6, 6, 7, 8      # hint numbers: the pay-me six, Zelda's, Ganon's, the persons' from 8
 
@@ -151,8 +152,8 @@ def apply(rom: bytearray, seed, opts: dict, world=None, choice=None) -> None:
     rng = random.Random(f"gambitomizer {seed} hint prices")
     # the pay-me caves: six hints, their prices
     R.expect(rom, b1(PAY_TABLE), PAY_BYTES, "the pay-me caves' quotes")
-    from .relics import BOOK_Q, THANKS_Q, INSCRIBE_Q
-    assert HINT0 > max(BOOK_Q, THANKS_Q, INSCRIBE_Q), "the hints' quotes over the book old man's"
+    from .relics import BOOK_Q, THANKS_Q, INSCRIBE_Q, RELIC_Q
+    assert HINT0 > max(BOOK_Q, THANKS_Q, INSCRIBE_Q, RELIC_Q), "the hints' quotes over the book old man's"
     rom[b1(PAY_TABLE):b1(PAY_TABLE) + N_PAY] = bytes(2 * (HINT0 + k) for k in range(N_PAY))
     for c in PAY_CAVES:
         for k in range(3):
