@@ -54,6 +54,33 @@ def takers(seed) -> dict:
     return {lv: True for lv in ROOMS} if HD.HARD["core"] else draws
 
 
+# (owner 2026-12-09, bug: a ring from a level's old man left Link's tunic as it was) a person's take: TakeItem's ring
+# asks for every palette ($14 = $18) and the take's next step at once asks for the words' and wares' erasing ($14 =
+# $1E, bank 1 $8921) over it: in a cave the overworld's palettes come back on the way out, in a level not till it is
+# left. The person gone ($8937: STA $0350, the take's timer run out) becomes JSR TUNIC: Link's three colors (LevelInfo's
+# sprite palette 0, WRAM $6B92) sent through the empty tile buffer.
+TUNIC_AT, TUNIC_BYTES = 0x8937, bytes.fromhex("8d5003")
+
+
+def tunic(org: int) -> Asm:
+    a = Asm(org)
+    a.label("tunic").abs(0x8D, 0x0350).b(0xA5, 0x14).br(0xD0, "tu_x").abs(0xAD, 0x0301).br(0xD0, "tu_x")
+    for k, v in enumerate((0x3F, 0x11, 0x03)):
+        a.b(0xA9, v).abs(0x8D, 0x0302 + k)
+    for k in range(3):
+        a.abs(0xAD, 0x6B92 + k).abs(0x8D, 0x0305 + k)
+    a.b(0xA9, 0xFF).abs(0x8D, 0x0308).b(0xA9, 0x06).abs(0x8D, 0x0301)
+    a.label("tu_x").b(0x60)
+    return a
+
+
+def tunic_fix(rom: bytearray) -> None:
+    R.expect(rom, R.off(1, TUNIC_AT), TUNIC_BYTES, "the person gone (STA $0350)")
+    t = tunic(space.next_free(rom, "bank1"))
+    assert space.alloc(rom, "bank1", t.bytes()) == t.org
+    rom[R.off(1, TUNIC_AT):R.off(1, TUNIC_AT) + 3] = bytes([0x20, t.org & 0xFF, t.org >> 8])
+
+
 def apply(rom: bytearray, moved: dict = None, eng: dict = None, men: dict = None, takes: dict = None) -> None:
     """moved: the dungeon shuffle's {level: {old cell: new cell}} (the old men move with their rooms); men: {level:
     cell} the old men (the second quest's dungeons: gambit.dungeons.old_men), else ROOMS; takes: {level: he takes a

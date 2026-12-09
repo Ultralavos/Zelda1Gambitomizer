@@ -150,6 +150,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
                        relics)                                                          #  shop; Relics: the relic odds)
     if gambitomize:                     # (off: the levels' old men as vanilla)
         oldman.apply(out, moved, eng["labels"], men, oldman.takers(seed))
+    oldman.tunic_fix(out)               # (owner 2026-12-09: a ring from a person shows on Link at once)
     shrine = None
     if shrines:
         SR.roars(plan)
