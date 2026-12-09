@@ -761,6 +761,121 @@ ANY_ROAD_SCREENS = 0x19344              # (file) the overworld's level informati
 SHORTCUT_ROCK, SHORTCUT_ROCK_BYTES = 0xABAF, bytes.fromhex("a9008d2b05a90c850d")
 
 
+# (owner 2026-12-09) every Any road screen whose way in isn't open (a door, the waterfall, stairs in sight): stairs
+# Link comes out on, on a square he walks off the screen from. Arriving marks the screen's shortcut seen, and its load
+# (bank 5 CheckShortcut) draws stairs at the screen's stair spot (table F bits 4-5): now on a gravestone too (the
+# grave's BEQ out, $ABA2, to the stairs) and on a rock wall (a bomb wall's square: $ABAF's branch to the stairs).
+# The square: a bush's, a bomb wall's, an Armos's, a push's own (a rock's, a grave's) - or, for the recorder, its own
+# stairs' spot, a draining lake's a dry square at one of its corners.
+SHORTCUT_GRAVE, SHORTCUT_GRAVE_BYTES = 0xABA2, bytes.fromhex("f017")
+
+
+def _leaves(rom: bytes, s: int):
+    """The screen's squares (column, row) Link walks off the screen from."""
+    rg = regions(rom, s)
+    out = {r for side in rg.edges.values() for r in side.values() if r is not None}
+    return {(c, r) for c in range(16) for r in range(11)
+            if any(rg.positions.get((2 * r + dr, 2 * c + dc)) in out for dr in (0, 1) for dc in (0, 1))}
+
+
+def road_squares(rom: bytes, s: int, quest: int) -> list:
+    """The squares an Any road's stairs may go on, best first ([] : its own way out, nothing drawn)."""
+    w = set(ways_in(rom, s, quest, True))
+    if w & {"open", "waterfall", "stairs"}:
+        return []
+    L = layout(rom, s)
+    walk = _leaves(rom, s)
+    def near_walk(c, r):                # (stairs Link steps off onto a square he walks away from)
+        return (c, r) in walk or any((c + dc, r + dr) in walk for dc, dr in ((0, 1), (-1, 0), (1, 0), (0, -1)))
+    k = rom[F + s] >> 4 & 3
+    own = rom[STAIR_SPOTS + k]
+    own = (own >> 4, (own & 0x0F) - 4)
+    out = []
+    if "candle" in w:
+        out += [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_TREE]
+    if "bomb" in w:
+        out += [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_BOMB]
+    if "armos" in w:
+        arm = list(rom[ARMOS_SCREENS:ARMOS_SCREENS + 14])
+        col = arm[7 + arm.index(s)] >> 4 if s in arm[1:7] else None
+        out += [(col, r) for r in range(11) if col is not None and L[col][r] == SQ_ARMOS]
+    if "bracelet" in w:                 # (the rock's own square; its push's spot after)
+        out += [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_ROCK] + [own]
+    if "grave" in w:
+        out += [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_GRAVE] + [own]
+    if "recorder" in w:
+        water = lambda c, r: 0 <= c < 16 and 0 <= r < 11 and (c, r) not in walk and L[c][r] not in (SQ_TREE, SQ_BOMB,
+                                                                                                  SQ_ROCK, SQ_GRAVE)
+        lake = water(6, 5) and not near_walk(6, 5)
+        if not lake:
+            out.append(own)             # (no lake to drain: its own stairs' spot)
+        else:                           # (a draining lake: a dry square at a corner of it)
+            seen, todo = {(6, 5)}, [(6, 5)]
+            while todo:
+                c, r = todo.pop()
+                for dc, dr in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+                    n = (c + dc, r + dr)
+                    if n not in seen and water(*n):
+                        seen.add(n); todo.append(n)
+            c0, c1 = min(c for c, _ in seen), max(c for c, _ in seen)
+            r0, r1 = min(r for _, r in seen), max(r for _, r in seen)
+            for cc, rr in ((c0 - 1, r1 + 1), (c1 + 1, r1 + 1), (c0 - 1, r0 - 1), (c1 + 1, r0 - 1),
+                           (c0 - 1, r1), (c1 + 1, r1), (c0, r1 + 1), (c1, r1 + 1)):
+                if (cc, rr) in walk and 1 <= rr <= 8:
+                    out.append((cc, rr))
+    raw = [p for p in dict.fromkeys(out) if p and p[0] is not None]
+    # (a recorder screen hangs Link coming out of a cave on stairs in its own spot's column but not on that spot)
+    fits = (lambda c, r: c != own[0] or (c, r) == own) if "recorder" in w else (lambda c, r: True)
+    good = [p for p in raw if 1 <= p[1] <= 8 and near_walk(*p) and fits(*p)]
+    if good or not raw:
+        return good
+    # (none Link walks off from - a bomb wall over a river, a recorder's spot in the sea: the nearest square he does)
+    c0, r0 = raw[0]
+    ground = [(c, r) for c, r in walk if 1 <= r <= 8 and 0 < c < 15 and fits(c, r)]
+    return [min(ground, key=lambda p: (abs(p[0] - c0) + abs(p[1] - r0), p[1]))] if ground else []
+
+
+def road_plan(rom: bytes, s: int, quest: int):
+    """The square (column, row) of an Any road screen's stairs; () its own way out (nothing drawn); None: none."""
+    sq = road_squares(rom, s, quest)
+    if sq:
+        return sq[0]
+    return () if set(ways_in(rom, s, quest, True)) & {"open", "waterfall", "stairs"} else None
+
+
+# (owner 2026-12-09) the Any roads' own stairs positions: CheckShortcut's JSR GetShortcutOrItemXY ($AB82, WRAM $718A,
+# the four shared stair spots - the pushes' and the coast's own) becomes JSR ROAD_XY (bank 5): the room's place in
+# the Any road list (WRAM $6BB2, LevelInfo + $34) picks its own position from ROAD_TAB (column << 4 | row + 4; 0:
+# nothing drawn - out of CheckShortcut too); a room not on the list, the game's.
+ROAD_XY_AT, ROAD_XY_BYTES, GET_XY, ROAD_LIST = 0xAB82, bytes.fromhex("208a71"), 0x718A, 0x6BB2
+
+
+def _road_xy(org: int, tab: list):
+    from .asm import Asm
+    a = Asm(org)
+    a.label("rxy").b(0xA0, 0x03)
+    a.label("rx_l").abs(0xB9, ROAD_LIST).b(0xC5, 0xEB).br(0xF0, "rx_f").b(0x88).br(0x10, "rx_l").abs(0x4C, GET_XY)
+    a.label("rx_f").abs(0xB9, "tab").br(0xD0, "rx_d").b(0x68, 0x68, 0x60)      # (0: nothing - CheckShortcut out)
+    a.label("rx_d").b(0x48, 0x29, 0x0F, 0x0A, 0x0A, 0x0A, 0x0A, 0xA8, 0x68, 0x29, 0xF0, 0x60)
+    a.label("tab").b(*tab)
+    return a
+
+
+def _install_road_xy(rom: bytearray, tab: list) -> None:
+    o = R.off(5, ROAD_XY_AT)
+    if rom[o:o + 3] == ROAD_XY_BYTES:
+        from . import space
+        size = len(_road_xy(0x8000, tab).bytes())
+        at = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"rxy": bytes(size)})["rxy"]
+        code = _road_xy(at, tab)
+        rom[R.off(5, at):R.off(5, at) + size] = code.bytes()
+        rom[o:o + 3] = bytes([0x20, at & 0xFF, at >> 8])
+    else:                               # (made already: its table again)
+        at = rom[o + 1] | rom[o + 2] << 8
+        t = _road_xy(at, tab).labels["tab"]
+        rom[R.off(5, t):R.off(5, t) + 4] = bytes(tab)
+
+
 def fix_any_roads(rom: bytearray, quest: int) -> list:
     """(2026-12-02) The overworld's table of the Any road screens, from where the caves are now. Taking a stair in
     an Any road, the game looks for its screen in the table (with no end): a cave dealt off the table froze it.
@@ -785,24 +900,16 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
         used = {rom[F + s] >> 4 & 3 for s in range(128) if (s in rs or rom[B + s] >> 2) and
                 set(ways_in(rom, s, quest, True)) & {"grave", "bracelet"}} | {rom[F + COAST] >> 4 & 3}
         plans, bad = {}, None
-        for s in rs:
-            if not stairs(s) and not safe(s):
+        for s in rs:                    # (owner 2026-12-09: stairs on every Any road but the open ones)
+            p = road_plan(rom, s, quest)
+            if p is None or p == () and not safe(s):
                 bad = s
                 break
-            if stairs(s):
-                p = any_road_stairs(rom, s, used, "candle" in ways_in(rom, s, quest, True))
-                if p is None:
-                    bad = s
-                    break
-                if "recorder" in ways_in(rom, s, quest, True):
-                    bad = s
-                    break
-                plans[s] = p
-                used.add(p[0])
+            plans[s] = p
         if bad is None:
             break
         doors = [t for t in range(128) if rom[B + t] >> 2 in PLAIN_CAVES and
-                 set(ways_in(rom, t, quest, True)) & {"bomb", "open"} and safe(t)]
+                 set(ways_in(rom, t, quest, True)) & {"open"} and safe(t)]
         assert doors, "Any roads: no cave to change places with"
         t = doors[0]
         rom[B + bad], rom[B + t] = rom[B + bad] & 3 | rom[B + t] & 0xFC, rom[B + t] & 3 | rom[B + bad] & 0xFC
@@ -811,14 +918,16 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
     from . import rom as R
     o = R.off(5, SHORTCUT_ROCK)
     if rom[o:o + len(SHORTCUT_ROCK_BYTES)] == SHORTCUT_ROCK_BYTES:
-        rom[o] = 0x60                   # (RTS: the black square's branch out)
+        rom[o:o + 3] = bytes([0x4C, 0xBC, 0xAB])       # (owner 2026-12-09: a rock wall - a bomb wall's - the stairs)
+    o = R.off(5, SHORTCUT_GRAVE)
+    if rom[o:o + 2] == SHORTCUT_GRAVE_BYTES:
+        rom[o + 1] = 0x18                               # (a gravestone: the stairs too, not out)
     rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(rs)
-    for s, (k, val, ex, er) in plans.items():
-        rom[STAIR_SPOTS + k] = val
-        rom[F + s] = rom[F + s] & 0xCF | k << 4
-        if ex is not None:
-            rom[A + s] = ex << 4 | rom[A + s] & 0x0F
-            rom[F + s] = rom[F + s] & 0xF8 | (er - 1)
+    for s, p in plans.items():
+        if p:                           # (Link comes out on the stairs)
+            rom[A + s] = p[0] << 4 | rom[A + s] & 0x0F
+            rom[F + s] = rom[F + s] & 0xF8 | (p[1] - 1)
+    _install_road_xy(rom, [p[0] << 4 | (p[1] + 4) if p else 0 for p in (plans[s] for s in rs)])
     return rs
 
 
