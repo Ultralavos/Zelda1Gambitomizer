@@ -158,11 +158,21 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
         for k, v in enumerate((addr & 0xFF, least, p & 0xFF, p >> 8, base[0],
                                *tiles[(icon, base)], *base[1:])):
             cols[k][i] = v
-    data = bytes(idx) + b"".join(bytes(c) for c in cols)
-    tab = space.alloc(rom, "columns", data)
-    col = lambda k: tab + 128 + k * n
+    data = b"".join(bytes(c) for c in cols)
+    # (2026-12-08) the columns' table and the routines where bank 5 has room: the columns' run first (Chaos' new
+    # columns can fill it: then another of bank 5's runs); the screens' index (128 bytes) in the smallest run it fits
+    room = lambda r: space.REGIONS[r][2] - space.next_free(rom, r)
+    reg = next((r for r in ("columns", "bank5h", "bank5", "bank5d", "bank5e", "bank5b") if room(r) >= len(data) + 160),
+               None)
+    assert reg, f"bank 5: no room for the markers ({len(data)} bytes)"
+    ctab = space.alloc(rom, reg, data)
+    col = lambda k: ctab + k * n
+    ireg = min((r for r in ("bank5d", "bank5e", "bank5", "columns", "bank5h", "bank5b")
+                if room(r) >= 128 + (160 if r == reg else 0)),
+               key=room)
+    tab = space.alloc(rom, ireg, bytes(idx))
     from .asm import Asm
-    a = Asm(space.next_free(rom, "columns"))
+    a = Asm(space.next_free(rom, reg))
     a.b(0xB0, 0x03, 0x4C, 0x2E, 0xAA)                                  # BCS end / JMP next column (as the game)
     a.b(0xA5, 0x10).br(0xD0, "x")                                      # end: the overworld only (level 0)
     a.b(0xA5, 0x12, 0xC9, 0x0B).br(0xF0, "x")                          # not a cave's layout (mode $0B: going in)
@@ -174,14 +184,14 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
     a.b(0xA0, 22).abs(0xBD, col(7)).b(0x91, 0x0C, 0xC8).abs(0xBD, col(8)).b(0x91, 0x0C)
     a.label("x").b(0x60)
     code = a.bytes()
-    at = space.alloc(rom, "columns", code)
+    at = space.alloc(rom, reg, code)
     assert at == a.org
     R.expect(rom, R.off(5, LAYOUT_END), b"\xB0\x34\x4C\x2E\xAA", "the layout loop's end")
     rom[R.off(5, LAYOUT_END):R.off(5, LAYOUT_END) + 5] = bytes([0x4C, at & 0xFF, at >> 8, 0xEA, 0xEA])
     # UNMARK (owner 2026-12-02: a marked bush or rock stays solid): once the screen is drawn (the room hook, mode 5,
     # gambit.leveling.room_hook) its square's plain tiles go back into PlayAreaTiles, which Link's moves test (the
     # first unwalkable tile, $89: the marker's tiles are below it); the screen keeps showing the marker
-    u = Asm(space.next_free(rom, "columns"))
+    u = Asm(space.next_free(rom, reg))
     u.b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "x").b(0xA5, 0x10).br(0xD0, "x")
     u.b(0xA4, 0xEB).abs(0xB9, tab).b(0xC9, 0xFF).br(0xF0, "x").b(0xAA)
     u.b(0xA5, 0x0C, 0x48, 0xA5, 0x0D, 0x48)
@@ -191,7 +201,7 @@ def apply(rom: bytearray, marks, mode: str, extra=()) -> dict:
     u.b(0xA0, 22).abs(0xBD, col(11)).b(0x91, 0x0C, 0xC8).abs(0xBD, col(12)).b(0x91, 0x0C)
     u.label("p").b(0x68, 0x85, 0x0D, 0x68, 0x85, 0x0C)
     u.label("x").b(0x60)
-    assert space.alloc(rom, "columns", u.bytes()) == u.org
+    assert space.alloc(rom, reg, u.bytes()) == u.org
     UNMARK[id(rom)] = u.org
     return {s: icon for s, _, _, icon, _ in marks}
 

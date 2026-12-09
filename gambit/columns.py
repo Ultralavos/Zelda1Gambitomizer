@@ -59,6 +59,7 @@ def _move(rom: bytearray, h: int) -> None:
     if size is None:
         return
     old = R.off(5, _heap(rom, h))
+    OLD.setdefault(id(rom), {})[h] = (_heap(rom, h), size)
     # each column re-encoded on its own: the game's columns overlap (one reads on into the next one's bytes, the
     # heap's last into the next heap), so the bytes can't simply be copied
     body = b"".join(encode(column_of(rom, h << 4 | i)) for i in range(n))
@@ -127,10 +128,32 @@ def add(rom: bytearray, squares) -> int:
     raise AssertionError("no heap has room for a column")
 
 
+OLD = {}                                # {id(rom): {heap: (its old CPU address, its size)}} (moved vanilla heaps)
+
+
+def free_old(rom: bytearray) -> int:
+    """(2026-12-08: bank 5 is full) The moved heaps' old places, from heap 1 on, while the heap before moved too
+    (nothing reads on into them then): one run, as space's "bank5h". Returns its size."""
+    bank, clo, chi = space.REGIONS["columns"]
+    old = {h: v for h, v in OLD.pop(id(rom), {}).items() if clo <= _heap(rom, h) < chi}   # (this ROM's moves only)
+    k = 0
+    while k + 1 in old:
+        k += 1
+    if k == 0:
+        space.REGIONS["bank5h"] = (5, 0x8000, 0x8000)
+        return 0
+    lo, hi = old[1][0], old[k][0] + old[k][1]
+    assert all(old[h][0] + old[h][1] == old[h + 1][0] for h in range(1, k)), "the old heaps not one run"
+    rom[R.off(5, lo):R.off(5, hi)] = b"\xFF" * (hi - lo)
+    space.REGIONS["bank5h"] = (5, lo, hi)
+    return hi - lo
+
+
 def trim(rom: bytearray) -> int:
     """(2026-12-08) The moved heaps packed tight, once the overworld has all its columns (before the markers): each
     was moved with room for 16 columns, most of it unused. Only when the region holds nothing but the heaps (else
     it is left as it is). Returns the bytes freed."""
+    free_old(rom)
     bank, lo, hi = space.REGIONS["columns"]
     top = space.next_free(rom, "columns")
     heaps = {_heap(rom, h): h for h in range(HEAPS) if lo <= _heap(rom, h) < hi}

@@ -17,14 +17,14 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         for seed in range(6):
             for ws in (False, True):
                 for st in O.STARTS:
-                    out = build(van, ow, seed=seed, woodsword=ws, start=st)
+                    out = build(van, ow, seed=seed, woodsword=ws, start=st, _flagset="t")   # (one flagset's draws)
                     w = O.wood_sword_screen(out, q)
                     if not ws:
                         assert w == O.H8
                     else:
                         assert O.open_from_start(out, w, q), O.name(w)
                     # the same dealt caves either way, but the wood sword's swap
-                    other = build(van, ow, seed=seed, woodsword=ws, start="normal")
+                    other = build(van, ow, seed=seed, woodsword=ws, start="normal", _flagset="t")
                     assert all(out[O.B + s] == other[O.B + s] for s in range(128))
                     s, y = out[O.START_SCREEN], out[O.START_Y]
                     row = (y - 13) // 16

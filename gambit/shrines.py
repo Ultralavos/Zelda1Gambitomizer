@@ -370,7 +370,7 @@ def _alloc5(rom, a_make):
     """(owner 2026-12-04: bank 5 is all but full) the smallest region it fits, bank5b last (gambit.deck takes most
     of it later)."""
     room = lambda r: space.REGIONS[r][2] - space.next_free(rom, r)
-    for reg in sorted(("bank5d", "bank5e", "bank5", "columns"), key=room) + ["bank5b"]:
+    for reg in sorted(("bank5d", "bank5e", "bank5", "columns", "bank5h"), key=room) + ["bank5b"]:
         org = space.next_free(rom, reg)
         a = a_make(org)
         bank, lo, hi = space.REGIONS[reg]

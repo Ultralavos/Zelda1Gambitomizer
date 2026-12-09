@@ -40,13 +40,14 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                             gambitomize=gz, mix=mix, bossmix="on")
         assert R.apply_ips(van, R.make_ips(van, out)) == out
         world, bd, t, g = seen["levels"]
-        assert t == BG.tiers(seed, [sh["boss_set"] for sh in seen["shrines"]]) and t[9] == 2
+        from gambit import build as B
+        assert t == BG.tiers(B.SEED[0], [sh["boss_set"] for sh in seen["shrines"]]) and t[9] == 2
         places = [BG.SET_BLOCK[sh["boss_set"]] for sh in seen["shrines"]] + [t[lv] for lv in range(1, 9)]
         assert all(places.count(k) >= 3 for k in (0, 1, 2)), places and set(t) == set(range(1, 10))
         o = R.off(3, BG.BOSS_SETS_AT)
         assert [out[o + 2 * lv] | out[o + 2 * lv + 1] << 8 for lv in range(1, 10)] == [BG.BLOCK_PTR[t[lv]] for lv in range(1, 10)]
         assert bd.blocks[2] == [RBG.E.PATRA_1]
-        assert bd.blocks[BG.COMMON] == [RBG.E.AQUAMENTUS if GN.second(seed) == 0x3D else RBG.E.GLEEOK_2]
+        assert bd.blocks[BG.COMMON] == [RBG.E.AQUAMENTUS if GN.second(B.SEED[0]) == 0x3D else RBG.E.GLEEOK_2]
         n = 0
         for lv in world.levels:
             if lv.level_num == 9:       # (its own rooms stay; its extra bosses from block C and the common block)

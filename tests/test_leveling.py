@@ -7,8 +7,8 @@ from gambit.build import build
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     for ow in ("gambit", "chaos", "2q", "1q"):
-        off = build(van, ow, "on", seed=4, dungeons="all")
-        on = build(van, ow, "on", seed=4, dungeons="all", leveling="on")
+        off = build(van, ow, "on", seed=4, dungeons="all", _flagset="t")     # (one flagset's draws)
+        on = build(van, ow, "on", seed=4, dungeons="all", leveling="on", _flagset="t")
         assert R.apply_ips(van, R.make_ips(van, on)) == on
         k = R.off(7, L.KILL_HOOK)
         assert on[k] == 0x20 and 0x8000 <= on[k + 1] | on[k + 2] << 8 < 0xC000
@@ -31,6 +31,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    or R.off(2, 0xB000) <= i < R.off(2, 0xB100)          # (gambit.title's file code: the options')
                    or R.off(1, 0x8000) <= i < R.off(1, 0x804C)          # (the quotes' pointers, and the words
                    or any(R.off(b, lo) <= i < R.off(b, hi) for b, lo, hi in space.REGIONS.values() if b in (1, 5))   #  that move with them)
+                   or R.off(4, 0xA041) <= i < R.off(4, 0xA043)          # (2026-12-08: a bank 4 routine's JSR: it moves)
                    or any(R.off(5, a) <= i < R.off(5, a) + 3 for a in (RL.ROW_HOOK, *RL.CLOSE_ENTRIES))
                    or R.off(7, RL.BOMB_HOOK) <= i < R.off(7, RL.BOMB_HOOK) + 3
                    or R.off(4, RL.STATUE_HOOK) <= i < R.off(4, RL.STATUE_HOOK) + 3

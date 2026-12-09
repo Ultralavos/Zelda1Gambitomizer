@@ -121,6 +121,12 @@ def redraw_levels(world, bd, t, seed, gambitomize: bool) -> int:
             if p is not None:
                 room.enemy_info = EnemyInfo(p)
                 n += 1
+            else:                       # (2026-12-08) no boss of the block fits the room's layout: its old boss
+                own = [lv.block.room(x).enemy_info for x in sorted(lv.room_nums)    #  isn't loaded here, so one
+                       if lv.block.room(x).enemy.value not in RBG.OLD_BOSS_GROUPS   #  of the level's own enemies
+                       and lv.block.room(x).enemy.value != 0]                       #  instead (the room keeps
+                if own:                                                             #  its item)
+                    room.enemy_info = rng.choice(own)
     n += extras(world, bd, t, seed, gambitomize)
     shutters(world, seed)
     return n

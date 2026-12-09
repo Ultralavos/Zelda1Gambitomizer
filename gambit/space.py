@@ -45,7 +45,8 @@ REGIONS = {"q0a": (1, 0x81AE, 0x8241), "columns": (5, 0xB8A0, 0xBE80), "bank5": 
            "bank5e": (5, 0x859D, 0x8600),
            "bank2": (2, 0xB000, 0xB100),        # (owner 2026-12-07: gambit.title's file code)
            **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},     # (the 256 KB build's new banks, gambit.rom)
-           "bank8": (8, 0x8000, 0xBF42), "bank9": (9, 0x8000, 0xBF42)}   # ($BF42-$BF4F: gambit.relics' TO9 in both)
+           "bank8": (8, 0x8000, 0xBF42), "bank9": (9, 0x8000, 0xBF42),
+           "bank5h": (5, 0x8000, 0x8000)}      # (gambit.columns.free_old: the moved heaps' old places, per build)   # ($BF42-$BF4F: gambit.relics' TO9 in both)
 _next = {}
 
 

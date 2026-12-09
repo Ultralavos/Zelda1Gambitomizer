@@ -50,7 +50,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         g = build(van, ow, "on", seed=7, dungeons="all", leveling="on")
         assert R.apply_ips(van, R.make_ips(van, g)) == g
         assert g[R.off(1, OF.QUOTE_STORE)] == 0x20 and g[R.off(1, OF.TAKE_TEST) + 1] == 0x77
-        am = OF.secrets(7)
+        from gambit import build as B
+        am = OF.secrets(B.SEED[0])          # (the seed with its flagset)
         for c, v in am.items():
             assert g[OF.CAVE_PRICES + 3 * c + 1] == v
         for q, w in zip(OF.SHOP_QUOTES, OF.WORDS):   # the shops' words in place
@@ -72,7 +73,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     g = build(van, seed=9)
     assert g[R.off(1, OF.HEART_TEST)] == 0x20                       # the heart test: the triforce count
-    for q, (count, _, _) in zip(OF.TRI_QUOTES, OF.triforce_caves(9)):
+    from gambit import build as B
+    for q, (count, _, _) in zip(OF.TRI_QUOTES, OF.triforce_caves(B.SEED[0])):
         p = g[R.off(1, OF.QUOTES) + 2 * q] | g[R.off(1, OF.QUOTES) + 2 * q + 1] << 8
         t = OF.words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
         assert g[R.off(1, p):R.off(1, p) + len(t)] == t

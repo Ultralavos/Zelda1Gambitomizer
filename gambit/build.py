@@ -16,6 +16,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
 CODE = []                               # (the last build's file code: gambit.title's indexes)
+SEED = []                               # (the last build's seed with its flagset: every draw's)
 SPOILER = []                            # (owner 2026-12-08: the last build's spoiler log, gambit.spoiler)
 
 
@@ -24,7 +25,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
           ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
-          bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8, spoiler="off") -> bytes:
+          bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8, spoiler="off",
+          _flagset=None) -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -59,11 +61,6 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     # (owner 2026-12-07) Normal: one heart container card more in the deck
     extra_hc = 1 if HD.HARD["on"] and not HD.HARD["core"] else 0
     bossgroups = onoff(bossmix)         # (owner 2026-12-05: Boss Mix, gambit.bossgroups)
-    bdeal = None
-    if bossgroups:
-        from . import bossgroups as BG, ganon as GN0
-        bdeal = BG.deal(seed, GN0.second(seed))
-    HL.configure(seed, ehp, elv, bhp, blv, elmode)
     # (owner 2026-12-08) Overworld Shuffle: all caves (as before), vanilla, dungeons only, open 1-8; Level 9's
     # triforces: 0-8, open (0), a range (trimin-trimax) or random (0-8)
     owshuffle = pick(owshuffle, overworld.OW_SHUFFLES)
@@ -78,6 +75,24 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     else:
         need = int(triforces)
     assert 0 <= need <= 8, need
+    # (owner 2026-12-08) seeds differ across flagsets: the options as they play (random ones as drawn) are part of
+    # every later draw's seed (the file code's too); the seed shown stays the one given
+    shown = seed
+    if ow == "random":                  # (the overworld and the markers drawn as the options are: in the flagset as
+        ow = opt.choice(OVERWORLDS[:4])  #  they play)
+    from . import markers as M0
+    markers = M0.pick(markers, opt.random())
+    flagset = "|".join(str(v) for v in (ow, markers, dungeonset, dungeons, leveling, start, woodsword, shrines, items,
+                                        enemies, relics, gambitomize, majors, candles, mix, ehp, elv, bhp, blv, elmode,
+                                        ganonzelda, HD.HARD["on"], HD.HARD["core"], bossgroups, owshuffle, need,
+                                        spoiler == "on", deal))
+    seed = f"{seed}|{flagset if _flagset is None else _flagset}"
+    SEED[:] = [seed]   # (_flagset: tests that compare two options' games)
+    bdeal = None
+    if bossgroups:
+        from . import bossgroups as BG, ganon as GN0
+        bdeal = BG.deal(seed, GN0.second(seed))
+    HL.configure(seed, ehp, elv, bhp, blv, elmode)
     from . import markers as M
     R.version(src)
     src = R.GAME_HEADER + bytes(src[R.HEADER:])     # (owner 2026-12-05: the game's own header, whatever the ROM's)
@@ -86,11 +101,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import space
     out = R.expand(src)                 # (256 KB: banks 8-14 new; gambit.rom)
     space.reset(out)
+    from . import columns as CL0
+    CL0.OLD.pop(id(out), None)          # (a ROM before at the same id: its heaps' moves aren't this one's)
     import random
     rng = random.Random(f"gambitomizer {seed}")
-    if ow == "random":
-        ow = rng.choice(OVERWORLDS[:4])
-    mode = M.pick(markers, rng.random())
+    mode = markers                      # (drawn with the options, above)
     if ow == "gambit":
         overworld.gambit_base(out, None, candles=candles)
     elif ow == "chaos":
@@ -242,7 +257,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
                                  enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors,
                                  candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode,
                                  ganonzelda=ganonzelda, hard=hard, bossmix=bossmix))
-    TI.apply(out, seed, CODE)
+    TI.apply(out, shown, CODE)        # (the title shows the seed as given)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
@@ -251,7 +266,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     special.update({sc: "Book old man" for sc in relic_shops[2:3]})
     if secret:
         special[secret["hint"]] = "Smuggler's hint"
-    SPOILER[:] = [SP.make(out, seed, quest, {
+    SPOILER[:] = [SP.make(out, shown, quest, {
         "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
         "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
         "shrines": shrines, "leveling": leveling, "dungeon quest": dungeonset, "dungeon rooms": dungeons,
