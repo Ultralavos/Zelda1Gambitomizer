@@ -9,7 +9,8 @@ The hard fight (LoL's): with the magical sword and the red ring, in Ganon's own 
   alone (no guards), drawn in one pose (the front one, tiles $E0-$E7). Each sword hit that doesn't turn him brown
   sends him away (his health kept) after LEAVE frames and calls a helper into slot 1: a blue Lanmola pair (owner
   2026-12-05: not in a room Lanmolas are barred from, NSU and the rest of ZORA's; owner 2026-12-06: there five
-  stand-ins in his colors, Darkernuts or Bomber Wizzrobes, the seed's 50/50: standin(); their set's tiles streamed), then
+  stand-ins in his colors, Darkernuts or Bomber Wizzrobes, the seed's 50/50: standin() - else the other, else Darkernut
+  Lynels, the first whose tiles are in a dungeon set: pick_standin(); their set's tiles streamed), then
   the seed's second (owner 2026-12-04: Aquamentus or the three-headed Gleeok, 50/50: second()), and so on (Enemy Mix too, owner 2026-12-04: ZORA's groups keep the Lanmola's tiles at $9E-$A1 and its
   frames the game's; a helper waits until its tiles are all in). While it
   lives, and HOLD frames after it dies, he can't be hit and doesn't hurt Link (his fireballs still do). Out of his
@@ -45,6 +46,8 @@ DK_SPOTS = ((0x30, 0x6D), (0xC0, 0x6D), (0x30, 0xBD), (0xC0, 0xBD), (0x40, 0xBD)
 SETS, SET_TILES = (0x9DBB, 0x987B, 0x9A9B), 34   # bank 3: the three dungeon enemy sets (tiles $9E-$BF)
 DK_FIRST = 0x987B + 16 * (0xAC - 0x9E)  # (the game's red Darknut's first tile: set B's $AC)
 WIZ_FIRST = 0x9A9B + 352                # (the game's Wizzrobes' first tile: set C's, ZORA's ENEMY_OBJECTS)
+LYN_FIRST = 0x915B + 1024               # (the game's Lynels' first tile: the overworld's, ZORA's ENEMY_OBJECTS)
+SI_FIRST = {"bomber": WIZ_FIRST, "darkernut": DK_FIRST, "lynel": LYN_FIRST}
 
 
 def standin(seed) -> str:
@@ -62,12 +65,11 @@ def has_set(rom, src, first: int) -> bool:
 
 
 def pick_standin(rom, src, seed) -> str:
-    """(2026-12-09: garbled Bomber Wizzrobes) The seed's stand-in (standin()), else the other when only the other's
-    tiles are in a dungeon set; neither: the seed's."""
+    """(2026-12-09: garbled Bomber Wizzrobes) The seed's stand-in (standin()), else the other, else (owner 2026-12-09)
+    Darkernut Lynels: the first whose tiles are in a dungeon set (Enemy Mix); none: the seed's."""
     kind = standin(seed)
-    first = {"bomber": WIZ_FIRST, "darkernut": DK_FIRST}
     other = "darkernut" if kind == "bomber" else "bomber"
-    return other if not has_set(rom, src, first[kind]) and has_set(rom, src, first[other]) else kind
+    return next((k for k in (kind, other, "lynel") if has_set(rom, src, SI_FIRST[k])), kind)
 
 
 def dk_set(rom, src, first: int = DK_FIRST) -> int:
@@ -157,7 +159,7 @@ def tile_lists(rom, src: bytes, lanmola: bool, helper: int = AQUA, groups: bool 
                standin: str = "darkernut") -> tuple:
     """The fight's tiles' runs: (normal, hard, dark), each [(dest tile, data)]."""
     from . import enemies as E1
-    si_tile = WIZ_FIRST if standin == "bomber" else DK_FIRST
+    si_tile = SI_FIRST[standin]
     lvl9 = rom[R.off(3, LEVEL_SETS + 18)] | rom[R.off(3, LEVEL_SETS + 19)] << 8
     normal = [(0x9E, _tiles(rom, 3, lvl9, 12)), (0xC0, _tiles(rom, 3, BOSS_C, 32))]
     if lanmola:                         # (owner 2026-12-06: the whole set back, the Darkernuts' set streamed over it)
@@ -229,6 +231,9 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     if standin == "bomber":             # (owner 2026-12-06: the seed's stand-in, Darkernuts or Bomber Wizzrobes)
         SI, si_flag, si_hp, si_first, si_dmg = E1.WIZ, E1.WIZF, SC.hp(E1.WIZ, E1.WIZ_HP), E1._wram(rom, E1.FRAMES + E1.WIZ + 1), None
         si_n, si_tile = 4, WIZ_FIRST
+    elif standin == "lynel":            # (owner 2026-12-09: third, Darkernut Lynels - no flag: Link's level makes them)
+        SI, si_flag, si_hp, si_first, si_dmg = E1.LYNEL, None, SC.hp(E1.LYNEL, E1.LYN_HP), E1._wram(rom, E1.FRAMES + E1.LYNEL + 1), E1.LYN_DMG
+        si_n, si_tile = 4, LYN_FIRST
     else:
         SI, si_flag, si_hp, si_first, si_dmg = DARKNUT, E1.BRN, SC.hp(DARKNUT, E1.BROWN_HP), E1._wram(rom, E1.FRAMES + DARKNUT + 1), E1.BROWN_DMG
         si_n, si_tile = E1._wram(rom, E1.FRAMES + E1.BLUE + 1) - si_first, DK_FIRST
@@ -304,7 +309,8 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_out")
     a.abs(0xAD, 0x0350).b(0xC9, GANON).br(0xD0, "Gd_hp")   # (2026-12-08: a helper in slot 1 - the Gleeok's necks
     a.abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gd_d")       #  use $0445 - the fight goes on; owner 2026-12-07:
-    a.label("Gd_hp").abs(0x20, "Gbar")                       #  Ganon's entrance, his own tiles yet).br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")             # (list 2: the Darkernuts')
+    a.label("Gd_hp").abs(0x20, "Gbar").br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")   #  Ganon's entrance, his own tiles
+                                                                                      #  yet; list 2: the stand-ins')
     a.label("Gd_1").b(0xA0, 0x01).br(0xD0, "Gd_d")
     # (owner 2026-12-06) out of the fight's room (left, or a death: the continue starts at the level's entrance):
     # the fight forgotten, so it starts over (full health, the first helper) as he comes back
@@ -381,7 +387,9 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gdy").b(0, *[y for _, y in DK_SPOTS])
     # DK (once they're made): Darkernuts whatever Link's level (gambit.enemies' own: health, damage, palette 3), his
     # colors after (Gf_pal); Z set on return
-    a.label("Gdk").b(0xA9, 0x01).abs(0x8D, si_flag)
+    a.label("Gdk")
+    if si_flag is not None:
+        a.b(0xA9, 0x01).abs(0x8D, si_flag)
     if si_dmg is not None:
         a.b(0xA9, si_dmg).abs(0x8D, E1.DMG + SI)
     a.b(0xA2, DK_COUNT)

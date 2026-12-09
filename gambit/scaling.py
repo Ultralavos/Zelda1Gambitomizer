@@ -80,7 +80,8 @@ def configure(seed, ehp="normal", elv="normal", bhp="normal", blv="normal", mode
     for fams, tag, k in ((ENEMY_HP, "enemy health", n(ehp)), (BOSS_HP, "boss health", n(bhp))):
         for fam, o in _offsets(tag, seed, fams, k).items():
             hp.update({t: o for t in fams[fam]})
-    lv = {**_offsets("enemy levels", seed, ENEMY_LV, n(elv)), **_offsets("boss levels", seed, BOSS_LV, n(blv))}
+    lv = {**_offsets("enemy levels", seed, ENEMY_LV, n(elv)), **_offsets("boss levels", seed, BOSS_LV, n(blv)),
+          **_offsets("lynel level", seed, ("lynel",), n(elv))}     # (owner 2026-12-09: its own draw, the others kept)
     CUR["hp"], CUR["lv"], CUR["prog"] = hp, lv, mode == "progression"
     return {"hp": {t: o for t, o in hp.items() if o}, "lv": {k: o for k, o in lv.items() if o}}
 

@@ -23,6 +23,10 @@ Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 8 (9 c
   moves, drawn as a bomb), blasting as Bombamentus' do on a wall, the room's edge, Link or his shield (its touch 4,
   the blast's). Hooks: the walkers' shot (bank 4 $8832, once a shot), a rock's draw ($832A: the game's loop of four
   INC $00 made an add, so a rock costs fewer cycles than the game's), a shot's end ($833B, once a shot).
+Darkernut Lynels (owner 2026-12-09): every red Lynel ($02) from Link's Lv9 (LYN_AT): 8 health, 2 on touch (the
+  blue's), XP 12 (gambit.leveling), drawn in the Darkernut's colors (its four frames on sprite palette 3, the colors
+  sent; a push screen: red); with 3 monsters or fewer in the room its sword goes four ways at once (SHOT: three more
+  from SPAWN, its way set to each other one and back).
 Orange Gibdos (owner 2026-12-03, LoL's): from level 7 (8 containers' worth): 9 health, the red enemies' palette (2:
   the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20) and, lined up with Link (the
   walkers' own turn to face him: FACE), a charge at $68 (owner: faster than the Rope's $60) until it turns. Hook: the
@@ -110,6 +114,8 @@ HARD_CHECKS = (0x92C7, 0x9348, 0x9388)  # bank 4: the Rope's health, the Rope's 
 # game: the rock's own update, drawn as a bomb, blasting as the bombs above at a wall, at Link or on his shield).
 OCT_SLOW, OCT_FAST, OCT_BLUE, ROCK, ROCKB, ROK = 0x07, 0x08, 0x09, 0x53, 0x54, 0x01B9
 OCT_AT, OCT_HP, OCT_XP = 8, 0x40, 12           # (owner 2026-12-04: one level later, Lv9)
+LYNEL, LYN_AT, LYN_HP, LYN_XP, LYN_DMG = 0x02, 8, 0x80, 12, 2    # (owner 2026-12-09) the Darkernut Lynel: red Lynels, Lv9
+LYN_DIRS = (0x01, 0x02, 0x04, 0x08)     # (its swords' four ways: right, left, down, up)
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
@@ -248,6 +254,11 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     wfirst = _wram(rom, FRAMES + WIZ + 1)
     assert _wram(rom, FRAMES + WIZ + 2) - wfirst == 4
     wpal = _wram(rom, PALT + wfirst) & 0x03
+    yfirst = _wram(rom, FRAMES + LYNEL + 1)
+    yn = _wram(rom, FRAMES + LYNEL + 2) - yfirst
+    assert yn == 4, yn
+    ypal = _wram(rom, PALT + yfirst) & 0x03
+    ydmg = _wram(rom, DMG + LYNEL)
     # INIT (InitObject's health store; X the object, [00] its type)
     a.label("init8").abs(0xAE, E2.ESLOT).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
     a.label("i_go").abs(0x4C, "go")
@@ -268,7 +279,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
         a.label("gl_n").b(0x68, 0xAA, 0x68)
     else:
         a.label("i_5")
-    a.label("i_6").abs(0x4C, "e2init")
+    a.label("i_6").b(0xC9, LYNEL).br(0xD0, "i_7").abs(0x4C, "ly")
+    a.label("i_7").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, SC.lv("wizzrobe", WIZ_AT)).br(0x90, "wz_n")
     a.b(0xA9, SC.hp(0x24, WIZ_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
@@ -314,6 +326,16 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.label("oc_n").b(0xA9, 0x00).abs(0x8D, ROK).b(0xA2, on - 1)
     a.label("oq").abs(0xBD, PALT + ofirst).b(0x29, 0xFC, 0x09, opal).abs(0x9D, PALT + ofirst).b(0xCA).br(0x10, "oq")
     a.label("oc_o").b(0x68, 0xAA, 0x60)
+    # (owner 2026-12-09: a red Lynel - the Darkernut Lynel from LYN_AT: its health, touch, frames' palettes, colors)
+    a.label("ly").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, SC.lv("lynel", LYN_AT)).br(0x90, "ly_n")
+    a.b(0xA9, SC.hp(LYNEL, LYN_HP)).abs(0x9D, 0x0485).b(0xA9, LYN_DMG).abs(0x8D, DMG + LYNEL).b(0xA2, yn - 1)
+    a.abs(0x20, "spc").br(0xB0, "ly_q")                                           # (a push screen: red)
+    a.label("ly_p").abs(0xBD, PALT + yfirst).b(0x09, 0x03).abs(0x9D, PALT + yfirst).b(0xCA).br(0x10, "ly_p")
+    _colors(a, BROWN_COLORS, "ly")
+    a.b(0x68, 0xAA, 0x60)
+    a.label("ly_n").b(0xA9, ydmg).abs(0x8D, DMG + LYNEL).b(0xA2, yn - 1)
+    a.label("ly_q").abs(0xBD, PALT + yfirst).b(0x29, 0xFC, 0x09, ypal).abs(0x9D, PALT + yfirst).b(0xCA).br(0x10, "ly_q")
+    a.b(0x68, 0xAA, 0x60)
     # (a Rope or a Stalfos: HARD, the quest's or 1 at the level)
     a.label("hd").b(0x98, 0x48, 0xA4, 0x16).abs(0xB9, 0x062D).br(0xD0, "hd_s")
     a.abs(0x20, "lvl").b(0xC9, SC.lv("ropes_stalfos", HARD_AT), 0xA9, 0x00, 0x2A)
@@ -517,8 +539,21 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     a.label("shot").abs(0x20, SPAWN).br(0x90, "sh_r").b(0xA4, 0x59).abs(0xB9, 0x034F).b(0xC9, ROCK).br(0xD0, "sh_s")
     a.abs(0xBD, 0x034F).b(0xC9, OCT_BLUE).br(0xB0, "sh_s").abs(0xAD, ROK).br(0xF0, "sh_s")
     a.b(0xA9, ROCKB).abs(0x99, 0x034F)
-    a.label("sh_s").b(0x38)
+    # (owner 2026-12-09) a Darkernut Lynel's sword goes four ways: three more, with 3 monsters or fewer in the room
+    a.label("sh_s").abs(0xBD, 0x034F).b(0xC9, LYNEL).br(0xD0, "sh_ok")
+    a.abs(0x20, "lvl").b(0xC9, SC.lv("lynel", LYN_AT)).br(0x90, "sh_ok")
+    a.b(0xA4, 0x59).abs(0xB9, 0x034F).b(0x85, 0x0A, 0xA9, 0x00, 0x85, 0x0B, 0xA0, 0x0B)   # ($0A the sword's type)
+    a.label("sh_c").abs(0xB9, 0x034F).br(0xF0, "sh_cn").b(0xC9, MONSTERS).br(0xB0, "sh_cn").b(0xE6, 0x0B)
+    a.label("sh_cn").b(0x88).br(0xD0, "sh_c")
+    a.b(0xA5, 0x0B, 0xC9, MAX_MONSTERS + 1).br(0xB0, "sh_ok")                  # a crowded room: one sword
+    a.b(0xB5, 0x98, 0x85, 0x0B, 0xA9, 0x03, 0x85, 0x0C)                         # ($0B its way; $0C the next)
+    a.label("sh_d").b(0xA4, 0x0C).abs(0xB9, "lydirs").b(0xC5, 0x0B).br(0xF0, "sh_dn")
+    a.b(0x95, 0x98, 0xA5, 0x0A).abs(0x20, SPAWN)                                # (X back: SPAWN's $0340)
+    a.label("sh_dn").b(0xC6, 0x0C).br(0x10, "sh_d")
+    a.b(0xA5, 0x0B, 0x95, 0x98)
+    a.label("sh_ok").b(0x38)
     a.label("sh_r").b(0x60)
+    a.label("lydirs").b(*LYN_DIRS)
     # RDRAW (a rock's draw, Y its type; the game's loop of four INC $00, faster): a red bomb is drawn as a bomb,
     # or on the shield blasts
     a.label("rdraw").b(0xA5, 0x00, 0x18, 0x69, 0x04, 0x85, 0x00, 0xC0, ROCKB).br(0xF0, "rd_b").b(0xA9, 0x00, 0x60)
