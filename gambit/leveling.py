@@ -85,10 +85,11 @@ def kill_code(org: int, enemies=None) -> Asm:
     from . import hard as HD
     from .enemies2 import ESLOT
     a = Asm(org)
-    if enemies:                                                 # (gambit.enemies: a Bomber Wizzrobe's last bomb)
-        a.abs(0x20, enemies["wdeath"])
+    from .ganon import MK
     a.b(0x98, 0x48)                                             # TYA / PHA
-    a.abs(0xBD, 0x034F).b(0xC9, TABLE_SIZE).br(0x90, "known").abs(0x4C, "orig")
+    # (owner 2026-12-08) a Vire's split (MK 2): no XP; WDEATH after the XP, as it clears MK
+    a.abs(0xBD, MK).b(0xC9, 0x02).br(0xD0, "nsplit").abs(0x4C, "orig")
+    a.label("nsplit").abs(0xBD, 0x034F).b(0xC9, TABLE_SIZE).br(0x90, "known").abs(0x4C, "orig")
     a.label("known").b(0xA8)                                    # TAY
     HD.hearts(a)
     a.b(0xC9, 0xF0).br(0x90, "val").abs(0x4C, "orig")                    # sixteen containers: no XP
@@ -112,6 +113,8 @@ def kill_code(org: int, enemies=None) -> Asm:
     a.b(0xA9, 0x00).abs(0x8D, XP)                               # sixteen: XP stays 0
     a.label("done").abs(0x20, "draw")
     a.label("orig").b(0x68, 0xA8)                               # PLA / TAY
+    if enemies:                                                 # (gambit.enemies: a Bomber Wizzrobe's last bomb)
+        a.abs(0x20, enemies["wdeath"])
     a.abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "ret").abs(0xEE, 0x034F)   # the vanilla step
     a.label("ret").b(0x60)
     a.label("draw")

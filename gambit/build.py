@@ -205,7 +205,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     push = overworld.push_screens(out, quest)
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
         from . import mix as MX
-        MX.apply(out, bytes(src), seed, push, (0 if dungeonset == "2q" else 2) if shrines else None)   # (the shrines too)
+        mixrep = MX.apply(out, bytes(src), seed, push, (0 if dungeonset == "2q" else 2) if shrines else None)   # (the shrines too)
     HL.apply_table(out)                 # (the health table, after the mix; the leveled forms' as they are made)
     en = None
     if enemies:                         # (the New Enemies option: gambit.enemies)
@@ -215,7 +215,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
         en["goh_xp"] = {t: E2.GFORM_XP[f] for t, f in E2.gohma_forms(E2.variants(seed)).items()}
         e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed), bossgroups,   # (the seed's boss
-                      GN.standin(seed))  #  forms; with Boss Groups the Ganon helper's tiles are the common block's;
+                      GN.standin(seed), E2.vire_table(DG.LAST, mixrep["groups"] if mix else None))  #  forms; with Boss Groups the Ganon helper's tiles are the common block's;
                                         #  the hard fight's stand-in for the Lanmolas, the seed's)
         en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)
     elif mix:                           # (the blue Moblin's colors in a level)

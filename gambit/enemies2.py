@@ -31,12 +31,26 @@ Zols and Gels (LoL's): from level 8 (9 containers' worth; owner 2026-12-04): Zol
   splits into becomes a Zol after GEL_TIME frames, with 2 health gaining 1 every ZOL_REGEN frames up to 4; such a
   Zol's death doesn't count toward the room's kills (as split Zols never do). Hooks: the split (bank 4 $8520: its
   new Gel's state), the Gels' and Zols' updates (UpdateObject's entries for $13 and $14), the death's kill count
-  (gambit.enemies' WDEATH first: DEATH)."""
+  (gambit.enemies' WDEATH first: DEATH).
+Orange Vires (owner 2026-12-08): Vires in a level from Link's Lv11 (VIRE_AT): 5 health, drawn orange (the red
+  enemies' palette, 2); hit but not killed, one splits (as the game's: two, where it stood) into the seed's pick from
+  its level's enemy group (VIRE_PICKS, the first the group has; none: the game's red Keese) instead of the Keese:
+  set on the nearest square; no XP for them (MK 2: gambit.leveling's kill), counted as the Keese are (the game's
+  split: the room's count one more). Hooks: the split's new Keese (bank 4 $9D75: VS4, then bank 9's VSPL); the
+  init (bank 9's VINIT, from E2INIT)."""
 from . import scaling as SC
 from . import rom as R, space
 from .asm import Asm
 
 FN_INIT, FN_HARM, FN_GOR, FN_FRAME = 0x14, 0x15, 0x17, 0x16
+FN_VINIT, FN_VSPL = 0x41, 0x42          # (owner 2026-12-08: the orange Vire, bank 9)
+VIRE, VIRE_AT, VIRE_HP = 0x12, 10, 0x50   # (Link's Lv11; 5 health)
+VIREF = 0x0175                          # 1: the room's Vires are orange (set by each one's init)
+VSPLIT_AT, VSPLIT_BYTES = 0x9D75, bytes.fromhex("a91c85002095b1")   # bank 4: the split's Keese (LDA #$1C / STA $00 /
+                                                                    #  JSR the spawn)
+# (owner 2026-12-08) the orange Vire's split: the first of these its level's enemy group has (the Darkernut, the
+# Charger Moblin, the orange Gibdo, the Goriya Charger: those kinds' own forms at Link's level)
+VIRE_PICKS = (0x23, 0x0B, 0x0C, 0x04, 0x30, 0x01, 0x05, 0x16, 0x06, 0x2A, 0x28)
 FRAME_WRAM, FRAME_WRAM_BYTES = 0x6E1D, (0xA2, 0x60)  # WRAM: the play frame's JSR $6E1D: LDX #$60 / LDA #$F8
 ESLOT = 0x0120                          # the object a bank 8 routine is for (X)
 RMOB = 0x0121                           # 1: the room's red Moblins are leveled (set by each one's init)
@@ -410,6 +424,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
                    (GOHMAS[0], "goh"), (GOHMAS[1], "goh"), (DIG1, "dig1"), (MANH, "man"),
                    (PATRA[0], "pat"), (PATRA[1], "pat")):
         a.b(0xC9, t).br(0xD0, f"n_{t}").abs(0x4C, lab).label(f"n_{t}")
+    a.b(0xC9, VIRE).br(0xD0, "n_vir").b(0xA2, FN_VINIT).abs(0x4C, RL.TO9).label("n_vir")   # (bank 9: VINIT)
     a.b(0x60)
     # (a red Moblin: RMOB, its health, damage and frames' palettes by the level)
     a.label("mob").b(0xA9, 0x00).abs(0x9D, MDIR).abs(0x20, "lvl").b(0xC9, SC.lv("moblin", MOB_AT)).br(0x90, "mb_n")
@@ -751,7 +766,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.label("d_z")
     a.abs(0xBD, 0x034F).b(0xC9, ZOL).br(0xD0, "d_o").abs(0xBD, ZMARK).br(0x10, "d_o")
     a.abs(0xCE, 0x034F)
-    a.label("d_o").b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "d_w").abs(0xBD, G.MK).br(0xF0, "d_w")
+    a.label("d_o").abs(0xBD, G.MK).b(0xC9, 0x02).br(0xD0, "d_o9").b(0xA9, 0x00).abs(0x9D, G.MK).b(0x60)   # (a Vire's split)
+    a.label("d_o9").b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "d_w").abs(0xBD, G.MK).br(0xF0, "d_w")
     a.b(0xA9, 0x00).abs(0x9D, G.MK).b(0xA9, G.NODROP).abs(0x9D, 0x0412)
     a.label("d_w").b(0x60)
     # GREY: Bombamentus' colors to sprite palette 3 (once a frame; X kept)
@@ -1941,8 +1957,56 @@ def common_stubs(org: int) -> Asm:
 REGIONS4 = ("bank4", "bank4b", "bank4c", "bank4d", "bank4e", "bank4f")
 
 
+def vire_table(world, groups=None) -> bytes:
+    """(owner 2026-12-08) Each level's (0-9) pick for the orange Vire's split: the first of VIRE_PICKS its enemy group
+    has (groups: Enemy Mix's dealt groups, tier: member names; else the game's), 0 none."""
+    import zora.generate.steps.shuffle_enemy_groups as SEG
+    from zora.model.enums import Enemy, EnemySpriteSet
+    tiers = {EnemySpriteSet.A: 0, EnemySpriteSet.B: 1, EnemySpriteSet.C: 2}
+    if groups is None:
+        groups = {}
+        for e, g in SEG.OLD_ENEMY_GROUPS.items():
+            groups.setdefault(g, []).append(e.name)
+    out = bytearray(10)
+    for lv in world.levels:
+        k = lv.level_num
+        if not 1 <= k <= 9:
+            continue
+        have = {Enemy[n].value for n in groups.get(tiers.get(lv.enemy_sprite_set, -1), [])}
+        out[k] = next((t for t in VIRE_PICKS if t in have), 0)
+    return bytes(out)
+
+
+def vire9(org: int, rom, vtab: bytes) -> Asm:
+    """(owner 2026-12-08, bank 9) VINIT (a Vire's init, ESLOT) and VSPL (its split's new one, slot $59: the level's
+    pick, RES 1; none, RES 0: the game's Keese)."""
+    from . import ganon as G
+    a = Asm(org)
+    vf = _wram(rom, FRAMES + VIRE + 1)
+    vn = _wram(rom, FRAMES + VIRE + 2) - vf
+    vpal = _wram(rom, PALT + vf) & 0x03
+    lvl_code(a)
+    a.label("vinit").abs(0xAE, ESLOT).b(0xA5, 0x10).br(0xF0, "vi_n").abs(0x20, "lvl").b(0xC9, SC.lv("vire", VIRE_AT))
+    a.br(0x90, "vi_n").b(0xA9, SC.hp(VIRE, VIRE_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, VIREF)
+    _pals(a, "vi_o", vf, vn, 0x02)
+    a.b(0x60)
+    a.label("vi_n").b(0xA9, 0x00).abs(0x8D, VIREF)
+    _pals(a, "vi_v", vf, vn, vpal)
+    a.b(0x60)
+    a.label("vspl").b(0xA4, 0x10).abs(0xB9, "vtab").br(0xF0, "vs_n")
+    a.b(0xA6, 0x59).abs(0x20, 0xFEB3)                                             # (SET_TYPE: X the slot)
+    a.b(0xA6, 0x59).abs(0xAC, ESLOT)
+    a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x08, 0x29, 0xF0, 0x95, 0x70)                # (the nearest square)
+    a.abs(0xB9, 0x0084).b(0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84)
+    a.abs(0xB9, 0x0098).b(0x95, 0x98)
+    a.b(0xA9, 0x02).abs(0x9D, G.MK).b(0xA9, 0x01).abs(0x8D, RES).b(0x60)
+    a.label("vs_n").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
+    a.label("vtab").b(*vtab)
+    return a
+
+
 def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 0x3D, var=None, groups: bool = False,
-          standin: str = "darkernut") -> dict:
+          standin: str = "darkernut", vtab: bytes = bytes(10)) -> dict:
     """L: gambit.enemies' labels; src the clean ROM (gambit.ganon's helpers' tiles); mix: Enemy Mix is on. The bank 8
     parts go in with gambit.relics.install (relics.extend)."""
     from . import relics as RL, ganon as G
@@ -1955,6 +2019,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
               #  groups keep the Lanmola's tiles at $9E-$A1, its frames the game's)
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
         RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
+    RL.extend9(rom, {FN_VINIT: "vinit", FN_VSPL: "vspl"}, lambda org: vire9(org, rom, vtab))   # (the orange Vire)
     RL.extend9(rom, {G.FN_GTILE: "gtile"},    # (owner 2026-12-08: the Ganon fight's tiles, bank 9 - bank 8 full)
                lambda org: G.tiles9(org, rom, src, True, helper, groups, standin))
     if frost_flag(var) is not None or fg:   # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok)
@@ -1979,6 +2044,17 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         rom[R.off(7, PUFF_AT):R.off(7, PUFF_AT) + 5] = bytes([0x20, at_pp & 0xFF, at_pp >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(4, MOB_HOOK - 8), bytes.fromhex("a9a09d1f04209480") + MOB_BYTES, "UpdateMoblin")
     R.expect(rom, R.off(4, MOB_SHOOT), bytes.fromhex("bd5104d006"), "the shooter walk past its type checks")
+    R.expect(rom, R.off(4, VSPLIT_AT), VSPLIT_BYTES, "the Vire's split's Keese")   # (owner 2026-12-08: VS4)
+    def vs4(org):
+        v = Asm(org)
+        v.label("vs4").abs(0xAD, VIREF).br(0xF0, "vs_k").abs(0x8E, ESLOT).b(0xA2, FN_VSPL).abs(0x20, RL.GATE)
+        v.abs(0xAE, ESLOT).abs(0xAD, RES).br(0xF0, "vs_k").b(0x60)
+        v.label("vs_k").b(0xA9, 0x1C, 0x85, 0x00).abs(0x4C, 0xB195)
+        return v
+    vat = space.best_fit(rom, REGIONS4, {"vs4": bytes(len(vs4(0x8000).bytes()))}, spare=("bank4",))["vs4"]
+    vs = vs4(vat)
+    rom[R.off(4, vat):R.off(4, vat) + len(vs.bytes())] = vs.bytes()
+    rom[R.off(4, VSPLIT_AT):R.off(4, VSPLIT_AT) + 7] = bytes([0x20, vat & 0xFF, vat >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
     R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
     rom[R.off(4, KFLY_AT):R.off(4, KFLY_AT) + 3] = J(0x20, "kfly")
     R.expect(rom, R.off(4, SPLIT_AT), SPLIT_BYTES, "the split's new Gel")

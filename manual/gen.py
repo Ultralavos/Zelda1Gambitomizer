@@ -559,7 +559,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
 <tr><td>9</td><td>Red Octoroks, Zols</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus</td></tr>
-<tr><td>11</td><td>Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
+<tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
@@ -578,6 +578,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv10")]),
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
+    ("Vire", ["vire"], [("vire_up", "Lv11")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10")]),
