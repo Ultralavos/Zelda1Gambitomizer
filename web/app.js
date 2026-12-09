@@ -159,10 +159,10 @@ playerBoxes.forEach((b) => b.addEventListener("change", playerSave));
 // format) is still read.
 const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
                   "enemies", "relics", "gambitomize", "majors", "candles", "mix", "ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix",
-                  "owshuffle", "triforces", "trimin", "trimax"];   // (2026-12-08: format I)
+                  "owshuffle", "triforces", "trimin", "trimax", "spoiler"];   // (2026-12-08: format I)
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const FORMATS = { H: [5, 4, 4, 3, 3, 4, 3, 3, 5, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3],   // (each list's length, 2026-12-06)
-                  I: [5, 4, 4, 3, 3, 4, 3, 3, 6, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 11, 9, 9] };   // (2026-12-08: Level 9 start; Overworld Shuffle, Level 9 Entrance)
+                  I: [5, 4, 4, 3, 3, 4, 3, 3, 6, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 11, 9, 9, 2] };   // (2026-12-08: Level 9 start; Overworld Shuffle, Level 9 Entrance)
 const FORMAT = "I";
 const defaultIndex = (id) => { const o = $(id).querySelector("option[selected]"); return o ? o.index : 0; };
 const FLAGS_KEY = "gambitomizer-flags";
@@ -261,7 +261,7 @@ $("build").addEventListener("click", () => {
                        items: $("items").value, enemies: $("enemies").value, relics: $("relics").value, gambitomize: $("gambitomize").value, majors: $("majors").value, candles: $("candles").value, mix: $("mix").value,
                        ehp: $("ehp").value, elv: $("elv").value, bhp: $("bhp").value, blv: $("blv").value, elmode: $("elmode").value, ganonzelda: $("ganonzelda").value, hard: $("hard").value, bossmix: $("bossmix").value,
                        owshuffle: $("owshuffle").value, triforces: $("triforces").value, trimin: $("trimin").value, trimax: $("trimax").value,
-                       player: player(), spoiler: $("spoiler").checked });
+                       player: player(), spoiler: $("spoiler").value });
 });
 
 worker.onmessage = (ev) => {
@@ -295,8 +295,4 @@ $("get-rom").addEventListener("click", () => last && download(last.rom, last.bas
 $("get-ips").addEventListener("click", () => last && download(last.ips, last.base + ".ips"));
 $("get-spoiler").addEventListener("click", () => last && last.spoiler &&
   download(new TextEncoder().encode(last.spoiler), last.base + "-spoiler.txt"));
-// (owner 2026-12-08) the spoiler log's box, remembered in this browser
-try { $("spoiler").checked = localStorage.getItem("gambitomizer-spoiler") === "1"; } catch (e) { /* none */ }
-$("spoiler").addEventListener("change", () => {
-  try { localStorage.setItem("gambitomizer-spoiler", $("spoiler").checked ? "1" : "0"); } catch (e) { /* not remembered */ }
-});
+

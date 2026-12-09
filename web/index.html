@@ -311,8 +311,13 @@
     </div>
   </section>
 
-  <label class="check spoiler" data-tip="Also make a spoiler log (.txt): the start screen, every entrance, the secret amounts, the item deck and the relics. It doesn't change the game."><input type="checkbox" id="spoiler">
-    <span>Spoiler log</span></label>
+  <section class="spoilerbox">
+    <label data-tip="Also make a spoiler log (.txt): the start screen, every entrance, the secret amounts, the item deck and the relics. Part of the flags and the file code: a spoiler seed is its own game.">Spoiler Log
+      <select id="spoiler">
+        <option value="off" selected>Off</option>
+        <option value="on">On</option>
+      </select></label>
+  </section>
   <button id="build" disabled>Build</button>
   <p id="status"></p>
 

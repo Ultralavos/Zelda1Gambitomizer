@@ -24,7 +24,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
           ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
-          bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8) -> bytes:
+          bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8, spoiler="off") -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -238,7 +238,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         BG.set_tiers(out, btiers)
     from . import title as TI           # (owner 2026-12-07: the title's words, the file code)
     CODE[:] = TI.code(seed, dict(ow=ow, markers=markers, dungeons=dungeons, leveling=leveling, deal=deal,
-                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, dungeonset=dungeonset, shrines=shrines, items=items,
+                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, spoiler=spoiler == "on", dungeonset=dungeonset, shrines=shrines, items=items,
                                  enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors,
                                  candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode,
                                  ganonzelda=ganonzelda, hard=hard, bossmix=bossmix))
@@ -321,7 +321,7 @@ def main(argv):
     src = open(args[0], "rb").read()
     sc = {}
     for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix", "owshuffle", "triforces", "trimin",
-              "trimax"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+              "trimax", "spoiler"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])
