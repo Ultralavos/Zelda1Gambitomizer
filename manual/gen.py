@@ -467,6 +467,8 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
     "Stone of the Dueling Wizard": "Wizzrobes no longer shrug off the wand: its swing and its beam both hurt them.",
     "Anti-Magic Charm": "Beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells; rings still halve that), but Link shoots no beams of his own: no sword beam, no wand shot. Never in a seed with the Beam Emblem, the Boomstick, the Stone of the Dueling Wizard or the Fire Bracelet.",
+    "Doomsday Clock": "A clock Link picks up kills every monster in the room instead of stopping them; they drop items and give XP as ever. Bosses, Bubbles and traps are spared. The old man's book can offer it.",
+    "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The old man's book can offer it.",
     "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger and Gleeok), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
@@ -505,7 +507,7 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Ganon": "Ganon stays visible",
     "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
     "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
-    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame", "Doomsday Clock": "Clocks kill the room", "Heart Retainer": "Continue with full hearts",
 }
 
 
@@ -561,7 +563,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>9</td><td>Red Octoroks, Zols, Red Lynels</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
-<tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
@@ -572,6 +574,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Moblin", ["moblin_red", "moblin_blue"], [("moblin_up", "Lv8")]),
     ("Lynel", ["lynel_red", "lynel_blue"], [("lynel_up", "Lv9")]),
     ("Peahat", ["peahat"], [("peahat_up", "Lv10")]),
+    ("Boulder", ["boulder"], [("boulder_up", "Lv12")]),
     ("Stalfos", ["stalfos"], [("stalfos_up", "Lv6")]),
     ("Rope", ["rope"], [("rope_up", "Lv6")]),
     ("Keese", ["keese"], [("keese_up", "Lv6")]),

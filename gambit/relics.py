@@ -100,6 +100,18 @@ STONE_BIT = {"stone of aquamentus": 0x01, "stone of digdogger": 0x02, "stone of 
 # sword's beam ($F416, its spread: FN_BEND, bank 9's BEND - the book's flame made the same way).
 FB_BIT = 0x20
 FLAG_BITS = {"fire bracelet": FB_BIT}
+# (owner 2026-12-09) the Doomsday Clock: a clock picked up kills the room's monsters (DOOM_TYPES: not the bosses, the
+# Bubbles, the traps) instead of stopping them. The fixed bank's play frame ($EC7A: while the clock is on, Link's
+# invincibility $04F0 + $10) becomes LDX #FN_DOOM / JSR GATE: bank 9's DOOM - owned, the clock off and each one
+# through the game's DealDamage (WRAM $7C54: [07] $FF, [09] 1: the kill count, the drops, the XP as ever); else the
+# game's step. The Heart Retainer: the continue (bank 5's mode 8: 3 hearts, $8B6D PRG0 / $8B77 PRG1) becomes LDX
+# #FN_HRET / JSR GATE: bank 9's HRET - owned, every container full; else the game's 3.
+FN_DOOM, FN_HRET = 0x43, 0x44
+CLOCK_AT, CLOCK_BYTES = 0xEC7A, bytes.fromhex("ad6c06f009adf0041869108df004")
+CONT_BYTES = bytes.fromhex("ad6f0629f009028d6f06")      # (bank 5: PRG0 $8B6D, PRG1 $8B77)
+DEAL_DAMAGE = 0x7C54
+DOOM_TYPES = (tuple(range(0x01, 0x18)) + (0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0x2A,
+              0x30))       # (Lynels to Like Likes, Peahats, Keese, Armos, Ghini, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos)
 FN_BEND = 0x13
 FN_COUNT = 0x48                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
@@ -173,7 +185,8 @@ BOSS_STONES = ("stone of ghoma", "stone of aquamentus", "stone of dodongo", "sto
                "stone of manhandla", "stone of patra", "stone of ganon")
 ENEMY_STONES = ("stone of the dueling wizard",)   # (owner 2026-12-08) stones for monsters, not bosses (STONE_BIT too)
 BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste",
-               "fire bracelet") + BOSS_STONES     # (owner 2026-12-08: the Fire Bracelet too)
+               "fire bracelet", "doomsday clock", "heart retainer") + BOSS_STONES     # (owner 2026-12-08: the Fire
+                                                                       #  Bracelet too; 2026-12-09: the two new ones)
 BOOK_N, BOOK_SLOTS = 2, (0, 2)
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
 OLD_MAN = 0x6A
@@ -367,6 +380,11 @@ PICTURES = {
     # (owner 2026-12-08) a charm on its cord, crossed
     "anti-magic charm": ["...22...", "..2..2..", "..2222..", ".231132.", "21311312", "21133112", "21133112", "21311312", ".231132.", "..2222..", "........", "........", "........", "........", "........", "........"],
     # (owner 2026-12-08) a flame over a bracelet
+    # (owner 2026-12-09) an alarm clock, its hands at midnight; a heart in a ring
+    "doomsday clock": ["3......3", ".3.33.3.", "..3113..", ".311113.", "31112113", "31112113", "31112113", "31122113",
+                       "31111113", ".311113.", "..3333..", ".3....3.", "........", "........", "........", "........"],
+    "heart retainer": ["..3333..", ".3....3.", "3.2..2.3", "3222222.", "3222222.", "3.22222.", "3..222.3", ".3..2.3.",
+                       "..3333..", "........", "........", "........", "........", "........", "........", "........"],
     "fire bracelet": ["....2...", "...22...", "..2232..", "..2332..", ".233332.", ".233332.", "..2332..", "...22...",
                       "........", "..1111..", ".1....1.", "1..33..1", "1......1", ".1....1.", "..1111..", "........"],
     # (owner 2026-12-08) a wizard's hat
@@ -455,6 +473,8 @@ CATALOG = {
     "stone of the dueling wizard": (2, 75, 2, "wand"),     # (owner 2026-12-08)
     "anti-magic charm": (2, 125, 2, None),                 # (owner 2026-12-08; never with MUTEX's)
     "fire bracelet": (2, 150, 2, "bracelet"),              # (owner 2026-12-08; a frost boss's seeds only, MUTEX)
+    "doomsday clock": (3, 175, 2, None),                    # (owner 2026-12-09)
+    "heart retainer": (3, 200, 2, None),                    # (owner 2026-12-09)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -476,6 +496,8 @@ NAMES = {
     "skull ring": "Skull Ring",
     "divining rod": "Divining Rod",
     "boomstick": "Boomstick",
+    "doomsday clock": "Doomsday Clock",
+    "heart retainer": "Heart Retainer",
 }
 NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining",
               "ember hourglass": "Ember Hourglass", "vampiric boomerang": "Vampiric Boomerang",
@@ -524,6 +546,8 @@ EFFECTS = {
     "skull ring": "bubbles can't touch Link",
     "divining rod": "the wand only stabs (1 less damage), in Link's colors; every level's compass",
     "boomstick": "the wand's shot ends in a bomb's blast (walls, monsters)",
+    "doomsday clock": "a clock Link picks up kills every monster in the room instead of stopping them (not bosses, Bubbles or traps)",
+    "heart retainer": "Link starts again with every heart full after a continue",
     "fire bracelet": "Link's own flames never burn him; the sword hurts the frost bosses and swinging at them doesn't freeze him; sword and wand beams end in a flame",
 }
 
@@ -1277,11 +1301,35 @@ def bank9(seed_relics) -> Asm:
     a = Asm(0x8000)
     a.label("disp9").abs(0xBD, "f9hi").b(0x48).abs(0xBD, "f9lo").b(0x48, 0x60)
     names = {FN_DIED: "died", FN_POUCH: "pouch", FN_PFIX: "pfix", FN_CHARM: "charm", FN_CYCLE: "cycle",
-             FN_BDET: "bdet", FN_LVDRAW: "lvdraw", **({FN_BEND: "bend"} if has("fire bracelet") else {})}
+             FN_BDET: "bdet", FN_LVDRAW: "lvdraw", **({FN_BEND: "bend"} if has("fire bracelet") else {}),
+             **({FN_DOOM: "doom"} if has("doomsday clock") else {}),
+             **({FN_HRET: "hret"} if has("heart retainer") else {})}
     fl = [names.get(i, "none9") for i in range(FN_COUNT)]
     a.label("f9lo").out += [("lo", f + "_1") for f in fl]
     a.label("f9hi").out += [("hi", f + "_1") for f in fl]
     a.label("none9").b(0x60)
+    if has("doomsday clock"):           # (owner 2026-12-09) DOOM: the clock on, each play frame (Y kept)
+        a.label("doom").abs(0x8C, SAVY)
+        _owned(a, seed_relics, "doomsday clock", "dm_n")
+        a.b(0xA9, 0x00).abs(0x8D, 0x066C).b(0xA2, 0x0B)
+        a.label("dm_l").abs(0xBD, 0x034F).br(0xF0, "dm_x").b(0xA0, len(DOOM_TYPES) - 1)
+        a.label("dm_t").abs(0xD9, "dm_tab").br(0xF0, "dm_k").b(0x88).br(0x10, "dm_t").br(0x30, "dm_x")
+        a.label("dm_k").abs(0xBD, 0x0405).b(0x29, 0xF0, 0xC9, 0x10).br(0xF0, "dm_x")   # (dying already)
+        a.b(0x8A, 0x48, 0xA9, 0xFF, 0x85, 0x07, 0xA9, 0x01, 0x85, 0x09).abs(0x20, DEAL_DAMAGE).b(0x68, 0xAA)
+        a.label("dm_x").b(0xCA).br(0xD0, "dm_l").abs(0xAC, SAVY).b(0x60)
+        a.label("dm_n").abs(0xAD, 0x04F0).b(0x18, 0x69, 0x10).abs(0x8D, 0x04F0).abs(0xAC, SAVY).b(0x60)
+        a.label("dm_tab").b(*DOOM_TYPES)
+    if has("heart retainer"):           # (owner 2026-12-09) HRET: the continue's hearts (Y kept)
+        a.label("hret").abs(0xAD, 0x066F).b(0x29, 0xF0, 0x48)
+        _owned(a, seed_relics, "heart retainer", "hr_n")
+        a.b(0x68, 0x48, 0x4A, 0x4A, 0x4A, 0x4A, 0x85, 0x0A, 0x68, 0x05, 0x0A).br(0xD0, "hr_s")
+        from . import hard as HD        # (Hardcore: as many as the containers when fewer than 3, its own rule)
+        if HD.HARD["core"]:
+            a.label("hr_n").abs(0xAD, 0x066F).b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x03).br(0x90, "hr_k").b(0xA9, 0x02)
+            a.label("hr_k").b(0x85, 0x0A, 0x68, 0x05, 0x0A)
+        else:
+            a.label("hr_n").b(0x68, 0x09, 0x02)
+        a.label("hr_s").abs(0x8D, 0x066F).b(0x60)
     # DIED (FN_DIED: HandleMonsterDied's INC WorldKillCount, X the monster, the argument; Y the weapon's slot, kept):
     # the Vampiric Boomerang's (Y $0F, the boomerang) quarter heart; the Ghost Farmer Charm's: a Ghini ($21, its
     # ghosts $22) the help drop's ten, a blue rupee
@@ -1522,7 +1570,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     POT_ART[:] = [picture(potion_rows(rom, sw)) for sw in ({}, {"1": "2", "2": "1"}, {"1": "3", "3": "1"})]
     nine = bank9(seed_relics)
     assert space.alloc(rom, "bank9", nine.bytes()) == 0x8000
-    for fn in FNS9:
+    for fn in FNS9 + tuple(f for f, n in ((FN_DOOM, "doomsday clock"), (FN_HRET, "heart retainer")) if n in seed_relics):
         rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
         rom[R.off(8, a.labels["fhi"]) + fn] = (TO9 - 1) >> 8
     for fns, make in _EXT9.pop(id(rom), []):        # (gambit.hints and the like: bank 9)
@@ -1703,6 +1751,15 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
                          (BOOM_HOOK, BOOM_BYTES, bytes([0xA2, FN_BOOM, 0x20, GATE & 0xFF, GATE >> 8]))):
         R.expect(rom, R.off(7, at), old, "the wand (Divining Rod, Boomstick)")
         rom[R.off(7, at):R.off(7, at) + len(new)] = new
+    if "doomsday clock" in seed_relics:     # (owner 2026-12-09: the clock's frame step, bank 9's DOOM)
+        R.expect(rom, R.off(7, CLOCK_AT), CLOCK_BYTES, "the play frame's clock step")
+        rom[R.off(7, CLOCK_AT):R.off(7, CLOCK_AT) + 14] = bytes([0xAD, 0x6C, 0x06, 0xF0, 0x05, 0xA2, FN_DOOM, 0x20,
+                                                                 GATE & 0xFF, GATE >> 8]) + b"\xEA" * 4
+    if "heart retainer" in seed_relics:     # (owner 2026-12-09: the continue's hearts, bank 9's HRET)
+        b5 = R.off(5, 0x8000)
+        c = rom.find(CONT_BYTES, b5, b5 + 0x4000)
+        assert c > 0 and rom.find(CONT_BYTES, c + 1, b5 + 0x4000) < 0, "the continue's hearts"
+        rom[c:c + 10] = bytes([0xA2, FN_HRET, 0x20, GATE & 0xFF, GATE >> 8]) + b"\xEA" * 5
     if "fire bracelet" in seed_relics:      # (owner 2026-12-08: the sword beam's flame; Link's flames never his harm)
         R.expect(rom, R.off(7, BEAM_END), BEAM_END_BYTES, "the sword beam blocked")
         rom[R.off(7, BEAM_END):R.off(7, BEAM_END) + 5] = bytes([0xA2, FN_BEND, 0x4C, GATE & 0xFF, GATE >> 8])

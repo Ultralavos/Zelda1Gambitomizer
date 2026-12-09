@@ -48,6 +48,10 @@ def apply(rom: bytearray) -> None:
         a.abs(0xAD, HEARTS).b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x03).br(0x90, "f_k").b(0xA9, 0x02)
         a.label("f_k").b(0x85, 0x00).abs(0xAD, HEARTS).b(0x29, 0xF0, 0x05, 0x00).abs(0x8D, HEARTS).b(0x60)
         return a
+    b5 = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
+    from .relics import FN_HRET, GATE
+    if b5.find(bytes([0xA2, FN_HRET, 0x20, GATE & 0xFF, GATE >> 8])) >= 0:
+        return                          # (owner 2026-12-09: the Heart Retainer's hook has it, Hardcore's rule in it)
     at = _alloc5(rom, fill).org
     b5 = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
     i = b5.find(CONTINUE)

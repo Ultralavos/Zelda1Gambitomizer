@@ -23,6 +23,7 @@ Red Octoroks (owner 2026-12-03, LoL's): both speeds ($07, $08) from level 8 (9 c
   moves, drawn as a bomb), blasting as Bombamentus' do on a wall, the room's edge, Link or his shield (its touch 4,
   the blast's). Hooks: the walkers' shot (bank 4 $8832, once a shot), a rock's draw ($832A: the game's loop of four
   INC $00 made an add, so a rock costs fewer cycles than the game's), a shot's end ($833B, once a shot).
+Blue Boulders (owner 2026-12-09): every Boulder ($20) from Link's Lv12 (BOULD_AT): blue, its touch freezes Link.
 Blue Peahats (owner 2026-12-09): every Peahat ($1A) from Link's Lv10 (PEA_AT): blue, a touch 2 hearts and Link
   frozen (FREEZE_T, the frost bosses'), XP 12, fire hurts it in flight too (PCOL).
 Darkernut Lynels (owner 2026-12-09): every red Lynel ($02) from Link's Lv9 (LYN_AT): 8 health, 2 on touch (the
@@ -124,6 +125,9 @@ LYN_DIRS = (0x01, 0x02, 0x04, 0x08)     # (its swords' four ways: right, left, d
 # but fire blocked; landed, the game's)
 PEAHAT, PEA_AT, PEA_DMG, PEA_XP = 0x1A, 9, 0x02, 12
 PCOL_AT, PCOL_BYTES, LINK_COL, MON_COL = 0x9051, bytes.fromhex("4ca77a"), 0x7AA7, 0x79D0
+# (owner 2026-12-09) blue Boulders: every Boulder ($20) from Link's Lv12 (BOULD_AT): blue (its frames on sprite
+# palette 1), its touch freezes Link (gambit.enemies2's HARM); its damage the game's
+BOULDER, BOULD_AT = 0x20, 11
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
@@ -269,6 +273,10 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     ydmg = _wram(rom, DMG + LYNEL)
     hfirst = _wram(rom, FRAMES + PEAHAT + 1)
     hpal, hdmg = _wram(rom, PALT + hfirst) & 0x03, _wram(rom, DMG + PEAHAT)
+    bfirst = _wram(rom, FRAMES + BOULDER + 1)
+    bn = _wram(rom, FRAMES + BOULDER + 2) - bfirst
+    assert 1 <= bn <= 4, bn
+    bpal = _wram(rom, PALT + bfirst) & 0x03
     # INIT (InitObject's health store; X the object, [00] its type)
     a.label("init8").abs(0xAE, E2.ESLOT).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
     a.label("i_go").abs(0x4C, "go")
@@ -291,7 +299,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
         a.label("i_5")
     a.label("i_6").b(0xC9, LYNEL).br(0xD0, "i_7").abs(0x4C, "ly")
     a.label("i_7").b(0xC9, PEAHAT).br(0xD0, "i_8").abs(0x4C, "ph")
-    a.label("i_8").abs(0x4C, "e2init")
+    a.label("i_8").b(0xC9, BOULDER).br(0xD0, "i_9").abs(0x4C, "bo")
+    a.label("i_9").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, SC.lv("wizzrobe", WIZ_AT)).br(0x90, "wz_n")
     a.b(0xA9, SC.hp(0x24, WIZ_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, WIZF).b(0x8A, 0x48, 0xA2, 0x03)
@@ -346,6 +355,12 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.b(0x68, 0xAA, 0x60)
     a.label("ly_n").b(0xA9, ydmg).abs(0x8D, DMG + LYNEL).b(0xA2, yn - 1)
     a.label("ly_q").abs(0xBD, PALT + yfirst).b(0x29, 0xFC, 0x09, ypal).abs(0x9D, PALT + yfirst).b(0xCA).br(0x10, "ly_q")
+    a.b(0x68, 0xAA, 0x60)
+    # (owner 2026-12-09: a Boulder - blue from BOULD_AT, its frames' palette 1; else the game's)
+    a.label("bo").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, SC.lv("boulder", BOULD_AT)).b(0xA2, bn - 1).br(0x90, "bo_n")
+    a.label("bo_b").abs(0xBD, PALT + bfirst).b(0x29, 0xFC, 0x09, 0x01).abs(0x9D, PALT + bfirst).b(0xCA).br(0x10, "bo_b")
+    a.b(0x68, 0xAA, 0x60)
+    a.label("bo_n").abs(0xBD, PALT + bfirst).b(0x29, 0xFC, 0x09, bpal).abs(0x9D, PALT + bfirst).b(0xCA).br(0x10, "bo_n")
     a.b(0x68, 0xAA, 0x60)
     # (owner 2026-12-09: a Peahat - blue from PEA_AT: its touch, its two frames' palette 1; else the game's)
     a.label("ph").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, SC.lv("peahat", PEA_AT)).br(0x90, "ph_n")
