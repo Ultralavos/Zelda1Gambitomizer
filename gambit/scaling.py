@@ -49,8 +49,8 @@ TRIFORCE = 0x0671                       # the triforce pieces Link holds (a bit 
 
 def lvl_code(a, lvt, sword, ring, hearts) -> None:
     """LVL: A = the level enemies see (0-15: Link's level - 1); X, Y kept; lvt a RAM byte for the sum.
-      Normal       heart containers, + 1 for the magical sword, + 1 for the red ring (owner 2026-12-04; was + 1 / + 2
-                   for the white / magical sword and the blue / red ring)
+      Normal       heart containers, + 1 / + 2 for the white / magical sword, + 1 / + 2 for the blue / red ring
+                   (owner 2026-12-09: the white sword and the blue ring count again; 0.156 - 2026-12-09 they didn't)
       Progression  (owner 2026-12-04, Enemy Level-Up) 3, + 1 for each sword (wood, white, magical), each ring and
                    each triforce piece Link holds (16 at most); heart containers don't count"""
     if CUR["prog"]:
@@ -66,8 +66,9 @@ def lvl_code(a, lvt, sword, ring, hearts) -> None:
         else:
             a.abs(0xAD, hearts)
         a.b(0x4A, 0x4A, 0x4A, 0x4A).abs(0x8D, lvt)
-        a.abs(0xAD, sword).b(0xC9, 0x03).br(0x90, "l_s").abs(0xEE, lvt)
-        a.label("l_s").abs(0xAD, ring).b(0xC9, 0x02).br(0x90, "l_r").abs(0xEE, lvt)
+        a.abs(0xAD, sword).b(0xC9, 0x02).br(0x90, "l_s").abs(0xEE, lvt).b(0xC9, 0x03).br(0x90, "l_s").abs(0xEE, lvt)
+        a.label("l_s").abs(0xAD, ring).b(0xC9, 0x01).br(0x90, "l_r").abs(0xEE, lvt).b(0xC9, 0x02).br(0x90, "l_r")
+        a.abs(0xEE, lvt)
         a.label("l_r").abs(0xAD, lvt)
     a.b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
     a.label("l1").b(0x60)
