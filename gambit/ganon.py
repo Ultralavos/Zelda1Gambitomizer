@@ -54,6 +54,22 @@ def standin(seed) -> str:
     return "bomber" if random.Random(f"gambitomizer {seed} ganon stand-in").random() < 0.5 else "darkernut"
 
 
+def has_set(rom, src, first: int) -> bool:
+    """(2026-12-09) The stand-in's tiles are in one of the dungeon enemy sets (Enemy Mix can deal it to the overworld's
+    group alone: its frames then name the overworld's tiles, $CA-$DD and $F0-$FF, which the fight can't stream)."""
+    want = _tiles(src, 3, first, 1)
+    return any(_tiles(rom, 3, st + 16 * k, 1) == want for st in SETS for k in range(SET_TILES))
+
+
+def pick_standin(rom, src, seed) -> str:
+    """(2026-12-09: garbled Bomber Wizzrobes) The seed's stand-in (standin()), else the other when only the other's
+    tiles are in a dungeon set; neither: the seed's."""
+    kind = standin(seed)
+    first = {"bomber": WIZ_FIRST, "darkernut": DK_FIRST}
+    other = "darkernut" if kind == "bomber" else "bomber"
+    return other if not has_set(rom, src, first[kind]) and has_set(rom, src, first[other]) else kind
+
+
 def dk_set(rom, src, first: int = DK_FIRST) -> int:
     """(owner 2026-12-06) The dungeon enemy set the stand-in's tiles are in (first: its first tile in the game; Enemy
     Mix deals it into any one: its tiles copied whole, the frames renumbered for that set); the game's own without."""
