@@ -21,7 +21,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                 if mode == "open":
                     assert all(set(O.ways_in(r, O.screen(lv[k]), q, True)) & O.OPEN_KINDS for k in range(1, 9)), (ow, seed, lv)
                 if mode == "vanilla":
-                    assert lv0 == spots[ow] if ow != "chaos" else lv0 in spots.values(), (ow, seed, lv)
+                    assert lv0 == spots[ow] if ow != "chaos" else \
+                        all(lv0[k] in (spots[m][k] for m in spots) for k in lv0), (ow, seed, lv)
                 if mode == "dungeons" and ow != "chaos":
                     assert set(lv0.values()) == set(spots[ow].values()), (ow, seed, lv)
                 if seed == 2:

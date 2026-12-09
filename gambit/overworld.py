@@ -293,10 +293,30 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     targets = {}
     if shuffle in ("vanilla", "dungeons"):
         spots = level_spots(van)
-        if shuffle == "vanilla":
-            m = srng.choice(sorted(spots))
-            targets = dict(spots[m])
-            src = {n: m for n in targets.values()}
+        if shuffle == "vanilla":                    # (owner 2026-12-08) each level rolls its map (1Q, 2Q or
+            maps = ("1q", "2q", "gambit")           #  Gambit): first the levels whose three screens no other level
+            used = {}                               #  has on any map, then the one with the fewest left, and so on
+            for k in range(1, 10):
+                for m in maps:
+                    used.setdefault(spots[m][k], set()).add(k)
+            alone = [k for k in range(1, 10) if all(used[spots[m][k]] == {k} for m in maps)]
+            for _ in range(100):
+                targets, src = {}, {}
+                for k in alone:
+                    m = srng.choice(maps)
+                    targets[k], src[spots[m][k]] = spots[m][k], m
+                left = [k for k in range(1, 10) if k not in alone]
+                while left:
+                    free = {k: [m for m in maps if spots[m][k] not in targets.values()] for k in left}
+                    k = min(left, key=lambda k: (len(set(spots[m][k] for m in free[k])), k))
+                    if not free[k]:
+                        break
+                    m = srng.choice(free[k])
+                    targets[k], src[spots[m][k]] = spots[m][k], m
+                    left.remove(k)
+                if not left:
+                    break
+            assert len(targets) == 9 and len(set(targets.values())) == 9, targets
         else:
             low = {}
             for m, lv in sorted(spots.items()):
