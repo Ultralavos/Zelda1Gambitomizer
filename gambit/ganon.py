@@ -302,7 +302,8 @@ def code8(a, rom: bytearray, src: bytes, lanmola: bool, helper: int = AQUA, grou
     a.label("Gd9").b(0xA0, 0x00).abs(0xAD, HRM).br(0xF0, "Gd_d").b(0xC5, 0xEB).br(0xD0, "Gd_out")
     a.abs(0xAD, 0x0350).b(0xC9, GANON).br(0xD0, "Gd_hp")   # (2026-12-08: a helper in slot 1 - the Gleeok's necks
     a.abs(0xAD, 0x0445).b(0xC9, 0x02).br(0xD0, "Gd_d")       #  use $0445 - the fight goes on; owner 2026-12-07:
-    a.label("Gd_hp").abs(0x20, "Gbar")                       #  Ganon's entrance, his own tiles yet).br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")             # (list 2: the Darkernuts')
+    a.label("Gd_hp").abs(0x20, "Gbar").br(0xF0, "Gd_1").b(0xA0, 0x02).br(0xD0, "Gd_d")   #  Ganon's entrance, his own tiles
+                                                                                      #  yet; list 2: the stand-ins')
     a.label("Gd_1").b(0xA0, 0x01).br(0xD0, "Gd_d")
     # (owner 2026-12-06) out of the fight's room (left, or a death: the continue starts at the level's entrance):
     # the fight forgotten, so it starts over (full health, the first helper) as he comes back
