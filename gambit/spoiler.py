@@ -4,17 +4,11 @@ it (SPOILER) from the finished ROM and the seed's own draws; the page offers it 
 from . import overworld as O
 
 # (owner 2026-12-08) abbreviations, with a key at the top
-DEST = {0x10: "WSC", 0x11: "TA", 0x12: "WhSC", 0x13: "MSC", 0x14: "AR", 0x15: "Hint", 0x16: "MMG", 0x17: "DR",
-        0x18: "Ltr", 0x19: "Hint", 0x1A: "Pot", 0x1B: "Hint", 0x1C: "Hint", 0x1D: "ShA", 0x1E: "ShB", 0x1F: "ShC",
-        0x20: "ShD", 0x21: "Sec-M", 0x22: "Sec-L", 0x23: "Sec-S", 0x0A: "ShrA", 0x0B: "ShrB", 0x0C: "ShrC",
-        0x0D: "ShrD"}
-PLACES = [("L1-L9", "Level 1-9"), ("WSC", "wood sword cave"), ("WhSC", "white sword cave"), ("MSC", "magical sword cave"),
-          ("TA", "take any"), ("AR", "any road"), ("Hint", "hint cave"), ("MMG", "money-making game"),
-          ("DR", "door repair"), ("Ltr", "letter cave"), ("Pot", "potion shop"), ("ShA-ShD", "shop A-D"),
-          ("Sec-S/M/L", "secret, small / medium / large"), ("ShrA-ShrD", "shrine A-D"), ("RS", "relic shop"),
-          ("BOM", "book old man"), ("SmH", "smuggler's hint")]
-WAYS = {"open": "open", "waterfall": "fall", "bomb": "bomb", "candle": "burn", "bracelet": "push", "grave": "grave",
-        "armos": "armos", "recorder": "rec", "stairs": "stairs"}
+DEST = {0x10: "Wood sword cave", 0x11: "Take any", 0x12: "White sword cave", 0x13: "Magical sword cave",
+        0x14: "Any road", 0x15: "Hint cave", 0x16: "Money-making game", 0x17: "Door repair", 0x18: "Letter cave",
+        0x19: "Hint cave", 0x1A: "Potion shop", 0x1B: "Hint cave", 0x1C: "Hint cave", 0x1D: "Shop A",
+        0x1E: "Shop B", 0x1F: "Shop C", 0x20: "Shop D", 0x21: "Secret (medium)", 0x22: "Secret (large)",
+        0x23: "Secret (small)", 0x0A: "Shrine A", 0x0B: "Shrine B", 0x0C: "Shrine C", 0x0D: "Shrine D"}
 ITEM = {"white sword": "WS", "magical sword": "MS", "wood sword": "WdS", "blue candle": "BC", "red candle": "RC",
         "blue ring": "BR", "red ring": "RR", "bow": "Bow", "arrows": "Arr", "silver arrows": "SA", "boomerang": "Boom",
         "magic boomer": "MB", "power bracelet": "PB", "raft": "Raft", "ladder": "Lad", "recorder": "Rec",
@@ -26,9 +20,9 @@ ITEM_KEY = [("WS / MS / WdS", "white / magical / wood sword"), ("BC / RC", "blue
             ("BU", "bomb upgrade"), ("Shld", "magic shield"), ("PH", "pity heart")]
 SECRET_CAVES = ((0x23, 0x13, "Small"), (0x21, 0x11, "Medium"), (0x22, 0x12, "Large"))   # (destination, cave, name)
 VANILLA_SECRETS = {0x13: 10, 0x11: 30, 0x12: 100}
-FILLER = ("BPot", "Bomb", "Key", "5R")
-CARDS = {"sword": "Sword+", "candle": "Candle+", "ring": "Ring+", "arrows": "Arrow+", "boomerang": "Boom+",
-         "bracelet": "PB", "shield": "Shld", "book": "Book", "recorder": "Rec", "ladder": "Lad", "magic key": "MK"}
+FILLER = ("Blue potion", "Bomb pack", "Key", "5 rupees")
+CARDS = {"sword": "Sword upgrade", "candle": "Candle upgrade", "ring": "Ring upgrade", "arrows": "Arrow upgrade",
+         "boomerang": "Boomerang upgrade", "bracelet": "Power bracelet", "shield": "Magic shield", "book": "Book"}
 
 
 def _title(t: str) -> str:
@@ -41,29 +35,20 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
     from . import offers as OF, deck as DK, relics as RL
     out = [f"GAMBITOMIZER SPOILER LOG", f"Seed {seed}", ""]
     out += [f"  {k}: {v}" for k, v in opts.items() if not k.startswith("_")] + [""]
-    out += ["KEY"] + [("  Places: " if r == 0 else "          ") + ", ".join(f"{a} {b}" for a, b in PLACES[r:r + 6])
-                      for r in range(0, len(PLACES), 6)]
-    out += [
-            "  Ways in: open, fall (waterfall), bomb, burn, push (rock), grave, armos, rec (recorder), stairs",
-] + [("  Items: " if r == 0 else "         ") + ", ".join(f"{a} {b}" for a, b in ITEM_KEY[r:r + 5])
-         for r in range(0, len(ITEM_KEY), 5)] + [
-            "  Deck: Sword+ / Candle+ / Ring+ / Arrow+ / Boom+ the next tier, HC heart container, BPot blue potion, "
-            "5R 5 rupees",
-            "  Prices follow the item (BC35: a blue candle, 35 rupees)", ""]
     gz, rel = opts.get("gambitomize"), opts.get("relics")
     st = rom[O.START_SCREEN]
     out += ["START SCREEN", f"  {O.name(st)}", ""]
-    out += ["ENTRANCES (screen what way)"]
+    out += ["ENTRANCES (screen: what is there - the way in)"]
     for s in range(128):
         w = O.ways_in(rom, s, quest, True)
         if not w:
             continue
         d = rom[O.B + s] >> 2
-        what = special.get(s) or (f"L{d}" if 1 <= d <= 9 else DEST.get(d, f"${d:02X}"))
-        out.append(f"  {O.name(s):4} {what:6} {'/'.join(WAYS.get(k, k) for k in w)}")
+        what = special.get(s) or (f"Level {d}" if 1 <= d <= 9 else DEST.get(d, f"cave ${d:02X}"))
+        out.append(f"  {O.name(s):4} {what} - {', '.join(w)}")
     out.append("")
     amounts = OF.secrets(seed) if gz else VANILLA_SECRETS
-    out += ["SECRET AMOUNTS", "  " + "  ".join(f"Sec-{n[0]} {amounts[c]}" for _, c, n in SECRET_CAVES), ""]
+    out += ["SECRET AMOUNTS"] + [f"  {n}: {amounts[c]} rupees" for _, c, n in SECRET_CAVES] + [""]
     if gz:
         d = DK.make(seed, opts.get("_hearts", 0), rel)
         names = []
@@ -71,24 +56,24 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
             if k < len(DK.KINDS):
                 names.append(CARDS.get(DK.KINDS[k], _title(DK.KINDS[k])))
             elif k == DK.BU_KIND:
-                names.append("BU")
+                names.append("Bomb upgrade")
             elif k == DK.RL_KIND:
                 names.append("Relic")
             elif k == DK.HC_KIND:
-                names.append("HC")
+                names.append("Heart container")
             else:
                 names.append(FILLER[k - DK.FILL_KIND])
-        out += ["ITEM DECK (in the order it deals)"]
-        out += ["  " + "  ".join(f"{i + 1}.{n}" for i, n in enumerate(names[r:r + 10], r)) for r in range(0, len(names), 10)]
-        out.append("")
+        out += ["ITEM DECK (in the order it deals)"] + [f"  {i + 1:2}. {n}" for i, n in enumerate(names)] + [""]
     if rel and any(RL.SEED):
-        out.append("RELICS (by tier: name price)")
-        for t in range(len(RL.SEED) // RL.PER_TIER):
-            row = [f"{RL.NAMES.get(n, _title(n))} {RL.SEED_PRICES[i]}" for i, n in enumerate(RL.SEED)
-                   if n and i // RL.PER_TIER == t]
-            if row:
-                out.append(f"  T{t + 1}: " + ", ".join(row))
+        out.append("RELICS (tier: name - price)")
+        for i, n in enumerate(RL.SEED):
+            if n:
+                out.append(f"  Tier {i // RL.PER_TIER + 1}: {RL.NAMES.get(n, _title(n))} - {RL.SEED_PRICES[i]} rupees")
         out.append("")
+    if gz or opts.get("shrines"):       # (owner 2026-12-08: abbreviations in the tables only)
+        out += ["KEY (the tables below)"] + ["  " + ", ".join(f"{a} {b}" for a, b in ITEM_KEY[r:r + 5])
+                                             for r in range(0, len(ITEM_KEY), 5)]
+        out += ["  Prices follow the item (BC35: a blue candle, 35 rupees)", ""]
     if gz:
         labels = list(OF.table(rel))
         ls, pr = OF.lines(seed, rel), OF.prices(seed)
