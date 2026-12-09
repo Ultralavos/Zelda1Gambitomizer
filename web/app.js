@@ -158,10 +158,13 @@ playerBoxes.forEach((b) => b.addEventListener("change", playerSave));
 // new format letter (and its radices here), the old ones kept for reading. "G" (one letter per option, the first
 // format) is still read.
 const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dungeons", "leveling", "woodsword", "start",
-                  "enemies", "relics", "gambitomize", "majors", "candles", "mix", "ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix"];
+                  "enemies", "relics", "gambitomize", "majors", "candles", "mix", "ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix",
+                  "owshuffle", "triforces", "trimin", "trimax"];   // (2026-12-08: format I)
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const FORMATS = { H: [5, 4, 4, 3, 3, 4, 3, 3, 5, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3] };   // (each list's length, 2026-12-06)
-const FORMAT = "H";
+const FORMATS = { H: [5, 4, 4, 3, 3, 4, 3, 3, 5, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3],   // (each list's length, 2026-12-06)
+                  I: [5, 4, 4, 3, 3, 4, 3, 3, 6, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 11, 9, 9] };   // (2026-12-08: Level 9 start; Overworld Shuffle, Level 9 Entrance)
+const FORMAT = "I";
+const defaultIndex = (id) => { const o = $(id).querySelector("option[selected]"); return o ? o.index : 0; };
 const FLAGS_KEY = "gambitomizer-flags";
 function flagsOf() {
   const rad = FORMATS[FORMAT];
@@ -172,14 +175,14 @@ function flagsOf() {
 function readFlags(f) {     // the choices' places, or null
   if (f.startsWith("G")) {
     if (f.length > FLAG_IDS.length + 1) return null;
-    return FLAG_IDS.map((id, i) => (f[i + 1] === undefined ? 0 : DIGITS.indexOf(f[i + 1])));
+    return FLAG_IDS.map((id, i) => (f[i + 1] === undefined ? defaultIndex(id) : DIGITS.indexOf(f[i + 1])));
   }
   const rad = FORMATS[f[0]];
   if (!rad || f.length < 2 || [...f.slice(1)].some((c) => DIGITS.indexOf(c) < 0)) return null;
   let n = 0n;
   for (const c of f.slice(1)) n = n * 36n + BigInt(DIGITS.indexOf(c));
   const picks = FLAG_IDS.map((id, i) => {
-    if (i >= rad.length) return 0;
+    if (i >= rad.length) return defaultIndex(id);   // (an option newer than the string: its default)
     const k = Number(n % BigInt(rad[i])); n /= BigInt(rad[i]); return k;
   });
   return n === 0n ? picks : null;
@@ -206,6 +209,9 @@ function majorsAllowed() {
   $("hard").disabled = off;
   $("hard").classList.toggle("bad", off && $("hard").value !== "off");
 }
+// (2026-12-08) Level 9 Entrance: Range shows its Min and Max
+function triRange() { $("trirange").hidden = $("triforces").value !== "range"; }
+$("triforces").addEventListener("change", triRange);
 $("gambitomize").addEventListener("change", majorsAllowed);
 $("majors").addEventListener("change", majorsAllowed);
 $("hard").addEventListener("change", majorsAllowed);
@@ -214,7 +220,7 @@ $("flags").addEventListener("input", () => {
   $("flags").classList.toggle("bad", !ok);
   if (ok) { try { localStorage.setItem(FLAGS_KEY, flagsOf()); } catch (e) { /* not remembered */ } }
 });
-$("flags").addEventListener("change", () => { if (applyFlags($("flags").value)) { showFlags(); majorsAllowed(); } });
+$("flags").addEventListener("change", () => { if (applyFlags($("flags").value)) { showFlags(); majorsAllowed(); triRange(); } });
 // (owner 2026-12-06) the seed's Random and Copy buttons
 $("random-seed").addEventListener("click", () => { $("seed").value = String(Math.floor(Math.random() * 1e9)); });
 $("copy-seed").addEventListener("click", async () => {
@@ -236,6 +242,7 @@ $("copy-flags").addEventListener("click", async () => {
   if (!(fromLink && applyFlags(fromLink)) && saved) applyFlags(saved);
   showFlags();
   majorsAllowed();
+  triRange();
 }
 
 let last = null;
@@ -253,7 +260,8 @@ $("build").addEventListener("click", () => {
                        dungeonset: $("dungeonset").value, shrines: $("shrines").value,
                        items: $("items").value, enemies: $("enemies").value, relics: $("relics").value, gambitomize: $("gambitomize").value, majors: $("majors").value, candles: $("candles").value, mix: $("mix").value,
                        ehp: $("ehp").value, elv: $("elv").value, bhp: $("bhp").value, blv: $("blv").value, elmode: $("elmode").value, ganonzelda: $("ganonzelda").value, hard: $("hard").value, bossmix: $("bossmix").value,
-                       player: player() });
+                       owshuffle: $("owshuffle").value, triforces: $("triforces").value, trimin: $("trimin").value, trimax: $("trimax").value,
+                       player: player(), spoiler: $("spoiler").checked });
 });
 
 worker.onmessage = (ev) => {
@@ -268,7 +276,8 @@ worker.onmessage = (ev) => {
   else if (m.type === "result") {
     const seed = $("seed").value.trim();
     const base = `Gambitomizer-${version}-${seed}`;
-    last = { rom: m.rom, ips: m.ips, base };
+    last = { rom: m.rom, ips: m.ips, base, spoiler: m.spoiler || "" };
+    $("get-spoiler").hidden = !last.spoiler;
     $("log").textContent = m.log;
     // (owner 2026-12-07) the file code: the four pictures the game shows above the first file
     const fc = $("filecode"); fc.textContent = "";
@@ -284,3 +293,10 @@ worker.onmessage = (ev) => {
 };
 $("get-rom").addEventListener("click", () => last && download(last.rom, last.base + ".nes"));
 $("get-ips").addEventListener("click", () => last && download(last.ips, last.base + ".ips"));
+$("get-spoiler").addEventListener("click", () => last && last.spoiler &&
+  download(new TextEncoder().encode(last.spoiler), last.base + "-spoiler.txt"));
+// (owner 2026-12-08) the spoiler log's box, remembered in this browser
+try { $("spoiler").checked = localStorage.getItem("gambitomizer-spoiler") === "1"; } catch (e) { /* none */ }
+$("spoiler").addEventListener("change", () => {
+  try { localStorage.setItem("gambitomizer-spoiler", $("spoiler").checked ? "1" : "0"); } catch (e) { /* not remembered */ }
+});

@@ -16,6 +16,7 @@ OVERWORLDS = ("1q", "2q", "gambit", "chaos", "random")
 
 
 CODE = []                               # (the last build's file code: gambit.title's indexes)
+SPOILER = []                            # (owner 2026-12-08: the last build's spoiler log, gambit.spoiler)
 
 
 def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dungeons: str = "vanilla",
@@ -23,7 +24,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           start: str = "normal", dungeonset: str = "1q", shrines: bool = False, items: bool = False,
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
           ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
-          bossmix="off") -> bytes:
+          bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8) -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -37,7 +38,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     dungeonset = pick(dungeonset, ("1q", "2q", "shapes"))
     dungeons = pick(dungeons, ("vanilla", "own", "all"))
     leveling = pick(leveling, ("off", "on"))
-    start = pick(start, ("normal", "easy", "full", "wood"))
+    start = pick(start, ("normal", "easy", "full", "wood"))     # ("level9" is never picked at random)
     woodsword, shrines, items, enemies, relics, gambitomize = (
         onoff(v) for v in (woodsword, shrines, items, enemies, relics, gambitomize))
     from . import majors as MJ
@@ -63,6 +64,20 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         from . import bossgroups as BG, ganon as GN0
         bdeal = BG.deal(seed, GN0.second(seed))
     HL.configure(seed, ehp, elv, bhp, blv, elmode)
+    # (owner 2026-12-08) Overworld Shuffle: all caves (as before), vanilla, dungeons only, open 1-8; Level 9's
+    # triforces: 0-8, open (0), a range (trimin-trimax) or random (0-8)
+    owshuffle = pick(owshuffle, overworld.OW_SHUFFLES)
+    assert owshuffle in overworld.OW_SHUFFLES, owshuffle
+    if triforces == "open":
+        need = 0
+    elif triforces == "random":
+        need = opt.randint(0, 8)
+    elif triforces == "range":
+        lo, hi = sorted((int(trimin), int(trimax)))
+        need = opt.randint(max(lo, 0), min(hi, 8))
+    else:
+        need = int(triforces)
+    assert 0 <= need <= 8, need
     from . import markers as M
     R.version(src)
     src = R.GAME_HEADER + bytes(src[R.HEADER:])     # (owner 2026-12-05: the game's own header, whatever the ROM's)
@@ -79,7 +94,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if ow == "gambit":
         overworld.gambit_base(out, None, candles=candles)
     elif ow == "chaos":
-        overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng), candles)
+        overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng, owshuffle if deal else "all",
+                              random.Random(f"gambitomizer {seed} overworld shuffle")), candles)
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest_option(out)
@@ -97,10 +113,15 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if deal:                            # (owner 2026-12-03: always; deal=False, the designed placements, tests only)
         overworld.shuffle_armos(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} armos"))
     if deal and ow != "chaos":          # (Chaos deals its own: chaos_plan)
-        overworld.deal_entrances(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} entrances"))
+        if owshuffle in ("all", "open"):
+            overworld.deal_entrances(out, 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} entrances"))
+        if owshuffle in ("dungeons", "open"):
+            overworld.place_levels(out, 2 if ow == "2q" else 1, owshuffle,
+                                   random.Random(f"gambitomizer {seed} overworld shuffle"))
     quest = 2 if ow == "2q" else 1
     if woodsword:                       # (the wood sword cave to a random entrance open from the start)
-        overworld.shuffle_wood_sword(out, quest, random.Random(f"gambitomizer {seed} wood sword"))
+        overworld.shuffle_wood_sword(out, quest, random.Random(f"gambitomizer {seed} wood sword"),
+                                     keep_levels=deal and owshuffle != "all")   # (the levels stay where they're put)
     assert leveling in ("off", "on"), leveling
     if leveling == "on":                # (leveling's heart containers: the take-any caves become rupees and a game)
         overworld.swap_take_anys(out, quest, random.Random(f"gambitomizer {seed} take any"))
@@ -192,7 +213,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         from . import leveling as LV
         LV.room_hook(out, xp=False, prize=shrines)
     from . import letter
-    letter.apply(out, bribe=shrines)    # (the letter is used up; with Shrines, Level 9's guard takes it)
+    letter.apply(out, bribe=shrines, need=need)    # (the letter is used up; with Shrines, Level 9's guard takes it)
     from . import bombup as BU          # (owner 2026-12-04: the bomb upgrade, always; the levels' sellers with Gambitomize)
     BU.picture(out)
     from . import ganon as GN
@@ -217,7 +238,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         BG.set_tiers(out, btiers)
     from . import title as TI           # (owner 2026-12-07: the title's words, the file code)
     CODE[:] = TI.code(seed, dict(ow=ow, markers=markers, dungeons=dungeons, leveling=leveling, deal=deal,
-                                 woodsword=woodsword, start=start, dungeonset=dungeonset, shrines=shrines, items=items,
+                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, dungeonset=dungeonset, shrines=shrines, items=items,
                                  enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors,
                                  candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode,
                                  ganonzelda=ganonzelda, hard=hard, bossmix=bossmix))
@@ -225,6 +246,18 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
+    from . import spoiler as SP         # (owner 2026-12-08: the spoiler log, from the finished game)
+    special = {sc: "Relic shop" for sc in relic_shops[:2]}
+    special.update({sc: "Book old man" for sc in relic_shops[2:3]})
+    if secret:
+        special[secret["hint"]] = "Smuggler's hint"
+    SPOILER[:] = [SP.make(out, seed, quest, {
+        "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
+        "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
+        "shrines": shrines, "leveling": leveling, "dungeon quest": dungeonset, "dungeon rooms": dungeons,
+        "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
+    if secret and secret["spot"]:
+        SPOILER[0] += f"\nSMUGGLER'S CAVE (opens with all 4 shrine prizes)\n  {overworld.name(secret['spot']['screen'])}\n"
     return bytes(R.finish(out))
 
 
@@ -287,7 +320,8 @@ def main(argv):
     pl = [o for o in P.OPTIONS if "--" + o in argv]
     src = open(args[0], "rb").read()
     sc = {}
-    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+    for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix", "owshuffle", "triforces", "trimin",
+              "trimax"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])

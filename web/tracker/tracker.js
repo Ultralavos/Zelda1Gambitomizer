@@ -41,7 +41,7 @@ const isChaos = () => owm() === "chaos";
 const ALLSCREENS = [...Array(128).keys()];
 const CHAOS_ENTS = 75;                     // (a Chaos overworld's caves, the wood sword cave's too: every seed)
 const NOT_ENT = new Set(["armos", "coast"]);   // (marks that aren't a cave)   // (Chaos: the coast and the wood sword cave move too)
-const FLIPS = { 11: "A12", 116: "H5", 60: "D13", 34: "C3", 41: "C10",
+const FLIPS = { 11: "A12", 116: "H5", 60: "D13", 34: "C3", 41: "C10", 4: "A5",
   55: "D8", 56: "D9", 71: "E8", 47: "C16", 46: "C15", 62: "D15" };
 // (owner 2026-12-08) screens that flip together: the Raft Isle (D8, D9, E8) and the East Island (C16, C15, D15)
 const FLIP_SETS = [[55, 56, 71], [47, 46, 62]];   // (C3: its own, or the lake)   // (Chaos: the screens with two versions)

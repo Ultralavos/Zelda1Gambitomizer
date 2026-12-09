@@ -151,6 +151,7 @@ EMBLEM_HURT = 8                         # (owner 2026-12-06) hearts; 4 with the 
 BOMB_RELICS = ("pouch of extra potions", "ghost farmer charm", "amulet of blast protection",
                "bomb bag of replenishment", "explosive charm", "bomb emblem")
 SEED = []                               # (install: the seed's relics, for gambit.enemies2's bank 8 routines)
+SEED_PRICES = []                        # (install: their prices, for gambit.spoiler)
 POT_ART = [bytes(32)] * 3                # (install: the game's potion, the orange and white ones, from it)
 BUBBLE_HIT, BUBBLE_BYTES = 0x845F, bytes.fromhex("a506f0")   # bank 4 UpdateBubble: LDA $06 / BEQ exit / LDA $034F,X
 ROD_PAL_HOOK, ROD_PAL_BYTES = 0xF7E6, bytes.fromhex("09014cf2f7")   # (fixed, bank 5 in) the wand in the hand: ORA #1
@@ -1502,6 +1503,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     org = space.next_free(rom, "bank8")
     assert org == 0x8000, hex(org)
     prices = [price(rng, n) if n else 0 for n in seed_relics]
+    SEED_PRICES[:] = prices
     book_level = 8 + rng.randrange(5)               # (owner 2026-12-03: 8-12)
     book_list = book_order(seed_relics, rng.random())
     from .overworld import candles_on

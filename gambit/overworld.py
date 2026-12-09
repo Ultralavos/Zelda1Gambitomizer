@@ -237,7 +237,7 @@ WATERFALL_SCREEN = "B11"
 CHAOS_SCREENS = 75
 
 
-def chaos_plan(van: bytes, rng) -> dict:
+def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     """(Owner 2026-12-02) Chaos: 75 screens. A12 a coin flip (the first quest's open door, or the second's fairy
     fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
     stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 a coin flip
@@ -277,6 +277,8 @@ def chaos_plan(van: bytes, rng) -> dict:
     if rng.random() < 0.5:
         variants["C10"] = "mouth"
         fixed.add("C10")
+    if rng.random() < 0.5:                          # (owner 2026-12-08) A5: its cave, or Gambit's (C16's opening)
+        variants["A5"] = "a5door"
     raft_out = set()
     if any(n in fixed for n in RAFT_ISLE) and rng.random() < 0.5:
         variants["D8"] = "raft"
@@ -285,6 +287,49 @@ def chaos_plan(van: bytes, rng) -> dict:
                 fixed.add(n)
             else:
                 raft_out.add(n)
+    # (owner 2026-12-08) Overworld Shuffle: Vanilla - the levels where a map (Gambit, 1st or 2nd quest, one picked)
+    # has them; Dungeons Only - levels 1-8 on 8 of the three maps' level 1-8 screens, 9 on one of their level 9 screens;
+    # each screen as the map it comes from has it. (Open 1-8: below, once the screens are drawn.)
+    targets = {}
+    if shuffle in ("vanilla", "dungeons"):
+        spots = level_spots(van)
+        if shuffle == "vanilla":
+            m = srng.choice(sorted(spots))
+            targets = dict(spots[m])
+            src = {n: m for n in targets.values()}
+        else:
+            low = {}
+            for m, lv in sorted(spots.items()):
+                for k, n in lv.items():
+                    if k <= 8:
+                        low.setdefault(n, []).append(m)
+            nine = {}
+            for m, lv in sorted(spots.items()):
+                nine.setdefault(lv[9], []).append(m)
+            names = srng.sample(sorted(low, key=screen), 8)
+            n9 = srng.choice(sorted(set(nine) - set(names), key=screen))
+            targets = {k + 1: n for k, n in enumerate(names)}
+            targets[9] = n9
+            src = {n: srng.choice(low[n] if n in low else nine[n]) for n in targets.values()}
+        for n, m in sorted(src.items()):
+            if n == "A12":
+                first.add(A12)
+            elif n == "D13":
+                d13_first = m != "2q"
+                (first.add if d13_first else first.discard)(D13)
+            elif n == "H5":
+                (first.add if m != "2q" else first.discard)(H5)
+            elif n == "C10":
+                variants["C10"] = "mouth"
+            elif n == "A5":
+                if m == "gambit":
+                    variants["A5"] = "a5door"
+                else:
+                    variants.pop("A5", None)
+            elif n == "C3" and variants.get("C3") == "lake":
+                del variants["C3"]
+            fixed.add(n)
+            raft_out.discard(n)
     pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"}
                   - ({"C15"} if island else set()) - raft_out, key=screen)
     rng.shuffle(pool)
@@ -321,9 +366,56 @@ def chaos_plan(van: bytes, rng) -> dict:
     rng.shuffle(contents)
     dest = dict(zip(others, contents))
     dest["H8"] = 0x10
+    if shuffle == "open":                           # (owner 2026-12-08) Open 1-8: levels 1-8 on open screens
+        def opens(n):                               # (a door, an Armos, a grave to push, the waterfall: no item)
+            if n == "H8" or (n == "D13" and not d13_first) or (n == "C3" and variants.get("C3") == "lake") or \
+                    (n == "D8" and variants.get("D8") == "raft"):
+                return False
+            return n == "C10" and variants.get("C10") == "mouth" or bool(ways[screen(n)] & OPEN_KINDS)
+        cands = [n for n in sorted(drawn, key=screen) if opens(n)]
+        targets = {k + 1: n for k, n in enumerate(srng.sample(cands, 8))}
+    for k, t in sorted(targets.items()):           # each level onto its screen (the screens' contents swapped)
+        x = next(n for n, d in dest.items() if d == k)
+        dest[x], dest[t] = dest[t], dest[x]
     assert len(drawn) == CHAOS_SCREENS and len(dest) == CHAOS_SCREENS
     return {"first_quest": first, "designed": designed, "reworked": reworked, "drawn": drawn, "dest": dest,
             "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec, "variants": variants}
+
+
+OW_SHUFFLES = ("all", "vanilla", "dungeons", "open")   # (owner 2026-12-08) Overworld Shuffle
+OPEN_KINDS = {"open", "armos", "grave", "waterfall"}    # (Open 1-8: ways in that need no item)
+
+
+def level_spots(van: bytes) -> dict:
+    """The three maps' level screens: {"gambit" / "1q" / "2q": {level: screen name}}."""
+    q2 = second_quest(van)
+    out = {"gambit": dict(DUNGEONS)}
+    for m, r, q in (("1q", van, 1), ("2q", q2, 2)):
+        out[m] = {r[B + s] >> 2: name(s) for s in range(128) if ways_in(r, s, q) and 1 <= r[B + s] >> 2 <= 9}
+        assert sorted(out[m]) == list(range(1, 10)), m
+    return out
+
+
+def place_levels(rom: bytearray, quest: int, mode: str, rng) -> None:
+    """(Owner 2026-12-08) Overworld Shuffle, not Chaos: Dungeons Only - the levels shuffled among their own screens
+    (the caves as the map has them); Open 1-8 - after the deal, levels 1-8 onto 8 screens with a way in that needs no
+    item (the screens' contents swapped)."""
+    screens = [s for s in range(128) if ways_in(rom, s, quest, True)]
+    at = {rom[B + s] >> 2: s for s in screens if 1 <= rom[B + s] >> 2 <= 9}
+    assert sorted(at) == list(range(1, 10)), sorted(at)
+    if mode == "dungeons":
+        ss, ls = sorted(at.values()), sorted(at)
+        rng.shuffle(ls)
+        for s, k in zip(ss, ls):
+            rom[B + s] = k << 2 | rom[B + s] & 3
+        return
+    assert mode == "open", mode
+    cands = [s for s in screens if s != H8 and set(ways_in(rom, s, quest, True)) & OPEN_KINDS]
+    for k, t in zip(range(1, 9), rng.sample(cands, 8)):
+        x = next(s for s in screens if rom[B + s] >> 2 == k)
+        dx, dt = rom[B + x] >> 2, rom[B + t] >> 2
+        rom[B + x] = dt << 2 | rom[B + x] & 3
+        rom[B + t] = dx << 2 | rom[B + t] & 3
 
 
 def gambit_base(rom: bytearray, markers: str = "none", plan: dict = None, candles: bool = True) -> None:
@@ -1021,7 +1113,7 @@ def shuffle_armos(rom: bytearray, quest: int, rng) -> tuple:
     return a, arm[7]
 
 
-def shuffle_wood_sword(rom: bytearray, quest: int, rng) -> int:
+def shuffle_wood_sword(rom: bytearray, quest: int, rng, keep_levels: bool = False) -> int:
     """(owner 2026-12-02, as Legend of Link's) Wood sword shuffle: the wood sword cave changes places with a random
     entrance that is open from the start (Armos stairs included) and that Link walks to from H8 (no ladder or raft);
     what was there goes to the wood sword's old screen.
@@ -1032,7 +1124,7 @@ def shuffle_wood_sword(rom: bytearray, quest: int, rng) -> int:
     wk = walk(rom)
     home = reach(wk, start_node(wk, H8, 8))
     spots = [s for s in range(128) if s != w and ways_in(rom, s, quest, True) and open_from_start(rom, s, quest)
-             and entrance_nodes(rom, wk, s) & home]
+             and entrance_nodes(rom, wk, s) & home and not (keep_levels and 1 <= rom[B + s] >> 2 <= 9)]
     t = rng.choice(spots)
     dw, dt = rom[B + w] >> 2, rom[B + t] >> 2
     rom[B + w] = (rom[B + w] & 0x03) | (dt << 2)
@@ -1098,7 +1190,7 @@ def wood_sword_screen(rom: bytes, quest: int) -> int:
 
 # Start screen (owner 2026-12-02, as Legend of Link's and ZORA's): normal (H8), easy (one of ZORA's 51 start screens),
 # full (one of its 90) or wood (the wood sword cave's screen; on a screen with no room to start, the screen below).
-STARTS = ("normal", "easy", "full", "wood")
+STARTS = ("normal", "easy", "full", "wood", "level9")   # (owner 2026-12-08: Level 9's screen)
 LEVELINFO = 0x19310                     # (file) the overworld's LevelInfo
 START_Y, START_SCREEN = LEVELINFO + 0x28, LEVELINFO + 0x2F
 H8 = 0x77
@@ -1219,6 +1311,12 @@ def pick_start(rom: bytes, start: str, quest: int, rng) -> tuple:
     w = walk(rom)
     wood = wood_sword_screen(rom, quest)
     target = entrance_nodes(rom, w, wood)
+    if start == "level9":                       # (owner 2026-12-08) on Level 9's screen (H8 if he can't start there)
+        for s9 in [s for s in range(128) if rom[B + s] >> 2 == 9 and ways_in(rom, s, quest, True)]:
+            for t in ((s9 + 16,) if s9 in REDIRECTED else (s9, s9 + 16)):
+                if t < 128 and start_row(rom, t, w, target) is not None:
+                    return t, start_row(rom, t, w, target)
+        return H8, 8
     if start == "wood":
         for t in ((wood + 16,) if wood in REDIRECTED else (wood, wood + 16)):
             if t < 128 and start_row(rom, t, w, target) is not None:

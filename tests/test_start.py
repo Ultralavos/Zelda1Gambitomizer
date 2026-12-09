@@ -39,8 +39,11 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                         assert s in O.START_SCREENS
                     elif st == "full":
                         assert s in O.FULL_START_SCREENS
-                    else:
+                    elif st == "wood":
                         assert s in (w, w + 16)
+                    else:                       # (owner 2026-12-08) Level 9's screen (H8 if he can't start there)
+                        s9 = next(x for x in range(128) if out[O.B + x] >> 2 == 9 and O.ways_in(out, x, q, True))
+                        assert s in (s9, s9 + 16, O.H8), (ow, O.name(s), O.name(s9))
                     if s != O.H8:       # no enemies on the start screen; H8 has its monsters
                         assert out[O.C + s] == 0 and not out[O.D + s] & 0x80 and not out[O.A + s] & 0x08
                         assert out[O.C + O.H8] == other[O.C + s]

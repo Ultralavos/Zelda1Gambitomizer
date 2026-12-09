@@ -108,51 +108,64 @@ so you won't know until you play.</div>
 
 # ---------------- options
 P('''<section class="page"><h1 class="band">THE OPTIONS</h1>
-<p>The page's options sit on three tabs. Player options never change the seed's game.</p>
-<h2>Overworld / Dungeons</h2>
+<p>The page's options sit on five tabs. Player options never change the seed's game.</p>
+<h2>Overworld</h2>
 <dl>
 <dt>Overworld</dt><dd>Gambit (its own map), 1st Quest, 2nd Quest, or Chaos (a new map each seed). Page @@OW@@.</dd>
+<dt>Overworld Shuffle</dt><dd><b>All Caves</b>: the levels and caves dealt over the entrances. <b>Vanilla</b>: where
+the map has them (Chaos: where one of the three maps has its levels). <b>Dungeons Only</b>: the levels trade places
+among their own screens, the caves stay (Chaos: any of the maps' level screens). <b>Open 1-8</b>: all dealt, but
+Levels 1-8 are behind a door, the waterfall, an Armos or a grave to push.</dd>
+<dt>Level 9 Entrance</dt><dd>The triforce pieces Level 9's old man lets you in with: 1 to 8, <b>Open</b> (he's not
+there), a <b>Range</b> (a number from its Min to its Max) or <b>Random</b> (0 to 8). He tells you the seed's number.</dd>
 <dt>Blue/Red Candle Changes</dt><dd>The blue candle burns only brown and white bushes; the red one burns them all,
 and its flames deal 2 damage.</dd>
+<dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
+<dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90), the wood sword cave's screen or Level
+9's screen.</dd>
+<dt>Shuffle Wood Sword Cave</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
+</dl>
+</section>''')
+P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
+<h2>Dungeons</h2>
+<dl>
 <dt>Dungeon Quest</dt><dd>The levels' designs: 1st Quest, 2nd Quest or Random Shapes.</dd>
 <dt>Dungeon Room Shuffle</dt><dd>Vanilla, Own Dungeon (rooms move within their level) or All Dungeons (between levels too).</dd>
-<dt>Shuffle Dungeon Items</dt><dd>Moves the items around inside each level.</dd>
 <dt>Shuffle Ganon and Zelda</dt><dd>Level 9 only. <b>No</b>: where they always are. <b>Linked</b> and
 <b>Unlinked</b>: Ganon and Zelda move to other rooms of the level. Linked: every door into Zelda's room is a
 shutter that opens only once Link has taken the Triforce of Power from Ganon. Unlinked: Zelda can be reached without
 beating Ganon.</dd>
+<dt>Shuffle Dungeon Items</dt><dd>Moves the items around inside each level.</dd>
 <dt>Major Item Shuffle</dt><dd>Gambitomize off only. Deals the major items (and with Full, the hearts) over their
 spots. Always beatable.</dd>
-<dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>
 </dl>
-</section>''')
-P('''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
+<h2>Enemies</h2>
 <dl>
+<dt>Enemy Mix</dt><dd>Deals the enemies into new groups, the overworld and Level 9 included.</dd>
 <dt>Boss Mix</dt><dd>Deals the bosses into new groups, and each of Levels 1-8 draws which group it uses, so any boss
 can turn up in any level (each group turns up in at least 3 of the levels and shrines). Level 9 and the shrines keep their own groups, and Ganon's helper (Aquamentus or the Gleeok) can appear in every level, shrines included. Levels 1-4 also get up to 2 extra bosses in ordinary rooms, Levels 5-9 up to 3, and in Levels 1-8 a boss often shuts the door on its side until it dies.</dd>
-<dt>Markers</dt><dd>Draws on each secret the item it needs. Page @@MK@@.</dd>
-<dt>Start Screen</dt><dd>Normal, Easy (one of 51 screens), Full (one of 90) or the wood sword cave's screen.</dd>
-<dt>Wood Sword Shuffle</dt><dd>The wood sword cave moves to any cave open from the start.</dd>
+</dl>
+</section>''')
+P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
+<dl>
+<dt>New Enemies</dt><dd>Enemies change as Link grows stronger. Page @@EN@@.</dd>
+<dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
+anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
+<dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
+changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
+<dt>Enemy Level-Up</dt><dd><b>Normal</b>: Link's heart containers and gear. <b>Progression</b>: 3, plus 1 for
+each sword, ring and triforce piece he holds.</dd>
 </dl>
 <h2>Game Mechanics</h2>
 <dl>
 <dt>Leveling</dt><dd>Enemies give experience; every 50 XP is a heart container. Page @@LV@@.</dd>
 <dt>Shrines</dt><dd>Four small dungeons, A-D, each with a guardian and a prize. Page @@SH@@.</dd>
-<dt>New Enemies</dt><dd>Enemies change as Link grows stronger. Page @@EN@@.</dd>
 <dt>Difficulty</dt><dd>Gambitomize only. <b>Casual</b>, <b>Normal</b> (the default, and the rules this booklet
 describes) or <b>Hardcore</b>. Page @@DF@@.</dd>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
-<dt>Enemy Health / Boss Health</dt><dd>Normal, +/- 2 or +/- 4: each kind of enemy (or boss) rolls its own health,
-anywhere from 2 or 4 less to 2 or 4 more than usual (0 to 15). Never the Dodongos or Ganon.</dd>
 </dl>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
-<dl>
-<dt>Enemy Level-Up</dt><dd><b>Normal</b>: Link's heart containers and gear. <b>Progression</b>: 3, plus 1 for
-each sword, ring and triforce piece he holds.</dd>
-<dt>Enemy Levels / Boss Levels</dt><dd>Normal, +/- 1 or +/- 2: with New Enemies, each kind rolls the level it
-changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
-</dl>
 <h2>Player</h2>
 <p>These only change how the game plays for you, and the page remembers them in your browser:</p>
 <dl>
@@ -161,6 +174,9 @@ changes at, up or down by that much (Lv3 to Lv16). Never Ganon.</dd>
 <dt>Select swaps the B item</dt><dd>SELECT moves the B item to the next one instead of pausing.</dd>
 <dt>Link's colors</dt><dd>His tunic for each ring, or your ROM's. A ROM with custom graphics or colors works too.</dd>
 </dl>
+<h2>Spoiler Log</h2>
+<p>Below the tabs: tick <b>Spoiler log</b> to also get a text file with the seed's start screen, every entrance and
+what's there, the secret amounts, the item deck, the relics and the old men's, shrines' and shops' tables.</p>
 <div class="hint"><b>TIP</b> Friends racing the same seed should share the <b>flags</b> and the <b>seed</b>.
 Player options can differ: they don't change the game.</div>
 <h2>Custom Graphics</h2>
@@ -277,7 +293,8 @@ is no deck. Then <b>Major Item Shuffle</b> can deal the big items instead.</div>
 # ---------------- overworld
 P(f'''<section class="page"><h1 class="band">THE OVERWORLD</h1>
 <p>Whichever map you play, its levels, caves and shops are dealt over its entrances by the seed. Only the wood sword
-cave stays home (unless <b>Wood Sword Shuffle</b> moves it).</p>
+cave stays home (unless <b>Shuffle Wood Sword Cave</b> moves it), and <b>Overworld Shuffle</b> can keep the levels
+or caves where they are.</p>
 <dl>
 <dt>Gambit</dt><dd>The Gambitomizer's own map: 75 entrances, many of them secrets made for it, built on the second
 quest's land. All eleven recorder secrets work.</dd>

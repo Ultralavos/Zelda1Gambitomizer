@@ -33,9 +33,23 @@ GUARD_WORDS = ["USUALLY I'M GONE. MOST", "PEOPLE DON'T COME WITH", "LESS THAN 8 
 LETTER_WORDS = ["AN OLD WOMAN CAME BY", "EARLIER, BUT I WOULDN'T", "LET HER IN."]   # (rows: 62 bytes)
 
 
-def gchk(org, bribe: bool = True):
+def tri_ge(a, need: int, go: str, tag: str) -> None:
+    """(Owner 2026-12-08: Level 9's triforces) To go if Link holds at least need pieces ($0671's bits; A, Y used)."""
+    if need == 0:
+        a.abs(0x4C, go)
+    elif need == 8:
+        a.abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, go)
+    else:
+        a.abs(0xAD, 0x0671).b(0xA0, 0x00)
+        a.label(tag + "l").b(0x0A).br(0x90, tag + "n").b(0xC8)
+        a.label(tag + "n").b(0xC9, 0x00).br(0xD0, tag + "l")
+        a.b(0xC0, need).br(0xB0, go)
+
+
+def gchk(org, bribe: bool = True, need: int = 8):
     a = Asm(org)
-    a.label("gchk").abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "r")
+    a.label("gchk")
+    tri_ge(a, need, "go", "t")
     a.b(0xA4, 0xEB).abs(0xB9, L9_FLAGS).b(0x29, 0x10).br(0xD0, "go")
     if bribe:
         a.abs(0xAD, LETTER).br(0xF0, "no").b(0xA9, 2 * LETTER_QUOTE).abs(0x8D, 0x0415)
@@ -85,9 +99,10 @@ def _place(rom, sizes: dict) -> dict:
     return out
 
 
-def apply(rom: bytearray, bribe: bool = True) -> dict:
+def apply(rom: bytearray, bribe: bool = True, need: int = 8) -> dict:
     """bribe (owner 2026-12-03: the Shrines option): the guard takes the letter and his words change for it; off,
-    he goes only with 8 pieces (no letter words, no bribe)."""
+    he goes only with 8 pieces (no letter words, no bribe). need (owner 2026-12-08): the pieces he lets Link in with
+    (0: he is never there); his words say it."""
     from .offers import QUOTES, words
     b1 = lambda x: R.off(1, x)
     for q in (0x01, 0x07):              # the two quotes' old rooms: free ($01's words moved, gambit.offers; $07's
@@ -98,12 +113,13 @@ def apply(rom: bytearray, bribe: bool = True) -> dict:
             continue
         R.expect(rom, b1(hi - 1), bytes([rom[b1(hi - 1)] | 0xC0]), f"quote ${q:02X}'s room")
         rom[b1(lo):b1(hi)] = b"\xFF" * (hi - lo)
-    texts = {"guard words": words(GUARD_WORDS), "letter words": words(LETTER_WORDS)}
+    gw = GUARD_WORDS[:2] + [GUARD_WORDS[2].replace("8", str(need))]
+    texts = {"guard words": words(gw), "letter words": words(LETTER_WORDS)}
     sizes = {k: len(v) for k, v in texts.items()}
-    sizes.update(gchk=len(gchk(0, bribe).bytes()), show=len(show(0).bytes()))
+    sizes.update(gchk=len(gchk(0, bribe, need).bytes()), show=len(show(0).bytes()))
     at = _place(rom, sizes)
     a = lambda k: at[k][1]
-    code = {"gchk": gchk(a("gchk"), bribe), "show": show(a("show"))}
+    code = {"gchk": gchk(a("gchk"), bribe, need), "show": show(a("show"))}
     blobs = dict(texts, **{k: c.bytes() for k, c in code.items()})
     for k in sorted(blobs, key=lambda k: a(k)):
         assert space.alloc(rom, at[k][0], blobs[k]) == a(k), k
@@ -115,7 +131,7 @@ def apply(rom: bytearray, bribe: bool = True) -> dict:
                            (SHOW, SHOW_BYTES, jsr(a("show")))):
         R.expect(rom, b1(addr), old, f"bank 1 ${addr:04X}")
         rom[b1(addr):b1(addr) + len(old)] = new
-    _keep_open(rom)
+    _keep_open(rom, need)
     if not bribe:
         return {k: a(k) for k in at}
     b5 = R.off(5, 0x8000)
@@ -137,7 +153,7 @@ BEHIND = bytes.fromhex("a598855320137025ee8555")   # (LDA $98 / STA $53 / JSR $7
 START_ROOM = 0x6BAD
 
 
-def _keep_open(rom: bytearray) -> None:
+def _keep_open(rom: bytearray, need: int = 8) -> None:
     from .shrines import _alloc5
     b5 = R.off(5, 0x8000)
     hit = rom.find(BEHIND, b5, b5 + 0x4000)
@@ -148,7 +164,7 @@ def _keep_open(rom: bytearray) -> None:
         k.label("behind").abs(0x20, 0x7013).b(0x48, 0x98, 0x48)
         k.b(0xA5, 0x10, 0xC9, 0x09).br(0xD0, "keep")
         k.abs(0xAD, START_ROOM).b(0x38, 0xE9, 0x10, 0xC5, 0xEB).br(0xD0, "keep")
-        k.abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "none")
+        tri_ge(k, need, "none", "t")
         k.b(0xA4, 0xEB).abs(0xB9, L9_FLAGS).b(0x29, 0x10).br(0xD0, "none")
         k.label("keep").b(0x68, 0xA8, 0x68, 0x60)
         k.label("none").b(0x68, 0xA8, 0x68, 0xA9, 0x00, 0x60)

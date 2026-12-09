@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as g:
     shutil.copytree(os.path.dirname(__import__("zora").__file__), os.path.join(g, "zora", "zora"))
     glue = glue.replace('"/g/zora"', repr(os.path.join(g, "zora"))).replace('"/g"', repr(g))
     code = glue + f"""
-out, ips, log, icons = run_build(open({os.environ['GAMBIT_PRG0']!r}, "rb").read(), "gambit", "none", "vanilla", "on", "1", [])
+out, ips, log, icons, spoiler = run_build(open({os.environ['GAMBIT_PRG0']!r}, "rb").read(), "gambit", "none", "vanilla", "on", "1", [])
 assert len(icons) == 4 and log.splitlines()[-1].startswith("File code: ")
 print("ok")
 """
