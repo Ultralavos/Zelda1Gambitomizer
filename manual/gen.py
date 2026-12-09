@@ -174,6 +174,10 @@ P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 <dt>Select swaps the B item</dt><dd>SELECT moves the B item to the next one instead of pausing.</dd>
 <dt>Link's colors</dt><dd>His tunic for each ring, or your ROM's. A ROM with custom graphics or colors works too.</dd>
 </dl>
+<h2>Race ROM</h2>
+<p>Next to Gambitomize: <b>Race ROM</b> On scrambles the levels' and the overworld's data in the file with the seed's
+key, so map viewers and hex editors can't read where anything is. The game unscrambles it as it plays. It's part of
+the flags: the same seed number is a different game with it on.</p>
 <h2>Spoiler Log</h2>
 <p>Below the tabs: <b>Spoiler Log</b> On also gives you a text file with the seed's start screen, every entrance and
 what's there, the secret amounts, the item deck and the relics. It's part of the flags and the file code, so a spoiler seed is its own game.</p>

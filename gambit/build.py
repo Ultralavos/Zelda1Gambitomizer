@@ -26,7 +26,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
           ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
           bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8, spoiler="off",
-          _flagset=None) -> bytes:
+          race="off", _flagset=None) -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -85,7 +85,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     flagset = "|".join(str(v) for v in (ow, markers, dungeonset, dungeons, leveling, start, woodsword, shrines, items,
                                         enemies, relics, gambitomize, majors, candles, mix, ehp, elv, bhp, blv, elmode,
                                         ganonzelda, HD.HARD["on"], HD.HARD["core"], bossgroups, owshuffle, need,
-                                        spoiler == "on", deal))
+                                        spoiler == "on", deal, race == "on"))
     seed = f"{seed}|{flagset if _flagset is None else _flagset}"
     SEED[:] = [seed]   # (_flagset: tests that compare two options' games)
     bdeal = None
@@ -253,7 +253,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         BG.set_tiers(out, btiers)
     from . import title as TI           # (owner 2026-12-07: the title's words, the file code)
     CODE[:] = TI.code(seed, dict(ow=ow, markers=markers, dungeons=dungeons, leveling=leveling, deal=deal,
-                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, spoiler=spoiler == "on", dungeonset=dungeonset, shrines=shrines, items=items,
+                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, spoiler=spoiler == "on", race=race == "on", dungeonset=dungeonset, shrines=shrines, items=items,
                                  enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors,
                                  candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode,
                                  ganonzelda=ganonzelda, hard=hard, bossmix=bossmix))
@@ -273,6 +273,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
     if secret and secret["spot"]:
         SPOILER[0] += f"\nSMUGGLER'S CAVE (opens with all 4 shrine prizes)\n  {overworld.name(secret['spot']['screen'])}\n"
+    if race == "on":                    # (owner 2026-12-08: Race ROM, last: the levels' and overworld's data scrambled)
+        from . import race as RC, dungeons as DG2
+        RC.apply(out, seed, [(DG2.BLOCK_HIGH[0 if dungeonset == "2q" else 2] << 8, 0x300)] if shrines else [],
+                 [(DG2.BLOCK_HIGH[1 if dungeonset == "2q" else 3] << 8, 0x300)] if shrines else [])
     return bytes(R.finish(out))
 
 
@@ -336,7 +340,7 @@ def main(argv):
     src = open(args[0], "rb").read()
     sc = {}
     for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix", "owshuffle", "triforces", "trimin",
-              "trimax", "spoiler"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+              "trimax", "spoiler", "race"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])
