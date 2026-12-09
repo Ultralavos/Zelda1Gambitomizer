@@ -799,8 +799,8 @@ def road_squares(rom: bytes, s: int, quest: int) -> list:
         arm = list(rom[ARMOS_SCREENS:ARMOS_SCREENS + 14])
         col = arm[7 + arm.index(s)] >> 4 if s in arm[1:7] else None
         out += [(col, r) for r in range(11) if col is not None and L[col][r] == SQ_ARMOS]
-    if "bracelet" in w:                 # (the rock's own square; its push's spot after)
-        out += [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_ROCK] + [own]
+    if "bracelet" in w:                 # (owner 2026-12-09: the push's own stairs' spot; in water, the rock's square)
+        out += [own] + [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_ROCK]
     if "grave" in w:
         out += [(c, r) for c in range(16) for r in range(11) if L[c][r] == SQ_GRAVE] + [own]
     if "recorder" in w:
@@ -823,6 +823,8 @@ def road_squares(rom: bytes, s: int, quest: int) -> list:
                            (c0 - 1, r1), (c1 + 1, r1), (c0, r1 + 1), (c1, r1 + 1)):
                 if (cc, rr) in walk and 1 <= rr <= 8:
                     out.append((cc, rr))
+    if "bracelet" in w and 0 <= own[0] < 16 and 1 <= own[1] <= 8 and L[own[0]][own[1]] not in WATER_SQUARES:
+        return [own]                    # (owner 2026-12-09: a push's own spot, even one only the bracelet reaches)
     raw = [p for p in dict.fromkeys(out) if p and p[0] is not None]
     # (a recorder screen hangs Link coming out of a cave on stairs in its own spot's column but not on that spot)
     fits = (lambda c, r: c != own[0] or (c, r) == own) if "recorder" in w else (lambda c, r: True)
@@ -835,12 +837,46 @@ def road_squares(rom: bytes, s: int, quest: int) -> list:
     return [min(ground, key=lambda p: (abs(p[0] - c0) + abs(p[1] - r0), p[1]))] if ground else []
 
 
+def _own_spot(rom: bytes, s: int) -> tuple:
+    v = rom[STAIR_SPOTS + (rom[F + s] >> 4 & 3)]
+    return v >> 4, (v & 0x0F) - 4
+
+
+def road_appear(rom: bytes, s: int, p: tuple, quest: int = 1):
+    """(owner 2026-12-09) Where Link appears coming out of an Any road with stairs at p: beside them, on the side
+    he can step back on from - a gravestone's or a bush's stairs from the left, the right or above (walking up he
+    walks over them), any other's from below only - on ground he walks. A recorder screen: never in its own spot's
+    column (coming out there hangs the game). None: no such square."""
+    walk = {q for q in _leaves(rom, s) if 1 <= q[1] <= 8}
+    L = layout(rom, s)
+    c, r = p
+    avoid = _own_spot(rom, s)[0] if "recorder" in ways_in(rom, s, quest, True) else None
+    sides = ((-1, 0), (1, 0), (0, -1)) if L[c][r] in (SQ_TREE, SQ_GRAVE) else ((0, 1),)
+    for dc, dr in sides:
+        q = (c + dc, r + dr)
+        if q in walk and q[0] != avoid:
+            return q
+    return None
+
+
 def road_plan(rom: bytes, s: int, quest: int):
-    """The square (column, row) of an Any road screen's stairs; () its own way out (nothing drawn); None: none."""
+    """The square (column, row) of an Any road screen's stairs; () its own way out (nothing drawn); None: none.
+    The first square from road_squares Link can step back onto from where he appears; a push's own spot whatever
+    (the bracelet's way); else the nearest plain ground square with ground below it."""
     sq = road_squares(rom, s, quest)
-    if sq:
+    if not sq:
+        return () if set(ways_in(rom, s, quest, True)) & {"open", "waterfall", "stairs"} else None
+    for p in sq:
+        if road_appear(rom, s, p, quest):
+            return p
+    if "bracelet" in ways_in(rom, s, quest, True) and sq[0] == _own_spot(rom, s):
         return sq[0]
-    return () if set(ways_in(rom, s, quest, True)) & {"open", "waterfall", "stairs"} else None
+    L = layout(rom, s)
+    walk = {q for q in _leaves(rom, s) if 1 <= q[1] <= 8}
+    c0, r0 = sq[0]
+    ground = [q for q in walk if 0 < q[0] < 15 and L[q[0]][q[1]] not in (SQ_TREE, SQ_GRAVE)
+              and road_appear(rom, s, q, quest)]
+    return min(ground, key=lambda q: (abs(q[0] - c0) + abs(q[1] - r0), q[1])) if ground else sq[0]
 
 
 # (owner 2026-12-09) the Any roads' own stairs positions: CheckShortcut's JSR GetShortcutOrItemXY ($AB82, WRAM $718A,
@@ -859,6 +895,68 @@ def _road_xy(org: int, tab: list):
     a.label("rx_d").b(0x48, 0x29, 0x0F, 0x0A, 0x0A, 0x0A, 0x0A, 0xA8, 0x68, 0x29, 0xF0, 0x60)
     a.label("tab").b(*tab)
     return a
+
+
+# (owner 2026-12-09) Link just appears coming out of an Any road, off the stairs and out of the doorway: mode 4's
+# walk out of the cave (step 1: LDA $E9 / BMI past it (a doorway: none) / JSR the step $AC16, carry when done)
+# becomes JSR ROAD_APPEAR: on a room of the Any road list (not the start screen), Link at its exit (tables A and F,
+# WRAM $687E / $6AFE; a door's a square lower) and done (carry); else as it was.
+ROAD_APPEAR_AT, ROAD_APPEAR_BYTES, WALK_OUT = 0x8782, bytes.fromhex("a5e930052016ac"), 0xAC16
+
+
+def _road_appear(org: int, tab: list):
+    """tab: per road, Link's y for row 0 of its exit (a door: a square below it, out of the doorway)."""
+    from .asm import Asm
+    a = Asm(org)
+    a.label("rap").b(0xA0, 0x03)
+    a.label("ra_l").abs(0xB9, ROAD_LIST).b(0xC5, 0xEB).br(0xF0, "ra_f").b(0x88).br(0x10, "ra_l")
+    a.label("ra_o").b(0xA5, 0xE9).br(0x30, "ra_d").abs(0x4C, WALK_OUT)               # (not an Any road: as it was)
+    a.label("ra_f").b(0xA5, 0xEB).abs(0xCD, 0x6BAD).br(0xF0, "ra_o")                # (nor the start screen)
+    a.abs(0xB9, "tab").b(0x85, 0x00)
+    a.b(0xA4, 0xEB).abs(0xB9, 0x687E).b(0x29, 0xF0, 0x85, 0x70)
+    a.abs(0xB9, 0x6AFE).b(0x29, 0x07, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x84)
+    a.label("ra_d").b(0x38, 0x60)
+    a.label("tab").b(*tab)
+    return a
+
+
+# (owner 2026-12-09) Out of an Any road's doorway, Link a square below it, not in it: mode 4's first step puts him
+# at the exit (ADC #$4D / STA $84, $87FE); JSR ROAD_DOOR adds a square on a room of the Any road list come out of by
+# a door (not the stairs tile, $65 = $24) - the exit itself stays the doorway: going in, Link walks to it.
+ROAD_DOOR_AT, ROAD_DOOR_BYTES = 0x87FE, bytes.fromhex("694d8584")
+
+
+def _road_door(org: int):
+    from .asm import Asm
+    a = Asm(org)
+    a.label("rdo").b(0x69, 0x4D, 0x85, 0x84, 0xA0, 0x03)
+    a.label("rd_l").abs(0xB9, ROAD_LIST).b(0xC5, 0xEB).br(0xF0, "rd_f").b(0x88).br(0x10, "rd_l")
+    a.label("rd_x").b(0xA5, 0x84, 0x60)
+    a.label("rd_f").b(0xA5, 0xEB).abs(0xCD, 0x6BAD).br(0xF0, "rd_x")
+    a.b(0xA5, 0x65, 0xC9, 0x24).br(0xF0, "rd_x")
+    a.b(0xA5, 0x84, 0x18, 0x69, 0x10, 0x85, 0x84, 0x60)
+    return a
+
+
+def _install_road_appear(rom: bytearray, tab: list) -> None:
+    o = R.off(5, ROAD_DOOR_AT)
+    if rom[o:o + 4] == ROAD_DOOR_BYTES:
+        from . import space
+        size = len(_road_door(0x8000).bytes())
+        at = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"rdo": bytes(size)})["rdo"]
+        rom[R.off(5, at):R.off(5, at) + size] = _road_door(at).bytes()
+        rom[o:o + 4] = bytes([0x20, at & 0xFF, at >> 8, 0xEA])
+    o = R.off(5, ROAD_APPEAR_AT)
+    if rom[o:o + 7] == ROAD_APPEAR_BYTES:
+        from . import space
+        size = len(_road_appear(0x8000, tab).bytes())
+        at = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"rap": bytes(size)})["rap"]
+        rom[R.off(5, at):R.off(5, at) + size] = _road_appear(at, tab).bytes()
+        rom[o:o + 7] = bytes([0x20, at & 0xFF, at >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
+    else:                               # (made already: its table again)
+        at = rom[o + 1] | rom[o + 2] << 8
+        t = _road_appear(at, tab).labels["tab"]
+        rom[R.off(5, t):R.off(5, t) + 4] = bytes(tab)
 
 
 def _install_road_xy(rom: bytearray, tab: list) -> None:
@@ -924,10 +1022,15 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
         rom[o + 1] = 0x18                               # (a gravestone: the stairs too, not out)
     rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(rs)
     for s, p in plans.items():
-        if p:                           # (Link comes out on the stairs)
-            rom[A + s] = p[0] << 4 | rom[A + s] & 0x0F
-            rom[F + s] = rom[F + s] & 0xF8 | (p[1] - 1)
+        if p:                           # (Link comes out beside the stairs: they are for going back in)
+            q = road_appear(rom, s, p, quest)
+            if q is None:               # (a push's stairs the bracelet alone reaches: the nearest ground to them)
+                walk = {w for w in _leaves(rom, s) if 1 <= w[1] <= 8 and w != p}
+                q = min(walk, key=lambda w: (abs(w[0] - p[0]) + abs(w[1] - p[1]), w[1])) if walk else p
+            rom[A + s] = q[0] << 4 | rom[A + s] & 0x0F
+            rom[F + s] = rom[F + s] & 0xF8 | (q[1] - 1)
     _install_road_xy(rom, [p[0] << 4 | (p[1] + 4) if p else 0 for p in (plans[s] for s in rs)])
+    _install_road_appear(rom, [0x4D if plans[s] else 0x5D for s in rs])   # (a doorway's: a square below it)
     return rs
 
 
