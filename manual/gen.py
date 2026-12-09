@@ -344,7 +344,7 @@ up a minor drop (bombs, a key, rupees). Shrines are always one piece.</dd>
 items; doors and bomb walls are dealt again. <b>All Dungeons</b> also trades rooms between levels. Every room can
 always be reached.</dd>
 <dt>Shuffle Dungeon Items</dt><dd>The map, compass, triforce and the level's small items move to new rooms.</dd>
-<dt>Major Item Shuffle</dt><dd>With Gambitomize off: <b>Items Only</b> deals the 14 major items over their spots;
+<dt>Major Item Shuffle</dt><dd>With Gambitomize off: <b>Items Only</b> deals the 15 major items (the white sword among them) over their spots;
 <b>Intra Dungeon</b> also swaps some heart containers with item staircases; <b>Full</b> adds all eight heart
 containers to the deal. Every item is checked to be reachable.</dd>
 </dl>

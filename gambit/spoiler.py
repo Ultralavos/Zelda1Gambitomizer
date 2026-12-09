@@ -15,6 +15,11 @@ CARDS = {"sword": "Sword upgrade", "candle": "Candle upgrade", "ring": "Ring upg
 
 
 SKIP = {"NOTHING", "OVERWORLD_NO_ITEM"}
+ORDER = ("Wood sword", "White sword", "Magical sword", "Boomerang", "Magical boomerang", "Bow", "Arrows",
+         "Silver arrows", "Blue candle", "Red candle", "Recorder", "Bait", "Letter", "Wand", "Book", "Raft", "Ladder",
+         "Power bracelet", "Magic key", "Blue ring", "Red ring", "Magic shield", "Blue potion", "Red potion",
+         "Heart container")
+MINOR = ("Triforce piece", "Triforce of power", "Map", "Compass", "Key", "Bombs", "5 rupees")
 
 
 def _item_name(it) -> str:
@@ -25,12 +30,16 @@ def _item_name(it) -> str:
 
 
 def _items(rom: bytes) -> list:
-    """Gambitomize off: every level's items (its rooms', its cellars'), the coast's, the Armos's and the white sword
-    cave's, from the finished game."""
+    """Gambitomize off: every level's items (its rooms' and cellars', not MINOR's), the coast's, the Armos's and the
+    white sword cave's, from the finished game."""
     from collections import Counter
     from zora.model.enums import Item, RoomType
     from . import dungeons as D, majors as MJ, rom as R
-    w = D.parse(bytes(rom))
+    w = getattr(D, "LAST", None)        # (the build's own levels, as written; else the finished game's)
+    try:
+        w = w if w is not None and getattr(w, "levels", None) else D.parse(bytes(rom))
+    except Exception:                   # (never the build's undoing: the log says so)
+        return ["ITEMS (where they are)", "  (not available for this seed)", ""]
     out = ["ITEMS (where they are)"]
     for lv in sorted(w.levels, key=lambda v: v.level_num):
         found = []
@@ -40,17 +49,15 @@ def _items(rom: bytes) -> list:
                 found.append(_item_name(it))
         for st in lv.block.staircases:
             if st.room_type == RoomType.ITEM_STAIRCASE and st.return_dest in lv.room_nums and st.item.name not in SKIP:
-                found.append(_item_name(st.item) + " (cellar)")
-        n = Counter(found)              # (the big items first, then the map, compass and the small change)
-        minor = ("Triforce piece", "Triforce of power", "Map", "Compass", "Key", "Bombs", "5 rupees")
-        rank = lambda k: (minor.index(k) + 1) if k in minor else 0
-        out.append(f"  Level {lv.level_num}: " + ", ".join(f"{k} x{v}" if v > 1 else k
-                                                           for k, v in sorted(n.items(), key=lambda kv: rank(kv[0]))))
+                found.append(_item_name(st.item))
+        n = Counter(k for k in found if k not in MINOR)   # (owner 2026-12-09: the items only - no triforce, map,
+        rank = lambda k: (ORDER.index(k) if k in ORDER else len(ORDER), k)   # (owner 2026-12-09: one fixed order -
+        out.append(f"  Level {lv.level_num}: " + (", ".join(f"{k} x{v}" if v > 1 else k        #  nothing told by it)
+                                                            for k, v in sorted(n.items(), key=lambda kv: rank(kv[0])))
+                                                  or "nothing"))                                  #  compass, keys, bombs, rupees)
     for name, bank, at in (("Coast", 5, MJ.COAST_HOOK), ("Armos", 4, MJ.ARMOS_HOOK)):
         out.append(f"  {name}: {_item_name(Item(rom[R.off(bank, at) + 1]))}")
-    cave = next((c for c in w.overworld.caves if getattr(c.destination, "value", None) == 0x12), None)
-    if cave is not None:
-        out.append(f"  White sword cave: {_item_name(cave.item)}")
+    out.append(f"  White sword cave: {_item_name(Item(rom[MJ.WS_ITEM] & 0x3F))}")
     return out + [""]
 
 

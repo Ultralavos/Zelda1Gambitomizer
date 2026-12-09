@@ -31,6 +31,8 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             if kind in ("room", "cellar"):
                 base = D.block_address(D.slots(dset)[0 if w[0] <= 6 else 1]) + 4 * 0x80
                 assert out[base + w[1]] & 0x1F == it & 0x1F, (kind, w, it)
+            elif kind == "wsword":                  # (owner 2026-12-09: the white sword cave's ware)
+                assert out[MJ.WS_ITEM] & 0x3F == it, (kind, it)
             else:
                 at = R.off(4, MJ.ARMOS_HOOK) if kind == "armos" else R.off(5, MJ.COAST_HOOK)
                 assert out[at] == 0xA9 and out[at + 1] == it, (kind, it)

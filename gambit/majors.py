@@ -1,9 +1,10 @@
 """Major Item Shuffle (owner 2026-12-03; Gambitomize off only, the shops as vanilla): the major items move between
 their spots, then a logic check makes sure Link can reach every one.
 
-  items      the 14 majors (both boomerangs, the bow, raft, ladder, power bracelet, recorder, wand, red candle,
-             magic key, book, red ring, silver arrows and the coast's heart) are taken from their spots (the levels'
-             rooms and cellars, the Armos, the coast), shuffled and dealt back
+  items      the 15 majors (both boomerangs, the bow, raft, ladder, power bracelet, recorder, wand, red candle,
+             magic key, book, red ring, silver arrows, the coast's heart and - owner 2026-12-09 - the white sword)
+             are taken from their spots (the levels' rooms and cellars, the Armos, the coast, the white sword
+             cave), shuffled and dealt back
   intra      as items; then each level 1-8, 50/50, its heart container changes places with one of its cellars'
   full       the 8 levels' heart containers join the 14 before the deal
 
@@ -16,13 +17,17 @@ Level 9 needs the 8 triforces. Each
 item Link reaches is his, and so on until nothing new. A spot he can't reach: its item changes places with another
 spot's, at random, and the check runs again (a fresh deal after 200 tries).
 
-The coast's spot needs the ladder (it lies past the water); the Armos's, its screen's Armos."""
+The coast's spot needs the ladder (it lies past the water); the Armos's, its screen's Armos; the white sword cave's,
+its screen and the hearts it asks for (3 and the heart containers Link has reached)."""
 from . import overworld as O, rom as R
 
 MODES = ("off", "items", "intra", "full")
 ARMOS_HOOK, COAST_HOOK = 0x8CF4, 0xB889          # (bank 4 / bank 5) LDA #item / STA $AB: the Armos's, the coast's
 ARMOS_BYTES, COAST_BYTES = bytes.fromhex("a91485ab"), bytes.fromhex("a91a85ab")
 COAST_SCREEN = 0x5F
+WS_CAVE = 0x12                                   # (owner 2026-12-09) the white sword cave: its item (the cave table's
+WS_ITEM = 0x18600 + 16 + 3 * 2 + 1               #  cave 2, its middle ware; file) and its hearts (file $490D: (n-1) << 4)
+WS_HEARTS = 0x490D
 FIX_TRIES, DEALS = 200, 20
 
 
@@ -54,7 +59,7 @@ def spots(world, rom: bytes):
                 cellars.setdefault(n, []).append(st.room_num)
                 if st.item in majors:
                     out.append(("cellar", (n, st.room_num)))
-    out += [("armos", None), ("coast", None)]
+    out += [("armos", None), ("coast", None), ("wsword", None)]
     return out, hearts, cellars
 
 
@@ -65,6 +70,8 @@ def get(world, rom, spot):
     if kind == "cellar":
         return world.levels[w[0] - 1].block.staircase(w[1]).item
     from zora.model.enums import Item
+    if kind == "wsword":
+        return Item(rom[WS_ITEM] & 0x3F)
     return Item(rom[R.off(4 if kind == "armos" else 5, ARMOS_HOOK if kind == "armos" else COAST_HOOK) + 1])
 
 
@@ -76,6 +83,8 @@ def put(world, rom, spot, item) -> None:
         r.item_info = replace(r.item_info, item=item)
     elif kind == "cellar":
         world.levels[w[0] - 1].block.staircase(w[1]).item = item
+    elif kind == "wsword":
+        rom[WS_ITEM] = rom[WS_ITEM] & 0xC0 | int(item)
     else:
         rom[R.off(4 if kind == "armos" else 5, ARMOS_HOOK if kind == "armos" else COAST_HOOK) + 1] = int(item)
 
@@ -242,6 +251,11 @@ def check(world, rom, ow: Overworld, spot_list) -> list:
                 triforces.add(n)
             if n == 9 and not full[n]["ganon"]:
                 zelda = True
+        hc = 3 + sum(1 for sp in got if get(world, rom, sp) == I.HEART_CONTAINER and sp[0] not in ("room", "cellar"))
+        for n, wk in walks.items():                  # (the hearts Link has: 3, the heart containers reached)
+            lv = world.levels[n - 1]
+            hc += sum(1 for c in wk.reached if c in lv.room_nums and lv.block.room(c).item_info.item == I.HEART_CONTAINER)
+            hc += sum(1 for st in lv.block.staircases if st.room_num in wk.cellars and st.item == I.HEART_CONTAINER)
         if len(triforces) == 8 and 9 not in walks and any(ow.entered(s, held, reached) for s in lv_of.get(9, ())):
             new = True                               # (Level 9 opens: walk again)
         for sp in spot_list:
@@ -268,6 +282,9 @@ def check(world, rom, ow: Overworld, spot_list) -> list:
                 g = ow.graphs[I.LADDER in held]
                 ok = bool(ow.near(g, s, [(arm[7] >> 4, 4)]) & reached) or \
                     not ow.near(g, s, [(arm[7] >> 4, 4)]) and any(n[0] == s for n in reached)
+            elif kind == "wsword":
+                ws = [s for s in range(128) if rom[O.B + s] >> 2 == WS_CAVE and O.ways_in(rom, s, 1, True)]
+                ok = hc >= (rom[WS_HEARTS] >> 4) + 1 and any(ow.entered(s, held, reached) for s in ws)
             if ok:
                 got.add(sp)
                 held.add(get(world, rom, sp))
