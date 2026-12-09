@@ -247,10 +247,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
     from . import spoiler as SP         # (owner 2026-12-08: the spoiler log, from the finished game)
-    special = {sc: "Relic shop" for sc in relic_shops[:2]}
-    special.update({sc: "Book old man" for sc in relic_shops[2:3]})
+    special = {sc: "RS" for sc in relic_shops[:2]}
+    special.update({sc: "BOM" for sc in relic_shops[2:3]})
     if secret:
-        special[secret["hint"]] = "Smuggler's hint"
+        special[secret["hint"]] = "SmH"
     SPOILER[:] = [SP.make(out, seed, quest, {
         "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
         "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
