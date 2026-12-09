@@ -25,7 +25,7 @@ if ZORA not in sys.path:
 
 from zora.model.enums import Enemy, Item, ItemPosition, RoomAction, RoomType, Side, WallType  # noqa: E402
 from zora.model.rooms import SecretInfo                                   # noqa: E402
-from zora.generate.drop_squares import drop_squares                       # noqa: E402
+from zora.generate.drop_squares import drop_squares as _zora_drops        # noqa: E402
 from zora.generate.shapes.enemies import monster_barred                   # noqa: E402
 from zora.generate.shapes.bosses import boss_barred                       # noqa: E402
 from zora.model.room_grid import neighbor                                 # noqa: E402
@@ -114,6 +114,12 @@ def _walk(layout: int, spot: int) -> bool:
     return square_at(layout, spot) in WALK
 
 
+def drop_squares(layout: int) -> frozenset:
+    """(2026-12-08) zora's drop squares of a layout that are floor: its table counts a water layout's water (a key
+    stood in Level 1's moat ring, $14, at $C9)."""
+    return frozenset(s for s in _zora_drops(layout) if _walk(layout, s))
+
+
 SPLIT = {}                              # (layout id: {square: the doors' sides its land reaches})
 SPLIT_TYPES = (RoomType.T_ROOM, CHUTE_H, CHUTE_V)
 DOOR_SQUARES = {N: ((5, 0), (6, 0)), S: ((5, 6), (6, 6)), W: ((0, 3),), E: ((11, 3),)}   # (column, row)
@@ -189,14 +195,15 @@ def spot_for(layout: int, table: list, now: int, room_type=None, arrive=None):
         drops = [k for k in ok if table[k] in sq]
         return next(iter(([now] if now in drops else []) + drops + ([now] if now in ok else []) + ok), None)
     sq = drop_squares(layout)
-    if table[now] in sq:
+    for good in (sq & _open_land(layout), sq):      # (2026-12-08) first floor Link walks to from the doors, not an
+        if table[now] in good:                      #  island in a moat (the ladder's)
+            return now
+        k = next((k for k in range(4) if table[k] in good), None)
+        if k is not None:
+            return k
+    if is_item_spot(layout, table[now]) and _walk(layout, table[now]):
         return now
-    k = next((k for k in range(4) if table[k] in sq), None)
-    if k is not None:
-        return k
-    if is_item_spot(layout, table[now]):
-        return now
-    return next((k for k in range(4) if is_item_spot(layout, table[k])), None)
+    return next((k for k in range(4) if is_item_spot(layout, table[k]) and _walk(layout, table[k])), None)
 
 
 def _open_land(layout: int) -> set:

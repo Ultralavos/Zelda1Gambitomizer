@@ -196,7 +196,8 @@ P(f'''<section class="page"><h1 class="band">GAMBITOMIZED!</h1>
 boomerang, the raft, the bait, a recorder, a ring...); the rest are blue potions, bomb packs, keys and 5 rupees.</p>
 <p>The deck is dealt over 20 <b>spots</b>: each level's item staircase and heart container room (levels 1-8), the
 two boomerang rooms of Levels 1 and 2, the <b>coast</b> and the item under the <b>Armos</b>. A spot takes the next
-card the first time Link reaches it, and keeps it until he takes it.</p>
+card the first time Link reaches it, and keeps it until he takes it. A room whose item drops when its monsters
+are all dead (a heart container room, say) takes its card when Link clears it, not when he walks in.</p>
 <ul>
 <li>An upgrade card gives the next one Link lacks: wood to white to magical sword, blue to red candle or ring,
 arrows to silver arrows, boomerang to magical boomerang.</li>
@@ -204,7 +205,7 @@ arrows to silver arrows, boomerang to magical boomerang.</li>
 <li>Get an item anywhere else and its card leaves the deck.</li>
 <li>When the deck runs out, the spots hold only small things.</li>
 </ul>
-<div class="hint"><b>HINT</b> The deck follows Link, not the map: the first spot you reach gets the top card.</div>
+<div class="hint"><b>HINT</b> The deck follows Link, not the map: the first spot you reach (or clear) gets the top card.</div>
 </section>''')
 P(f'''<section class="page"><h1 class="band">GAMBITOMIZED! (CONT.)</h1>
 <h2>The Old Man's Gambit</h2>

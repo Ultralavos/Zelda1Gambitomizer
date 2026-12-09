@@ -32,9 +32,13 @@ Saved state (per file): a byte per spot (0 not reached, else $80 | its item; the
 in save RAM's unused page ($7F00 + 23 * file), kept at once. The inventory's unused byte $067B (saved with the file,
 cleared for a new file) bit 0 says the file's deck state is set up; until then the deal clears it first.
 
-How (no cost in play: the deal runs once per spot, as its room or screen loads):
+When (owner 2026-12-08): a spot whose room drops its item (trigger 7: when its monsters are all dead) takes its card
+when the room is cleared, not when Link walks in; leaving before then deals nothing. Every other spot as it loads.
+
+How (no cost in play: the deal runs once per spot, as its room or screen loads, or as a dropping room is cleared):
   rooms  the room's item load (bank 5 $B849: LDA $6A7E,Y / AND #$1F / CMP #$03 / BNE / DEC $BF) becomes JSR ROOM:
-         a spot's item, else the table's as before
+         a spot's item, else the table's as before (a dropping spot not dealt yet: the table's, hidden)
+  reveal bank 5 $8BDD (LDA #0 / STA $BF: a cleared room's item shown) becomes JSR REVEAL: a spot's card into $AB
   coast  bank 5 $B889 (LDA #$1A / STA $AB: the overworld's item, kept for screen $5F) becomes JSR COAST
   Armos  bank 4 $8CF4 (LDA #$14 / STA $AB) becomes JSR ARMOS_GATE ($BFC0, banks 4 and 5): bank 5 in, the
          deal, bank 4 back"""
@@ -73,6 +77,8 @@ ROOM_FLAGS = 0x067F                 # the overworld's 128, levels 1-6's, levels 
 COAST_SCREEN = 0x5F
 ROOM_HOOK, COAST_HOOK, ARMOS_HOOK = 0xB849, 0xB889, 0x8CF4
 ROOM_BYTES = bytes.fromhex("b97e6a291fc903d002c6bf")
+REVEAL_HOOK = {"PRG0": 0x8BDD, "PRG1": 0x8BE7}                    # bank 5: a cleared room's item shown (trigger 7)
+REVEAL_BYTES = bytes.fromhex("a5bff00e201473d009a90085bf")        # (LDA $BF / ... / LDA #0 / STA $BF: the last 4)
 COAST_BYTES, ARMOS_BYTES = bytes.fromhex("a91a85ab"), bytes.fromhex("a91485ab")
 ARMOS_TABLE = 0x8CB2                # bank 4: the Armos screens; entry 0 holds the item
 SWITCH = 0xFFAC
@@ -285,7 +291,22 @@ def _routines5(a, d, level_spots, l9, shrine, roar, relics) -> None:
     a.label("sn").b(0xCA).br(0x10, "sl")
     a.label("plain").abs(0xAC, ROOMY).abs(0xB9, 0x6A7E).b(0x29, 0x1F, 0xC9, 0x03).br(0xD0, "rx").b(0xC6, 0xBF)
     a.label("rx").abs(0x8D, CODE).b(0x68, 0xAA).abs(0xAC, ROOMY).abs(0xAD, CODE).b(0x60)
-    a.label("hit").abs(0x20, "deal").abs(0x4C, "rx")
+    # (owner 2026-12-08) a dropping room (trigger 7) deals when it is cleared (REVEAL), not as it loads: until
+    # then its table's item, hidden; a spot dealt already (cleared, its item left) shows its card as before
+    a.label("hit").abs(0xAC, ROOMY).abs(0xB9, 0x6AFE).b(0x29, 0x07, 0xC9, 0x07).br(0xD0, "hd")
+    a.abs(0xAD, FLAG).b(0x4A).br(0x90, "hw")                                  # (the file's deck not set up yet)
+    a.b(0x8A, 0xA4, 0x16, 0x18).abs(0x79, "foffs5").b(0xA8).abs(0xB9, SAVE).br(0xD0, "hd")
+    a.label("hw").abs(0x4C, "plain")
+    a.label("hd").abs(0x20, "deal").abs(0x4C, "rx")
+    # REVEAL (bank 5 $8BDD, LDA #0 / STA $BF: a cleared room's item shown): a spot's card dealt now; X, Y kept
+    a.label("reveal").b(0x8A, 0x48, 0x98, 0x48, 0xA5, 0x10).br(0xF0, "rv_o")
+    if shrine:
+        a.abs(0xAD, SHRINE).br(0xD0, "rv_o")
+    a.b(0xA2, len(level_spots) - 1)
+    a.label("rv_l").abs(0xBD, "slv").b(0xC5, 0x10).br(0xD0, "rv_n").abs(0xBD, "sroom").b(0xC5, 0xEB).br(0xF0, "rv_h")
+    a.label("rv_n").b(0xCA).br(0x10, "rv_l")
+    a.label("rv_o").b(0x68, 0xA8, 0x68, 0xAA, 0xA9, 0x00, 0x85, 0xBF, 0x60)
+    a.label("rv_h").abs(0x20, "deal").b(0x85, 0xAB).abs(0x4C, "rv_o")
     # COAST (bank 5 $B889: the overworld's item, LDA #$1A / STA $AB)
     a.label("coast").b(0xA5, 0xEB, 0xC9, COAST_SCREEN).br(0xD0, "cp")
     a.abs(0xAD, flag_addr(0, COAST_SCREEN)).b(0x29, 0x10).br(0xD0, "cp")
@@ -313,6 +334,7 @@ def _tables(a, d, allspots, level_spots, part) -> None:
         a.label("slv").b(*[lv for lv, _, _ in level_spots])
         a.label("sroom").b(*[rm for _, rm, _ in level_spots])
         a.label("l9list").b(*d["l9"])
+        a.label("foffs5").b(0, 23, 46)
         return
     a.label("foffs").b(0, 23, 46)
     a.label("bits").b(*[1 << i for i in range(8)])
@@ -337,6 +359,9 @@ def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q", shrine=N
     R.expect(rom, R.off(5, ROOM_HOOK), ROOM_BYTES, "the room's item load")
     rom[R.off(5, ROOM_HOOK):R.off(5, ROOM_HOOK) + len(ROOM_BYTES)] = (
         bytes([0x20, L["room"] & 0xFF, L["room"] >> 8]) + b"\xEA" * (len(ROOM_BYTES) - 3))
+    rv = R.off(5, REVEAL_HOOK[R.version(src)])
+    R.expect(rom, rv - 9, REVEAL_BYTES, "a cleared room's item shown")
+    rom[rv:rv + 4] = bytes([0x20, L["reveal"] & 0xFF, L["reveal"] >> 8, 0xEA])
     R.expect(rom, R.off(5, COAST_HOOK), COAST_BYTES, "the overworld's item")
     rom[R.off(5, COAST_HOOK):R.off(5, COAST_HOOK) + 4] = bytes([0x20, L["coast"] & 0xFF, L["coast"] >> 8, 0xEA])
     # (2026-12-03) the way into bank 5 sits at the same address in banks 4 and 5 (no fixed bank room): bank 4 runs
