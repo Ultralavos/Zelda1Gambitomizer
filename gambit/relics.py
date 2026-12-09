@@ -107,6 +107,21 @@ FLAG_BITS = {"fire bracelet": FB_BIT}
 # game's step. The Heart Retainer: the continue (bank 5's mode 8: 3 hearts, $8B6D PRG0 / $8B77 PRG1) becomes LDX
 # #FN_HRET / JSR GATE: bank 9's HRET - owned, every container full; else the game's 3.
 FN_DOOM, FN_HRET = 0x43, 0x44
+# (owner 2026-12-09) the potion powders (one a seed, MUTEX): a potion drunk (WieldPotion's DEC Potion: DRINK, then
+# bank 9's POTFX through the gate) arms them until Link leaves the room (mode 4's last step, every room's entry: x4,
+# then bank 9's POTOFF; a level's load makes bank 1's WRAM copy - and so the game's bytes - again too).
+# Power Potion Powder: DealDamage's STA $0604 (WRAM $7C56, after LDA #2 - every weapon's hit comes through it)
+# becomes JSR POW (bank 1's free $ADFA, WRAM $758A - the Fire Bracelet's FB_STUB, so never with it: MUTEX): STA $0604
+# / LDA $07 / ADC #$20 / STA $07 / RTS - 2 damage more (and a carry's sixteenth). Defense Potion Powder: Link's damage's
+# LDY Ring (WRAM $7B5B, the halving loop's count) reads DEFRING instead (bank 1's free $B75D, WRAM $7EED: the ring
+# + 1 as the potion goes down) - one halving more.
+FN_POTFX, FN_POTOFF = 0x45, 0x46
+POWDERS = ("power potion powder", "defense potion powder")
+DEAL_W, DEAL_W_BYTES = 0x7C56, bytes.fromhex("8d0406")
+POW_BYTES = bytes.fromhex("8d0406a5076920850760")
+RING_LDY_W, RING_LDY_BYTES = 0x7B5B, bytes.fromhex("ac6206")
+DEFRING = 0x7EED                        # (bank 1 $B75D: past the Vampiric Boomerang's $B751-$B75B; copied to WRAM)
+POW_STUB = [0x758A]                     # (WRAM: bank 1's $ADFA, FB_STUB's)
 CLOCK_AT, CLOCK_BYTES = 0xEC7A, bytes.fromhex("ad6c06f009adf0041869108df004")
 CONT_BYTES = bytes.fromhex("ad6f0629f009028d6f06")      # (bank 5: PRG0 $8B6D, PRG1 $8B77)
 DEAL_DAMAGE = 0x7C54
@@ -172,6 +187,8 @@ BOOM_HOOK, BOOM_BYTES = 0xF3D9, bytes.fromhex("ad6106f035")   # (fixed) the shot
 EXCLUSIVE = ("divining rod", "boomstick")
 # (owner 2026-12-08) never in one seed (pick): the Anti-Magic Charm with the Beam Emblem or the Dueling Wizard's stone
 MUTEX = {"anti-magic charm": ("sword beams", "stone of the dueling wizard", "boomstick"),   # (+ the Boomstick: its shot)
+         "power potion powder": ("defense potion powder", "fire bracelet"),   # (owner 2026-12-09: one or the other;
+                                                                          #  POW in the Fire Bracelet's FB_STUB)
          "fire bracelet": ("boomstick", "anti-magic charm")}     # (owner 2026-12-08: its beams' flames)
 # (owner 2026-12-03) The book old man: a third potion shop (shop A's cave, the old man drawn: $0350 $6A). "BRING ME A
 # BOOK WHEN YOU'RE LEVEL N" (N 8-12 a seed; Link's level: his heart containers); at level N with the book: one relic
@@ -383,6 +400,13 @@ PICTURES = {
     # (owner 2026-12-09) an alarm clock, its hands at midnight; a heart in a ring
     "doomsday clock": ["3......3", ".3.33.3.", "..3113..", ".311113.", "31112113", "31112113", "31112113", "31122113",
                        "31111113", ".311113.", "..3333..", ".3....3.", "........", "........", "........", "........"],
+    # (owner 2026-12-09) a corked vial of powder under sparkles; a vial with a shield's crest
+    "power potion powder": ["3.....3.", ".3...3..", "...33...", "...11...", "..1221..", ".122221.", ".122221.",
+                            ".122221.", "..1111..", "........", "........", "........", "........", "........",
+                            "........", "........"],
+    "defense potion powder": ["...33...", "...11...", "..1221..", ".123321.", ".123321.", ".122221.", "..1221..",
+                              "...11...", "........", "........", "........", "........", "........", "........",
+                              "........", "........"],
     "heart retainer": ["..3333..", ".3....3.", "3.2..2.3", "3222222.", "3222222.", "3.22222.", "3..222.3", ".3..2.3.",
                        "..3333..", "........", "........", "........", "........", "........", "........", "........"],
     "fire bracelet": ["....2...", "...22...", "..2232..", "..2332..", ".233332.", ".233332.", "..2332..", "...22...",
@@ -475,6 +499,8 @@ CATALOG = {
     "fire bracelet": (2, 150, 2, "bracelet"),              # (owner 2026-12-08; a frost boss's seeds only, MUTEX)
     "doomsday clock": (3, 175, 2, None),                    # (owner 2026-12-09)
     "heart retainer": (3, 200, 2, None),                    # (owner 2026-12-09)
+    "power potion powder": (2, 65, 2, None),                # (owner 2026-12-09; never with the other, MUTEX)
+    "defense potion powder": (2, 65, 1, None),              # (owner 2026-12-09)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -498,6 +524,8 @@ NAMES = {
     "boomstick": "Boomstick",
     "doomsday clock": "Doomsday Clock",
     "heart retainer": "Heart Retainer",
+    "power potion powder": "Power Potion Powder",
+    "defense potion powder": "Defense Potion Powder",
 }
 NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining",
               "ember hourglass": "Ember Hourglass", "vampiric boomerang": "Vampiric Boomerang",
@@ -548,6 +576,8 @@ EFFECTS = {
     "boomstick": "the wand's shot ends in a bomb's blast (walls, monsters)",
     "doomsday clock": "a clock Link picks up kills every monster in the room instead of stopping them (not bosses, Bubbles or traps)",
     "heart retainer": "Link starts again with every heart full after a continue",
+    "power potion powder": "a potion Link drinks gives every weapon +2 damage until he leaves the room",
+    "defense potion powder": "a potion Link drinks doubles his defense (half the damage) until he leaves the room",
     "fire bracelet": "Link's own flames never burn him; the sword hurts the frost bosses and swinging at them doesn't freeze him; sword and wand beams end in a flame",
 }
 
@@ -1303,7 +1333,8 @@ def bank9(seed_relics) -> Asm:
     names = {FN_DIED: "died", FN_POUCH: "pouch", FN_PFIX: "pfix", FN_CHARM: "charm", FN_CYCLE: "cycle",
              FN_BDET: "bdet", FN_LVDRAW: "lvdraw", **({FN_BEND: "bend"} if has("fire bracelet") else {}),
              **({FN_DOOM: "doom"} if has("doomsday clock") else {}),
-             **({FN_HRET: "hret"} if has("heart retainer") else {})}
+             **({FN_HRET: "hret"} if has("heart retainer") else {}),
+             **({FN_POTFX: "potfx", FN_POTOFF: "potoff"} if any(map(has, POWDERS)) else {})}
     fl = [names.get(i, "none9") for i in range(FN_COUNT)]
     a.label("f9lo").out += [("lo", f + "_1") for f in fl]
     a.label("f9hi").out += [("hi", f + "_1") for f in fl]
@@ -1315,10 +1346,26 @@ def bank9(seed_relics) -> Asm:
         a.label("dm_l").abs(0xBD, 0x034F).br(0xF0, "dm_x").b(0xA0, len(DOOM_TYPES) - 1)
         a.label("dm_t").abs(0xD9, "dm_tab").br(0xF0, "dm_k").b(0x88).br(0x10, "dm_t").br(0x30, "dm_x")
         a.label("dm_k").abs(0xBD, 0x0405).b(0x29, 0xF0, 0xC9, 0x10).br(0xF0, "dm_x")   # (dying already)
-        a.b(0x8A, 0x48, 0xA9, 0xFF, 0x85, 0x07, 0xA9, 0x01, 0x85, 0x09).abs(0x20, DEAL_DAMAGE).b(0x68, 0xAA)
+        a.b(0x8A, 0x48, 0xA9, 0xDF, 0x85, 0x07, 0xA9, 0x01, 0x85, 0x09).abs(0x20, DEAL_DAMAGE).b(0x68, 0xAA)   # ($DF: a powder's $20 more stays < $100)
         a.label("dm_x").b(0xCA).br(0xD0, "dm_l").abs(0xAC, SAVY).b(0x60)
         a.label("dm_n").abs(0xAD, 0x04F0).b(0x18, 0x69, 0x10).abs(0x8D, 0x04F0).abs(0xAC, SAVY).b(0x60)
         a.label("dm_tab").b(*DOOM_TYPES)
+    if any(map(has, POWDERS)):          # (owner 2026-12-09) POTFX: a potion drunk; POTOFF: a room entered (Y kept)
+        a.label("potfx")
+        if has("power potion powder"):
+            _owned(a, seed_relics, "power potion powder", "pf_x")
+            for k, v in enumerate((0x20, POW_STUB[0] & 0xFF, POW_STUB[0] >> 8)):
+                a.b(0xA9, v).abs(0x8D, DEAL_W + k)
+        else:
+            _owned(a, seed_relics, "defense potion powder", "pf_x")
+            a.abs(0xAD, 0x0662).b(0x18, 0x69, 0x01).abs(0x8D, DEFRING)
+            for k, v in enumerate((DEFRING & 0xFF, DEFRING >> 8)):
+                a.b(0xA9, v).abs(0x8D, RING_LDY_W + 1 + k)
+        a.label("pf_x").b(0x60)
+        a.label("potoff")
+        for k, v in enumerate(DEAL_W_BYTES if has("power potion powder") else RING_LDY_BYTES[1:]):
+            a.b(0xA9, v).abs(0x8D, (DEAL_W if has("power potion powder") else RING_LDY_W + 1) + k)
+        a.b(0x60)
     if has("heart retainer"):           # (owner 2026-12-09) HRET: the continue's hearts (Y kept)
         a.label("hret").abs(0xAD, 0x066F).b(0x29, 0xF0, 0x48)
         _owned(a, seed_relics, "heart retainer", "hr_n")
@@ -1487,10 +1534,16 @@ def _six(rom: bytearray, seed_relics) -> None:
         rom[R.off(1, VAMP):R.off(1, VAMP) + len(v)] = v
         w = VAMP - 0x3870
         rom[R.off(1, KILL_WRAM + 0x3870):R.off(1, KILL_WRAM + 0x3870) + 3] = bytes([0x20, w & 0xFF, w >> 8])
-    if has("pouch of extra potions"):
-        # WieldPotion's DEC Potion (bank 5): DRINK - the DEC, then PFIX through the gate (X kept)
+    if has("pouch of extra potions") or set(POWDERS) & set(seed_relics):
+        # WieldPotion's DEC Potion (bank 5): DRINK - the DEC, then PFIX (the Pouch) and POTFX (a powder, owner
+        # 2026-12-09) through the gate (X kept)
         d = Asm(space.next_free(rom, "bank5b"))
-        d.abs(0xCE, POTION).b(0x8A, 0x48, 0xA2, FN_PFIX).abs(0x20, GATE).b(0x68, 0xAA, 0x60)
+        d.abs(0xCE, POTION).b(0x8A, 0x48)
+        if has("pouch of extra potions"):
+            d.b(0xA2, FN_PFIX).abs(0x20, GATE)
+        if set(POWDERS) & set(seed_relics):
+            d.b(0xA2, FN_POTFX).abs(0x20, GATE)
+        d.b(0x68, 0xAA, 0x60)
         assert space.alloc(rom, "bank5b", d.bytes()) == d.org
         b5 = bytes(rom[R.off(5, 0x8000):R.off(5, 0x8000) + 0x4000])
         i = b5.find(POT_DRINK)
@@ -1568,9 +1621,15 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     R.expect(rom, R.off(5, BSTONE_CLR), BSTONE_CLR_BYTES, "the room load's clear of $010C")
     rom[R.off(5, BSTONE_CLR):R.off(5, BSTONE_CLR) + 3] = b"\xEA\xEA\xEA"
     POT_ART[:] = [picture(potion_rows(rom, sw)) for sw in ({}, {"1": "2", "2": "1"}, {"1": "3", "3": "1"})]
+    if "power potion powder" in seed_relics:    # (owner 2026-12-09) POW (bank 1's $ADFA, copied to WRAM)
+        R.expect(rom, R.off(1, FB_STUB), b"\xFF" * len(POW_BYTES), "bank 1's free room ($ADFA, copied to WRAM)")
+        rom[R.off(1, FB_STUB):R.off(1, FB_STUB) + len(POW_BYTES)] = POW_BYTES
+        assert FB_STUB - 0x3870 == POW_STUB[0]
     nine = bank9(seed_relics)
     assert space.alloc(rom, "bank9", nine.bytes()) == 0x8000
-    for fn in FNS9 + tuple(f for f, n in ((FN_DOOM, "doomsday clock"), (FN_HRET, "heart retainer")) if n in seed_relics):
+    for fn in FNS9 + tuple(f for f, n in ((FN_DOOM, "doomsday clock"), (FN_HRET, "heart retainer"),
+                                          (FN_POTFX, POWDERS), (FN_POTOFF, POWDERS))
+                           if (set(n) & set(seed_relics) if isinstance(n, tuple) else n in seed_relics)):
         rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
         rom[R.off(8, a.labels["fhi"]) + fn] = (TO9 - 1) >> 8
     for fns, make in _EXT9.pop(id(rom), []):        # (gambit.hints and the like: bank 9)
@@ -1697,7 +1756,10 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         s.label("bmb").abs(0x8E, TMPX).b(0xA2, FN_BOMB).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
         # (X-ray Glasses: a room change's step)
         s.label("xs").b(0xE6, 0x13, 0xA2, FN_XRAY).abs(0x4C, GATE)
-        s.label("x4").abs(0x8D, 0x051F).abs(0x8E, TMPX).b(0xA2, FN_XRAY4).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
+        s.label("x4").abs(0x8D, 0x051F).abs(0x8E, TMPX).b(0xA2, FN_XRAY4).abs(0x20, GATE)
+        if set(POWDERS) & set(seed_relics):     # (owner 2026-12-09: a room entered: the powders off)
+            s.b(0xA2, FN_POTOFF).abs(0x20, GATE)
+        s.abs(0xAE, TMPX).b(0x60)
         return s
     def rodstubs(org5):
         # (the Divining Rod: the wand in the hand, its palette bit RODPAL; its stab makes no shot)

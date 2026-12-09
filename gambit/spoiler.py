@@ -14,6 +14,46 @@ CARDS = {"sword": "Sword upgrade", "candle": "Candle upgrade", "ring": "Ring upg
          "boomerang": "Boomerang upgrade", "bracelet": "Power bracelet", "shield": "Magic shield", "book": "Book"}
 
 
+SKIP = {"NOTHING", "OVERWORLD_NO_ITEM"}
+
+
+def _item_name(it) -> str:
+    n = getattr(it, "name", None) or f"item ${int(it):02X}"
+    return {"FIVE_RUPEES": "5 rupees", "MAP": "Map", "COMPASS": "Compass", "KEY": "Key", "MAGICAL_KEY": "Magic key",
+            "WOOD_BOOMERANG": "Boomerang", "MAGICAL_BOOMERANG": "Magical boomerang", "TRIFORCE": "Triforce piece",
+            "MAGICAL_SHIELD": "Magic shield", "WOOD_ARROWS": "Arrows"}.get(n, _title(n.lower().replace("_", " ")))
+
+
+def _items(rom: bytes) -> list:
+    """Gambitomize off: every level's items (its rooms', its cellars'), the coast's, the Armos's and the white sword
+    cave's, from the finished game."""
+    from collections import Counter
+    from zora.model.enums import Item, RoomType
+    from . import dungeons as D, majors as MJ, rom as R
+    w = D.parse(bytes(rom))
+    out = ["ITEMS (where they are)"]
+    for lv in sorted(w.levels, key=lambda v: v.level_num):
+        found = []
+        for c in sorted(lv.room_nums):
+            it = lv.block.room(c).item_info.item
+            if it.name not in SKIP:
+                found.append(_item_name(it))
+        for st in lv.block.staircases:
+            if st.room_type == RoomType.ITEM_STAIRCASE and st.return_dest in lv.room_nums and st.item.name not in SKIP:
+                found.append(_item_name(st.item) + " (cellar)")
+        n = Counter(found)              # (the big items first, then the map, compass and the small change)
+        minor = ("Triforce piece", "Triforce of power", "Map", "Compass", "Key", "Bombs", "5 rupees")
+        rank = lambda k: (minor.index(k) + 1) if k in minor else 0
+        out.append(f"  Level {lv.level_num}: " + ", ".join(f"{k} x{v}" if v > 1 else k
+                                                           for k, v in sorted(n.items(), key=lambda kv: rank(kv[0]))))
+    for name, bank, at in (("Coast", 5, MJ.COAST_HOOK), ("Armos", 4, MJ.ARMOS_HOOK)):
+        out.append(f"  {name}: {_item_name(Item(rom[R.off(bank, at) + 1]))}")
+    cave = next((c for c in w.overworld.caves if getattr(c.destination, "value", None) == 0x12), None)
+    if cave is not None:
+        out.append(f"  White sword cave: {_item_name(cave.item)}")
+    return out + [""]
+
+
 def _title(t: str) -> str:
     return t[:1].upper() + t[1:]
 
@@ -53,6 +93,8 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
             else:
                 names.append(FILLER[k - DK.FILL_KIND])
         out += ["ITEM DECK (in the order it deals)"] + [f"  {i + 1:2}. {n}" for i, n in enumerate(names)] + [""]
+    if not gz:                          # (owner 2026-12-09: Gambitomize off - no deck: where the items are)
+        out += _items(rom)
     if rel and any(RL.SEED):
         out.append("RELICS (tier: name - price)")
         for i, n in enumerate(RL.SEED):
