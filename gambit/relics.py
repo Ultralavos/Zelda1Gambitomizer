@@ -172,7 +172,8 @@ MUTEX = {"anti-magic charm": ("sword beams", "stone of the dueling wizard", "boo
 BOSS_STONES = ("stone of ghoma", "stone of aquamentus", "stone of dodongo", "stone of digdogger", "stone of gleeok",
                "stone of manhandla", "stone of patra", "stone of ganon")
 ENEMY_STONES = ("stone of the dueling wizard",)   # (owner 2026-12-08) stones for monsters, not bosses (STONE_BIT too)
-BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste") + BOSS_STONES
+BOOK_RELICS = ("skull ring", "holy fire", "ember hourglass", "statue jammer", "mystical map", "gem of haste",
+               "fire bracelet") + BOSS_STONES     # (owner 2026-12-08: the Fire Bracelet too)
 BOOK_N, BOOK_SLOTS = 2, (0, 2)
 BOOK, BOOK_DONE, BOOK_PAL = 0x0661, 0x20, 0x72F6        # (STATE[4] bit 5; WRAM: the book's palette, 2 red / 1 blue)
 OLD_MAN = 0x6A
