@@ -764,16 +764,30 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
     def stairs(s):
         w = set(ways_in(rom, s, quest, True))
         return bool(w & {"candle", "recorder"}) and not w & {"bomb", "open", "waterfall", "armos", "grave", "bracelet"}
-    for _ in range(8):
+
+    def safe(s):                        # (2026-12-08) Link can walk off the screen from where he comes out: below a
+        if "recorder" in ways_in(rom, s, quest, True):   #  door or a bomb wall, or beside the stairs (B10's bomb wall
+            return False                                 #  over water stranded him); never a recorder screen (C15's
+        rg = regions(rom, s)                             #  stairs on the beach froze the game coming out of one)
+        leaves = {r for side in rg.edges.values() for r in side.values() if r is not None}
+        ex, ey = rom[A + s] >> 4, rom[F + s] & 7
+        return any(rg.positions.get((2 * (ey + d) + 1, 2 * ex)) in leaves for d in (1, 2))
+    for _ in range(16):
         rs = roads()
         assert len(rs) == 4, [name(s) for s in rs]
         used = {rom[F + s] >> 4 & 3 for s in range(128) if (s in rs or rom[B + s] >> 2) and
                 set(ways_in(rom, s, quest, True)) & {"grave", "bracelet"}} | {rom[F + COAST] >> 4 & 3}
         plans, bad = {}, None
         for s in rs:
+            if not stairs(s) and not safe(s):
+                bad = s
+                break
             if stairs(s):
                 p = any_road_stairs(rom, s, used, "candle" in ways_in(rom, s, quest, True))
                 if p is None:
+                    bad = s
+                    break
+                if "recorder" in ways_in(rom, s, quest, True):
                     bad = s
                     break
                 plans[s] = p
@@ -781,7 +795,7 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
         if bad is None:
             break
         doors = [t for t in range(128) if rom[B + t] >> 2 in PLAIN_CAVES and
-                 set(ways_in(rom, t, quest, True)) & {"bomb", "open"}]
+                 set(ways_in(rom, t, quest, True)) & {"bomb", "open"} and safe(t)]
         assert doors, "Any roads: no cave to change places with"
         t = doors[0]
         rom[B + bad], rom[B + t] = rom[B + bad] & 3 | rom[B + t] & 0xFC, rom[B + t] & 3 | rom[B + bad] & 0xFC
