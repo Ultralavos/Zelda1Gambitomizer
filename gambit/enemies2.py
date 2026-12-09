@@ -50,7 +50,7 @@ VSPLIT_AT, VSPLIT_BYTES = 0x9D75, bytes.fromhex("a91c85002095b1")   # bank 4: th
                                                                     #  JSR the spawn)
 # (owner 2026-12-08) the orange Vire's split: the first of these its level's enemy group has (the Darkernut, the
 # Charger Moblin, the orange Gibdo, the Goriya Charger: those kinds' own forms at Link's level)
-VIRE_PICKS = (0x23, 0x0B, 0x0C, 0x04, 0x30, 0x01, 0x05, 0x16, 0x06, 0x2A, 0x28)
+VIRE_PICKS = (0x23, 0x0B, 0x0C, 0x04, 0x30, 0x01, 0x05, 0x16, 0x2A, 0x28)   # (owner 2026-12-08: no red Goriyas)
 FRAME_WRAM, FRAME_WRAM_BYTES = 0x6E1D, (0xA2, 0x60)  # WRAM: the play frame's JSR $6E1D: LDX #$60 / LDA #$F8
 ESLOT = 0x0120                          # the object a bank 8 routine is for (X)
 RMOB = 0x0121                           # 1: the room's red Moblins are leveled (set by each one's init)
