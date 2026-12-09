@@ -189,8 +189,15 @@ def _level9(world, choice) -> dict:
         return out
     rooms = {r.room_num: r for r in lv.rooms if r.room_num in lv.room_nums}
     out["cells"] = list(rooms)
-    out["zelda"] = next((c for c, r in rooms.items() if r.room_type == RoomType.ZELDA_ROOM), None)
-    out["ganon"] = next((c for c, r in rooms.items() if r.room_type == RoomType.GANON_ROOM), None)
+    # (2026-12-09, seed 830604917: "Ganon lurks in the southeast", he was in the northeast) who is in the room, first:
+    # the room types stay where the level's shape had them when Ganon (and Zelda) are moved
+    who = lambda t: next((c for c, r in rooms.items() if int(r.enemy) == t), None)
+    out["zelda"] = who(0x37)
+    if out["zelda"] is None:
+        out["zelda"] = next((c for c, r in rooms.items() if r.room_type == RoomType.ZELDA_ROOM), None)
+    out["ganon"] = who(0x3E)
+    if out["ganon"] is None:
+        out["ganon"] = next((c for c, r in rooms.items() if r.room_type == RoomType.GANON_ROOM), None)
     men = sorted(c for c, r in rooms.items() if r.is_person and 0x4C <= int(r.enemy) <= 0x4E and c != choice)
     for k, c in enumerate(men[:2]):
         out["who"][int(rooms[c].enemy) - 0x4B] = (Z_ID, G_ID)[k]

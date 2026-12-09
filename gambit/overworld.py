@@ -754,6 +754,13 @@ ANY_ROAD = 0x14
 ANY_ROAD_SCREENS = 0x19344              # (file) the overworld's level information + $34: the four Any road screens
 
 
+# (2026-12-09, seed 830604917: A2's bomb wall shut) Coming out of an Any road, the game marks the screen's shortcut seen;
+# its load (bank 5 CheckShortcut, $ABA4) then draws stairs at the screen's stair spot - a spot on a rock wall where no
+# rock is to push writes a black square and clears the screen's tile object (its secret: the bomb wall dead, a hole
+# elsewhere). That branch returns now: nothing drawn, the secret kept.
+SHORTCUT_ROCK, SHORTCUT_ROCK_BYTES = 0xABAF, bytes.fromhex("a9008d2b05a90c850d")
+
+
 def fix_any_roads(rom: bytearray, quest: int) -> list:
     """(2026-12-02) The overworld's table of the Any road screens, from where the caves are now. Taking a stair in
     an Any road, the game looks for its screen in the table (with no end): a cave dealt off the table froze it.
@@ -801,6 +808,10 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
         rom[B + bad], rom[B + t] = rom[B + bad] & 3 | rom[B + t] & 0xFC, rom[B + t] & 3 | rom[B + bad] & 0xFC
     else:
         raise AssertionError("Any roads: no stairs")
+    from . import rom as R
+    o = R.off(5, SHORTCUT_ROCK)
+    if rom[o:o + len(SHORTCUT_ROCK_BYTES)] == SHORTCUT_ROCK_BYTES:
+        rom[o] = 0x60                   # (RTS: the black square's branch out)
     rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(rs)
     for s, (k, val, ex, er) in plans.items():
         rom[STAIR_SPOTS + k] = val
