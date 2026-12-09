@@ -481,7 +481,7 @@ function renderMap() {
     $("spots2").textContent = ALLSCREENS.filter((s) => !S.ow[s] && !S.owX[s]).length;
   } else $("spots").textContent = ents().filter((s) => !S.ow[s] && !S.owX[s]).length;
   $("spots2").hidden = $("spots2l").hidden = !isChaos();
-  if (typeof showAccess === "function" && accShown) showAccess(accShown);
+  if (typeof showAccess === "function" && (accShown || (accHeld && accHeld.size))) showAccess(accShown);
   if (typeof renderAccessCounts === "function" && $("chk-left")) renderAccessCounts();
 }
 // (owner 2026-11-27) what opens which entrance: point at (or tap) an icon under the overworld and the
@@ -495,12 +495,28 @@ const ACCESS_DEF = [   // id, icon (null: a label), name (the screens: OWDATA[mo
 let ACCESS = [];
 function setAccess() { ACCESS = isChaos() ? [] : ACCESS_DEF.map(([id, ic, name]) => [id, ic, name, OWDATA[owm()].access[id] || []]); }
 setAccess();
-let accShown = null;                        // the one lit now (renderMap keeps it lit)
-function showAccess(a) {
+let accShown = null;                        // what's lit now (renderMap keeps it lit)
+// (owner 2026-12-09, a player's ask) the icons clicked stay on together (their spots all lit), and "available now"
+// clicked lights every unchecked entrance Link can open with what he has (kept up to date as items are marked)
+var accHeld = new Set();                    // the icons' ids clicked on, "avail" the counter (var: renderMap may
+                                            //  run before this line)
+const AVAIL = ["avail", null, "Everything Link can open now", null];
+function accScreens(ids) {
+  const out = new Set();
+  for (const a of ACCESS) if (ids.has(a[0])) a[3].forEach((x) => out.add(x));
+  if (ids.has("avail")) ents().filter(unchecked).filter(openable).forEach((x) => out.add(x));
+  return out;
+}
+function showAccess(a) {                    // (a: an icon's entry while pointed at, or null: the held ones only)
   accShown = a;
-  $("map").classList.toggle("acc-on", !!a);
-  $("map").querySelectorAll(".cell").forEach((c) => c.classList.toggle("acc-hit", !!a && a[3].includes(+c.dataset.s)));
-  $("access").querySelectorAll("button").forEach((b) => b.classList.toggle("cur", !!a && b.dataset.id === a[0]));
+  const ids = new Set(accHeld);
+  if (a) ids.add(a[0]);
+  const lit = accScreens(ids);
+  $("map").classList.toggle("acc-on", ids.size > 0);
+  $("map").querySelectorAll(".cell").forEach((c) => c.classList.toggle("acc-hit", ids.size > 0 && lit.has(+c.dataset.s)));
+  $("access").querySelectorAll("button").forEach((b) => b.classList.toggle("cur", ids.has(b.dataset.id)));
+  const av = $("chk-avail") && $("chk-avail").closest(".ck");
+  if (av) av.classList.toggle("cur", accHeld.has("avail"));
 }
 // (bomb walls once he has bombs: the Bombs item; the ladder's spot needs a bomb too)
 const ACCESS_OK = { open: () => true, bomb: () => has("bomb"), candle1: () => has("candle"), candle2: () => has("candle", 2),
@@ -523,15 +539,13 @@ function renderAccessCounts() {
 function renderAccess() {
   setAccess();
   const box = $("access"); box.replaceChildren();
-  const show = showAccess;
-  let held = null;                          // (a tap holds it on until another tap)
-  for (const a of ACCESS) {
-    const b = el("button", { type: "button", className: "acc", title: `${a[2]}: ${a[3].length}` });
+  for (const a of ACCESS) {                 // (a tap turns it on or off; several can be on)
+    const b = el("button", { type: "button", className: "acc", title: `${a[2]}: ${a[3].length} (click: keep lit)` });
     b.dataset.id = a[0];
     b.append(a[1] ? icon(a[1]) : el("span", { className: "acclabel", textContent: "OPEN" }), el("span", { className: "accn" }));
-    b.onmouseenter = () => show(a);
-    b.onmouseleave = () => show(held);
-    b.onclick = () => { held = held === a ? null : a; show(held); };
+    b.onmouseenter = () => showAccess(a);
+    b.onmouseleave = () => showAccess(null);
+    b.onclick = () => { accHeld.has(a[0]) ? accHeld.delete(a[0]) : accHeld.add(a[0]); showAccess(null); };
     box.append(b);
   }
 }
@@ -542,6 +556,10 @@ renderAccess();
   c.append(el("div", { className: "ck", innerHTML: '<b id="chk-left">0</b><span>checks left</span>' }),
     el("div", { className: "ck avail", innerHTML: '<b id="chk-avail">0</b><span>available now</span>' }));
   $("access").before(c);                                            // (a bar under the overworld: owner's pick)
+  const av = c.querySelector(".avail");                             // (owner 2026-12-09: click - light them all)
+  av.title = "Click: light every entrance you can open now";
+  av.style.cursor = "pointer";
+  av.onclick = () => { accHeld.has("avail") ? accHeld.delete("avail") : accHeld.add("avail"); showAccess(null); };
 }
 renderAccessCounts();
 // (owner 2026-11-28) an overworld window: its middle at the pointer's height (the square's middle without one),

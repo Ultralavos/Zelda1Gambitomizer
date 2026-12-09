@@ -463,6 +463,7 @@ body.stream .acc .acclabel { font-size: 9px; }
 .ck { flex: 1 1 0; display: flex; align-items: baseline; justify-content: center; gap: 8px; background: #000; border: 2px solid var(--line);
   border-radius: 8px; padding: 4px 8px; }
 .ck b { font: bold 26px ui-monospace, monospace; color: var(--accent); }
+.ck.avail.cur { border-color: #5ff0ff; box-shadow: 0 0 6px #5ff0ff88; }   /* (owner 2026-12-09: lighting all it counts) */
 .ck.avail b { color: #5ff0ff; }
 .ck span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
 .acc { position: relative; }
