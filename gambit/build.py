@@ -167,8 +167,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
     from . import dungeons as DG, oldman, offers
     plan = None
+    from . import levelsets as LS       # (owner 2026-12-09: with Enemy Mix, the levels' enemy sets dealt)
+    lsets = LS.deal(seed) if mix else None
     if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
-        plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"))
+        plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"),
+                             LS.sets_of(lsets) if lsets else None)
         if bdeal:                       # (the guardians from their boss groups' blocks)
             BG.redraw_shrines(plan, bdeal, seed)
     if bdeal:                           # (each level's block: every block in 3 of the levels and shrines at least)
@@ -206,6 +209,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     push = overworld.push_screens(out, quest)
     if mix:                             # (Enemy Mix, ZORA's: gambit.mix; the rooms and screens final)
         from . import mix as MX
+        LS.apply(out, bytes(src), seed, lsets, plan, (0 if dungeonset == "2q" else 2) if shrines else None)
         mixrep = MX.apply(out, bytes(src), seed, push, (0 if dungeonset == "2q" else 2) if shrines else None)   # (the shrines too)
     HL.apply_table(out)                 # (the health table, after the mix; the leveled forms' as they are made)
     en = None

@@ -1750,7 +1750,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         s.label("close").b(0xA9, 0x00, 0xA2, FN_PIC1).abs(0x20, GATE).abs(0x4C, CLOSING)
         return s
     def stubs2(org5):
-        s = stubs(org5)
+        s = Asm(org5)                   # (owner 2026-12-09: apart from stubs - bank 5's room comes in small pieces)
         # (a bomb's blast by a wall: BOMB says the door's type, as bank 5's $A3F6 would, Bombsmith's and X-ray
         # Glasses' changes made)
         s.label("bmb").abs(0x8E, TMPX).b(0xA2, FN_BOMB).abs(0x20, GATE).abs(0xAE, TMPX).b(0x60)
@@ -1769,7 +1769,8 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         s.label("rs_w").abs(0xAD, RODPAL).br(0xD0, "rs_go").b(0x68, 0x68)
         s.label("rs_go").b(0x60)
         return s
-    s = _alloc5(rom, stubs2)
+    s1, s = _alloc5(rom, stubs), _alloc5(rom, stubs2)
+    s.labels.update({k: v for k, v in s1.labels.items() if k in ("row", "close")})
     # (owner 2026-12-05, 0.211) the fixed bank's weapon code runs with bank 5 in, or bank 2 (the mode dispatcher's,
     # $EB30) while the whirlwind carries Link: a swing as it took him jumped into bank 2's empty room and the game
     # froze. So the stubs are written in both banks, at the same address

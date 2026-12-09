@@ -1150,33 +1150,25 @@ def _road_xy(org: int, tab: list):
     return a
 
 
-# (owner 2026-12-09) Link just appears coming out of an Any road, off the stairs and out of the doorway: mode 4's
-# walk out of the cave (step 1: LDA $E9 / BMI past it (a doorway: none) / JSR the step $AC16, carry when done)
-# becomes JSR ROAD_APPEAR: on a room of the Any road list (not the start screen), Link at its exit (tables A and F,
-# WRAM $687E / $6AFE; a door's a square lower) and done (carry); else as it was.
-ROAD_APPEAR_AT, ROAD_APPEAR_BYTES, WALK_OUT = 0x8782, bytes.fromhex("a5e930052016ac"), 0xAC16
+# Mode 4's step 1 (LDA $E9 / BMI past it / JSR the walk out, $AC16: carry when done) becomes JSR ROAD_STILL: on a
+# room of the Any road list (not the start screen) done at once (carry) - no walk; else as it was.
+ROAD_STILL_AT, ROAD_STILL_BYTES, WALK_OUT = 0x8782, bytes.fromhex("a5e930052016ac"), 0xAC16
 
 
-def _road_appear(org: int, tab: list):
-    """tab: per road, Link's y for row 0 of its exit (a door: a square below it, out of the doorway)."""
+def _road_still(org: int):
     from .asm import Asm
     a = Asm(org)
-    a.label("rap").b(0xA0, 0x03)
-    a.label("ra_l").abs(0xB9, ROAD_LIST).b(0xC5, 0xEB).br(0xF0, "ra_f").b(0x88).br(0x10, "ra_l")
-    a.label("ra_o").b(0xA5, 0xE9).br(0x30, "ra_d").abs(0x4C, WALK_OUT)               # (not an Any road: as it was)
-    a.label("ra_f").b(0xA5, 0xEB).abs(0xCD, 0x6BAD).br(0xF0, "ra_o")                # (nor the start screen)
-    a.abs(0xB9, "tab").b(0x85, 0x00)
-    a.b(0xA4, 0xEB).abs(0xB9, 0x687E).b(0x29, 0xF0, 0x85, 0x70)
-    a.abs(0xB9, 0x6AFE).b(0x29, 0x07, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x84)
-    a.label("ra_d").b(0x38, 0x60)
-    a.label("tab").b(*tab)
+    a.label("rst").b(0xA0, 0x03)
+    a.label("rs_l").abs(0xB9, ROAD_LIST).b(0xC5, 0xEB).br(0xF0, "rs_f").b(0x88).br(0x10, "rs_l")
+    a.label("rs_o").b(0xA5, 0xE9).br(0x30, "rs_d").abs(0x4C, WALK_OUT)
+    a.label("rs_f").b(0xA5, 0xEB).abs(0xCD, 0x6BAD).br(0xF0, "rs_o")
+    a.label("rs_d").b(0x38, 0x60)
     return a
 
 
 # (owner 2026-12-09) Out of an Any road: mode 4's first step puts Link at the exit (ADC #$4D / STA $84, $87FE);
 # JSR ROAD_DOOR puts him where he appears on a room of the Any road list (a door's a square below the doorway - the
-# exit itself stays the doorway: going in, Link walks to it). Whatever way he went in ($65: the stairs tile walks
-# him out, step 1 - ROAD_APPEAR; else no step 1) he stands there.
+# exit itself stays the doorway: going in, Link walks to it), whatever way he went in; ROAD_STILL: no walk out.
 ROAD_DOOR_AT, ROAD_DOOR_BYTES = 0x87FE, bytes.fromhex("694d8584")
 
 
@@ -1188,7 +1180,9 @@ def _road_door(org: int, tab: list):
     a.label("rd_x").b(0xA5, 0x84, 0x60)
     a.label("rd_f").b(0xA5, 0xEB).abs(0xCD, 0x6BAD).br(0xF0, "rd_x")
     a.abs(0xB9, "tab").b(0x85, 0x00, 0xA4, 0xEB)
-    a.abs(0xB9, 0x6AFE).b(0x29, 0x07, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x84, 0x60)
+    a.abs(0xB9, 0x6AFE).b(0x29, 0x07, 0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x84)
+    a.b(0xA9, 0x00, 0x85, 0x65)                         # ($65 not the stairs tile: no rising out of stairs)
+    a.b(0xA5, 0x84, 0x60)
     a.label("tab").b(*tab)
     return a
 
@@ -1205,17 +1199,13 @@ def _install_road_appear(rom: bytearray, tab: list) -> None:
         at = rom[o + 1] | rom[o + 2] << 8
         t = _road_door(at, tab).labels["tab"]
         rom[R.off(5, t):R.off(5, t) + 4] = bytes(tab)
-    o = R.off(5, ROAD_APPEAR_AT)
-    if rom[o:o + 7] == ROAD_APPEAR_BYTES:
+    o = R.off(5, ROAD_STILL_AT)
+    if rom[o:o + 7] == ROAD_STILL_BYTES:
         from . import space
-        size = len(_road_appear(0x8000, tab).bytes())
-        at = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"rap": bytes(size)})["rap"]
-        rom[R.off(5, at):R.off(5, at) + size] = _road_appear(at, tab).bytes()
+        size = len(_road_still(0x8000).bytes())
+        at = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"rst": bytes(size)})["rst"]
+        rom[R.off(5, at):R.off(5, at) + size] = _road_still(at).bytes()
         rom[o:o + 7] = bytes([0x20, at & 0xFF, at >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
-    else:                               # (made already: its table again)
-        at = rom[o + 1] | rom[o + 2] << 8
-        t = _road_appear(at, tab).labels["tab"]
-        rom[R.off(5, t):R.off(5, t) + 4] = bytes(tab)
 
 
 def _install_road_xy(rom: bytearray, tab: list) -> None:

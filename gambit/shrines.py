@@ -2,7 +2,8 @@
 
 The grid: the second quest's levels 1-6 slot (first quest or Random Shapes dungeons), or the first quest's (second
 quest dungeons). The shrines take its top four rows (cells 0-61: each cell's room memory is one save byte).
-Their rooms come from the other quest's levels 1-9. Each shrine rolls an enemy set (A: levels 1, 2, 7; B: 3, 5, 8;
+Their rooms come from the other quest's levels 1-9. Each shrine rolls an enemy set (no set more than twice, owner
+2026-12-09) (A: levels 1, 2, 7; B: 3, 5, 8;
 C: 4, 6, 9) and a boss group (A: levels 1, 2, 5, 7; B: 3, 4, 6, 8; C: 9) when the seed is built: its host is a level
 of that enemy set (its rooms and monsters, palettes, level code: Link is "in" that level), its guardian a boss room of
 a level of that boss group (its graphics: bank 3's boss-set getter, $80BC, gives a shrine its group's).
@@ -102,17 +103,20 @@ def _spots(rooms: dict, ent, table) -> None:
                 r.secret_info = SecretInfo(RoomAction.ALL_DEAD, r.item_position)
 
 
-def plan(world, dset: str, rng):
+def plan(world, dset: str, rng, sets=None):
     """The four shrines: [{letter, host, cells, rooms {cell: Room}, entrance, guardian, prize, item_positions}] and
-    the grid's LevelBlock. world: a fresh parse (both quests' levels)."""
+    the grid's LevelBlock. world: a fresh parse (both quests' levels); sets: {set: its levels} when the levels' sets
+    are dealt (gambit.levelsets), else ENEMY_SETS."""
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, ItemInfo, SecretInfo
     from .shapes import grow, STYLES
     levels = world.levels if dset == "2q" else world.levels_2q
     picks, used = [], set()
-    for _ in range(4):
-        es, bs = rng.choice("ABC"), rng.choice("ABC")
-        opts = [lv for lv in ENEMY_SETS[es] if lv not in used] or list(ENEMY_SETS[es])
+    ess = rng.sample("AABBCC", 4)       # (owner 2026-12-09: no enemy set more than twice among the four)
+    for k in range(4):
+        es, bs = ess[k], rng.choice("ABC")
+        sets_now = sets or ENEMY_SETS
+        opts = [lv for lv in sets_now[es] if lv not in used] or list(sets_now[es])
         host = rng.choice(opts)
         used.add(host)
         picks.append((host, es, bs))
