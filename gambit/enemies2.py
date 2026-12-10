@@ -1408,7 +1408,12 @@ def _fydr9(org):
     """(owner 2026-12-10) FYDR (bank 9, FN_FYDR: the gate's argument the slot): a fairy twin drawn - the fairy's two
     frames side by side (tiles $50 / $52; flying left both flipped), palette 3 (the item writer's two-tile entry)."""
     a = Asm(org)
-    a.label("fydr").b(0xBA).abs(0xBD, 0x0106).b(0xAA).abs(0x20, 0xFA93).b(0xB5, 0x98, 0x4A).br(0xB0, "fy_n").b(0xE6, 0x0F)
+    a.label("fydr").b(0xBA).abs(0xBD, 0x0106).b(0xAA)
+    # (the move: ROSE_SPD a frame its way, the clock: still; past the far wall gone - its type 0, no draw)
+    a.abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m").b(0xA9, (-ROSE_SPD) & 0xFF)
+    a.label("fy_m").b(0x18, 0x75, 0x70, 0x95, 0x70, 0x38, 0xE9, ROSE_X[0] - 8, 0xC9, ROSE_X[1] - ROSE_X[0] + 16)
+    a.br(0x90, "fy_dr").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
+    a.label("fy_dr").abs(0x20, 0xFA93).b(0xB5, 0x98, 0x4A).br(0xB0, "fy_n").b(0xE6, 0x0F)
     a.label("fy_n").b(0xA9, 0x03).abs(0x20, 0x7988)
     a.b(0xA9, FAIRY_TILES[0], 0x85, 0x02, 0xA9, FAIRY_TILES[1], 0x85, 0x03, 0x86, 0x08)
     a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
@@ -2005,13 +2010,11 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         if rose:    # (owner 2026-12-09) FYU, BAT state ROSE_ST: the rose Aquamentus' fairy twins - across ROSE_SPD a
             #  frame (the clock: still), at the far wall gone; the cave flame's touch; drawn as the fairy's two frames
             #  side by side (tiles $50 / $52; flying left both flipped), palette 3 (the item writer's two-tile entry)
-            a.label("b_fy").abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m")
-            a.b(0xA9, (-ROSE_SPD) & 0xFF)
-            a.label("fy_m").b(0x18, 0x75, 0x70, 0x95, 0x70, 0x38, 0xE9, ROSE_X[0] - 8, 0xC9, ROSE_X[1] - ROSE_X[0] + 16)
-            a.br(0x90, "fy_t").abs(0x4C, "b_x")
-            a.label("fy_t").abs(0x20, 0x7AA7)
-            # (owner 2026-12-10, bank 4 full with the rose Manhandla: the draw bank 9's, FYDR)
-            a.label("fy_dr").b(0x8A, 0xA2, FN_FYDR).abs(0x20, GATE).b(0xAA, 0x60)
+            # (owner 2026-12-10, bank 4 full with the rose Manhandla: the move and the draw bank 9's, FYDR; here the
+            #  touch only - $7AA7 needs bank 4 in - unless FYDR took it off, past the wall)
+            a.label("b_fy").b(0x8A, 0xA2, FN_FYDR).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fy_r")
+            a.abs(0x4C, 0x7AA7)
+            a.label("fy_r").b(0x60)
         a.label("b_1")
         if rose:                        # (the fairy twins' state, ROSE_ST: FYU, just above)
             a.b(0xC9, ROSE_ST).br(0xF0, "b_fy")
