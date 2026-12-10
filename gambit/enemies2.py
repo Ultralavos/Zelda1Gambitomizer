@@ -190,6 +190,7 @@ ROSE_AT, ROSE_HP, ROSE_ST, ROSE_SPD, ROSE_FIRST = 12, 0xE0, 6, 3, 120
 ROSE_GAPS = ((0xB0, 120), (0x70, 90), (0x00, 60))   # (its health at or over: the gap in frames)
 ROSE_X, ROSE_ROWS = (0x20, 0xD0), (0x5D, 0x6D, 0x7D, 0x8D, 0x9D, 0xAD, 0xBD)
 FAIRY_TILES = (0x50, 0x52)
+FN_FYDR = 0x47                          # (bank 9: the fairy twins' draw - bank 4 full; the gate's last free FN)
 # (owner 2026-12-10) the rose Manhandla, its third form: from Lv9 (ROSEM_AT; Boss Levels moves it; a shrine's sooner),
 # Rose A (its draw's palette 3: MPAL, MANF 3), each head ROSEM_HP (5) health; its fireballs the game's. The rose
 # Aquamentus' fairy twins (RWAVE, ROSE_SPD), each wave ROSEM_GAP frames after the last one's gone (the first that long
@@ -1403,6 +1404,18 @@ def fg9(org, rom, var) -> Asm:
     return a
 
 
+def _fydr9(org):
+    """(owner 2026-12-10) FYDR (bank 9, FN_FYDR: the gate's argument the slot): a fairy twin drawn - the fairy's two
+    frames side by side (tiles $50 / $52; flying left both flipped), palette 3 (the item writer's two-tile entry)."""
+    a = Asm(org)
+    a.label("fydr").b(0xBA).abs(0xBD, 0x0106).b(0xAA).abs(0x20, 0xFA93).b(0xB5, 0x98, 0x4A).br(0xB0, "fy_n").b(0xE6, 0x0F)
+    a.label("fy_n").b(0xA9, 0x03).abs(0x20, 0x7988)
+    a.b(0xA9, FAIRY_TILES[0], 0x85, 0x02, 0xA9, FAIRY_TILES[1], 0x85, 0x03, 0x86, 0x08)
+    a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+    a.b(0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
+    return a
+
+
 def _rose8(a, G, aqua: bool = True, man: bool = False) -> None:
     """(owner 2026-12-09) The rose forms' bank 8 code (the rose seeds' only): ROSE their colors, RWAVE a wave of fairy
     twins ($0C of them); the rose Aquamentus' (aqua): AQRO its init (out to gambit.enemies' OUT), ROFR the armed play
@@ -1997,11 +2010,8 @@ def blobs(L: dict, L4=None, var=None) -> dict:
             a.label("fy_m").b(0x18, 0x75, 0x70, 0x95, 0x70, 0x38, 0xE9, ROSE_X[0] - 8, 0xC9, ROSE_X[1] - ROSE_X[0] + 16)
             a.br(0x90, "fy_t").abs(0x4C, "b_x")
             a.label("fy_t").abs(0x20, 0x7AA7)
-            a.label("fy_dr").abs(0x20, 0xFA93).b(0xB5, 0x98, 0x4A).br(0xB0, "fy_n").b(0xE6, 0x0F)
-            a.label("fy_n").b(0xA9, 0x03).abs(0x20, 0x7988)
-            a.b(0xA9, FAIRY_TILES[0], 0x85, 0x02, 0xA9, FAIRY_TILES[1], 0x85, 0x03, 0x86, 0x08)
-            a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
-            a.b(0xA9, 0x01, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
+            # (owner 2026-12-10, bank 4 full with the rose Manhandla: the draw bank 9's, FYDR)
+            a.label("fy_dr").b(0x8A, 0xA2, FN_FYDR).abs(0x20, GATE).b(0xAA, 0x60)
         a.label("b_1")
         if rose:                        # (the fairy twins' state, ROSE_ST: FYU, just above)
             a.b(0xC9, ROSE_ST).br(0xF0, "b_fy")
@@ -2220,6 +2230,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
         RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
     RL.extend9(rom, {FN_VINIT: "vinit", FN_VSPL: "vspl"}, lambda org: vire9(org, rom, vtab))   # (the orange Vire)
+    if "rose" in (fv["aquamentus"], fv["manhandla"]):       # (owner 2026-12-10: the fairy twins' draw, FN_FYDR)
+        RL.extend9(rom, {FN_FYDR: "fydr"}, lambda org: _fydr9(org))
     RL.extend9(rom, {G.FN_GTILE: "gtile"},    # (owner 2026-12-08: the Ganon fight's tiles, bank 9 - bank 8 full)
                lambda org: G.tiles9(org, rom, src, True, helper, groups, standin))
     if True:        # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok; 2026-12-09: every seed's,
