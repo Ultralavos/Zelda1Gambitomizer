@@ -223,6 +223,10 @@ def variants(seed) -> dict:
 DIG, DMINI, DIG_AT, DIG_HP, DMINI_HP = 0x38, 0x18, 7, None, 0xA0
 DIGF, DFLUTE, USED_FLUTE, DIG_MAX = 0x0172, 0x0173, 0x051B, 6
 STATUE_TIMES = (0x50, 0x80, 0xF0, 0x60)  # (bank 4 $8639: the statues' reloads)
+# (owner 2026-12-10, toned down) the grey Digdogger's bombs: none till it splits in 3; then one at a time - Link's
+# square, then two random squares, round again - DIG_GAPS apart: (3 minis or more up: 2 s; 2 or 1: 1.5 s); the
+# recorder no longer calls a volley (it splits it as ever). DFLUTE the turn then. (The note above: the old way.)
+DIG_GAPS = ((3, 120), (0, 90))
 # (owner 2026-12-05) its jade form, the seed's other pick (the trap family's colors): from Lv11 (JADE_AT; Boss Levels
 # moves it), palette 3 jade (its, its minis' and its traps'; the traps' touch JADE_DMG hearts, the game's back when
 # it's gone). Blade traps (the game's $49: its look, its touch, its block of
@@ -515,7 +519,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         _frost8(a, rom, fr_aq, fr_dg, FRF)
     # (the grey Digdogger: DIGF, the first volley after the statues' shortest wait, its colors, the frame armed)
     a.label("dig" if dgrey else "dig_grey").b(0xA5, 0x10).br(0xF0, "dg_n").abs(0x20, "blvl").b(0xC9, SC.lv("digdogger", DIG_AT)).br(0x90, "dg_n")
-    a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, STATUE_TIMES[0], 0x85, 0x27).abs(0xAD, USED_FLUTE).abs(0x8D, DFLUTE)
+    a.b(0xA9, 0x01).abs(0x8D, DIGF).b(0xA9, DIG_GAPS[0][1], 0x85, 0x27, 0xA9, 0x02).abs(0x8D, DFLUTE)   # (Link's first)
     a.abs(0x20, "grey").abs(0x4C, "arm")
     a.label("dg_n").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
     # (the plum Digdogger: D1F 1, its colors, the frame armed)
@@ -565,31 +569,29 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("dmini" if dgrey else "dmini_grey").abs(0xAD, DIGF).br(0xF0, "dm_r")   # (its minis: 10 health, no bombs)
     a.b(0xA9, SC.hp(DMINI, DMINI_HP)).abs(0x9D, 0x0485).abs(0xBD, 0x04B2).b(0x09, 0x08).abs(0x9D, 0x04B2)
     a.label("dm_r").b(0x60)
-    # DFR (the play frame, DIGF): none of them left: off; the clock: nothing; the recorder just played, or the
-    # timer out: a volley and the timer again
-    a.label("dfr" if dgrey else "dfr_grey").b(0xA0, 0x0B)
-    a.label("df_l").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xF0, "df_on").b(0xC9, DMINI).br(0xF0, "df_on")
-    a.b(0x88).br(0xD0, "df_l").b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
-    a.label("df_on").abs(0xAD, 0x066C).br(0xF0, "df_go").b(0x60)
-    a.label("df_go")
-    a.abs(0xAE, USED_FLUTE).abs(0xAD, DFLUTE).abs(0x8E, DFLUTE).br(0xD0, "df_t").b(0xE0, 0x00).br(0xD0, "df_v")
-    a.label("df_t").b(0xA5, 0x27).br(0xF0, "df_v").b(0x60)
-    a.label("df_v").b(0xA5, 0x18, 0x29, 0x03, 0xA8).abs(0xB9, "dtimes").b(0x85, 0x27)
-    a.b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x06)                     # Link's square: x
-    a.b(0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x85, 0x07)   # and y
-    a.b(0xA5, 0x06, 0x85, 0x02, 0xA5, 0x07, 0x85, 0x03).abs(0x20, "rb")            # 1: his
-    a.b(0xA5, 0x07, 0x24, 0x19).br(0x30, "df_s")                                   # 2: north (or south)
-    a.b(0xC9, 0x7D).br(0x90, "df_s2").b(0xE9, 0x20).br(0xB0, "df_y")
-    a.label("df_s").b(0xC9, 0xAE).br(0xB0, "df_n2").b(0x69, 0x20).br(0x90, "df_y")
-    a.label("df_s2").b(0x69, 0x20).br(0x90, "df_y")
-    a.label("df_n2").b(0xE9, 0x20)
-    a.label("df_y").b(0x85, 0x03, 0xA5, 0x06, 0x85, 0x02).abs(0x20, "rb")
-    a.b(0xA5, 0x06, 0x24, 0x1A).br(0x30, "df_e")                                   # 3: west (or east)
-    a.b(0xC9, 0x40).br(0x90, "df_e2").b(0xE9, 0x20).br(0xB0, "df_x")
-    a.label("df_e").b(0xC9, 0xB1).br(0xB0, "df_w2").b(0x69, 0x20).br(0x90, "df_x")
-    a.label("df_e2").b(0x69, 0x20).br(0x90, "df_x")
-    a.label("df_w2").b(0xE9, 0x20)
-    a.label("df_x").b(0x85, 0x02, 0xA5, 0x07, 0x85, 0x03).abs(0x20, "rb")
+    # DFR (the play frame, DIGF; owner 2026-12-10, toned down): none of them left: off; the clock: nothing; the
+    # big one still whole: no bombs, the timer held at DIG_GAPS' first (the first bomb that long after the split);
+    # else the timer out: one bomb - in turn Link's square, then two random squares - and the timer again by how
+    # many minis are up (DFLUTE the turn, 0-2)
+    a.label("dfr" if dgrey else "dfr_grey").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0D, 0xA0, 0x0B)   # ($0C minis, $0D big)
+    a.label("df_l").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xD0, "df_m").b(0xE6, 0x0D)
+    a.label("df_m").b(0xC9, DMINI).br(0xD0, "df_n").b(0xE6, 0x0C)
+    a.label("df_n").b(0x88).br(0xD0, "df_l").b(0xA5, 0x0C, 0x05, 0x0D).br(0xD0, "df_on")
+    a.b(0xA9, 0x00).abs(0x8D, DIGF).b(0x60)
+    a.label("df_on").abs(0xAD, 0x066C).br(0xD0, "df_r").b(0xA5, 0x0D).br(0xF0, "df_go")
+    a.b(0xA9, DIG_GAPS[0][1], 0x85, 0x27, 0x60)                                    # (whole: held)
+    a.label("df_go").b(0xA5, 0x27).br(0xD0, "df_r")
+    a.b(0xA0, DIG_GAPS[1][1], 0xA5, 0x0C, 0xC9, DIG_GAPS[0][0]).br(0x90, "df_g").b(0xA0, DIG_GAPS[0][1])
+    a.label("df_g").b(0x84, 0x27).abs(0xAE, DFLUTE).b(0xE8, 0xE0, 0x03).br(0x90, "df_t").b(0xA2, 0x00)
+    a.label("df_t").abs(0x8E, DFLUTE).b(0x8A).br(0xD0, "df_rnd")
+    a.b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x29, 0xF0, 0x85, 0x02)                     # Link's square: x
+    a.b(0xA5, 0x84, 0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x85, 0x03)   # and y
+    a.abs(0x4C, "rb")
+    a.label("df_rnd").b(0xA5, 0x18, 0x29, 0x0F)                                    # a random column 2-13
+    a.label("df_c").b(0xC9, 0x0C).br(0x90, "df_c2").b(0xE9, 0x0C).br(0xB0, "df_c")
+    a.label("df_c2").b(0x18, 0x69, 0x02, 0x0A, 0x0A, 0x0A, 0x0A, 0x85, 0x02)
+    a.b(0xA5, 0x19, 0x29, 0x07, 0xC9, 0x07).br(0x90, "df_w").b(0xA9, 0x03)        # a random row 0-6
+    a.label("df_w").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x5D, 0x85, 0x03).abs(0x4C, "rb")
     a.label("df_r").b(0x60)
     # RB: a red bomb on the square at $02 / $03 (DIG_MAX out at most; X, $06 / $07 kept)
     a.label("rb").b(0xA9, 0x00, 0x85, 0x04, 0xA0, 0x0B)
