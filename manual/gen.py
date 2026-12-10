@@ -615,9 +615,11 @@ def en_card(name, normal, up):
     return f'<div class="encard{wide}"><h2>{E(name)}</h2><div class="sprow">{figs}</div></div>'
 
 
-for k in range(0, len(ENEMIES), 7):    # (owner 2026-12-06: seven a page, the frost forms' wider cards)
+_g = [n for n, *_ in ENEMIES].index("Gohma")   # (owner 2026-12-10: the Gohmas' wide card on the page number - it
+_cuts = [k for k in range(0, _g, 7)] + [_g, len(ENEMIES)]  # starts the last page, with Patra and Ganon)
+for k, k2 in zip(_cuts, _cuts[1:]):    # (owner 2026-12-06: seven a page, the frost forms' wider cards)
     P('<section class="page"><h1 class="band">ENEMIES THAT GROW (CONT.)</h1><div class="engrid">' +
-      "".join(en_card(*x) for x in ENEMIES[k:k + 7]) + "</div></section>")
+      "".join(en_card(*x) for x in ENEMIES[k:k2]) + "</div></section>")
 
 # ---------------- tracker
 P(f'''<section class="page"><h1 class="band">THE TRACKER</h1>
