@@ -268,6 +268,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     TI.apply(out, shown, CODE)        # (the title shows the seed as given)
     from . import slots as SL
     SL.apply(out)                       # (owner 2026-12-10: two save files; the third's room is the stats cards')
+    from . import stats as ST
+    ST.apply(out)                       # (owner 2026-12-10: the stats card: its clock)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)

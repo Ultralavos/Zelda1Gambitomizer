@@ -33,6 +33,7 @@ when it is first used); a region belongs to one purpose, and nothing is placed a
   bank 5 $859D-$85FF (99 bytes)     $FF fill after an RTS ("bank5e": more of bank 5's)
   bank 2 $B000-$B0FF (256 bytes)    $FF fill ("bank2": gambit.title's file code; bank 2's $AF90-$AFFF mirrors bank 5's stubs)
   bank 2 $B100-$BF2E (3631 bytes)   $FF fill ("bank2b": gambit.slots' menus, the stats card)
+  bank 0 $8000-$8D5F (3424 bytes)   $FF fill before the audio code ("bank0": gambit.stats' clock)
   bank 1 $8077-$80A0, $8152-$8178   quotes $01's and $07's old words ("q01", "q07": gambit.letter frees them;
                                     not free in a clean ROM)"""
 from . import rom as R
@@ -46,6 +47,7 @@ REGIONS = {"q0a": (1, 0x81AE, 0x8241), "columns": (5, 0xB8A0, 0xBE80), "bank5": 
            "bank5e": (5, 0x859D, 0x8600),
            "bank2": (2, 0xB000, 0xB100),        # (owner 2026-12-07: gambit.title's file code)
            "bank2b": (2, 0xB100, 0xBF2F),       # (owner 2026-12-10: gambit.slots, the stats card)
+           "bank0": (0, 0x8000, 0x8D60),        # (owner 2026-12-10: gambit.stats' clock, from the NMI with bank 0 in)
            **{f"bank{b}": (b, 0x8000, 0xBF50) for b in range(8, 15)},     # (the 256 KB build's new banks, gambit.rom)
            "bank8": (8, 0x8000, 0xBF42), "bank9": (9, 0x8000, 0xBF42),
            "bank5h": (5, 0x8000, 0x8000)}      # (gambit.columns.free_old: the moved heaps' old places, per build)   # ($BF42-$BF4F: gambit.relics' TO9 in both)
