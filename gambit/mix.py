@@ -124,7 +124,7 @@ def _shrines(out: bytearray, slot: int, deal, rng) -> int:
     return n
 
 
-def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None) -> dict:
+def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None, owned=None) -> dict:
     """special: the screens with a rock or gravestone to push; shrine_slot: the shrines' level block (gambit.shrines),
     or None. Returns a report."""
     from . import dungeons as _D        # noqa: F401 (ZORA on the path)
@@ -144,6 +144,8 @@ def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None) -> dict:
         base = serialize_to_rom(parse_rom(snap), snap)
         gw = parse_rom(snap)
         van = parse_rom(bytes(src))
+    from .levelsets import own_rooms
+    own_rooms(gw, owned)                # (owner 2026-12-10: each level's own rooms, gambit.levelsets)
     van_codes = {s.screen_num: s.screen_code for s in van.overworld.screens}
     rng = _Rng(f"gambitomizer {seed} enemy mix")
     special = frozenset(special)
@@ -159,7 +161,9 @@ def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None) -> dict:
     staged = Staged()
     with _lenient(), _constants(consts):
         moved = OWM.shuffle_overworld_monsters(gw, gw.overworld, rng)
-        deal, gtile, redrawn = SEG.shuffle_enemy_groups(gw.blocks, gw, tier, rng, gw.overworld,
+        blocks = list(gw.blocks) + [b for b in (getattr(gw, "blocks_2q", None) or [])    # (owner 2026-12-10: a
+                                    if any(lv.block is b for lv in gw.levels)]  #  2Q set's levels' blocks redrawn too)
+        deal, gtile, redrawn = SEG.shuffle_enemy_groups(blocks, gw, tier, rng, gw.overworld,
                                                         gw.enemies.hp[Enemy.ZOL], staged, True, False)
         # (zora.generate.steps.shuffle_groups.apply_groups: the staged writes into the world)
         for block, offset, data in staged.tiles:

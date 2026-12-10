@@ -35,7 +35,21 @@ def sets_of(tiers: dict) -> dict:
     return {SETS[k]: tuple(lv for lv in sorted(tiers) if tiers[lv] == k) for k in range(3)}
 
 
-def apply(out: bytearray, src: bytes, seed, tiers: dict, shrines=None, shrine_slot=None) -> dict:
+def own_rooms(gw, owned) -> None:
+    """Each parsed level's rooms set to Gambit's own (owned: {level: rooms}), where given."""
+    for lv in gw.levels:
+        if owned and lv.level_num in owned:
+            lv.room_nums = sorted(owned[lv.level_num])
+
+
+def owned_of(world) -> dict:
+    """{level: its rooms} from Gambit's dungeon world (gambit.dungeons.LAST)."""
+    return {lv.level_num: sorted(lv.room_nums) for lv in world.levels}
+
+
+def apply(out: bytearray, src: bytes, seed, tiers: dict, shrines=None, shrine_slot=None, owned=None) -> dict:
+    """owned: {level: its rooms} from Gambit's own dungeons (gambit.dungeons.LAST; owner 2026-12-10: ZORA's flood
+    fill on the built game runs into the next level's rooms - Level 8's Pols Voices in Level 7's, set A's, pool)."""
     from . import dungeons as _D        # noqa: F401 (ZORA on the path)
     from .mix import _lenient, _Rng
     from zora.generate.ship import ENEMY_BANKS
@@ -55,6 +69,7 @@ def apply(out: bytearray, src: bytes, seed, tiers: dict, shrines=None, shrine_sl
     with _lenient():
         base = serialize_to_rom(parse_rom(snap), snap)
         gw = parse_rom(snap)
+        own_rooms(gw, owned)
         lists = RoomLists()
         blocks = list(gw.blocks) + list(getattr(gw, "blocks_2q", None) or [])   # (a 2Q set's levels: the second's)
         for lv in gw.levels:
