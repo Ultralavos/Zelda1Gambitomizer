@@ -196,7 +196,8 @@ FAIRY_TILES = (0x50, 0x52)
 # after it appears: the rose Aquamentus' pace at full health): ROSEM_WAVES (4 or 3 heads 3 pairs, 2 or 1 heads 5); no
 # fireballs (lag). RMFR the armed play frame (MANF); MPREV its timer (the plum's / grey's RAM).
 ROSEM_AT, ROSEM_HP, ROSEM_GAP = 8, 0x50, 120
-ROSEM_WAVES = (3, 5)                    # (owner 2026-12-10, its fireballs gone: 3 heads or 4 up 3 pairs, 1 or 2 up 5)
+ROSEM_WAVES = (3, 5)
+BOOM_BIT = 0x02                         # (an object's $04B2 weapon mask: the boomerang's bit)                    # (owner 2026-12-10, its fireballs gone: 3 heads or 4 up 3 pairs, 1 or 2 up 5)
 ROF, ROT = 0x011E, 0x011F               # (AQF, AQK)
 
 
@@ -1434,7 +1435,15 @@ def _rose8(a, G, aqua: bool = True, man: bool = False) -> None:
         # RMFR: its parts ($0E: the center and heads) gone, off; the clock or a fairy up: nothing; MPREV out: a wave
         # (ROSEM_WAVES by its heads)
         # (lag: its room already at the game's limit with its volleys - the look only every 4th frame, MPREV in 4s)
-        a.label("rmfr").b(0xA5, 0x15, 0x29, 0x03).br(0xF0, "rm_go0").b(0x60)
+        # (owner 2026-12-10: the boomerang hits it - its parts' mask's BOOM_BIT off while not stunned: it stuns, and
+        #  hurts with the Boomerang Emblem only, the game's own boomerang damage, 0 without; stunned, on: one hit a
+        #  throw, the boomerang turned back with the game's clink - its parts have no hurt time of their own)
+        a.label("rmfr").b(0xA0, 0x0B)
+        a.label("rk_l").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "rk_n").abs(0xB9, 0x04B2).b(0x29, 0xFF ^ BOOM_BIT)
+        a.abs(0xBE, 0x003D).br(0xF0, "rk_s").b(0x09, BOOM_BIT)
+        a.label("rk_s").abs(0x99, 0x04B2)
+        a.label("rk_n").b(0x88).br(0xD0, "rk_l")
+        a.b(0xA5, 0x15, 0x29, 0x03).br(0xF0, "rm_go0").b(0x60)
         a.label("rm_go0").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0E, 0xA0, 0x0B)
         a.label("rm_l").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "rm_b").b(0xE6, 0x0E)
         a.label("rm_b").b(0xC9, BAT).br(0xD0, "rm_n").abs(0xB9, 0x00AC).b(0xC9, ROSE_ST).br(0xD0, "rm_n").b(0xE6, 0x0C)
