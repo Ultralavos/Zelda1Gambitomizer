@@ -9,6 +9,15 @@ CARD_SIZE on. A card (offsets):
             60.0988 frames a second)
   3 PHASE   the second of the ten (0-9)
   4-6       seconds, minutes, hours (the hours stop at 255)
+  8-29      MAJ_SRC: where each of MAJORS was first taken (a SOURCES code; 0: never taken)
+  32-46     REL_SRC: where each of the seed's 15 relics was taken (by its place in the seed's relics)
+  48-54     KILLS: the bosses slain, by family (BOSSES; at most 255 each)
+
+Sources (TAKE, bank 9 through the gate - every item Link takes, in front of TakeItem's own hooks: a major or a
+relic not yet recorded gets the place it came from): a shrine (gambit.shrines' SHRINE), a level ($10), the open
+overworld (mode 5), else a cave: the relic shops and the book old man (gambit.relics' CURSH), the smuggler's
+hideout (its screen), the white and magic sword caves (person types $6C, $6D), the wood sword cave (or its shop),
+shops A-D, any other cave.
 
 The clock (owner 2026-12-10: "as close to a live split timer as possible"): every frame (the NMI, in place of its
 JSR DriveAudio with bank 0 in: TICK, which jumps on to it) while the game runs a file: modes 2-$0D and $10-$12
@@ -28,12 +37,34 @@ DRIVE_AUDIO = 0x9825
 REG_ARM = (0x9F6E, bytes.fromhex("68aaa9018d2604"))   # bank 2: register's END, a new file's B (PLA / TAX / LDA #1 /
                                                       # STA $0426: FileBReadyToSave)
 DEL = (0xA007, bytes.fromhex("a007a924"))             # bank 2: elimination, the name cleared (LDY #7 / LDA #$24)
-assert CARD + 2 * CARD_SIZE <= FILE3_ROOM[1]
+MAJ_SRC, REL_SRC, N_RELICS = 8, 32, 15
+MAJORS = (("wood sword", 0x01), ("white sword", 0x02), ("magical sword", 0x03), ("boomerang", 0x1D),
+          ("magic boomerang", 0x1E), ("bow", 0x0A), ("arrows", 0x08), ("silver arrows", 0x09), ("blue candle", 0x06),
+          ("red candle", 0x07), ("recorder", 0x05), ("bait", 0x04), ("letter", 0x15), ("wand", 0x10), ("raft", 0x0C),
+          ("book", 0x11), ("blue ring", 0x12), ("red ring", 0x13), ("ladder", 0x0D), ("magic key", 0x0B),
+          ("power bracelet", 0x14), ("magic shield", 0x1C))
+SOURCES = {**{f"Level {n}": n for n in range(1, 10)}, **{f"Shrine {n}": 9 + n for n in range(1, 5)},
+           "White sword cave": 14, "Magic sword cave": 15, "Shop": 16, "Relic shop": 17, "Book old man": 18,
+           "Smuggler's hideout": 19, "Wood sword cave": 20, "Cave": 21, "Overworld": 22}
+FN_TAKE, FN_KILL = 0x48, 0x49          # (the gate: bank 9's TAKE and KILL; relics.FN_COUNT 0x4A)
+KILLS = 48
+SCRATCH = 0x606A                        # (save RAM: the third file's items, free: gambit.slots) KILL's two bytes
+# (owner 2026-12-10) each family's object types; a family of parts (Manhandla's, the Gleeok's heads, the Digdoggers
+# a big one split into) counts once, as its last part dies
+BOSSES = (("aquamentus", (0x3D,), False), ("dodongo", (0x31, 0x32), False), ("manhandla", (0x3C,), True),
+          ("gleeok", (0x42, 0x43, 0x44, 0x45, 0x46), True), ("digdogger", (0x18, 0x38, 0x39), True),
+          ("gohma", (0x33, 0x34), False), ("patra", (0x47, 0x48), False))
+OLD_LIST = 0xEF66                       # bank 7: the recorder's old list (11 bytes), free once gambit.overworld rewrote it
+TAKE_SRC = 0x6C11                       # (file) bank 1's copy of TakeItem's $7391 (gambit.relics' hook there)
+assert CARD + 2 * CARD_SIZE <= FILE3_ROOM[1] and MAJ_SRC + len(MAJORS) <= REL_SRC
+assert REL_SRC + N_RELICS <= KILLS and KILLS + len(BOSSES) <= CARD_SIZE
 
 
 def _tick(org) -> Asm:
     a = Asm(org)
-    a.label("tick").b(0xA5, 0x12, 0xC9, 0x02).br(0x90, "out").b(0xC9, 0x0E).br(0x90, "run")
+    from .statscreen import PAGE        # (outside the win mode no page is shown)
+    a.label("tick").b(0xA5, 0x12, 0xC9, 0x13).br(0xF0, "t13").b(0xA9, 0xFF).abs(0x8D, PAGE)
+    a.label("t13").b(0xA5, 0x12, 0xC9, 0x02).br(0x90, "out").b(0xC9, 0x0E).br(0x90, "run")
     a.b(0xC9, 0x10).br(0x90, "out").b(0xC9, 0x13).br(0x90, "run").br(0xD0, "out")
     # mode $13: the run is done
     a.b(0xA2, 0x00, 0xA5, 0x16).br(0xF0, "dn").b(0xA2, CARD_SIZE)
@@ -73,6 +104,92 @@ def _menus(org) -> Asm:
     return a
 
 
+def _take9(org, relics: bool, shrines: bool, smuggler, woodsword: bool) -> Asm:
+    """TAKE (bank 9; the argument the item's code, at $0106 + S): its source into the file's card (Y kept)."""
+    from . import relics as RL, offers as O
+    from .shrines import SHRINE
+    a = Asm(org)
+    a.label("take").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0107)
+    if relics:
+        a.b(0xC9, RL.RELIC).br(0x90, "tk_m").b(0xC9, RL.RELIC + RL.SLOTS).br(0xB0, "tk_x2")
+        a.b(0x38, 0xE9, RL.RELIC, 0xA8).abs(0xB9, RL.OFFER).b(0xC9, N_RELICS).br(0xB0, "tk_x2")
+        a.b(0x18, 0x69, REL_SRC, 0xA8).abs(0x4C, "tk_c")
+    a.label("tk_m").b(0xA0, len(MAJORS) - 1)
+    a.label("tk_l").abs(0xD9, "majors").br(0xF0, "tk_f").b(0x88).br(0x10, "tk_l")
+    a.label("tk_x2").abs(0x4C, "tk_x")
+    a.label("tk_f").b(0x98, 0x18, 0x69, MAJ_SRC, 0xA8)
+    a.label("tk_c").b(0xA5, 0x16).br(0xF0, "tk_0").b(0x98, 0x18, 0x69, CARD_SIZE, 0xA8).abs(0xAD, CARD + CARD_SIZE)
+    a.abs(0x4C, "tk_k")
+    a.label("tk_0").abs(0xAD, CARD)
+    a.label("tk_k").b(0xC9, MAGIC_V).br(0xD0, "tk_x").abs(0xB9, CARD).br(0xD0, "tk_x")
+    # the source
+    if shrines:
+        a.abs(0xAD, SHRINE).br(0xF0, "sr_l").b(0x18, 0x69, 9).abs(0x4C, "sr_st")
+    a.label("sr_l").b(0xA5, 0x10).br(0xD0, "sr_st")
+    a.b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "sr_cv").b(0xA9, SOURCES["Overworld"]).br(0xD0, "sr_st")
+    a.label("sr_cv")
+    if relics:
+        a.abs(0xAD, RL.CURSH).b(0xC9, 0x02).br(0xB0, "sr_nr").b(0xA9, SOURCES["Relic shop"]).br(0xD0, "sr_st")
+        a.label("sr_nr").br(0xD0, "sr_sm").b(0xA9, SOURCES["Book old man"]).br(0xD0, "sr_st")
+    a.label("sr_sm")
+    if smuggler is not None:
+        a.b(0xA5, 0xEB, 0xC9, smuggler).br(0xD0, "sr_ty").b(0xA9, SOURCES["Smuggler's hideout"]).br(0xD0, "sr_st")
+    a.label("sr_ty")
+    if woodsword:
+        a.abs(0xAD, O.WOOD).br(0xD0, "sr_wd")
+    a.abs(0xAD, 0x0350).b(0xC9, O.WOOD_CAVE).br(0xF0, "sr_wd")
+    for t, name in zip(O.TRI_TYPES, ("White sword cave", "Magic sword cave")):
+        a.b(0xC9, t).br(0xD0, f"sr_t{t}").b(0xA9, SOURCES[name]).br(0xD0, "sr_st").label(f"sr_t{t}")
+    a.b(0xC9, O.SHOP_TYPES[0]).br(0x90, "sr_o").b(0xC9, O.SHOP_TYPES[-1] + 1).br(0xB0, "sr_o")
+    a.b(0xA9, SOURCES["Shop"]).br(0xD0, "sr_st")
+    a.label("sr_wd").b(0xA9, SOURCES["Wood sword cave"]).br(0xD0, "sr_st")
+    a.label("sr_o").b(0xA9, SOURCES["Cave"])
+    a.label("sr_st").abs(0x99, CARD)
+    a.label("tk_x").b(0x68, 0xA8, 0x60)
+    a.label("majors").b(*[c for _, c in MAJORS])
+    return a
+
+
+def _kill9(org) -> Asm:
+    """KILL (bank 9, from gambit.enemies2's DEATH8 through TO9; the object gambit.enemies2.ESLOT): a boss's death
+    counted in the file's card (X, Y kept). SCRATCH: the family (save RAM, the third file's items: free)."""
+    from .enemies2 import ESLOT
+    LO = 0x18
+    fam = [0xFF] * (0x49 - LO)
+    for k, (_, types, parts) in enumerate(BOSSES):
+        for t in types:
+            fam[t - LO] = k | (0x80 if parts else 0)
+    a = Asm(org)
+    a.label("kill").b(0x98, 0x48, 0x8A, 0x48).abs(0xAE, ESLOT).abs(0xBD, 0x034F).abs(0x20, "kfam")
+    a.br(0xB0, "kl_x").abs(0x8D, SCRATCH).abs(0xAD, SCRATCH).br(0x10, "kl_c")
+    # (a family of parts: no other slot holds one of the family)
+    a.b(0xA2, 0x0B)
+    a.label("kl_p").abs(0xEC, ESLOT).br(0xF0, "kl_n").abs(0xBD, 0x034F).abs(0x20, "kfam").br(0xB0, "kl_n")
+    a.abs(0xCD, SCRATCH).br(0xF0, "kl_x")
+    a.label("kl_n").b(0xCA).br(0xD0, "kl_p")
+    a.label("kl_c").b(0xA2, 0x00, 0xA5, 0x16).br(0xF0, "kl_b").b(0xA2, CARD_SIZE)
+    a.label("kl_b").abs(0xBD, CARD + MAGIC).b(0xC9, MAGIC_V).br(0xD0, "kl_x")
+    a.b(0x8A, 0x18, 0x69, KILLS).abs(0x8D, SCRATCH + 1).abs(0xAD, SCRATCH).b(0x29, 0x7F, 0x18).abs(0x6D, SCRATCH + 1)
+    a.b(0xA8).abs(0xB9, CARD).b(0xC9, 0xFF).br(0xF0, "kl_x").b(0x18, 0x69, 0x01).abs(0x99, CARD)
+    a.label("kl_x").b(0x68, 0xAA, 0x68, 0xA8, 0x60)
+    # KFAM: A = an object type -> A = its family (bit 7: of parts), carry clear; or carry set (not a boss). Y lost.
+    a.label("kfam").b(0x38, 0xE9, LO).br(0x90, "kf_n").b(0xC9, len(fam)).br(0xB0, "kf_x").b(0xA8)
+    a.abs(0xB9, "fam").b(0xC9, 0xFF).br(0xF0, "kf_n").b(0x18, 0x60)
+    a.label("kf_n").b(0x38)
+    a.label("kf_x").b(0x60)
+    a.label("fam").b(*fam)
+    return a
+
+
+def prepare(rom: bytearray, relics: bool, shrines: bool, smuggler, woodsword: bool, enemies: bool = False) -> None:
+    """Before gambit.relics' install: TAKE (and, New Enemies on, KILL) into bank 9 (their gate entries). smuggler:
+    the hideout's screen, or None."""
+    from . import relics as RL
+    RL.extend9(rom, {FN_TAKE: "take"}, lambda org: _take9(org, relics, shrines, smuggler, woodsword))
+    if enemies:
+        RL.extend9(rom, {FN_KILL: "kill"}, _kill9)
+
+
 def apply(rom: bytearray) -> dict:
     """The clock and the cards' set up and clearing. Returns the routines' addresses."""
     R.expect(rom, R.off(7, NMI_AUDIO[0]), NMI_AUDIO[1], "stats: the NMI's audio call")
@@ -89,4 +206,24 @@ def apply(rom: bytearray) -> dict:
     rom[at:at + 5] = j(0x20, "arm") + b"\xEA\xEA"
     at = R.off(2, DEL[0])
     rom[at:at + 4] = j(0x20, "erase") + b"\xEA"
+    # TakeItem: TAKE first (A the item), then on as before - in gambit.relics' take stub, or (no stub: relics off)
+    # a stub of ours: TAKE, then the game's TAX / LDA $72A4,X
+    from . import relics as RL
+    old = bytes(rom[TAKE_SRC:TAKE_SRC + 4])
+    # (the fixed bank's room: the recorder's old list, $EF66-$EF70, once gambit.overworld.recorder has freed it -
+    # its scan at $EF84 rewritten - else the "fixed" region, which the recorder's drain code didn't take then)
+    freed = rom[R.off(7, 0xEF84)] == 0xA5
+    t = Asm(OLD_LIST if freed else space.next_free(rom, "fixed"))
+    t.label("tk").b(0xA2, FN_TAKE).abs(0x20, RL.GATE)      # (the gate gives back A: TAKE leaves its argument)
+    if old[0] == 0x20:
+        t.abs(0x4C, old[1] | old[2] << 8)
+    else:
+        assert old == RL.TAKE_BYTES, old.hex()
+        t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
+    if freed:
+        assert len(t.bytes()) <= 11
+        rom[R.off(7, OLD_LIST):R.off(7, OLD_LIST) + len(t.bytes())] = t.bytes()
+    else:
+        assert space.alloc(rom, "fixed", t.bytes()) == t.org
+    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, t.org & 0xFF, t.org >> 8, 0xEA])
     return L

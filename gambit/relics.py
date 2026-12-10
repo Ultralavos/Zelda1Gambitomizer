@@ -128,7 +128,8 @@ DEAL_DAMAGE = 0x7C54
 DOOM_TYPES = (tuple(range(0x01, 0x18)) + (0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0x2A,
               0x30))       # (Lynels to Like Likes, Peahats, Keese, Armos, Ghini, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos)
 FN_BEND = 0x13
-FN_COUNT = 0x48                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64)
+FN_COUNT = 0x4A                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+                                          #  2026-12-10: 74, gambit.stats' $48-$49)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
@@ -1488,7 +1489,8 @@ def bank9(seed_relics) -> Asm:
     # entry / 16: 1, 2, 4, one more with the Sword Emblem; 0 without a sword); X kept: the gate's
     from . import scaling as SC
     from .enemies2 import LVT, SWORD, RING, HEARTS
-    a.label("lvdraw").abs(0x20, "lvl").b(0x18, 0x69, 0x01).abs(0x8D, LVT)
+    from .statscreen import LVS          # (owner 2026-12-10: the stats card's level, the last one shown)
+    a.label("lvdraw").abs(0x20, "lvl").b(0x18, 0x69, 0x01).abs(0x8D, LVT).abs(0x8D, LVS)
     a.abs(0xAE, BUF - 1)
     for k, v in enumerate((LV_PPU >> 8, LV_PPU & 0xFF, 0x09, 0x15, 0x1F, 0x62)):      # L, V, -
         a.b(0xA9, v).abs(0x9D, BUF + k)

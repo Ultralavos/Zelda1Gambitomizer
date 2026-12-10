@@ -63,6 +63,9 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # TakeItem's copy: JSR to the relic check (fixed bank), which goes on to the old check or the old bytes
             tk = out[RL.TAKE_SRC + 1] | out[RL.TAKE_SRC + 2] << 8
             from gambit import hard as HD   # (Hard Mode or the Ring of Bargaining: every item through TAKEALL)
+            from gambit import stats as STS     # (gambit.stats' stub first: LDX #FN / JSR GATE / JMP the relics')
+            if out[fx(tk):fx(tk) + 2] == bytes([0xA2, STS.FN_TAKE]):
+                tk = out[fx(tk) + 6] | out[fx(tk) + 7] << 8
             assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] in (bytes([0xC9, RL.RELIC]),
                                                                            bytes([0xA2, HD.FN_TAKEALL]))
             # a bomb's door check goes through bank 5's check (Bombsmith); 

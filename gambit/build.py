@@ -250,6 +250,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)
     from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)
     fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok")]
+    from . import stats as ST           # (owner 2026-12-10: the stats card's take, bank 9 - before the gate's install)
+    ST.prepare(out, relics, shrines, secret["spot"]["screen"] if secret and secret["spot"] else None, woodsword,
+               bool(enemies))
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
                SR.PRIZE if shrines else None, gambitomize, fz)                             #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
@@ -268,8 +271,14 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     TI.apply(out, shown, CODE)        # (the title shows the seed as given)
     from . import slots as SL
     SL.apply(out)                       # (owner 2026-12-10: two save files; the third's room is the stats cards')
-    from . import stats as ST
     ST.apply(out)                       # (owner 2026-12-10: the stats card: its clock)
+    from . import statscreen as SS      # (owner 2026-12-10: the card's pages after the credits)
+    vf = E2f.variants(seed) if enemies else None
+    forms = None
+    if vf:
+        forms = {b: vf[b] for b in ("aquamentus", "dodongo", "manhandla", "gleeok", "digdogger", "gohma")}
+        forms["patra"] = vf["patra"] if vf["patra"] == vf["patra2"] else f"{vf['patra']}/{vf['patra2']}"
+    SS.apply(out, list(RL.SEED) if relics else [], forms, eng["tri"] if gambitomize else None, shown, shrines)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)

@@ -463,5 +463,6 @@ def top_shutters(rom: bytearray) -> None:
     stub = Asm(0)
     stub.label("hold").b(0xA2, FN_TOP).abs(0x20, GATE).abs(0x4C, TOP_STY)   # (owner 2026-12-08: TOP8 answers in
                                                                            #  Y - 8 bytes, the fixed bank's room)
-    h = space.best_fit(rom, TOP_REGIONS, {"hold": stub.bytes()})["hold"]
+    h = space.best_fit(rom, TOP_REGIONS, {"hold": stub.bytes()}, spare=("fixed",))["hold"]   # (owner 2026-12-10:
+                                                                           #  the fixed bank's room last: gambit.stats')
     rom[b1(TOP_HOLD):b1(TOP_HOLD) + 4] = bytes([0x4C, h & 0xFF, h >> 8, 0xEA])
