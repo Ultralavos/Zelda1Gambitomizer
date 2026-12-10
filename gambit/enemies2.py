@@ -134,7 +134,7 @@ FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each bos
          "patra": ("dark", "jade"),        # (the first Patra's, $47; owner 2026-12-09: each its own draw)
          "patra2": ("dark", "jade"),       # (the second's, $48)
          "gleeok": ("dark", "firebat", "frost"),   # (owner 2026-12-08: the frost Gleeok, FG below)
-         "manhandla": ("plum", "grey")}   # (owner 2026-12-07: the plum Manhandla or the bone grey one, GMAN below)   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
+         "manhandla": ("plum", "grey", "rose")}   # (owner 2026-12-07: the plum Manhandla or the bone grey one, GMAN below)   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
 
@@ -190,6 +190,12 @@ ROSE_AT, ROSE_HP, ROSE_ST, ROSE_SPD, ROSE_FIRST = 12, 0xE0, 6, 3, 120
 ROSE_GAPS = ((0xB0, 120), (0x70, 90), (0x00, 60))   # (its health at or over: the gap in frames)
 ROSE_X, ROSE_ROWS = (0x20, 0xD0), (0x5D, 0x6D, 0x7D, 0x8D, 0x9D, 0xAD, 0xBD)
 FAIRY_TILES = (0x50, 0x52)
+# (owner 2026-12-10) the rose Manhandla, its third form: from Lv9 (ROSEM_AT; Boss Levels moves it; a shrine's sooner),
+# Rose A (its draw's palette 3: MPAL, MANF 3), each head ROSEM_HP (5) health; its fireballs the game's. The rose
+# Aquamentus' fairy twins (RWAVE, ROSE_SPD), each wave ROSEM_GAP frames after the last one's gone (the first that long
+# after it appears: the rose Aquamentus' pace at full health): 1, then 2 more for each head gone, ROSEM_MAX at most
+# (4 heads 1, 3 heads 3, 2 or 1 heads 5). RMFR the armed play frame (MANF); MPREV its timer (the plum's / grey's RAM).
+ROSEM_AT, ROSEM_HP, ROSEM_GAP, ROSEM_MAX = 8, 0x50, 120, 5
 ROF, ROT = 0x011E, 0x011F               # (AQF, AQK)
 
 
@@ -416,6 +422,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     var = {**DEFAULT_FORMS, **(var or {})}
     plum = var["aquamentus"] == "plum"
     rose = var["aquamentus"] == "rose"     # (owner 2026-12-09: the rose Aquamentus, ROSE above)
+    mrose = var["manhandla"] == "rose"     # (owner 2026-12-10: the rose Manhandla, ROSEM above)
     dplum = var["dodongo"] == "plum"
     jade = var["digdogger"] == "jade"
     dgrey = var["digdogger"] == "grey"
@@ -529,10 +536,13 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("d1_n").b(0x60)
     # (the plum Manhandla: MANF 3, the heads' health (its init copies it), its colors, the frame armed)
     a.label("man").b(0xA9, 0x00).abs(0x8D, MANF).abs(0x8D, MPREV).abs(0x8D, MBITE).abs(0x8D, MIMM).abs(0x20, "blvl")
-    a.b(0xC9, SC.lv("manhandla", MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
+    a.b(0xC9, SC.lv("manhandla", ROSEM_AT if mrose else MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
     if var["manhandla"] == "grey":      # (owner 2026-12-07: the bone grey one, its first volley soon)
         a.b(0xA9, GM_FIRST).abs(0x8D, MPREV)
-    a.b(0xA9, SC.hp(MANH, MAN_HP)).abs(0x9D, 0x0485).abs(0x20, "grey" if var["manhandla"] == "grey" else "purple")
+    if mrose:                           # (owner 2026-12-10: the rose one, its first wave ROSEM_GAP on: in 4s)
+        a.b(0xA9, ROSEM_GAP // 4).abs(0x8D, MPREV)
+    a.b(0xA9, SC.hp(MANH, ROSEM_HP if mrose else MAN_HP)).abs(0x9D, 0x0485)
+    a.abs(0x20, "grey" if var["manhandla"] == "grey" else "rose" if mrose else "purple")
     a.abs(0x4C, "arm")
     a.label("mn_n").b(0x60)
     # (the Darkernut Patra: PATF 1, its center's frame in palette 3, its colors, the timer, the frame armed)
@@ -552,8 +562,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("pt_n").b(0x60)
     if plum:
         _aqua8(a, G)
-    if rose:
-        _rose8(a, G)
+    if rose or mrose:
+        _rose8(a, G, rose, mrose)
     if dplum:
         _dodo8(a)
     if plum or dplum:                   # EBAT: a Gohma bat from a random spot on the room's edge at Link (BAT_MAX)
@@ -886,7 +896,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("fr1").abs(0xAD, G.GFLAG).br(0xF0, "fr1d").abs(0x20, "drv")
     a.label("fr1d").abs(0xAD, DIGF).br(0xF0, "fr1e").abs(0x20, "dfr")
     a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
-    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr1g").abs(0x20, "gmfr" if var["manhandla"] == "grey" else "mfr")
+    a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr1g")
+    a.abs(0x20, {"grey": "gmfr", "rose": "rmfr"}.get(var["manhandla"], "mfr"))
     a.label("fr1g")
     if plum:
         a.abs(0xAD, AQF).br(0xF0, "fr1h").abs(0x20, "afr")
@@ -1390,33 +1401,51 @@ def fg9(org, rom, var) -> Asm:
     return a
 
 
-def _rose8(a, G) -> None:
-    """(owner 2026-12-09) The rose Aquamentus' bank 8 code (the rose seeds' only): AQRO its init (out to gambit.enemies'
-    OUT), ROFR the armed play frame (ROF), ROSE its colors."""
-    a.label("aqro").abs(0xAD, G.GFLAG).br(0xD0, "ro_o").abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", ROSE_AT))
-    a.br(0x90, "ro_o").b(0xA9, 0x01).abs(0x8D, ROF).b(0xA9, ROSE_FIRST).abs(0x8D, ROT)
-    a.b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).b(0xA9, SC.hp(AQUA, ROSE_HP)).abs(0x9D, 0x0485)
-    a.abs(0x20, "rose").abs(0x20, "arm")
-    a.label("ro_o").abs(0x4C, "out")
+def _rose8(a, G, aqua: bool = True, man: bool = False) -> None:
+    """(owner 2026-12-09) The rose forms' bank 8 code (the rose seeds' only): ROSE their colors, RWAVE a wave of fairy
+    twins ($0C of them); the rose Aquamentus' (aqua): AQRO its init (out to gambit.enemies' OUT), ROFR the armed play
+    frame (ROF); the rose Manhandla's (man, owner 2026-12-10): RMFR the armed play frame (MANF)."""
     from .enemies import _colors
     a.label("rose")
     _colors(a, ROSE_COLORS, "ro")
     a.b(0x60)
-    # ROFR: it gone, off; the clock or a fairy up: nothing; the timer out: a wave ($0C fairies, $0D it, $0E its health)
-    a.label("rofr").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0D, 0xA0, 0x0B)
-    a.label("rf_l").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xD0, "rf_b").abs(0xB9, 0x0485).b(0x85, 0x0E, 0xE6, 0x0D)
-    a.label("rf_b").b(0xC9, BAT).br(0xD0, "rf_n").abs(0xB9, 0x00AC).b(0xC9, ROSE_ST).br(0xD0, "rf_n").b(0xE6, 0x0C)
-    a.label("rf_n").b(0x88).br(0xD0, "rf_l")
-    a.b(0xA5, 0x0D).br(0xD0, "rf_on").b(0xA9, 0x00).abs(0x8D, ROF).b(0x60)
-    a.label("rf_on").abs(0xAD, 0x066C).b(0x05, 0x0C).br(0xD0, "rf_q").abs(0xCE, ROT).br(0xF0, "rf_go")
-    a.label("rf_q").b(0x60)
-    a.label("rf_go")
-    (h1, g1), (h2, g2), (_, g3) = ROSE_GAPS
-    a.b(0xA0, g3, 0xA5, 0x0E, 0xC9, h2).br(0x90, "rf_g").b(0xA0, g2, 0xC9, h1).br(0x90, "rf_g").b(0xA0, g1)
-    a.label("rf_g").abs(0x8C, ROT)
-    # (the wave: 4 or 5; a random row, then a random step of 1-4 round the 7; each a random wall)
-    a.b(0xA5, 0x18, 0x29, 0x01, 0x18, 0x69, 0x04, 0x85, 0x0C)
-    a.b(0xA5, 0x19, 0x29, 0x07, 0xC9, 0x07).br(0x90, "rf_0").b(0xA9, 0x00)
+    if aqua:
+        a.label("aqro").abs(0xAD, G.GFLAG).br(0xD0, "ro_o").abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", ROSE_AT))
+        a.br(0x90, "ro_o").b(0xA9, 0x01).abs(0x8D, ROF).b(0xA9, ROSE_FIRST).abs(0x8D, ROT)
+        a.b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).b(0xA9, SC.hp(AQUA, ROSE_HP)).abs(0x9D, 0x0485)
+        a.abs(0x20, "rose").abs(0x20, "arm")
+        a.label("ro_o").abs(0x4C, "out")
+        # ROFR: it gone, off; the clock or a fairy up: nothing; the timer out: a wave ($0C fairies, $0D it, $0E its
+        # health)
+        a.label("rofr").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0D, 0xA0, 0x0B)
+        a.label("rf_l").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xD0, "rf_b").abs(0xB9, 0x0485).b(0x85, 0x0E, 0xE6, 0x0D)
+        a.label("rf_b").b(0xC9, BAT).br(0xD0, "rf_n").abs(0xB9, 0x00AC).b(0xC9, ROSE_ST).br(0xD0, "rf_n").b(0xE6, 0x0C)
+        a.label("rf_n").b(0x88).br(0xD0, "rf_l")
+        a.b(0xA5, 0x0D).br(0xD0, "rf_on").b(0xA9, 0x00).abs(0x8D, ROF).b(0x60)
+        a.label("rf_on").abs(0xAD, 0x066C).b(0x05, 0x0C).br(0xD0, "rf_q").abs(0xCE, ROT).br(0xF0, "rf_go")
+        a.label("rf_q").b(0x60)
+        a.label("rf_go")
+        (h1, g1), (h2, g2), (_, g3) = ROSE_GAPS
+        a.b(0xA0, g3, 0xA5, 0x0E, 0xC9, h2).br(0x90, "rf_g").b(0xA0, g2, 0xC9, h1).br(0x90, "rf_g").b(0xA0, g1)
+        a.label("rf_g").abs(0x8C, ROT)
+        a.b(0xA5, 0x18, 0x29, 0x01, 0x18, 0x69, 0x04, 0x85, 0x0C).abs(0x4C, "rwave")    # (4 or 5)
+    if man:
+        # RMFR: its parts ($0E: the center and heads) gone, off; the clock or a fairy up: nothing; MPREV out: a wave,
+        # 1 + 2 for each head gone (11 - 2 x its parts), ROSEM_MAX at most
+        # (lag: its room already at the game's limit with its volleys - the look only every 4th frame, MPREV in 4s)
+        a.label("rmfr").b(0xA5, 0x15, 0x29, 0x03).br(0xF0, "rm_go0").b(0x60)
+        a.label("rm_go0").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0E, 0xA0, 0x0B)
+        a.label("rm_l").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "rm_b").b(0xE6, 0x0E)
+        a.label("rm_b").b(0xC9, BAT).br(0xD0, "rm_n").abs(0xB9, 0x00AC).b(0xC9, ROSE_ST).br(0xD0, "rm_n").b(0xE6, 0x0C)
+        a.label("rm_n").b(0x88).br(0xD0, "rm_l")
+        a.b(0xA5, 0x0E).br(0xD0, "rm_on").abs(0x8D, MANF).b(0x60)
+        a.label("rm_on").abs(0xAD, 0x066C).b(0x05, 0x0C).br(0xD0, "rm_q").abs(0xCE, MPREV).br(0xF0, "rm_go")
+        a.label("rm_q").b(0x60)
+        a.label("rm_go").b(0xA9, ROSEM_GAP // 4).abs(0x8D, MPREV)
+        a.b(0xA5, 0x0E, 0x0A, 0x49, 0xFF, 0x18, 0x69, 12, 0xC9, ROSEM_MAX + 1).br(0x90, "rm_c").b(0xA9, ROSEM_MAX)
+        a.label("rm_c").b(0x85, 0x0C)
+    # RWAVE: $0C fairy twins; a random row, then a random step of 1-4 round the 7; each a random wall
+    a.label("rwave").b(0xA5, 0x19, 0x29, 0x07, 0xC9, 0x07).br(0x90, "rf_0").b(0xA9, 0x00)
     a.label("rf_0").b(0x85, 0x0D, 0xA5, 0x18, 0x4A, 0x29, 0x03, 0x18, 0x69, 0x01, 0x85, 0x0E, 0xA5, 0x1A, 0x85, 0x0B)
     a.label("rf_w").abs(0x20, 0xFEBB).br(0xF0, "rf_r")                   # (an empty slot: Y)
     a.b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, ROSE_ST).abs(0x99, 0x00AC)
@@ -1808,8 +1837,10 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     from .relics import GATE
     fb = {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat"
     mgrey = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "grey"
+    mrose = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose"
     from . import ganon as G
-    rose = {**DEFAULT_FORMS, **(var or {})}["aquamentus"] == "rose"
+    rose = {**DEFAULT_FORMS, **(var or {})}["aquamentus"] == "rose" or \
+        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose"            # (the fairy twins' state: either rose form)
 
     def mob(org):
         # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one that turned to face Link (MDIR, set by
@@ -2008,6 +2039,12 @@ def blobs(L: dict, L4=None, var=None) -> dict:
 
     def man(org):
         a = Asm(org)
+        if mrose:                       # (owner 2026-12-10) the rose Manhandla: no shot (lag: its fairies its attack, as
+            #  the grey's and plum's); MPAL 3 (MANF)
+            a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").b(0x60)
+            a.label("ms_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
+            a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0x0D, MANF).b(0x60)
+            return a
         if mgrey:                       # (owner 2026-12-07) the bone grey Manhandla: no shot; WBEAM (WRAM $7CCA, the
             # beam's damage Y into $7D86: bank 4 in, as the monsters' collisions run) the wand's twice on it
             a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").b(0x60)
@@ -2242,7 +2279,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         R.expect(rom, R.off(1, WBEAM_AT + 0x3870), WBEAM_BYTES, "the beam's damage")
         rom[R.off(1, WBEAM_AT + 0x3870) + 1:R.off(1, WBEAM_AT + 0x3870) + 4] = J(0x20, "wbeam")   # (its TYA kept)
     for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"),
-                          *(() if mg else ((MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),)),   # ($A27C's RTS stays: a branch's)
+                          *(() if mg or {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose"
+                            else ((MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),)),   # ($A27C's RTS stays: a branch's)
                           (MPAL_AT, MPAL_BYTES, J(0x20, "mpal") + b"\xEA" + MPAL_BYTES[4:]),
                           (OPAL_AT, OPAL_BYTES, J(0x20, "opal")),
                           (PTICK_AT, bytes([0x20, PAT_UPD & 0xFF, PAT_UPD >> 8]), J(0x20, "ptick"))):
