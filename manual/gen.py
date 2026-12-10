@@ -526,25 +526,25 @@ P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE</h1>
 P(f'''<section class="page"><h1 class="band">RELICS AT A GLANCE (CONT.)</h1>
 <h2>Tier 3</h2><div class="gls">{glance(tiers[3])}</div>
 </section>''')     # (owner 2026-12-06: 34 relics ran past one page's bottom in some browsers: two pages)
-P(f'''<section class="page"><h1 class="band">RELIC CATALOG</h1>
-<p class="small0">Prices vary by seed within the range shown. Each seed has five relics of each tier.</p>
-<h2>Tier 1</h2><div class="ups">{relic_rows(tiers[1][:6])}</div>
+# (owner 2026-12-10: the catalog overflowed - 16 relics in tier 2 now) each tier split evenly over as few pages as hold
+# CAT_PER relics at most; the first page has the catalog's own heading and note, the last the Divining Rod's
+CAT_PER = 6
+first = True
+for t in (1, 2, 3):
+    rows = tiers[t]
+    n = -(-len(rows) // CAT_PER)
+    cuts = [round(k * len(rows) / n) for k in range(n + 1)]
+    for k in range(n):
+        head = "RELIC CATALOG" if first else "RELIC CATALOG (CONT.)"
+        intro = ('<p class="small0">Prices vary by seed within the range shown. Each seed has five relics of each tier.</p>\n'
+                 if first else "")
+        last = t == 3 and k == n - 1
+        note = ('\n<div class="hint"><b>NOTE</b> The Divining Rod and the Boomstick never come in the same seed.</div>'
+                if last else "")
+        P(f'''<section class="page"><h1 class="band">{head}</h1>
+{intro}<h2>Tier {t}{" (cont.)" if k else ""}</h2><div class="ups">{relic_rows(rows[cuts[k]:cuts[k + 1]])}</div>{note}
 </section>''')
-P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
-<h2>Tier 1 (cont.)</h2><div class="ups">{relic_rows(tiers[1][6:])}</div>
-</section>''')   # (owner 2026-12-06: twelve in tier 1, the boss stones: two pages)
-for t in (2, 3):     # (owner 2026-12-06: eleven in tiers 2 and 3, two pages each)
-    P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
-<h2>Tier {t}</h2><div class="ups">{relic_rows(tiers[t][:6])}</div>
-</section>''')
-    if t == 2:
-        P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
-<h2>Tier 2 (cont.)</h2><div class="ups">{relic_rows(tiers[2][6:])}</div>
-</section>''')
-P(f'''<section class="page"><h1 class="band">RELIC CATALOG (CONT.)</h1>
-<h2>Tier 3 (cont.)</h2><div class="ups">{relic_rows(tiers[3][6:])}</div>
-<div class="hint"><b>NOTE</b> The Divining Rod and the Boomstick never come in the same seed.</div>
-</section>''')
+        first = False
 
 # ---------------- enemies
 P('''<section class="page"><h1 class="band">ENEMIES THAT GROW</h1>
