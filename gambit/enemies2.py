@@ -130,7 +130,8 @@ FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each bos
          "digdogger": ("grey", "jade", "frost"),   # (owner 2026-12-06: frost, the ice family: FROST below)     # (the one that splits in 3, $38: grey DIGF/DFR above, jade JADE below)
          # (owner 2026-12-05) the two Gohmas, blue/red: two different of the purple (bats), Darkernut (beams), jade
          # (traps), either way round (the seed's one draw of the six)
-         "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark"),
+         "gohma": ("purple/dark", "dark/purple", "purple/jade", "jade/purple", "dark/jade", "jade/dark",
+                   "purple/rose", "rose/purple", "dark/rose", "rose/dark", "jade/rose", "rose/jade"),   # (PG below)
          "patra": ("dark", "jade", "rose"),   # (the first Patra's, $47; owner 2026-12-09: each its own draw;
          "patra2": ("dark", "jade", "rose"),  # (the second's, $48)        owner 2026-12-10: the Pink Devil, PR below)
          "gleeok": ("dark", "firebat", "frost"),   # (owner 2026-12-08: the frost Gleeok, FG below)
@@ -282,8 +283,8 @@ GOHMAS, GOH_AT, GOHF, BAT, FN_BAT = (0x33, 0x34), 9, 0x0176, 0x19, 0x29   # (0.1
 FN_GHP, FN_GX = 0x35, 0x36              # (owner 2026-12-07: the Gleeok's heads' health; the red ring broken)
 FN_DOD, FN_DEATH = 0x2A, 0x2B           # (bank 4 room, owner 2026-12-05: a Dodongo's turn, a death, in bank 8)
 GOH_HP, GOH_XP = {0x33: 0xA0, 0x34: 0x80}, {0x33: 25, 0x34: 20}   # (the game's way round: purple blue, dark red)
-GFORM_HP = {"purple": 0xA0, "dark": 0x80, "jade": 0xA0}             # (owner 2026-12-05: by form, either Gohma)
-GFORM_XP = {"purple": 25, "dark": 20, "jade": 30}
+GFORM_HP = {"purple": 0xA0, "dark": 0x80, "jade": 0xA0, "rose": 0xA0}             # (owner 2026-12-05: by form, either Gohma)
+GFORM_XP = {"purple": 25, "dark": 20, "jade": 30, "rose": 35}
 # (owner 2026-12-05) the jade Gohma, from Lv12 (JGOH_AT; Boss Levels moves it), jade, 10 health: in place of each
 # fireball two trap pairs at once (one above and below Link, one left and right: the jade Digdogger's traps, jade, 2
 # hearts, sliding in to where he stood); each arrow in its eye (its health down) JG_BURST pairs more, one each JG_GAP
@@ -328,6 +329,18 @@ FN_RDFR = 0x4A
 PR_ORB, PR_AT, PR_EYE_HP, PR_ORB_HP, PR_HP, PR_GAP1, PR_GAP2, PR_N, PR_R = 9, 13, 0x60, 0xC0, 0xA0, 120, 90, 6, 36
 FN_PRFR = 0x4B
 TILES = 0x7613                          # WRAM: each sprite frame's tile (ObjAnimFrameHeap; PALT its attributes)
+# (owner 2026-12-10) the Pink Devil Gohma (rose; either Gohma, from JGOH_AT): rose, a single fairy (BAT state PG_FAIRY,
+# PG_FHP health, weapons hurt them, no drops) hovering in each corner of the room (PG_CORNERS) and one in each of its
+# four legs' places (its legs' draw: bank 9's PGLEG, from GPAL). Meanwhile it stands still, its eye shut, no shots. A
+# corner one gone: its leg back, a wave of 5 fairy twins (PG_GAP apart if more are due). All four gone: its eye open
+# for good, PG_HP health (arrows in the eye, as ever), twice its speed, its fireballs at Link; at PG_LOW health or
+# under, every PG_BURST frames three twins, one on each of the room's bottom 3 rows. PTIME $80 its first frame (the
+# corners made), $81 the corners, $82 the fight (bit 7: GSPD, GSHOT, GPAL and the frame see it); D1CNT the corners up
+# (bits: PG_BITS), D1SAVE the waves due, D1ROOM their timer, D1KILL the bursts' (no Patra or Digdogger in its room).
+PG_FAIRY, PG_FHP, PG_HP, PG_LOW, PG_GAP, PG_BURST = 10, 0x20, 0xA0, 0x40, 60, 120
+PG_CORNERS = ((0x20, 0x60), (0x20, 0xBC), (0xD0, 0x60), (0xD0, 0xBC))   # (top left, bottom left, top right, bottom right)
+PG_BITS = (0x01, 0x02, 0x08, 0x04)      # (each leg's corner: left outer, left inner, right inner, right outer)
+FN_PGFR, FN_PGLEG = 0x4C, 0x4D
 D1_IMMUNE = 75                          # (owner 2026-12-05) the Keese's first frames: no weapon touches them (ATTR $20)
 D1F, D1SAVE, D1SLOT, D1CNT, D1ROOM, D1KILL = 0x0177, 0x0178, 0x0179, 0x017A, 0x017B, 0x017C
 KILLS = 0x034F                          # (ObjType[0]: the room's kills; the room's memory keeps them as Link leaves)
@@ -467,6 +480,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     pjade = bool(pj)
     pr = patra_of(var, "rose")
     prose = bool(pr)                    # (owner 2026-12-10: the Pink Devil Patra, PR above)
+    grose = "rose" in gohma_forms(var).values()   # (owner 2026-12-10: the Pink Devil Gohma, PG above)
     FRF = frost_flag(var)
     fg = var["gleeok"] == "frost"       # (owner 2026-12-08: the frost Gleeok, bank 9's FG9)
     frosty = True                       # (Link frozen: his ice colors, bank 9's ICE / THAW; owner 2026-12-09: the
@@ -615,7 +629,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("pt_n").b(0x60)
     if plum:
         _aqua8(a, G)
-    if rose or mrose or drose or prose:
+    if rose or mrose or drose or prose or grose:
         _rose8(a, G, rose, mrose)
     if dplum:
         _dodo8(a)
@@ -670,13 +684,16 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("goh")
     for k, t in enumerate(GOHMAS):
         f = gform[t]
-        at = JGOH_AT if f == "jade" else GOH_AT
+        at = JGOH_AT if f in ("jade", "rose") else GOH_AT
         a.label(f"gh{k}").b(0xA5, 0x00, 0xC9, t).br(0xD0, f"gh{k}_x").abs(0x20, "blvl").b(0xC9, SC.lv("gohma", at))
         a.br(0xB0, f"gh{k}_y").b(0xA9, 0x00).abs(0x8D, GOHF).b(0x60)
         a.label(f"gh{k}_y").b(0xA9, 0x01).abs(0x8D, GOHF).b(0xA9, SC.hp(t, GFORM_HP[f])).abs(0x9D, 0x0485)
-        a.abs(0x4C, {"purple": "purple", "dark": "brown", "jade": "gji"}[f])
+        a.abs(0x4C, {"purple": "purple", "dark": "brown", "jade": "gji", "rose": "pgi"}[f])
         a.label(f"gh{k}_x")
     a.b(0x60)
+    if grose:   # (owner 2026-12-10: the Pink Devil Gohma - its corners next frame, its colors, the fairies' 2 hearts)
+        a.label("pgi").b(0xA9, 0x80).abs(0x8D, PTIME).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).abs(0x20, "rose")
+        a.abs(0x4C, "arm")
     _purple_code(a)
     # BSPAWN (FN_BAT, ESLOT the bat, its wait over): a random spot on the room's edge (the side away from Link when
     # he's near it), its velocity straight at him (BAT_SPEED along the longer axis, 8.8: $0412/$041F x, $0437/$0444
@@ -867,8 +884,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0xAD, FBF).b(0xC9, 0x02).br(0xD0, "d_fb").abs(0xBD, 0x034F).b(0xC9, BAT).br(0xD0, "d_fb")
         a.b(0xA9, G.NODROP).abs(0x9D, 0x0412).b(0x60)
         a.label("d_fb")
-    if prose:                           # (owner 2026-12-10: the Pink Devil Patra's ring fairies drop nothing)
-        a.abs(0xBD, 0x034F).b(0xC9, BAT).br(0xD0, "d_pr").b(0xB5, 0xAC, 0xC9, PR_ORB).br(0xD0, "d_pr")
+    if prose or grose:                  # (owner 2026-12-10: the Pink Devil Patra's ring fairies, the Gohma's corner ones
+        a.abs(0xBD, 0x034F).b(0xC9, BAT).br(0xD0, "d_pr").b(0xB5, 0xAC, 0xC9, PR_ORB).br(0x90, "d_pr")   # drop nothing)
         a.b(0xA9, G.NODROP).abs(0x9D, 0x0412).b(0x60)
         a.label("d_pr")
     if pjade:                           # (an eye of the jade Patra: the frame armed, its traps')
@@ -985,6 +1002,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
             a.abs(0xAD, 0x0350).b(0xC9, pr[0]).br(0xD0, "fr1n")
         a.b(0xA2, FN_PRFR).abs(0x20, RL.TO9)
         a.label("fr1n")
+    if grose:                           # (owner 2026-12-10: the Pink Devil Gohma's frame, bank 9's PGFR)
+        a.abs(0xAD, PTIME).br(0x10, "fr1o").b(0xA2, FN_PGFR).abs(0x20, RL.TO9)
+        a.label("fr1o")
     if dplum:
         a.abs(0xAD, DODF).br(0xF0, "fr1l").abs(0x20, "pdfr")
     a.label("fr1l")
@@ -1005,6 +1025,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if FRF is not None and FRF != DIGF and not plum:
         a.abs(0x0D, FRF)
     a.br(0xD0, "fr3")
+    if grose:                           # (the Pink Devil Gohma's fight: PTIME bit 7)
+        a.abs(0xAD, PTIME).br(0x30, "fr3")
     pkeep = pj + pr
     if pkeep:                           # (the jade Patra's fight, the Pink Devil's: PATF 3)
         a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr3p")
@@ -1474,8 +1496,10 @@ def _fydr9(org):
     frames side by side (tiles $50 / $52; flying left both flipped), palette 3 (the item writer's two-tile entry)."""
     a = Asm(org)
     a.label("fydr").b(0xBA).abs(0xBD, 0x0106).b(0xAA)
-    a.b(0xB5, 0xAC, 0xC9, RD_ORB).br(0xF0, "fy_o").b(0xC9, PR_ORB).br(0xD0, "fy_f")   # (the Pink Devil Patra's too)
+    a.b(0xB5, 0xAC, 0xC9, RD_ORB).br(0xF0, "fy_o").b(0xC9, PR_ORB).br(0xF0, "fy_o")   # (the Pink Devil Patra's too)
+    a.b(0xC9, PG_FAIRY).br(0xF0, "fy_f0").br(0xD0, "fy_f")          # (the Pink Devil Gohma's corners: still)
     a.label("fy_o").abs(0x4C, "orb")
+    a.label("fy_f0").abs(0x4C, "one")
     a.label("fy_f").b(0xC9, RD_FLY).br(0xD0, "fy_t").abs(0x4C, "fly")
     a.label("fy_t")
     # (the move: ROSE_SPD a frame its way, the clock: still; past the far wall gone - its type 0, no draw)
@@ -1640,6 +1664,77 @@ def _prfr9(org, rom):
     a.label("pr_r3").b(0x60)
     _rwave_code(a)
     _lite_code(a)
+    return a
+
+
+def _pgfr9(org, rt):
+    """(owner 2026-12-10) PGFR (bank 9, FN_PGFR through TO9): the Pink Devil Gohma's play frame; PGLEG (FN_PGLEG from
+    GPAL, the gate's argument its slot; $00 / $01 the side's place): a side of its legs, a fairy where its corner's is
+    up (PG above)."""
+    from . import scaling as SC2
+    a = Asm(org)
+    a.label("pgfr").abs(0xAD, 0x0350).b(0xC9, rt).br(0xF0, "pg_on")
+    # (gone: the twins and corners gone, off)
+    a.b(0xA0, 0x0B)
+    a.label("pg_fl").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "pg_fn").abs(0xB9, 0x00AC).b(0xC9, ROSE_ST).br(0x90, "pg_fn")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F)
+    a.label("pg_fn").b(0x88).br(0xD0, "pg_fl").b(0xA9, 0x00).abs(0x8D, PTIME)
+    a.label("pg_r").b(0x60)
+    # (its first frame: the four corners)
+    a.label("pg_on").abs(0xAD, PTIME).b(0xC9, 0x80).br(0xD0, "pg_1").b(0xA9, 0x00, 0x85, 0x0C)
+    a.label("pc_l").abs(0x20, 0xFEBB).br(0xF0, "pc_d")
+    a.b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, PG_FAIRY).abs(0x99, 0x00AC)
+    a.b(0xA9, 0x00).abs(0x99, 0x0028).abs(0x99, 0x0492).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, 0x01).abs(0x99, 0x0405).b(0xA9, 0xA9 & ~0x20).abs(0x99, 0x04BF)     # (the cloud; weapons touch them)
+    a.b(0xA9, SC2.hp(BAT, PG_FHP)).abs(0x99, 0x0485)
+    a.b(0xA6, 0x0C, 0x8A).abs(0x99, 0x0412).abs(0xBD, "pcx").abs(0x99, 0x0070).abs(0xBD, "pcy").abs(0x99, 0x0084)
+    a.b(0xE6, 0x0C, 0xA5, 0x0C, 0xC9, 0x04).br(0x90, "pc_l")
+    a.label("pc_d").b(0xA9, 0x0F).abs(0x8D, D1CNT).b(0xA9, 0x00).abs(0x8D, D1SAVE).abs(0x8D, D1ROOM).abs(0x8D, D1KILL)
+    a.b(0xA9, 0x81).abs(0x8D, PTIME).b(0x60)
+    # (the clock: still; the waves' timer)
+    a.label("pg_1").abs(0xAD, 0x066C).br(0xD0, "pg_r").abs(0xAD, D1ROOM).br(0xF0, "pg_t0").abs(0xCE, D1ROOM)
+    a.label("pg_t0").abs(0xAD, PTIME).b(0xC9, 0x81).br(0xF0, "pg_c")
+    # (the fight: its eye open; low, the bursts)
+    a.b(0xA9, 0x40).abs(0x8D, 0x0445).b(0xA9, 0xFF).abs(0x8D, 0x042D)
+    a.abs(0xAD, 0x0486).b(0xC9, SC2.hp(rt, PG_LOW) + 1).br(0xB0, "pg_w")
+    a.abs(0xCE, D1KILL).br(0xD0, "pg_w").b(0xA9, PG_BURST).abs(0x8D, D1KILL)
+    a.b(0xA9, 0x04, 0x85, 0x0D, 0xA9, 0x01, 0x85, 0x0E, 0xA9, 0x03, 0x85, 0x0C, 0xA5, 0x1A, 0x85, 0x0B).abs(0x4C, "rf_w")
+    # (the corners: its eye shut, no shot; $0E the corners up - each one gone a wave due; none: the fight)
+    a.label("pg_c").b(0xA9, 0x00).abs(0x8D, 0x0445).b(0xA9, 0xFF).abs(0x8D, 0x042D).b(0xA9, 0x41).abs(0x8D, 0x0381)
+    a.b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
+    a.label("pg_cl").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "pg_cn").abs(0xB9, 0x00AC).b(0xC9, PG_FAIRY).br(0xD0, "pg_cn")
+    a.abs(0xBE, 0x0412).abs(0xBD, "pcb").b(0x05, 0x0E, 0x85, 0x0E)
+    a.label("pg_cn").b(0x88).br(0xD0, "pg_cl")
+    a.b(0xA5, 0x0E, 0x49, 0xFF).abs(0x2D, D1CNT)
+    a.label("pg_dl").br(0xF0, "pg_dd").b(0x4A).br(0x90, "pg_dl").abs(0xEE, D1SAVE).abs(0x4C, "pg_dl")
+    a.label("pg_dd").b(0xA5, 0x0E).abs(0x8D, D1CNT).br(0xD0, "pg_w")
+    a.b(0xA9, 0x82).abs(0x8D, PTIME).b(0xA9, SC2.hp(rt, PG_HP)).abs(0x8D, 0x0486).b(0xA9, 0x01).abs(0x8D, D1KILL)   # (low: a burst at once)
+    # (a wave due and its timer out: 5 twins)
+    a.label("pg_w").abs(0xAD, D1SAVE).br(0xF0, "pg_r2").abs(0xAD, D1ROOM).br(0xD0, "pg_r2")
+    a.abs(0xCE, D1SAVE).b(0xA9, PG_GAP).abs(0x8D, D1ROOM).b(0xA9, 0x05, 0x85, 0x0C).abs(0x4C, "rwave")
+    a.label("pg_r2").b(0x60)
+    a.label("pcx").b(*[c[0] for c in PG_CORNERS])
+    a.label("pcy").b(*[c[1] for c in PG_CORNERS])
+    a.label("pcb").b(*[1 << k for k in range(4)])
+    # PGLEG: the side (right: $00 past its x) - $0D; its leg frame's tile $0E; each of its two sprites ($0F) a fairy
+    # (its corner up: the fairy's frames in turn, facing out) or the leg's tile (the second's + 2), palette 3
+    a.label("pgleg").b(0xBA).abs(0xBD, 0x0106).b(0xAA)
+    a.b(0xA5, 0x00, 0xD5, 0x70, 0xA9, 0x00, 0x2A, 0x85, 0x0D)
+    a.abs(0xBC, 0x034F).abs(0xB9, FRAMES + 1).b(0x18, 0x69, 0x04, 0x65, 0x0D, 0xA8).abs(0xB9, TILES).b(0x85, 0x0E)
+    a.b(0xA9, 0x00, 0x85, 0x0F)
+    a.label("pl_l").b(0xA5, 0x0D, 0x0A, 0x05, 0x0F, 0xA8).abs(0xB9, "plb").abs(0x2D, D1CNT).br(0xF0, "pl_g")
+    a.b(0xA5, 0x15, 0x29, 0x08, 0x4A, 0x4A, 0x18, 0x69, FAIRY_TILES[0], 0x85, 0x02)
+    a.b(0xA4, 0x0D).abs(0xB9, "pla").b(0x85, 0x04).br(0xD0, "pl_p")
+    a.label("pl_g").b(0xA5, 0x0E, 0xA4, 0x0F).br(0xF0, "pl_g0").b(0x18, 0x69, 0x02)
+    a.label("pl_g0").b(0x85, 0x02, 0xA9, 0x03, 0x85, 0x04)
+    a.label("pl_p").b(0xA5, 0x00, 0x48)
+    a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+    a.b(0xA9, 0x00, 0x85, 0x07, 0x86, 0x08, 0xA9, 0x08, 0x85, 0x0A).abs(0x20, 0x784E)
+    a.b(0x68, 0x18, 0x69, 0x08, 0x85, 0x00)
+    a.b(0xE6, 0x0F, 0xA5, 0x0F, 0xC9, 0x02).br(0x90, "pl_l").b(0x60)
+    a.label("plb").b(*PG_BITS)
+    a.label("pla").b(0x43, 0x03)
+    _rwave_code(a)
     return a
 
 
@@ -2099,8 +2194,9 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     from . import ganon as G
     drose = {**DEFAULT_FORMS, **(var or {})}["digdogger1"] == "rose"
     prose = bool(patra_of(var, "rose"))
+    grose = "rose" in gohma_forms(var).values()
     rose = {**DEFAULT_FORMS, **(var or {})}["aquamentus"] == "rose" or \
-        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose" or drose or prose   # (the fairy twins' state: a rose form)
+        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose" or drose or prose or grose   # (the fairy twins' state)
 
     def mob(org):
         # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one that turned to face Link (MDIR, set by
@@ -2212,7 +2308,10 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         # GSHOT (a Gohma's shot, X): leveled, the Darkernut one the red Wizzrobe's beam (gambit.enemies' HSHOT's);
         # the purple one its fireball and BAT_N bats waiting (in pairs, BAT_GAP frames apart; BAT_MAX out at most)
         # (owner 2026-12-05: by the seed's forms: jade, no fireball - bank 8's two trap pairs)
-        a.label("gshot").abs(0xAD, GOHF).br(0xF0, "gs_o").abs(0xBD, 0x034F)
+        a.label("gshot").abs(0xAD, GOHF).br(0xF0, "gs_o")
+        if "rose" in gt:                # (owner 2026-12-10: the Pink Devil's - PTIME bit 7 - its fireball)
+            a.abs(0xAD, PTIME).br(0x30, "gs_o")
+        a.abs(0xBD, 0x034F)
         if "dark" in gt:
             a.b(0xC9, gt["dark"]).br(0xD0, "gs_nd").abs(0x4C, L["hs_b"])
             a.label("gs_nd")
@@ -2227,9 +2326,15 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         if "dark" in gt:                # (the Darkernut one's quicker walk north or south)
             a.abs(0xAD, GOHF).br(0xF0, "gp_n").abs(0xBD, 0x034F).b(0xC9, gt["dark"]).br(0xD0, "gp_n")
             a.b(0xB5, 0x98, 0x29, 0x0C).br(0xF0, "gp_n").abs(0xBD, 0x041F).b(0x18, 0x69, GOH_VSPD, 0x60)
+        if "rose" in gt:                # (owner 2026-12-10: the Pink Devil's: still, then a step every frame)
+            a.abs(0xAD, GOHF).br(0xF0, "gp_n").abs(0xAD, PTIME).br(0x10, "gp_n").b(0xC9, 0x82).abs(0xBD, 0x041F).b(0x60)
         a.label("gp_n").abs(0xBD, 0x041F).b(0x18, 0x69, 0x80, 0x60)
         # GPAL (its palette): leveled, palette 3 (its colors there)
-        a.label("gpal").abs(0xAD, GOHF).br(0xF0, "gl_n").b(0xA9, 0x03).abs(0x4C, 0x7988)
+        a.label("gpal").abs(0xAD, GOHF).br(0xF0, "gl_n")
+        if "rose" in gt:                # (owner 2026-12-10: the Pink Devil's corners up, a side of legs: bank 9's PGLEG
+            a.abs(0xAD, PTIME).b(0xC9, 0x81).br(0xD0, "gl_3").b(0xA5, 0x00, 0xD5, 0x70).br(0xF0, "gl_3")   # draws it)
+            a.b(0x8A, 0xA2, FN_PGLEG).abs(0x20, GATE).b(0xAA, 0x68, 0x68, 0x60)
+        a.label("gl_3").b(0xA9, 0x03).abs(0x4C, 0x7988)
         a.label("gl_n").abs(0xBD, 0x034F).b(0x38, 0xE9, 0x32).abs(0x4C, 0x7988)
         # BAT (UpdateObject's entry for BAT, X): 0 waiting ($28), then bank 8's start; 1 flying (the clock: still) -
         # out of the room gone, at Link a flame; 2 the flame ($28 its time), the cave flame's touch
@@ -2242,8 +2347,8 @@ def blobs(L: dict, L4=None, var=None) -> dict:
             # (owner 2026-12-10, bank 4 full with the rose Manhandla: the move and the draw bank 9's, FYDR; here the
             #  touch only - $7AA7 needs bank 4 in - unless FYDR took it off, past the wall)
             a.label("b_fy").b(0x8A, 0xA2, FN_FYDR).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fy_r")
-            if prose:                   # (owner 2026-12-10: the Pink Devil Patra's ring - weapons hurt them)
-                a.b(0xB4, 0xAC, 0xC0, PR_ORB).br(0xD0, "fy_k").abs(0x4C, 0x79D0)
+            if prose or grose:          # (owner 2026-12-10: the Pink Devil Patra's ring, the Gohma's corners - weapons
+                a.b(0xB4, 0xAC, 0xC0, PR_ORB).br(0x90, "fy_k").abs(0x4C, 0x79D0)   # hurt them)
                 a.label("fy_k")
             a.abs(0x4C, 0x7AA7)
             a.label("fy_r").b(0x60)
@@ -2466,10 +2571,14 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
         RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
     RL.extend9(rom, {FN_VINIT: "vinit", FN_VSPL: "vspl"}, lambda org: vire9(org, rom, vtab))   # (the orange Vire)
-    if "rose" in (fv["aquamentus"], fv["manhandla"], fv["digdogger1"], fv["patra"], fv["patra2"]):   # (the fairies' draw)
+    if "rose" in (fv["aquamentus"], fv["manhandla"], fv["digdogger1"], fv["patra"], fv["patra2"]) or \
+            "rose" in gohma_forms(var).values():   # (the fairies' draw)
         RL.extend9(rom, {FN_FYDR: "fydr"}, lambda org: _fydr9(org))
     if patra_of(var, "rose"):           # (owner 2026-12-10: the Pink Devil Patra's frame)
         RL.extend9(rom, {FN_PRFR: "prfr"}, lambda org: _prfr9(org, rom))
+    if "rose" in gohma_forms(var).values():   # (owner 2026-12-10: the Pink Devil Gohma's frame, its legs)
+        rt = {f: t for t, f in gohma_forms(var).items()}["rose"]
+        RL.extend9(rom, {FN_PGFR: "pgfr", FN_PGLEG: "pgleg"}, lambda org: _pgfr9(org, rt))
     if fv["digdogger1"] == "rose":      # (owner 2026-12-10: the Pink Devil Digdogger's frame)
         RL.extend9(rom, {FN_RDFR: "rdfr"}, lambda org: _rdfr9(org))
     RL.extend9(rom, {G.FN_GTILE: "gtile"},    # (owner 2026-12-08: the Ganon fight's tiles, bank 9 - bank 8 full)
