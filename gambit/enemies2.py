@@ -193,9 +193,10 @@ FAIRY_TILES = (0x50, 0x52)
 # (owner 2026-12-10) the rose Manhandla, its third form: from Lv9 (ROSEM_AT; Boss Levels moves it; a shrine's sooner),
 # Rose A (its draw's palette 3: MPAL, MANF 3), each head ROSEM_HP (5) health; its fireballs the game's. The rose
 # Aquamentus' fairy twins (RWAVE, ROSE_SPD), each wave ROSEM_GAP frames after the last one's gone (the first that long
-# after it appears: the rose Aquamentus' pace at full health): 1, then 2 more for each head gone, ROSEM_MAX at most
-# (4 heads 1, 3 heads 3, 2 or 1 heads 5). RMFR the armed play frame (MANF); MPREV its timer (the plum's / grey's RAM).
-ROSEM_AT, ROSEM_HP, ROSEM_GAP, ROSEM_MAX = 8, 0x50, 120, 5
+# after it appears: the rose Aquamentus' pace at full health): ROSEM_WAVES (4 or 3 heads 3 pairs, 2 or 1 heads 5); no
+# fireballs (lag). RMFR the armed play frame (MANF); MPREV its timer (the plum's / grey's RAM).
+ROSEM_AT, ROSEM_HP, ROSEM_GAP = 8, 0x50, 120
+ROSEM_WAVES = (3, 5)                    # (owner 2026-12-10, its fireballs gone: 3 heads or 4 up 3 pairs, 1 or 2 up 5)
 ROF, ROT = 0x011E, 0x011F               # (AQF, AQK)
 
 
@@ -1430,8 +1431,8 @@ def _rose8(a, G, aqua: bool = True, man: bool = False) -> None:
         a.label("rf_g").abs(0x8C, ROT)
         a.b(0xA5, 0x18, 0x29, 0x01, 0x18, 0x69, 0x04, 0x85, 0x0C).abs(0x4C, "rwave")    # (4 or 5)
     if man:
-        # RMFR: its parts ($0E: the center and heads) gone, off; the clock or a fairy up: nothing; MPREV out: a wave,
-        # 1 + 2 for each head gone (11 - 2 x its parts), ROSEM_MAX at most
+        # RMFR: its parts ($0E: the center and heads) gone, off; the clock or a fairy up: nothing; MPREV out: a wave
+        # (ROSEM_WAVES by its heads)
         # (lag: its room already at the game's limit with its volleys - the look only every 4th frame, MPREV in 4s)
         a.label("rmfr").b(0xA5, 0x15, 0x29, 0x03).br(0xF0, "rm_go0").b(0x60)
         a.label("rm_go0").b(0xA9, 0x00, 0x85, 0x0C, 0x85, 0x0E, 0xA0, 0x0B)
@@ -1442,8 +1443,8 @@ def _rose8(a, G, aqua: bool = True, man: bool = False) -> None:
         a.label("rm_on").abs(0xAD, 0x066C).b(0x05, 0x0C).br(0xD0, "rm_q").abs(0xCE, MPREV).br(0xF0, "rm_go")
         a.label("rm_q").b(0x60)
         a.label("rm_go").b(0xA9, ROSEM_GAP // 4).abs(0x8D, MPREV)
-        a.b(0xA5, 0x0E, 0x0A, 0x49, 0xFF, 0x18, 0x69, 12, 0xC9, ROSEM_MAX + 1).br(0x90, "rm_c").b(0xA9, ROSEM_MAX)
-        a.label("rm_c").b(0x85, 0x0C)
+        a.b(0xA0, ROSEM_WAVES[1], 0xA5, 0x0E, 0xC9, 4).br(0x90, "rm_c").b(0xA0, ROSEM_WAVES[0])   # (its parts: 4 or
+        a.label("rm_c").b(0x84, 0x0C)                                                             #  5, 3 or 4 heads)
     # RWAVE: $0C fairy twins; a random row, then a random step of 1-4 round the 7; each a random wall
     a.label("rwave").b(0xA5, 0x19, 0x29, 0x07, 0xC9, 0x07).br(0x90, "rf_0").b(0xA9, 0x00)
     a.label("rf_0").b(0x85, 0x0D, 0xA5, 0x18, 0x4A, 0x29, 0x03, 0x18, 0x69, 0x01, 0x85, 0x0E, 0xA5, 0x1A, 0x85, 0x0B)
