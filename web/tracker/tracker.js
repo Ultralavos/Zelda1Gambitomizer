@@ -923,7 +923,10 @@ function openRoad(s, cell) {
   p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: Any Road, which stairs?` }));
   const grid = el("div", { className: "pgrid tgrid" });
   for (let n = 1; n <= 4; n++) {
-    const b = el("button", { type: "button", className: "pick road" + (S.road[s] === n ? " sel" : ""), title: `Stairs ${n}` },
+    // (owner 2026-12-10) each stairs number once: one already on another Any Road blacked out until it's taken off there
+    const taken = Object.entries(S.road).some(([k, x]) => +k !== s && x === n && S.ow[k] === "road");
+    const b = el("button", { type: "button", className: "pick road" + (S.road[s] === n ? " sel" : "") + (taken ? " taken" : ""),
+      title: taken ? `Stairs ${n}: already on the map` : `Stairs ${n}`, disabled: taken },
       [el("span", { className: "tag roadn" }, [stairArt(), el("b", { textContent: n })])]);
     b.onclick = (e) => { e.stopPropagation(); if (S.road[s] === n) delete S.road[s]; else S.road[s] = n; save(); closePicker(); renderMap(); };
     grid.append(b);
