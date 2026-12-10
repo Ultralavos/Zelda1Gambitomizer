@@ -127,8 +127,17 @@ def xpv_code(org: int, enemies=None) -> Asm:
     """(owner 2026-12-08: moved from bank 4's kill code - bank 4 nearly full) XPV (FN_XPV, bank 9: the argument and the
     answer at $0106 + S; Y the type, X the gate's): the kill's value (0 none; BOSS | n a boss's), by the table and
     gambit.enemies' new enemies."""
+    from .enemies2 import ESLOT
     a = Asm(org)
-    a.label("xpv").abs(0xB9, "table").br(0xD0, "val2").abs(0x4C, "e_n")    # (nothing: the answer 0)
+    # (owner 2026-12-10) a Lanmola's or a Moldorm's pieces: its XP only as its last piece dies (another of its type in
+    # its half of the slots, 1-5 or 6-10, still there: nothing)
+    a.label("xpv").b(0xC0, 0x3A).br(0xF0, "x_seg").b(0xC0, 0x3B).br(0xF0, "x_seg").b(0xC0, 0x41).br(0xD0, "x_go")
+    a.label("x_seg").abs(0xAE, ESLOT).b(0xA9, 0x01).b(0xE0, 0x06).br(0x90, "x_lo").b(0xA9, 0x06)
+    a.label("x_lo").b(0x85, 0x00, 0x18, 0x69, 0x05, 0x85, 0x01, 0x98, 0xA6, 0x00)
+    a.label("x_l").abs(0xEC, ESLOT).br(0xF0, "x_n").abs(0xDD, 0x034F).br(0xF0, "x_0")
+    a.label("x_n").b(0xE8, 0xE4, 0x01).br(0x90, "x_l").br(0xB0, "x_go")
+    a.label("x_0").b(0xA9, 0x00).abs(0x4C, "e_n")
+    a.label("x_go").abs(0xB9, "table").br(0xD0, "val2").abs(0x4C, "e_n")    # (nothing: the answer 0)
     a.label("val2")
     if enemies:                                                 # (gambit.enemies: a Darkernut's, a blue
         from . import enemies as EN                             #  Aquamentus' own, by the level enemies see)
