@@ -1021,6 +1021,8 @@ SHORTCUT_ROCK, SHORTCUT_ROCK_BYTES = 0xABAF, bytes.fromhex("a9008d2b05a90c850d")
 # The square: a bush's, a bomb wall's, an Armos's, a push's own (a rock's, a grave's) - or, for the recorder, its own
 # stairs' spot, a draining lake's a dry square at one of its corners.
 SHORTCUT_GRAVE, SHORTCUT_GRAVE_BYTES = 0xABA2, bytes.fromhex("f017")
+SHORTCUT_TO_STAIRS = ((0xAB9E, 0xF0), (0xABA6, 0xD0), (0xABAD, 0xF0))   # (0.251: CheckShortcut's other branches to
+#  its stairs, $ABBC: now by $ABAF, the tile object cleared first)
 
 
 def _leaves(rom: bytes, s: int):
@@ -1265,10 +1267,18 @@ def fix_any_roads(rom: bytearray, quest: int) -> list:
     from . import rom as R
     o = R.off(5, SHORTCUT_ROCK)
     if rom[o:o + len(SHORTCUT_ROCK_BYTES)] == SHORTCUT_ROCK_BYTES:
-        rom[o:o + 3] = bytes([0x4C, 0xBC, 0xAB])       # (owner 2026-12-09: a rock wall - a bomb wall's - the stairs)
+        # (owner 2026-12-09: a rock wall - a bomb wall's - the stairs) (0.251: every way to the stairs comes here
+        #  first and clears the screen's tile object, $052B - its pushable block: a gravestone drawn as stairs was
+        #  still there to push, Link's way down blocked till it slid off; ThePirateSheep / owner 2026-12-09, seed
+        #  998235580's C2; CheckShortcut runs after the layout set it)
+        rom[o:o + 8] = bytes([0xA9, 0x00, 0x8D, 0x2B, 0x05, 0x4C, 0xBC, 0xAB])
+        for at, op in SHORTCUT_TO_STAIRS:                # (the armos', the not-a-rock's, the pushable rock's)
+            if rom[R.off(5, at)] == op:
+                rom[R.off(5, at) + 1] = SHORTCUT_ROCK - (at + 2)
     o = R.off(5, SHORTCUT_GRAVE)
     if rom[o:o + 2] == SHORTCUT_GRAVE_BYTES:
-        rom[o + 1] = 0x18                               # (a gravestone: the stairs too, not out)
+        rom[o + 1] = SHORTCUT_ROCK - (SHORTCUT_GRAVE + 2)    # (a gravestone: the stairs too, not out - by the rock
+        #  wall's, above)
     rom[ANY_ROAD_SCREENS:ANY_ROAD_SCREENS + 4] = bytes(rs)
     for s, p in plans.items():
         if p:                           # (Link comes out beside the stairs: they are for going back in)
