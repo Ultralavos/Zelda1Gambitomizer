@@ -654,9 +654,9 @@ function openPicker(s, cell) {
     if (/^S[A-D]$/.test(v) && !OPT("shr")) continue;
     if ((v === "relic" || v === "book") && !OPT("rel")) continue;      // (Chaos: the coast item anywhere)
     if (v === "armos" && !ARMOS_().includes(s)) continue;
-    if (v !== "armos" && !ents().includes(s) && !(s in FIXED) && s !== 0x24 &&
-        !(cls === "lvl" && ARMOS_().includes(s))) continue;   // (an Armos screen with no cave: the Armos only - but C5
-                                                    //  ($24), anything: owner 2026-12-08; a level, any Armos screen)
+    if (v !== "armos" && !ents().includes(s) && !(s in FIXED) && !ARMOS_().includes(s)) continue;
+                                                    // (owner 2026-12-10: an Armos screen takes every mark any screen
+                                                    //  does, and the Armos item too - C5 and the rest alike)
     if (cls === "tri") {                          // (one button for the six: its own window picks the number)
       if (v !== "tri3") continue;
       const full = triN >= TRI_MAX && !/^tri\d$/.test(S.ow[s] || "");
