@@ -663,11 +663,16 @@ function openCvPick(k, title, btn) {
   p.append(el("div", { className: "ptitle", textContent: title }));
   cvGrid(p, k, closeCv);
   p.hidden = false;
+  // (owner 2026-12-10, a bug report: in Stream the items panel is a narrow column - the window squeezed into it, its
+  //  items tiny) as wide as the page's main area allows, out over the panels beside it
   const r = btn.getBoundingClientRect(), host = p.parentElement.getBoundingClientRect();
-  const w = Math.min(300, host.width - 16);
+  const room = document.querySelector("main").getBoundingClientRect();
+  const w = Math.min(300, room.width - 16);
   p.style.width = w + "px";
-  p.style.left = Math.max(8, Math.min(r.left - host.left, host.width - w - 8)) + "px";
-  p.style.top = (r.bottom - host.top + 4) + "px";
+  const lo = room.left - host.left + 8, hi = room.right - host.left - w - 8;
+  p.style.left = Math.max(lo, Math.min(r.left - host.left, hi)) + "px";
+  const low = room.bottom - host.top - p.offsetHeight - 8;           // (and up from the page's foot: Stream doesn't scroll)
+  p.style.top = Math.max(room.top - host.top + 8, Math.min(r.bottom - host.top + 4, low)) + "px";
 }
 function closeCv() { $("cvpick").hidden = true; cvOpen = null; }
 document.addEventListener("click", (e) => { if (cvOpen !== null && !$("cvpick").contains(e.target)) closeCv(); });
