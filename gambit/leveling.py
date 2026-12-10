@@ -172,15 +172,18 @@ def xpv_code(org: int, enemies=None) -> Asm:
 
 
 def draw(a: Asm) -> None:
-    """The digits added to the end of the game's tile buffer (X kept; A used)."""
-    a.b(0x8A, 0x48).abs(0xAE, 0x0301)
+    """The digits added to the end of the game's tile buffer (X kept; A used). (owner 2026-12-10, a bug report: a red
+    Lanmola's segments all die in one frame, each kill wrote the digits again - the buffer ran on past $0340, the
+    object loop's slot, and the game froze) the buffer long already: not written (the next kill or room writes
+    them; bank 4 has no room for more)."""
+    a.b(0x8A, 0x48).abs(0xAE, 0x0301).b(0xE0, 0x30).br(0xB0, "dr_x")
     for k, v in enumerate((0x20, 0x8B, 0x04, ICON_TILE, 0x24)):                # PPU $208B, 4 tiles: XP, a space
         a.b(0xA9, v).abs(0x9D, 0x0302 + k)
     a.b(0xA9, 0x00).abs(0x8D, TMP).abs(0xAD, XP)
     a.label("tens").b(0xC9, 0x0A).br(0x90, "ones").b(0xE9, 0x0A).abs(0xEE, TMP).br(0xD0, "tens")
     a.label("ones").abs(0x9D, 0x0308).abs(0xAD, TMP).abs(0x9D, 0x0307)       # the digits
     a.b(0x8A, 0x18, 0x69, 0x07, 0xAA, 0xA9, 0xFF).abs(0x9D, 0x0302).abs(0x8E, 0x0301)   # the end, the length
-    a.b(0x68, 0xAA)
+    a.label("dr_x").b(0x68, 0xAA)
 
 
 LAVOS_NAME = (0x15, 0x0A, 0x1F, 0x18, 0x1C, 0x24)          # "LAVOS " (the file's name: $0638)
