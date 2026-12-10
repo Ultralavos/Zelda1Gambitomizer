@@ -242,7 +242,7 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark") -> None:
+def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark", rose: bool = False) -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -291,7 +291,7 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     if gleeok == "dark":                # (owner 2026-12-07: the seed's other one, the firebat Gleeok, its own)
         a.label("i_5").b(0xC9, GLEEOK_FIRST).br(0x90, "i_6").b(0xC9, GLEEOK_FIRST + 4).br(0xB0, "i_6")
         # (owner 2026-12-04) the Gleeok from GLEE_AT: the Darkernut's colors (not with Ganon: his palette)
-        a.b(0x48, 0x8A, 0x48).abs(0xAD, GFLAG).br(0xD0, "gl_n").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
+        a.b(0x48, 0x8A, 0x48).abs(0xAD, GFLAG).br(0xD0, "gl_n").abs(0x20, "blvl").b(0xC9, SC.lv("gleeok", GLEE_AT))
         a.br(0x90, "gl_n")
         _colors(a, BROWN_COLORS, "gl")
         a.label("gl_n").b(0x68, 0xAA, 0x68)
@@ -392,9 +392,11 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
         a.label("aq").abs(0x4C, "aqp")
     elif frost:                         # (owner 2026-12-06: the frost form, gambit.enemies2's AQFR)
         a.label("aq").abs(0x4C, "aqfr")
+    elif rose:                          # (owner 2026-12-09: the rose form, gambit.enemies2's AQRO)
+        a.label("aq").abs(0x4C, "aqro")
     else:
         a.label("aq")
-    a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
+    a.abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
     a.b(0xA9, SC.hp(0x3D, AQUA_HP)).abs(0x9D, 0x0485)
     _colors(a, AQUA_COLORS, "aq")
     a.abs(0x4C, "out")
@@ -409,7 +411,7 @@ def _aim(a) -> None:
     a.label("am_l").abs(0xB9, 0x034F).b(0xC9, AQUA).br(0xF0, "am_a").b(0x88).br(0xD0, "am_l").b(0x60)
     a.label("am_a").b(0xB5, 0x70, 0x38).abs(0xF9, 0x0070).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")   # its own
     a.b(0xB5, 0x84, 0x38).abs(0xF9, 0x0084).abs(0x20, "abs").b(0xC9, 0x20).br(0xB0, "am_r")             # shot (32 px)
-    a.abs(0x20, "lvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "am_r")
+    a.abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "am_r")
     a.b(0xA9, BOMB).abs(0x9D, 0x034F).abs(0xBD, 0x04BF).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (no weapon checks)
     a.label("am_r").b(0x60)
 
@@ -450,7 +452,7 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     wpal = _wram(rom, PALT + wfirst) & 0x03
     a = Asm(org)
     # LVL: A = the level enemies see (0-15); X, Y kept
-    SC.lvl_code(a, LVT, SWORD, RING, HEARTS)   # (Normal or Progression: gambit.scaling)
+    SC.lvl_code(a, LVT, SWORD, RING, HEARTS, boss=True)   # (Normal or Progression: gambit.scaling; BLVL too)
     # INIT (InitObject's health store; X the object, [00] its type): the health stored, then bank 8's INIT8
     # (gambit.relics' gate: each kind's setup, as it is made; E2.ESLOT the object)
     from . import enemies2 as E2, relics as RL
@@ -667,7 +669,7 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
         a.b(0x8A, 0xA2, FN_FGS).abs(0x20, GATE).b(0xAA, 0x60)
         a.label("hs_v").b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
     else:
-        a.label("hshot").abs(0x20, "lvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
+        a.label("hshot").abs(0x20, "blvl").b(0xC9, SC.lv("gleeok", GLEE_AT)).br(0xB0, "hs_b")
         a.b(0xA9, FIREBALL).abs(0x4C, MAKE_SHOT)
     a.label("hs_b").abs(0xAD, CLOCK).br(0xD0, "hs_r").b(0x8A, 0x48, 0xA9, BEAM, 0x85, 0x00).abs(0x20, MAKE_BEAM)
     a.b(0x68, 0xAA).br(0x90, "hs_r").b(0xA9, 0x04).abs(0x8D, 0x0604)                  # (the Wizzrobe's sound)
@@ -693,7 +695,7 @@ def moblins_only(rom: bytearray) -> None:
     rom[R.off(7, INIT_AT):R.off(7, INIT_AT) + 3] = bytes([0x20, a.org & 0xFF, a.org >> 8])
 
 
-def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "dark") -> dict:
+def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "dark", aqua_at=None) -> dict:
     """kill: hook the death's kill count here (leveling off; leveling's own hook calls WDEATH first); plum: the seed's
     Aquamentus not the grey one (plum or frost: gambit.enemies2; no Bombamentus' shot here)."""
     R.expect(rom, R.off(7, 0xEA9A), bytes([0xAD, PUSHED & 0xFF, PUSHED >> 8, 0xC9, PUSH_TYPES[1], 0xF0, 0x28, 0xC9,
@@ -730,7 +732,7 @@ def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "
     if not plum:
         rom[R.off(4, AIM_AT):R.off(4, AIM_AT) + 3] = bytes([0x4C, L["aim"] & 0xFF, L["aim"] >> 8])
     from .enemies2 import AQP_AT                # (the threshold gambit.leveling's XP goes by)
-    L["aqua_at"] = AQP_AT if plum else AQUA_AT
+    L["aqua_at"] = aqua_at if aqua_at is not None else AQP_AT if plum else AQUA_AT   # (the rose form's: its own)
     R.expect(rom, R.off(4, HEAD_SHOT_AT), HEAD_SHOT_BYTES, "the flying Gleeok head's shot")
     R.expect(rom, R.off(4, MAKE_BEAM), bytes.fromhex("20bbfef037a500"), "the Wizzrobe's beam made")
     assert rom[R.off(1, DMG + 0x3870 + BEAM)] == 4, "the beam's damage"

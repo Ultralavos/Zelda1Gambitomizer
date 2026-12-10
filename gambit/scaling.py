@@ -47,8 +47,12 @@ LEVEL_MODES = ("normal", "progression")
 TRIFORCE = 0x0671                       # the triforce pieces Link holds (a bit each)
 
 
-def lvl_code(a, lvt, sword, ring, hearts) -> None:
-    """LVL: A = the level enemies see (0-15: Link's level - 1); X, Y kept; lvt a RAM byte for the sum.
+SHRINE_LV = 5                           # (owner 2026-12-09) a shrine's bosses see Link 5 levels higher
+
+
+def lvl_code(a, lvt, sword, ring, hearts, boss: bool = False) -> None:
+    """LVL: A = the level enemies see (0-15: Link's level - 1); X, Y kept; lvt a RAM byte for the sum. boss: BLVL
+    too, the level a boss sees (in a shrine SHRINE_LV more, 15 at most; X, Y kept).
       Normal       heart containers, + 1 / + 2 for the white / magical sword, + 1 / + 2 for the blue / red ring
                    (owner 2026-12-09: the white sword and the blue ring count again; 0.156 - 2026-12-09 they didn't)
       Progression  (owner 2026-12-04, Enemy Level-Up) 3, + 1 for each sword (wood, white, magical), each ring and
@@ -70,8 +74,11 @@ def lvl_code(a, lvt, sword, ring, hearts) -> None:
         a.label("l_s").abs(0xAD, ring).b(0xC9, 0x01).br(0x90, "l_r").abs(0xEE, lvt).b(0xC9, 0x02).br(0x90, "l_r")
         a.abs(0xEE, lvt)
         a.label("l_r").abs(0xAD, lvt)
-    a.b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
+    a.label("l_c").b(0xC9, 0x10).br(0x90, "l1").b(0xA9, 0x0F)
     a.label("l1").b(0x60)
+    if boss:    # (owner 2026-12-09) BLVL, the bosses' checks: in a shrine (SHRINE set) Link counts SHRINE_LV higher
+        from .shrines import SHRINE     # (LVL's answer + SHRINE_LV through its own clamp, L_C; 14 bytes)
+        a.label("blvl").abs(0xAD, SHRINE).br(0xF0, "lvl").abs(0x20, "lvl").b(0x18, 0x69, SHRINE_LV).abs(0x4C, "l_c")
 
 
 def configure(seed, ehp="normal", elv="normal", bhp="normal", blv="normal", mode="normal") -> dict:

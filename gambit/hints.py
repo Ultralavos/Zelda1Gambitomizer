@@ -52,7 +52,7 @@ SHORT = {"Stone of the Broken Shield": "BROKEN SHIELD STONE", "Amulet of Blast P
 BOSSES = {"dodongo": "DODONGOS", "aquamentus": "AQUAMENTUS", "digdogger": "DIGDOGGERS", "patra": "PATRAS",
           "gleeok": "GLEEOKS", "manhandla": "MANHANDLAS"}
 FORM_NAMES = {"grey": "GREY", "dark": "DARK", "plum": "PLUM", "frost": "FROST", "jade": "JADE",
-              "purple": "PURPLE", "firebat": "FIREBAT"}
+              "purple": "PURPLE", "firebat": "FIREBAT", "rose": "ROSE"}
 GUARD_ROW = 24
 
 

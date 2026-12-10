@@ -361,7 +361,7 @@ P('''<section class="page"><h1 class="band">SHRINES</h1>
 built from another quest's rooms and monsters. The status bar reads <b>SHRINE-A</b> to <b>SHRINE-D</b>.</p>
 <ul>
 <li>Every shrine has a <b>guardian</b>: any boss, from Aquamentus to Patra. Some need an item (bombs, the
-recorder, arrows).</li>
+recorder, arrows). With <b>New Enemies</b>, a shrine's bosses see Link as 5 levels higher than he is.</li>
 <li>Beyond the guardian's shutter waits the shrine's <b>prize</b>, picked for Link's level when he takes it. Taking
 it fills his hearts and sends him back outside, as a triforce would. With nothing left for him: a bomb upgrade,
 then a red potion.</li>
@@ -560,7 +560,8 @@ counts toward it:</p>
 </table>
 <p>So 6 hearts, the white sword and the blue ring make Lv8. With <b>Enemy Level-Up</b> set to Progression, Link instead counts as
 Lv3, plus 1 for each sword, ring and triforce piece. On the next pages each monster comes first as you know it, then as
-it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels</b>, your seed may move them.</p>
+it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels</b>, your seed may move them. In a shrine,
+bosses count Link 5 levels higher.</p>
 <table class="grid lvl">
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
@@ -569,7 +570,7 @@ it becomes, with the level it needs. With <b>Enemy Levels</b> or <b>Boss Levels<
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
-<tr><td>13</td><td>Red Wizzrobes, Patra, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
+<tr><td>13</td><td>Red Wizzrobes, Patra, the rose Aquamentus, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
 </section>''')
@@ -590,7 +591,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Vire", ["vire"], [("vire_up", "Lv11")]),
-    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10")]),
+    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),
