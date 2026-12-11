@@ -314,7 +314,7 @@ def words(rows) -> bytes:
     return bytes(out)
 
 
-def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None):
+def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None, rare=False):
     from .relics import GATE, FN_RSHOP
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
     data, lens = pack(ls)
@@ -360,6 +360,10 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None)
     a.label("next0").abs(0x4C, "next")
     # SHOP (InitCave's STA $0415; Y = the cave; Y kept)
     a.label("shop").abs(0x8D, 0x0415)
+    if rare:                            # (owner 2026-12-11: the rare seed's three old men, gambit.rare's RCAVE: 1 done)
+        from .rare import FN_RCAVE
+        a.b(0x98, 0x48, 0xA2, FN_RCAVE).abs(0x20, GATE).b(0xAA, 0x68, 0xA8, 0x8A).br(0xF0, "rc_n").b(0x60)
+        a.label("rc_n")
     if secret:                          # (gambit.secret: C set: done)
         a.abs(0x20, secret["labels"]["sx"]).br(0x90, "sx_c").b(0x60)
         a.label("sx_c")
@@ -754,7 +758,7 @@ def wood_prices(seed):
 
 
 def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None, gambit: bool = True,
-          relics: bool = False) -> dict:
+          relics: bool = False, rare: bool = False) -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
     shrines, their prize lines are kind 5 (lines 70-83). gambit False (Gambitomize off, owner 2026-12-03): the shops,
     the sword caves, the hint folk and the secret amounts as vanilla; the engine only for the shrines' prizes, the
@@ -804,7 +808,7 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
         secret = dict(secret, labels=dict(sx.labels, **lib.labels))
     from . import hard as HD
     hcp = hc_prices(seed) if gambit and HD.HARD["on"] and not HD.HARD["core"] else None
-    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret, gambit, hcp)
+    a = engine(space.next_free(rom, "bank1"), ls, pr, tri, wd, secret, gambit, hcp, rare)
     if hcp:
         from . import relics as RL
         RL.extend9(rom, {FN_SHC: "shc9"}, lambda org: _shc9(org, hcp))

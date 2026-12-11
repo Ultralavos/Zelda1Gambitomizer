@@ -2022,6 +2022,10 @@ def _gaq9(org):
     a.label("gd_l").abs(0xB9, 0x034F).b(0xC9, BUBBLE_BLUE).br(0x90, "gd_n").b(0xC9, BUBBLE_RED + 1).br(0xB0, "gd_n")
     a.b(0xA9, 0x00).abs(0x99, 0x034F)
     a.label("gd_n").b(0x88).br(0xD0, "gd_l")
+    # (owner 2026-12-11: slain - the file's flag for the rare seed's old men, gambit.rare's SLAIN; Link gone first
+    #  never reaches here)
+    from .rare import SLAIN, SLAIN_BIT
+    a.abs(0xAD, SLAIN).b(0x09, SLAIN_BIT).abs(0x8D, SLAIN)
     # GEND: off - the flames' touch back, Link's own colors if changed, the flags clear
     a.label("gend").b(0xA9, 0x00).abs(0x8D, GQF).abs(0x8D, GQK).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT)
     a.abs(0xAE, D1SLOT).abs(0xBD, ZMARK).b(0x29, GQ_SHOW_RED | GQ_SHOW_ICE).br(0xF0, "ge_c").b(0xA9, 0x00)

@@ -239,7 +239,7 @@ WATERFALL_SCREEN = "B11"
 CHAOS_SCREENS = 75
 
 
-def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
+def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None, extra: int = 0) -> dict:
     """(Owner 2026-12-02) Chaos: 75 screens. A12 a coin flip (the first quest's open door, or the second's fairy
     fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
     stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 a coin flip
@@ -359,7 +359,7 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     assert nrec <= RECORDER_MAX
     drawn = set(fixed)
     for n in pool:
-        if len(drawn) == CHAOS_SCREENS:
+        if len(drawn) == CHAOS_SCREENS + extra:     # (owner 2026-12-11: the rare seed's 3 more, gambit.rare)
             break
         if is_rec(n):
             if nrec == RECORDER_MAX:
@@ -378,6 +378,8 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     gp = gambit_plan(van)
     contents = sorted(gp["dest"].values())
     contents.remove(0x10)                           # the wood sword: H8's
+    from .rare import RARE_DEST
+    contents += [RARE_DEST] * extra
     others = sorted(drawn - {"H8"}, key=screen)
     rng.shuffle(contents)
     dest = dict(zip(others, contents))
@@ -393,7 +395,7 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     for k, t in sorted(targets.items()):           # each level onto its screen (the screens' contents swapped)
         x = next(n for n, d in dest.items() if d == k)
         dest[x], dest[t] = dest[t], dest[x]
-    assert len(drawn) == CHAOS_SCREENS and len(dest) == CHAOS_SCREENS
+    assert len(drawn) == CHAOS_SCREENS + extra and len(dest) == CHAOS_SCREENS + extra
     return {"first_quest": first, "designed": designed, "reworked": reworked, "drawn": drawn, "dest": dest,
             "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec, "variants": variants}
 

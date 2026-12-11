@@ -103,7 +103,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     space.reset(out)
     from . import enemies2 as E2w       # (owner 2026-12-10: the bone grey Manhandla's wand hook: its trampoline in bank 1's
     E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None)   #  first bytes, which the game copies into WRAM -
-    rare_gold = bool(enemies) and E2w.rare(seed, shrines)     # (owner 2026-12-11: the rare gold Aquamentus, Shrine A)
+    rare_gold = bool(enemies) and ow in ("gambit", "chaos") and E2w.rare(seed, shrines)   # (owner 2026-12-11: the rare
+                                        #  gold Aquamentus, Shrine A; three more caves on the Gambit / Chaos map: gambit.rare)
+    from . import rare as RA
                                         #  before anything else takes them; again after the second quest's new ROM)
     from . import columns as CL0
     CL0.OLD.pop(id(out), None)          # (a ROM before at the same id: its heaps' moves aren't this one's)
@@ -111,10 +113,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     rng = random.Random(f"gambitomizer {seed}")
     mode = markers                      # (drawn with the options, above)
     if ow == "gambit":
-        overworld.gambit_base(out, None, candles=candles)
+        overworld.gambit_base(out, None, RA.gambit_plan(bytes(src), random.Random(f"gambitomizer {seed} rare caves"))
+                              if rare_gold else None, candles=candles)
     elif ow == "chaos":
         overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng, owshuffle if deal else "all",
-                              random.Random(f"gambitomizer {seed} overworld shuffle")), candles)
+                              random.Random(f"gambitomizer {seed} overworld shuffle"), RA.EXTRA if rare_gold else 0), candles)
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest_option(out)
@@ -167,6 +170,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     if secret and secret["spot"]:
         sp = secret["spot"]
         extra = [(sp["screen"], sp["col"], sp["row"], sp["icon"], sp["base"], SC.ON, SC.ON_BIT)]
+    rare_screens = RA.finish(out) if rare_gold else None   # (owner 2026-12-11: the rare seed's three old men)
     from . import columns as CL
     CL.trim(out)                        # (the overworld's columns all in: their heaps packed, room for the markers)
     M.apply(out, overworld.marks(out, quest if ow in ("1q", "2q") else 0), mode, extra)   # (the markers, after)
@@ -195,7 +199,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         DG.write(out, DG.LAST, dungeonset)
     eng = offers.apply(out, seed, shrines,   # (Gambitomize: the shops, prices, secret amounts; old men's items;
                        "hearts" if leveling == "on" else "taken", secret, gambitomize,   #  the wood sword cave's
-                       relics)                                                          #  shop; Relics: the relic odds)
+                       relics, rare_gold)                                               #  shop; Relics: the relic odds)
     if gambitomize:                     # (off: the levels' old men as vanilla)
         oldman.apply(out, moved, eng["labels"], men, oldman.takers(seed))
     oldman.tunic_fix(out)               # (owner 2026-12-09: a ring from a person shows on Link at once)
@@ -252,7 +256,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     m9 = (men or {lv: oldman.room_num(n) for lv, n in oldman.ROOMS.items()}).get(9)
     HN.apply(out, seed, dict(deck=gambitomize, hearts=(0 if leveling == "on" else deck.HEART_CARDS) + extra_hc, relics=relics,
                              shrines=shrines, enemies=enemies, quest=quest),
-             DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None)
+             DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None,
+             RA.WORDS if rare_gold else ())
+    if rare_gold:                       # (owner 2026-12-11: the three old men's words past the hints')
+        RL0 = __import__("gambit.relics", fromlist=["extend9"])
+        RL0.extend9(out, {RA.FN_RCAVE: "rcave"}, lambda org: RA.bank9(org, rare_screens, HN.RARE_Q[0]))
     l9 = [lv for lv in (DG.LAST.levels if DG.LAST else ()) if lv.level_num == 9]   # (owner 2026-12-07: Ganon's guard
     GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)
     from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)

@@ -143,7 +143,7 @@ def deal(seed, hints: list, n: int) -> list:
     return [order[k % len(order)] for k in range(n)] if order else []
 
 
-def apply(rom: bytearray, seed, opts: dict, world=None, choice=None) -> None:
+def apply(rom: bytearray, seed, opts: dict, world=None, choice=None, extra=()) -> None:
     """The hint numbers into the caves' and persons' tables, the pay-me prices, the text box's FETCH; bank 9's
     words and HCHR (built when relics are dealt: gambit.relics.install). world: the levels (gambit.dungeons.LAST)
     for Level 9's old men; choice: Level 9's gambit old man's room."""
@@ -183,7 +183,8 @@ def apply(rom: bytearray, seed, opts: dict, world=None, choice=None) -> None:
         L = a.labels[lab]
         rom[b1(at):b1(at) + 4] = bytes([0x20, L & 0xFF, L >> 8, 0xEA])
     n = nid
-    RL.extend9(rom, {FN_HCHR: "hchr"}, lambda org: _bank9(org, seed, rom, opts, l9, n))
+    RARE_Q[0] = HINT0 + N_PAY + 2 + (n - P0)    # (owner 2026-12-11: extra words past the hints': gambit.rare's)
+    RL.extend9(rom, {FN_HCHR: "hchr"}, lambda org: _bank9(org, seed, rom, opts, l9, n, extra))
 
 
 def _level9(world, choice) -> dict:
@@ -213,7 +214,7 @@ def _level9(world, choice) -> dict:
     return out
 
 
-def _bank9(org, seed, rom, opts, l9, n) -> Asm:
+def _bank9(org, seed, rom, opts, l9, n, extra=()) -> Asm:
     """HCHR, bank 9 (the gate's argument, at $0106 + S, the byte's index; $0415 the hint's quote x 2): its byte; the words."""
     from . import offers as OF
     hints = pool(seed, rom, opts)
@@ -227,6 +228,9 @@ def _bank9(org, seed, rom, opts, l9, n) -> Asm:
     texts.append(["ZELDA AWAITS IN THE", zq + "."])
     texts.append(["GANON LURKS IN THE", gq + "."])
     texts += [rows for _, rows in dealt[N_PAY:]] or [["IT'S A SECRET", "TO EVERYBODY."]] * (n - P0)
+    assert HINT0 + len(texts) == RARE_Q[0], (len(texts), RARE_Q)
+    texts += [list(t) for t in extra]   # (owner 2026-12-11: gambit.rare's old men, RARE_Q on)
+    assert 2 * (HINT0 + len(texts)) <= 0x100
     LAST[:] = texts
     a = Asm(org)
     a.label("hchr").b(0xBA).abs(0xAD, 0x0415).b(0x38, 0xE9, 2 * HINT0, 0x4A, 0xA8)
@@ -243,3 +247,4 @@ def _bank9(org, seed, rom, opts, l9, n) -> Asm:
 
 
 LAST = []                               # (the last build's hints' words, by number: tests, the spoiler)
+RARE_Q = [None]                         # (the first quote past the hints': gambit.rare's words)

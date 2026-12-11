@@ -1,0 +1,106 @@
+"""The rare gold Aquamentus' seed (owner 2026-12-11; gambit.enemies2's GAQ: 1 seed in 100 with shrines on, Shrine A's
+guardian). On the Gambit or Chaos overworld three more caves: screens with a way in on some map that this one leaves
+out (Gambit: three of them drawn as their map has them; Chaos: 78 screens instead of 75), each an old man. Until the
+gold Aquamentus is slain (the file's flags $067B bit 4, SLAIN: set as it dies) all three say "THERE IS A RARE
+AQUAMENTUS. SLAY HIM AND RETURN TO ME."; then the first gives the letter ("SHOW THIS TO THE OLD MAN IN LEVEL 9."),
+the second the bow (a red potion if Link has it), the third the silver arrows (a red potion if he has them) - each
+"YOU SLEW IT! TAKE THIS." - once (the screen's own item-taken bit, the game's).
+
+How: the three screens lead to RARE_DEST (no cave's) while the overworld is dealt, then become the letter cave's
+type (finish: their order the old men's). gambit.offers' SHOP (a cave's start, bank 1) asks bank 9's RCAVE first: on
+one of them, the old man, his words (gambit.hints' text: quotes past the hints', WORDS) and his ware (the cave
+table in RAM, as SHOP writes the shops')."""
+from .asm import Asm
+
+RARE_DEST = 0x24                        # (no cave's: the three screens' while the overworld is dealt)
+LETTER_CAVE = 0x18                      # (their cave: an old man, one ware, taken once)
+SLAIN, SLAIN_BIT = 0x067B, 0x10         # the file's flags (saved; gambit.deck.FLAG): bit 4 the gold one slain
+FN_RCAVE = 0x57
+EXTRA = 3
+OLD_MAN = 0x6A
+ROOM_FLAGS, TAKEN = 0x067F, 0x10        # the overworld's screens' flags (gambit.deck): the item taken
+WARES, PRICES = 0x6A7E, 0x6ABA          # the cave table in RAM (3 a cave)
+LETTER, BOW_ITEM, SILVER, RED_POTION = 0x15, 0x0A, 0x09, 0x20
+HAS_BOW, ARROW_KIND = 0x065A, 0x0659    # (Link's bow; his arrows: 2 silver)
+WORDS = (["THERE IS A RARE", "AQUAMENTUS. SLAY HIM", "AND RETURN TO ME."],
+         ["SHOW THIS TO THE OLD", "MAN IN LEVEL 9."],
+         ["YOU SLEW IT!", "TAKE THIS."])
+SCREENS = []                            # (the last build's, in the old men's order)
+
+
+def pool(van: bytes, drawn, skip=()) -> list:
+    """The screens with a way in on the first or second quest's map that a plan leaves out: no recorder's, none of
+    the Chaos cards' (A12, the East Island, the raft isle), none in skip. Their names, in screen order."""
+    from . import overworld as OW
+    q2 = OW.second_quest(van)
+    out = []
+    for s in range(128):
+        n = OW.name(s)
+        if n in drawn or n in skip or n in ("A12",) + OW.ISLAND + OW.RAFT_ISLE or s in OW.RECORDER_SCREENS:
+            continue
+        if n in OW.DESIGNED and OW.DESIGNED[n][0] == "recorder":
+            continue
+        w = set(OW.ways_in(van, s, 1)) | set(OW.ways_in(q2, s, 2))
+        if w and "recorder" not in w:
+            out.append(n)
+    return out
+
+
+def gambit_plan(van: bytes, rng) -> dict:
+    """The Gambit overworld's plan with EXTRA more screens (drawn as their map has them: a first quest's only way in
+    keeps the first quest's tables), each to RARE_DEST."""
+    from . import overworld as OW
+    plan = OW.gambit_plan(van)
+    q2 = OW.second_quest(van)
+    picks = rng.sample(pool(van, plan["drawn"], plan["variants"]), EXTRA)
+    for n in picks:
+        s = OW.screen(n)
+        plan["drawn"].add(n)
+        plan["dest"][n] = RARE_DEST
+        if OW.ways_in(van, s, 1) and not OW.ways_in(q2, s, 2):
+            plan["first_quest"].add(s)
+    return plan
+
+
+def finish(rom: bytearray) -> list:
+    """The three screens (wherever the deal put RARE_DEST) become the letter cave's; their numbers, in order."""
+    from . import overworld as OW
+    out = [s for s in range(128) if rom[OW.B + s] >> 2 == RARE_DEST]
+    assert len(out) == EXTRA, out
+    for s in out:
+        rom[OW.B + s] = LETTER_CAVE << 2 | rom[OW.B + s] & 3
+    SCREENS[:] = out
+    return out
+
+
+def bank9(org: int, screens, q0: int) -> Asm:
+    """RCAVE (FN_RCAVE, from gambit.offers' SHOP; the gate's argument the cave): on one of the screens, 1 back (done):
+    the old man, his words (quote q0 + 0-2: gambit.hints' text) and his one ware; else 0."""
+    a = Asm(org)
+
+    def answer(v, tag):
+        a.label(tag).b(0xA9, v, 0xBA).abs(0x9D, 0x0106).b(0x60)
+
+    a.label("rcave").b(0xA5, 0xEB, 0xA2, EXTRA - 1)
+    a.label("rc_l").abs(0xDD, "scr").br(0xF0, "rc_y").b(0xCA).br(0x10, "rc_l")
+    answer(0, "rc_no")
+    a.label("rc_y").b(0x86, 0x0C, 0xBA).abs(0xBD, 0x0106).b(0x85, 0x0D, 0x0A, 0x18, 0x65, 0x0D, 0x85, 0x0E)
+    a.b(0xA9, OLD_MAN).abs(0x8D, 0x0350)
+    a.b(0xA4, 0x0E, 0xA2, 0x02)                                     # (the three wares none, free)
+    a.label("rc_e").abs(0xB9, WARES).b(0x29, 0xC0, 0x09, 0x3F).abs(0x99, WARES).b(0xA9, 0x00).abs(0x99, PRICES)
+    a.b(0xC8, 0xCA).br(0x10, "rc_e")
+    a.abs(0xAD, SLAIN).b(0x29, SLAIN_BIT).br(0xD0, "rc_s").b(0xA9, 2 * q0).abs(0x8D, 0x0415)
+    answer(1, "rc_ok")
+    # (slain: his words; his ware unless taken - the bow / silver arrows a red potion when Link has them)
+    a.label("rc_s").b(0xA6, 0x0C).abs(0xBD, "qid").abs(0x8D, 0x0415)
+    a.b(0xA4, 0xEB).abs(0xB9, ROOM_FLAGS).b(0x29, TAKEN).br(0xD0, "rc_ok")
+    a.abs(0xBD, "item").b(0x85, 0x0F, 0xE0, 0x01).br(0xD0, "rc_3").abs(0xAD, HAS_BOW).br(0xF0, "rc_p")
+    a.b(0xA9, RED_POTION, 0x85, 0x0F).br(0xD0, "rc_p")
+    a.label("rc_3").b(0xE0, 0x02).br(0xD0, "rc_p").abs(0xAD, ARROW_KIND).b(0xC9, 0x02).br(0x90, "rc_p")
+    a.b(0xA9, RED_POTION, 0x85, 0x0F)
+    a.label("rc_p").b(0xA4, 0x0E, 0xC8).abs(0xB9, WARES).b(0x29, 0xC0, 0x05, 0x0F).abs(0x99, WARES)
+    a.abs(0x4C, "rc_ok")
+    a.label("scr").b(*screens)
+    a.label("qid").b(2 * (q0 + 1), 2 * (q0 + 2), 2 * (q0 + 2))
+    a.label("item").b(LETTER, BOW_ITEM, SILVER)
+    return a
