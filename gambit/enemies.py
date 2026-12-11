@@ -242,7 +242,8 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark", rose: bool = False) -> None:
+def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark", rose: bool = False,
+               dark: bool = False) -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -394,6 +395,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
         a.label("aq").abs(0x4C, "aqfr")
     elif rose:                          # (owner 2026-12-09: the rose form, gambit.enemies2's AQRO)
         a.label("aq").abs(0x4C, "aqro")
+    elif dark:                          # (owner 2026-12-11: the dark form, gambit.enemies2's DAQ)
+        a.label("aq").abs(0x4C, "aqd")
     else:
         a.label("aq")
     a.abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")

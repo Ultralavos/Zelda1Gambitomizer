@@ -569,7 +569,7 @@ bosses count Link 5 levels higher.</p>
 <tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
-<tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Aquamentus, the dark Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the rose Aquamentus, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
@@ -591,7 +591,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Vire", ["vire"], [("vire_up", "Lv11")]),
-    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13")]),
+    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13"), ("aqua_dark", "Lv12")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
     ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),

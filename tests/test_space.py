@@ -37,7 +37,7 @@ def measure(picks):
             out = build(van, ow, "none", seed, "all", "on", dungeonset=dset, shrines=True, items=True, enemies=True,
                         mix="on", hard="on")
             # (owner 2026-12-05) each Aquamentus form's own hooks only: the plum's volley, the grey's shot
-            plum = pick["aquamentus"] == "plum"
+            plum = pick["aquamentus"] in ("plum", "dark")     # (owner 2026-12-11: the dark's Wizzrobe beams)
             assert (out[R.off(4, E2.ASHOT_AT):R.off(4, E2.ASHOT_AT) + 3] != E2.ASHOT_BYTES) == plum, pick
             dh = out[R.off(4, E2.DHIT_AT):R.off(4, E2.DHIT_AT) + 5] != E2.DHIT_BYTES       # (the stunned sword's check
             assert dh == (pick["dodongo"] in ("grey", "plum")), pick                     #  hooked: grey, plum)
