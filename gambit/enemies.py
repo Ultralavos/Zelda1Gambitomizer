@@ -129,12 +129,12 @@ PCOL_AT, PCOL_BYTES, LINK_COL, MON_COL = 0x9051, bytes.fromhex("4ca77a"), 0x7AA7
 # palette 1), its touch freezes Link (gambit.enemies2's HARM); its damage the game's
 BOULDER, BOULD_AT = 0x20, 11
 # (owner 2026-12-11, stats) Darkernut Pols Voices: every Pols Voice ($16) from Link's Lv12 (POLS_AT): 8 health, the
-# Darkernut's colors (its frames on sprite palette 3, the colors sent), XP 12 (gambit.leveling); arrows don't kill it
+# Darkernut's colors (its frames on sprite palette 3, the colors sent), XP 15 (gambit.leveling); arrows don't kill it
 # (the arrow's own case for it, bank 1's copy in WRAM - POLS_ARROW, its type byte - made $FF while one's up: an arrow
 # only sparks, its mask the game's), a bomb's blast takes 4 (bank 9's PVFR: the game's DealDamage); on each turn it
 # throws a sword (the Stalfos', type $57) with 4 monsters or fewer in the room (POLS_MAX). Its last facing per slot:
 # gambit.enemies2's ZMARK (a Gel's; per slot, its own). The frame runs while POLS_ARROW isn't $16 (back once none).
-POLS, POLS_AT, POLS_HP, POLS_XP, POLS_MAX, POLS_ARROW = 0x16, 11, 0x80, 12, 4, 0x7D95
+POLS, POLS_AT, POLS_HP, POLS_XP, POLS_MAX, POLS_ARROW = 0x16, 11, 0x80, 15, 4, 0x7D95
 POLS_BOMB, POLS_REACH, DEAL_DAMAGE, FN_PVFR = 0x40, 0x18, 0x7C54, 0x54
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
