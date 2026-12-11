@@ -543,6 +543,12 @@ body.stream .blklist { gap: 4px; } body.stream .blki { border-width: 1px; paddin
 .tag.roadn .rart, .tag.roadn svg, .tag.roadn img { width: 100%; height: 100%; }
 .tag.roadn b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 clamp(14px, 1.8vw, 26px)/1 ui-monospace, monospace; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 0 #000; }
 .pick.road .tag.roadn { position: relative; display: block; width: 34px; height: 34px; }
+/* (owner 2026-12-10) the book old man: the book, the level he asks for on it */
+.tag.bookn { background: var(--accent); padding: 0; }
+.tag.bookn img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.tag.bookn b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 900 clamp(14px, 1.8vw, 26px)/1 ui-monospace, monospace; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000, 1px 1px 0 #000; }
+.pick.book .tag.bookn { position: relative; display: block; width: 34px; height: 34px; }
+.pick.book .tag.bookn b { font-size: 16px; }
 /* what blocks a screen (the mouse wheel): a ? and the item, in a corner */
 .cell .need { position: absolute; left: 2px; bottom: 2px; display: flex; align-items: center; gap: 1px; background: rgba(0,0,0,.8); border: 1px solid #ffd54a; border-radius: 4px; padding: 1px 3px; pointer-events: none; z-index: 3; }
 .cell .need b { font: 900 clamp(11px, 1.1vw, 15px)/1 ui-monospace, monospace; color: #ffd54a; }
