@@ -123,10 +123,9 @@ DSMK_AT, DSMK_BYTES = 0x99EB, bytes.fromhex("c920b00b")     # bank 4: the bomb c
 # kills it as the game's own stab does after the smoke (the death, $50 / $51 $0A: the bomb drop). It still eats bombs:
 # the third kills it (its first doesn't count: ZMARK, per slot, 1 once taken off). All in the armed play frame (PDFR).
 PBOMB, PD_TURN, PD_BOMB, PD_CAP3 = 0x013F, 2, 3, 4   # (PD_CAP3: bats out at most with 3 Dodongos up: lag)
-# (owner 2026-12-11) its rose form, the seed's fourth pick: from Lv10 (RDOD_AT; Boss Levels moves it), Rose A (palette
+# (owner 2026-12-11) its rose form, the seed's fourth pick: from Lv9 (RDOD_AT; Boss Levels moves it), Rose A (palette
 # 3). It never eats Link's bombs (RBOMB: the bomb check skipped while one sits unlit in slot $10); a bomb's blast stuns
-# it, and so does the magic boomerang (its collision mask's boomerang bit off - BOOM_MASK_AT, the rose seeds' - a
-# wooden one's stun undone). Stunned (bank 9's DDOD, through the gate from its state update - DSTATE): a still fairy
+# it, and so does either boomerang (its collision mask's boomerang bit off - BOOM_MASK_AT, the rose seeds'). Stunned (bank 9's DDOD, through the gate from its state update - DSTATE): a still fairy
 # (BAT state DR_FAIRY, any weapon kills it) and a red bomb (DR_BOMB, untouchable) on random walkable squares, and it
 # holds still DD_STUN frames - then both go and it wakes. The fairy hit first: Link stands frozen (bank 9's DDFR in
 # the play frame takes his buttons - Start and Select kept) and the d-pad walks the Dodongo (the game's own walker,
@@ -136,7 +135,7 @@ PBOMB, PD_TURN, PD_BOMB, PD_CAP3 = 0x013F, 2, 3, 4   # (PD_CAP3: bats out at mos
 # the fairy, the bomb or it is on. Statues don't fire while one is up ($04E8-$04EB, their timers, held). Per slot
 # (the bloat's own bytes, unused till it eats): DDP its phase (0, 1 stunned, 2 ridden), DDT the stun's time, DDW the
 # twins' timer (the bloat's bomb count once it eats), DDPAD the d-pad (its turn timer's byte, the wander's).
-RDOD_AT, DD_STUN, DD_LANE, DR_FAIRY, DR_BOMB, DD_BOOM = 9, 150, 150, 11, 12, 4
+RDOD_AT, DD_STUN, DD_LANE, DR_FAIRY, DR_BOMB, DD_BOOM = 8, 150, 150, 11, 12, 4
 # (owner 2026-12-11, the red bomb: Link's touch sets it off - 4 hearts (DD_BOOM, its touch's damage), it's gone, and
 # the stun ends with it)
 DDP, DDT, DDW, DDPAD = 0x042C, 0x045E, 0x0437, 0x0478
@@ -627,7 +626,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.b(0xA9, SC.hp(GEL, GEL_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ZOLF).b(0x60)
     a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
     # (a Dodongo: DODF, at DOD_AT bone grey (owner 2026-12-05: the red bombs' family, the grey Digdogger's colors))
-    rdod = var["dodongo"] == "rose"     # (owner 2026-12-11: the rose Dodongo, RDOD above: from Lv10)
+    rdod = var["dodongo"] == "rose"     # (owner 2026-12-11: the rose Dodongo, RDOD above: from Lv9)
     a.label("dod").abs(0x20, "blvl").b(0xC9, SC.lv("dodongo", RDOD_AT if rdod else DOD_AT), 0xA9, 0x00, 0x2A)
     a.abs(0x8D, DODF).br(0xF0, "dd_r")
     if var["dodongo"] == "plum":        # (its first bomb not counted yet; the bombs; its colors; the frame armed)
@@ -1641,9 +1640,9 @@ def _ddod9(org):
     a.label("ddod").abs(0xAE, ESLOT)
     a.b(0xB5, 0xAC, 0xC9, 0x01).br(0xF0, "dd_g")              # (bloated: the game's - it dies)
     a.abs(0xBD, DDP).br(0xF0, "dd_0").abs(0x4C, "dd_ph")
-    # (0: a stun - the magic boomerang's ($3D), a blast's (state 2) - starts the fairy and the bomb; a wooden one's
-    #  undone; one already stunned or ridden in the room: none)
-    a.label("dd_0").b(0xB5, 0x3D).br(0xF0, "dd_c2").abs(0xAD, 0x0675).br(0xD0, "dd_st").b(0xA9, 0x00, 0x95, 0x3D)
+    # (0: a stun - a boomerang's ($3D), a blast's (state 2) - starts the fairy and the bomb; one already stunned or
+    #  ridden in the room: none)
+    a.label("dd_0").b(0xB5, 0x3D).br(0xD0, "dd_st")             # (owner 2026-12-11: either boomerang)
     a.label("dd_c2").b(0xB5, 0xAC, 0xC9, 0x02).br(0xF0, "dd_st")
     answer(0, "dd_g")
     a.label("dd_st").abs(0x20, "busy").br(0x90, "dd_go").b(0xA9, 0x00, 0x95, 0xAC, 0x95, 0x3D).br(0xF0, "dd_g")

@@ -566,8 +566,8 @@ bosses count Link 5 levels higher.</p>
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
-<tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla</td></tr>
-<tr><td>10</td><td>Red Darknuts, Dodongos (the rose one too), Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
+<tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla, the rose Dodongo</td></tr>
+<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
 <tr><td>12</td><td>Blue Goriyas, Aquamentus, the dark Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the rose Aquamentus, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
@@ -593,7 +593,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Vire", ["vire"], [("vire_up", "Lv11")]),
     ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13"), ("aqua_dark", "Lv12")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
-    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10"), ("dodongo_rose", "Lv10")]),
+    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10"), ("dodongo_rose", "Lv9")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),
     ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11"), ("manhandla_grey", "Lv11"), ("manhandla_rose", "Lv9")]),
     ("Gohma", ["gohma_blue", "gohma_red"], [("gohma_purple", "Lv10"), ("gohma_dark", "Lv10"), ("gohma_jade", "Lv12")]),
