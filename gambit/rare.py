@@ -62,6 +62,59 @@ def gambit_plan(van: bytes, rng) -> dict:
     return plan
 
 
+MARKABLE = ("bomb", "candle", "bracelet", "grave", "recorder")   # (ways in with a marker's icon)
+
+
+def quest_screens(rom: bytearray, van: bytes, quest: int, rng) -> list:
+    """(owner 2026-12-11) The first or second quest's overworld: EXTRA screens with a way in on the other quest's map
+    and none on this one (a marker's way: MARKABLE; none the second quest's table writes touch, no recorder's, not
+    A12 / H5) get theirs, each to RARE_DEST. Their numbers."""
+    from . import overworld as OW
+    other, oq = (OW.second_quest(van), 2) if quest == 1 else (bytearray(van), 1)
+    touched = {o % 0x80 for o in OW.Q2_OFFSETS} | {s for _, s, _ in OW.Q2_WRITES} | {OW.A12, OW.H5} | \
+        set(OW.RECORDER_SCREENS)
+    cands = [s for s in range(128) if s not in touched and not OW.ways_in(rom, s, quest, True)
+             and rom[OW.D + s] == other[OW.D + s]
+             and set(OW.ways_in(other, s, oq)) & set(MARKABLE[:4])
+             and not set(OW.ways_in(other, s, oq)) & {"recorder", "armos", "waterfall"}]
+    picks = sorted(rng.sample(cands, EXTRA))
+    for s in picks:
+        rom[OW.B + s] = RARE_DEST << 2 | rom[OW.B + s] & 3
+        rom[OW.F + s] &= 0x3F
+        assert OW.ways_in(rom, s, quest), OW.name(s)
+    return picks
+
+
+def _markable(rom, quest: int) -> set:
+    from . import overworld as OW
+    return {m[0] for m in OW.marks(rom, quest)}
+
+
+def settle(rom: bytearray, quest: int, rng) -> None:
+    """(owner 2026-12-11: their markers always drawn) After the deal: a RARE_DEST screen with no marker's way in
+    trades its cave for that of a screen with one (an ordinary cave's: no level, not the wood sword's, no Any road).
+    quest 0: the Gambit / Chaos overworld."""
+    from . import overworld as OW
+    mk = _markable(rom, quest)
+    dest = lambda s: rom[OW.B + s] >> 2
+    for s in [s for s in range(128) if dest(s) == RARE_DEST and s not in mk]:
+        cands = [x for x in sorted(mk) if dest(x) >= 0x10 and dest(x) not in (RARE_DEST, OW.WOOD_SWORD, OW.ANY_ROAD)]
+        x = rng.choice(cands)
+        d = dest(x)
+        rom[OW.B + x] = RARE_DEST << 2 | rom[OW.B + x] & 3
+        rom[OW.B + s] = d << 2 | rom[OW.B + s] & 3
+
+
+def marks(rom, screens, quest: int) -> list:
+    """The three screens' markers, drawn whatever the markers' mode (gambit.markers' extra: least 0)."""
+    from . import overworld as OW, markers as M
+    out = []
+    for s in screens:
+        m = next(m for m in OW.marks(rom, quest) if m[0] == s)
+        out.append(m + (M.NEED[m[3]][0], 0))
+    return out
+
+
 def finish(rom: bytearray) -> list:
     """The three screens (wherever the deal put RARE_DEST) become the letter cave's; their numbers, in order."""
     from . import overworld as OW
@@ -73,13 +126,27 @@ def finish(rom: bytearray) -> list:
     return out
 
 
+def stub(rom: bytearray, at: int) -> int:
+    """SHOP's JSR at at (bank 1) -> RCAVE's stub, where bank 1 has room (after gambit.hints: q0a's free): the cave
+    (Y) the gate's argument, Y kept (RCAVE puts it back); 1: done (SHOP's caller's return), 0: SHOP goes on."""
+    from . import rom as R, space
+    from .relics import GATE
+    st = Asm(0)
+    st.b(0x98, 0xA2, FN_RCAVE).abs(0x20, GATE).br(0xF0, "n").b(0x68, 0x68).label("n").b(0x60)
+    org = space.best_fit(rom, ("bank1e", "bank1c", "q01", "q07", "q0a", "bank1d", "bank1b", "bank1"),
+                         {"rcave stub": st.bytes()})["rcave stub"]
+    R.expect(rom, R.off(1, at), b"\x20\x00\x00", "SHOP's JSR to RCAVE's stub")
+    rom[R.off(1, at) + 1:R.off(1, at) + 3] = bytes([org & 0xFF, org >> 8])
+    return org
+
+
 def bank9(org: int, screens, q0: int) -> Asm:
     """RCAVE (FN_RCAVE, from gambit.offers' SHOP; the gate's argument the cave): on one of the screens, 1 back (done):
     the old man, his words (quote q0 + 0-2: gambit.hints' text) and his one ware; else 0."""
     a = Asm(org)
 
     def answer(v, tag):
-        a.label(tag).b(0xA9, v, 0xBA).abs(0x9D, 0x0106).b(0x60)
+        a.label(tag).b(0xA9, v, 0xBA).abs(0xBC, 0x0106).abs(0x9D, 0x0106).b(0x60)   # (Y back: the cave)
 
     a.label("rcave").b(0xA5, 0xEB, 0xA2, EXTRA - 1)
     a.label("rc_l").abs(0xDD, "scr").br(0xF0, "rc_y").b(0xCA).br(0x10, "rc_l")

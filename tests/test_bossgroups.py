@@ -19,8 +19,8 @@ def rl(world, bd, t, seed, gz):
     return n
 
 
-def rs(plan, bd, seed):
-    n = orig_shrines(plan, bd, seed)
+def rs(plan, bd, seed, gold=False):
+    n = orig_shrines(plan, bd, seed, gold)
     seen["shrines"] = plan
     return n
 

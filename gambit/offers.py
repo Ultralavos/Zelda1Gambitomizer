@@ -362,8 +362,7 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None,
     a.label("shop").abs(0x8D, 0x0415)
     if rare:                            # (owner 2026-12-11: the rare seed's three old men, gambit.rare's RCAVE: 1 done)
         from .rare import FN_RCAVE
-        a.b(0x98, 0x48, 0xA2, FN_RCAVE).abs(0x20, GATE).b(0xAA, 0x68, 0xA8, 0x8A).br(0xF0, "rc_n").b(0x60)
-        a.label("rc_n")
+        a.label("rcj").abs(0x20, 0)     # (its stub: gambit.rare.stub, after the hints free q0a)
     if secret:                          # (gambit.secret: C set: done)
         a.abs(0x20, secret["labels"]["sx"]).br(0x90, "sx_c").b(0x60)
         a.label("sx_c")
