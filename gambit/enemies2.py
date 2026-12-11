@@ -1087,6 +1087,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if var["dodongo"] == "rose":        # (owner 2026-12-11: the rose Dodongo's frame, bank 9's DDFR)
         a.abs(0xAD, DODF).br(0xF0, "fr1l").b(0xA2, FN_DDFR).abs(0x20, RL.TO9)
     a.label("fr1l")
+    # (owner 2026-12-11, stats: the Darkernut Pols Voices' frame, bank 9's PVFR, while the arrow's case is off)
+    a.abs(0xAD, EN.POLS_ARROW).b(0xC9, EN.POLS).br(0xF0, "fr1q").b(0xA2, EN.FN_PVFR).abs(0x20, RL.TO9)
+    a.label("fr1q")
     if var["gleeok"] == "firebat":
         from . import relics as RL
         a.abs(0xAD, FBF).b(0xC9, 0x02).br(0x90, "fr2").b(0xA2, FN_FBFR).abs(0x20, RL.TO9)   # (bank 9's FBFR)
@@ -1104,6 +1107,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if FRF is not None and FRF != DIGF and not plum and not adark:
         a.abs(0x0D, FRF)
     a.br(0xD0, "fr3")
+    a.abs(0xAD, EN.POLS_ARROW).b(0xC9, EN.POLS).br(0xD0, "fr3")     # (owner 2026-12-11: Darkernut Pols Voices)
     if grose:                           # (the Pink Devil Gohma's fight: PTIME bit 7)
         a.abs(0xAD, PTIME).br(0x30, "fr3")
     pkeep = pj + pr
@@ -2965,6 +2969,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     if "rose" in (fv["aquamentus"], fv["manhandla"], fv["digdogger1"], fv["patra"], fv["patra2"], fv["dodongo"]) or \
             "rose" in gohma_forms(var).values():   # (the fairies' draw)
         RL.extend9(rom, {FN_FYDR: "fydr"}, lambda org: _fydr9(org))
+    from . import enemies as ENp
+    RL.extend9(rom, {ENp.FN_PVFR: "pvfr"}, lambda org: ENp.pvfr9(org))   # (owner 2026-12-11: Darkernut Pols Voices)
     if fv["dodongo"] == "rose":         # (owner 2026-12-11: the rose Dodongo's update, its frame)
         RL.extend9(rom, {FN_DDOD: "ddod", FN_DDFR: "ddfr"}, lambda org: _ddod9(org))
     if patra_of(var, "rose"):           # (owner 2026-12-10: the Pink Devil Patra's frame)

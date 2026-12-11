@@ -569,7 +569,7 @@ bosses count Link 5 levels higher.</p>
 <tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla, the rose Dodongo</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
-<tr><td>12</td><td>Blue Goriyas, Aquamentus, the dark Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Pols Voices, Aquamentus, the dark Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the rose Aquamentus, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
@@ -587,6 +587,7 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Zol and Gel", ["zol", "gel"], [("zol_up", "Lv9")]),
     ("Gibdo", ["gibdo"], [("gibdo_up", "Lv8"), (None, "?")]),
     ("Like Like", ["likelike"], [(None, "?")]),
+    ("Pols Voice", ["pols"], [("pols_up", "Lv12")]),
     ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv10")]),
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),

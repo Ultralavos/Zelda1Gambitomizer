@@ -170,11 +170,14 @@ def xpv_code(org: int, enemies=None) -> Asm:
     a.b(0x60)
     if enemies:
         a.label("e_sp").b(0xC0, EN.LYNEL).br(0xF0, "e_ly").b(0xC0, EN.PEAHAT).br(0xF0, "e_ph")
+        a.b(0xC0, EN.POLS).br(0xF0, "e_pv")     # (owner 2026-12-11: the Darkernut Pols Voice)
         a.label("e_tt").abs(0xB9, "table").abs(0x4C, "e_n")
         a.label("e_ly").abs(0x20, "lvl").b(0xC9, SC.lv("lynel", EN.LYN_AT)).br(0x90, "e_tt")
         a.b(0xA9, EN.LYN_XP).abs(0x4C, "e_n")
         a.label("e_ph").abs(0x20, "lvl").b(0xC9, SC.lv("peahat", EN.PEA_AT)).br(0x90, "e_tt")
         a.b(0xA9, EN.PEA_XP).abs(0x4C, "e_n")
+        a.label("e_pv").abs(0x20, "lvl").b(0xC9, SC.lv("pols", EN.POLS_AT)).br(0x90, "e_tt")
+        a.b(0xA9, EN.POLS_XP).abs(0x4C, "e_n")
     from . import enemies2 as E2l
     E2l.lvl_code(a)                                             # (its own LVL, gambit.enemies2's)
     a.label("table").b(*[VALUES.get(t, 0) for t in range(TABLE_SIZE)])
