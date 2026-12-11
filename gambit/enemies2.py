@@ -1637,7 +1637,7 @@ def _ddod9(org):
     def answer(v, tag):
         a.label(tag).b(0xA9, v, 0xBA).abs(0x9D, 0x0106).b(0x60)
 
-    a.label("ddod").abs(0xAE, ESLOT)
+    a.label("ddod").abs(0xAE, ESLOT).abs(0xAD, DODF).br(0xF0, "dd_g")         # (not leveled: the game's)
     a.b(0xB5, 0xAC, 0xC9, 0x01).br(0xF0, "dd_g")              # (bloated: the game's - it dies)
     a.abs(0xBD, DDP).br(0xF0, "dd_0").abs(0x4C, "dd_ph")
     # (0: a stun - a boomerang's ($3D), a blast's (state 2) - starts the fairy and the bomb; one already stunned or
@@ -2654,7 +2654,7 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         if rdod:    # (owner 2026-12-11) the rose one (RDOD above): DSTATE - leveled, bank 9's DDOD first (0: the
             #  game's update; else stunned or ridden: drawn only); RBOMB - its bomb check skipped while Link's bomb in
             #  slot $10 sits unlit ($12: no eating)
-            a.label("dstate").abs(0xAD, DODF).br(0xF0, "ds_g").abs(0x8E, ESLOT).b(0xA2, FN_DDOD).abs(0x20, GATE)
+            a.label("dstate").abs(0x8E, ESLOT).b(0xA2, FN_DDOD).abs(0x20, GATE)      # (bank 9 checks DODF: bank 4's room)
             a.abs(0xAE, ESLOT).b(0xC9, 0x00).br(0xF0, "ds_g").b(0x68, 0x68).abs(0x4C, DOD_DRAW)
             a.label("ds_g").abs(0x4C, DSTATE)
             a.label("rbomb").abs(0xAD, DODF).br(0xF0, "rb_g").b(0xA5, 0xBC, 0xC9, 0x12).br(0xF0, "rb_r")
