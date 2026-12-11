@@ -56,6 +56,8 @@ INV_ROWS = ((("raft",), ("book",), ("red ring", "blue ring"), ("ladder",), ("mag
              ("red candle", "blue candle")),
             (("recorder",), ("bait",), ("red potion", "blue potion", "letter"), ("wand",)),
             (("magical sword", "white sword", "wood sword"), ("magic shield",)))
+SPENT_NAMES = ("SHOPS", "RELICS", "DOOR FIX", "KEESE")   # (the card's SPENT, in its order; one by each inventory row)
+SPENT_COL, SPENT_NUM = 14, 23                         # (its name's column; its number's, 5 digits)
 ICONS = 6                                             # pictures a row (8 sprites a line at most: raft, ladder 2)
 RELIC_TILE = 0x72                                     # the relics' pictures: background tiles $72-$8F
 SPRITE_PAL = 0x6B91                                   # the loaded level's palette record's sprite colors
@@ -142,9 +144,10 @@ def program(seed_relics, forms=None, tri=None, seed=None, shrines=True) -> tuple
     for src in (19, 20, 21, 22):
         group(src, False, tight=True)
     prog.append((8,))
-    static("INVENTORY")                 # (owner 2026-12-10: as the item screen's top: its rows, the counts, the relics)
-    for row in INV_ROWS:
-        prog.append((10, ("spec", row)))
+    # (owner 2026-12-10: as the item screen's top: its rows, the counts, the relics; on the right the rupees paid)
+    static("INVENTORY".ljust(14) + "RUPEES SPENT")
+    for k, row in enumerate(INV_ROWS):
+        prog.append((10, ("spec", row), k if k < len(SPENT_NAMES) else 0xFF))
     static("RUPEES     KEYS     BOMBS", 11)
     if seed_relics:
         static("")
@@ -295,7 +298,7 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
     a.b(0xC8, 0xB1, 0x00, 0x85, 0x05).abs(0x20, "copy").b(0xA9, CHARS["X"]).abs(0x8D, ROWBUF + 22)
     a.b(0xA5, 0x07, 0x18, 0x69, ST.KILLS).abs(0x20, "cardy").b(0xA2, 24).abs(0x20, "dec")
     a.abs(0x20, "out").b(0xA9, 4).abs(0x4C, "adv")
-    a.label("r_10").b(0xC9, 10).br(0xD0, "r_11").abs(0x20, "ptr12").abs(0x20, "invrow").b(0xA9, 3).abs(0x4C, "adv")
+    a.label("r_10").b(0xC9, 10).br(0xD0, "r_11").abs(0x20, "ptr12").abs(0x20, "invrow").b(0xA9, 4).abs(0x4C, "adv")
     a.label("r_11").b(0xC9, 11).br(0xD0, "r_x").abs(0x20, "ptr12").abs(0x20, "copy")
     for col, addr in ((7, 0x066D), (16, 0x066E), (26, 0x0658)):
         a.b(0xA2, col).abs(0xAD, addr).abs(0x20, "dec")
@@ -340,7 +343,22 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
     a.b(0x85, 0x06, 0xA8).abs(0x20, "owned").br(0xD0, "ir_c").abs(0x20, "iconm")
     a.label("ir_k").b(0xA4, 0x0C, 0xB1, 0x04, 0xE6, 0x0C, 0xC9, 0xFE).br(0xD0, "ir_k")
     a.label("ir_n").abs(0xEE, NICON).abs(0x4C, "ir_s")
-    a.label("ir_x").b(0xA9, (2 + 11) * 8).abs(0x8D, ICB).abs(0x20, "out").abs(0x20, "blank").abs(0x4C, "out")
+    a.label("ir_x").b(0xA9, (2 + 11) * 8).abs(0x8D, ICB).b(0xA0, 0x03, 0xB1, 0x00).br(0x30, "ir_o").abs(0x20, "spent")
+    a.label("ir_o").abs(0x20, "out").abs(0x20, "blank").abs(0x4C, "out")
+    # SPENT (A: k): SPENT_NAMES[k] at SPENT_COL, the card's SPENT + 2k (16 bits) at SPENT_NUM (5 digits, no leading 0s)
+    a.label("spent").b(0x0A, 0x48, 0x0A, 0x0A, 0xA8, 0xA2, SPENT_COL)
+    a.label("sp_l").abs(0xB9, "spnames").abs(0x9D, ROWBUF).b(0xE8, 0xC8, 0xE0, SPENT_COL + 8).br(0xD0, "sp_l")
+    a.b(0x68, 0x48, 0x18, 0x69, ST.SPENT).abs(0x20, "cardy").b(0x85, 0x0B).abs(0xB9, ST.CARD + 1).b(0x85, 0x0C, 0x68)
+    a.b(0xA2, SPENT_NUM, 0xA0, 0x00, 0x84, 0x0D)
+    a.label("d16p").b(0xA9, 0x00, 0x85, 0x0A)
+    a.label("d16s").b(0xA5, 0x0B, 0x38).abs(0xF9, "plo").b(0x85, 0x06, 0xA5, 0x0C).abs(0xF9, "phi").br(0x90, "d16e")
+    a.b(0x85, 0x0C, 0xA5, 0x06, 0x85, 0x0B, 0xE6, 0x0A).br(0xD0, "d16s")
+    a.label("d16e").b(0xA5, 0x0A, 0x05, 0x0D).br(0xD0, "d16w").b(0xC0, 0x04).br(0xD0, "d16n")
+    a.label("d16w").b(0xA5, 0x0A).abs(0x9D, ROWBUF).b(0xE6, 0x0D)
+    a.label("d16n").b(0xE8, 0xC8, 0xC0, 0x05).br(0xD0, "d16p").b(0x60)
+    a.label("plo").b(*[p & 0xFF for p in (10000, 1000, 100, 10, 1)])
+    a.label("phi").b(*[p >> 8 for p in (10000, 1000, 100, 10, 1)])
+    a.label("spnames").b(*[t for n in SPENT_NAMES for t in tiles(n, 8)])
     # VIS: $0D = the Y of the pictures of a row starting now (both its rows in the window), else $FF
     a.label("vis").b(0xA9, 0xFF, 0x85, 0x0D, 0xA5, 0x02, 0x38, 0xE5, 0x03).br(0x90, "vs_x").b(0xC9, ROWS - 1)
     a.br(0xB0, "vs_x").b(0x18, 0x69, TOP, 0x0A, 0x0A, 0x0A, 0x38, 0xE9, 0x01, 0x85, 0x0D)

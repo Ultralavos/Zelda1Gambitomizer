@@ -77,6 +77,7 @@ ICON = ("........",
         "........")
 
 
+FN_XPD = 0x4E                           # (owner 2026-12-10: bank 9's XPD, the digits - bank 4 full)
 FN_XPV = 0x06                           # (owner 2026-12-08: bank 9's XPV, bank 4 nearly full - through the gate)
 
 
@@ -111,15 +112,12 @@ def kill_code(org: int, enemies=None) -> Asm:
     HD.hearts(a)
     a.b(0xC9, 0xF0).br(0x90, "again")                                   # (a boss's 30 can be more than one)
     a.b(0xA9, 0x00).abs(0x8D, XP)                               # sixteen: XP stays 0
-    a.label("done").abs(0x20, "draw")
+    a.label("done").b(0x8A, 0xA2, FN_XPD).abs(0x20, RL.GATE).b(0xAA)   # (owner 2026-12-10: the digits bank 9's, XPD)
     a.label("orig").b(0x68, 0xA8)                               # PLA / TAY
     if enemies:                                                 # (gambit.enemies: a Bomber Wizzrobe's last bomb)
         a.abs(0x20, enemies["wdeath"])
     a.abs(0xBD, 0x034F).b(0xC9, 0x11).br(0xF0, "ret").abs(0xEE, 0x034F)   # the vanilla step
     a.label("ret").b(0x60)
-    a.label("draw")
-    draw(a)
-    a.b(0x60)
     return a
 
 
@@ -167,6 +165,9 @@ def xpv_code(org: int, enemies=None) -> Asm:
     else:
         a.label("e_t").abs(0xB9, "table")
     a.label("e_n").b(0xBA).abs(0x9D, 0x0106).b(0x60)           # (the answer)
+    a.label("xpd")                                              # XPD (FN_XPD): the digits
+    draw(a)
+    a.b(0x60)
     if enemies:
         a.label("e_sp").b(0xC0, EN.LYNEL).br(0xF0, "e_ly").b(0xC0, EN.PEAHAT).br(0xF0, "e_ph")
         a.label("e_tt").abs(0xB9, "table").abs(0x4C, "e_n")
@@ -277,7 +278,7 @@ def apply(rom: bytearray, enemies=None, prize: bool = False) -> None:
         assert space.alloc(rom, region, a.bytes()) == a.org
         return a.org
     kill = put("bank4", lambda org: kill_code(org, enemies))
-    RL.extend9(rom, {FN_XPV: "xpv"}, lambda org: xpv_code(org, enemies))     # (owner 2026-12-08: bank 4's room)
+    RL.extend9(rom, {FN_XPV: "xpv", FN_XPD: "xpd"}, lambda org: xpv_code(org, enemies))     # (owner 2026-12-08: bank 4's room)
     room_hook(rom, True, prize)
     R.expect(rom, R.off(7, KILL_HOOK), KILL_BYTES, "the death routine's kill count")
     rom[R.off(7, KILL_HOOK):R.off(7, KILL_HOOK) + 10] = bytes([0x20, kill & 0xFF, kill >> 8]) + b"\xEA" * 7

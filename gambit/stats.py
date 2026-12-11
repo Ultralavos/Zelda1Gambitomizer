@@ -12,6 +12,8 @@ CARD_SIZE on. A card (offsets):
   8-29      MAJ_SRC: where each of MAJORS was first taken (a SOURCES code; 0: never taken)
   32-46     REL_SRC: where each of the seed's 15 relics was taken (by its place in the seed's relics)
   48-54     KILLS: the bosses slain, by family (BOSSES; at most 255 each)
+  56-63     SPENT: the rupees paid (16 bits each, low first): the shops (the potion shop, bomb upgrades too), the
+            relic shops, door repair, the Keese's bites (owner 2026-12-10)
 
 Sources (TAKE, bank 9 through the gate - every item Link takes, in front of TakeItem's own hooks: a major or a
 relic not yet recorded gets the place it came from): a shrine (gambit.shrines' SHRINE), a level ($10), the open
@@ -38,6 +40,12 @@ REG_ARM = (0x9F6E, bytes.fromhex("68aaa9018d2604"))   # bank 2: register's END, 
                                                       # STA $0426: FileBReadyToSave)
 DEL = (0xA007, bytes.fromhex("a007a924"))             # bank 2: elimination, the name cleared (LDY #7 / LDA #$24)
 MAJ_SRC, REL_SRC, N_RELICS = 8, 32, 15
+SPENT = 56
+SP_SHOP, SP_REL, SP_DOOR, SP_KEESE = 0, 2, 4, 6
+PREVR, PSUB, CAT, DR, DR2 = 0x608E, 0x608F, 0x6090, 0x6091, 0x606B   # (save RAM, the third file's items: free;
+                                            # DR, DR2 ACCT's scratch) the rupees and the debt last
+                                            # frame, the debt's kind (an SP_ offset; $FF none: the money game)
+DOOR_MAN, MONEY_GAME = 0x71, 0x20       # (the door charge man; CaveFlags' bit)
 MAJORS = (("wood sword", 0x01), ("white sword", 0x02), ("magical sword", 0x03), ("boomerang", 0x1D),
           ("magic boomerang", 0x1E), ("bow", 0x0A), ("arrows", 0x08), ("silver arrows", 0x09), ("blue candle", 0x06),
           ("red candle", 0x07), ("recorder", 0x05), ("bait", 0x04), ("letter", 0x15), ("wand", 0x10), ("raft", 0x0C),
@@ -57,7 +65,7 @@ BOSSES = (("aquamentus", (0x3D,), False), ("dodongo", (0x31, 0x32), False), ("ma
 OLD_LIST = 0xEF66                       # bank 7: the recorder's old list (11 bytes), free once gambit.overworld rewrote it
 TAKE_SRC = 0x6C11                       # (file) bank 1's copy of TakeItem's $7391 (gambit.relics' hook there)
 assert CARD + 2 * CARD_SIZE <= FILE3_ROOM[1] and MAJ_SRC + len(MAJORS) <= REL_SRC
-assert REL_SRC + N_RELICS <= KILLS and KILLS + len(BOSSES) <= CARD_SIZE
+assert REL_SRC + N_RELICS <= KILLS and KILLS + len(BOSSES) <= SPENT and SPENT + 8 <= CARD_SIZE
 
 
 def _tick(org) -> Asm:
@@ -74,6 +82,7 @@ def _tick(org) -> Asm:
     a.label("run").b(0xA2, 0x00, 0xA5, 0x16).br(0xF0, "rn").b(0xA2, CARD_SIZE)
     a.label("rn").abs(0xBD, CARD + MAGIC).b(0xC9, MAGIC_V).br(0xD0, "out")
     a.abs(0xBD, CARD + FLAGS).br(0x30, "o2")
+    a.abs(0x20, "acct")
     a.abs(0xFE, CARD + SUB).b(0xA0, 60).abs(0xBD, CARD + PHASE).b(0xC9, 9).br(0xD0, "lim").b(0xA0, 61)
     a.label("lim").b(0x98).abs(0xDD, CARD + SUB).br(0xD0, "o2")
     a.b(0xA9, 0x00).abs(0x9D, CARD + SUB).abs(0xFE, CARD + PHASE).abs(0xBD, CARD + PHASE).b(0xC9, 10)
@@ -83,6 +92,25 @@ def _tick(org) -> Asm:
     a.br(0xD0, "o2").b(0xA9, 0x00).abs(0x9D, CARD + MINS).abs(0xBD, CARD + HOURS).b(0xC9, 0xFF)
     a.br(0xF0, "o2").abs(0xFE, CARD + HOURS)
     a.label("o2").abs(0x4C, DRIVE_AUDIO)
+    # (owner 2026-12-10) ACCT (X the card): the rupees paid. In play (mode 5): a new debt ($067E up) - its kind by
+    # where Link is (the door charge man, a relic shop, the money game: none, else a shop - a bomb upgrade too); the rupees gone down while a debt is paid off - to its kind; gone down with none,
+    # Link hurt - a Keese's bite (an arrow's: not counted)
+    from .relics import CURSH
+    a.label("acct").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "ac_go").abs(0x4C, "ac_u")
+    a.label("ac_go")
+    a.abs(0xAD, 0x067E).abs(0xCD, PSUB).br(0xF0, "ac_r").br(0x90, "ac_r")
+    a.b(0xA0, SP_DOOR).abs(0xAD, 0x0350).b(0xC9, DOOR_MAN).br(0xF0, "ac_c")
+    a.b(0xA0, SP_REL).abs(0xAD, CURSH).b(0xC9, 0xFF).br(0xD0, "ac_c")
+    a.b(0xA0, SP_SHOP, 0xA5, 0x10).br(0xD0, "ac_c")
+    a.b(0xA0, 0xFF).abs(0xAD, 0x0413).b(0x29, MONEY_GAME).br(0xD0, "ac_c").b(0xA0, SP_SHOP)
+    a.label("ac_c").abs(0x8C, CAT)
+    a.label("ac_r").abs(0xAD, PREVR).b(0x38).abs(0xED, 0x066D).br(0xF0, "ac_u").br(0x90, "ac_u").abs(0x8D, DR)
+    a.abs(0xAC, CAT).abs(0xAD, PSUB).abs(0x0D, 0x067E).br(0xD0, "ac_d")
+    a.b(0xA0, SP_KEESE).abs(0xAD, 0x04F0).br(0xF0, "ac_u")
+    a.label("ac_d").b(0x98).br(0x30, "ac_u").abs(0x8E, DR2).b(0x18).abs(0x6D, DR2).b(0xA8)
+    a.abs(0xB9, CARD + SPENT).b(0x18).abs(0x6D, DR).abs(0x99, CARD + SPENT).br(0x90, "ac_u")
+    a.abs(0xB9, CARD + SPENT + 1).b(0x69, 0x00).abs(0x99, CARD + SPENT + 1)
+    a.label("ac_u").abs(0xAD, 0x066D).abs(0x8D, PREVR).abs(0xAD, 0x067E).abs(0x8D, PSUB).b(0x60)
     return a
 
 
