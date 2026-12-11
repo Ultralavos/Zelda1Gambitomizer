@@ -869,7 +869,7 @@ function openArmos(s, cell) {
     grid.append(b);
   }
   if (UGON()) {                                    // (Upgrade mix: the upgrade card)
-    const b = el("button", { type: "button", className: "omi ug" + (UPI(S.owArm[s]) ? " sel" : ""), title: "An upgrade", textContent: "UG" });
+    const b = el("button", { type: "button", className: "omi ug" + (UPI(S.owArm[s]) ? " sel" : ""), title: "A relic", textContent: "R" });
     b.onclick = (e) => {                           // (the upgrades, in this picker: right-click also marks it bought)
       e.stopPropagation(); grid.replaceChildren();
       UPGRADES.forEach((name, i) => {
@@ -1595,7 +1595,7 @@ function sideDone(k) {
 // (Upgrade mix) UG: the tier's upgrades Link may be offered now (tier -1: any); left-click shows it in the box,
 // right-click also marks it bought
 function ugButton(btn, title, tier, cur, pick) {
-  const b = el("button", { type: "button", className: "omi ug" + (UPI(cur) ? " sel" : ""), title: "An upgrade", textContent: "UG" });
+  const b = el("button", { type: "button", className: "omi ug" + (UPI(cur) ? " sel" : ""), title: "A relic", textContent: "R" });
   b.onclick = (e) => { e.stopPropagation(); upPick(btn, title, tier, cur, pick); };
   return b;
 }
