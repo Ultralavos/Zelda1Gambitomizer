@@ -581,6 +581,12 @@ function upTop(p, r, host) {
 // (grey) or taken (in colour, given); marked from the overworld or the Cave items row under the items
 const CV_KINDS = [["coast", "Coast", "F16: the coast item"], ["t4", "4▲", "The 4-triforce cave (3-5)"],
   ["t8", "8▲", "The 8-triforce cave (6-8)"]];
+// (owner 2026-12-10) what each triforce cave can hold (gambit.offers' TRI4_ODDS / TRI8_ODDS, each step of an
+// upgrade; with all of them, a red potion): no relics, no deck filler
+const TRI_CAN = {
+  t4: ["sword1", "sword2", "bow", "candle1", "candle2", "recorder", "potion2", "wand", "raft", "book1", "ring1", "ladder", "bracelet"],
+  t8: ["sword1", "sword2", "sword3", "bow", "arrow1", "arrow2", "potion2", "book1", "ring1", "ring2", "magickey"],
+};
 const cvOf = (v) => { const m = /^tri(\d)$/.exec(v || ""); return m ? (+m[1] <= 5 ? "t4" : "t8") : null; };
 function cvMigrate() {
   S.cv = S.cv || {};
@@ -619,8 +625,9 @@ function cvGrid(p, k, done) {
     b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); set(img, true); };
     grid.append(b);
   };
-  for (const [img, name] of ARMOS_OPTS) add(img, name);
-  if (UGON()) UPGRADES.forEach((name, i) => { if ((S.ups[i] || 0) !== 2 || c.img === `up:${i}`) add(`up:${i}`, name); });
+  const only = TRI_CAN[k];
+  for (const [img, name] of ARMOS_OPTS) if (!only || only.includes(img)) add(img, name);
+  if (!only && UGON()) UPGRADES.forEach((name, i) => { if ((S.ups[i] || 0) !== 2 || c.img === `up:${i}`) add(`up:${i}`, name); });
   const undo = el("button", { type: "button", className: "wide quiet", textContent: "↺ Undo item", title: "No item marked" });
   undo.onclick = (e) => { e.stopPropagation(); revoke("cv:" + k); delete S.cv[k]; save(); done(); renderAll(); };
   p.append(el("div", { className: "psub", textContent: "Item: click seen · right-click taken" }), grid, el("div", { className: "prow" }, [undo]));
