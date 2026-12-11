@@ -140,6 +140,8 @@ RDOD_AT, DD_STUN, DD_LANE, DR_FAIRY, DR_BOMB, DD_BOOM = 9, 150, 150, 11, 12, 4
 # (owner 2026-12-11, the red bomb: Link's touch sets it off - 4 hearts (DD_BOOM, its touch's damage), it's gone, and
 # the stun ends with it)
 DDP, DDT, DDW, DDPAD = 0x042C, 0x045E, 0x0437, 0x0478
+DDFY = 0x041F                           # (owner 2026-12-11: the fairy's row, kept after it's gone - no twins on it;
+                                        #  its walk's turn rate, set again each step once it's back to the game's)
 FN_DDOD, FN_DDFR = 0x52, 0x53
 WALKER_MOVE, DOD_COLL, DOD_BOMB, DOD_DRAW = 0xEFD0, 0x995F, 0x99B9, 0x9A84
 RBOMB_AT = 0x98AF                       # bank 4: UpdateDodongo's JSR Dodongo_CheckBombHit
@@ -1647,6 +1649,8 @@ def _ddod9(org):
     a.label("dd_go").b(0xA9, 0x00, 0x95, 0x3D, 0xA9, 0x02, 0x95, 0xAC)
     a.b(0xA9, 0x01).abs(0x9D, DDP).b(0xA9, DD_STUN).abs(0x9D, DDT).b(0xA9, 0x01).abs(0x9D, DDW)
     a.b(0xA9, DR_FAIRY).abs(0x20, "spawn").b(0xA9, DR_BOMB).abs(0x20, "spawn")
+    a.b(0xA9, 0x00).abs(0x9D, DDFY).b(0xA9, DR_FAIRY).abs(0x20, "find").br(0x90, "dd_1").abs(0xB9, 0x0084)
+    a.abs(0x9D, DDFY)
     answer(1, "dd_1")
     # (1, stunned: the twins; the bomb set off (gone): it wakes; the fairy gone: ridden; its time out: it wakes)
     a.label("dd_ph").b(0xC9, 0x01).br(0xD0, "dd_p2").abs(0x20, "lanes").abs(0x20, "boom")
@@ -1708,13 +1712,13 @@ def _ddod9(org):
     a.label("hdx").b(0x18, 0x08, 0x08, 0x08)     # (right, left, down, up)
     a.label("hdy").b(0x08, 0x08, 0x10, 0x00)
     # LANES: each DD_LANE frames (not on the clock) two fairy twins on two random rows clear of the fairy, the bomb
-    #  and it ($00-$02 those rows; $03-$09 the rows left, $0A how many)
+    #  (gone or not: DDFY) and it ($00-$02 those rows; $03-$09 the rows left, $0A how many)
     a.label("la_q").b(0x60)
     a.label("lanes").abs(0xAD, 0x066C).br(0xD0, "la_q").abs(0xDE, DDW).br(0xD0, "la_q")
     a.b(0xA9, DD_LANE).abs(0x9D, DDW)
     a.b(0xB5, 0x84, 0x85, 0x02, 0xA9, 0x00, 0x85, 0x00, 0x85, 0x01)
-    a.b(0xA9, DR_FAIRY).abs(0x20, "find").br(0x90, "la_1").abs(0xB9, 0x0084).b(0x85, 0x00)
-    a.label("la_1").b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "la_2").abs(0xB9, 0x0084).b(0x85, 0x01)
+    a.abs(0xBD, DDFY).b(0x85, 0x00)                            # (the fairy's row, gone or not)
+    a.b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "la_2").abs(0xB9, 0x0084).b(0x85, 0x01)
     a.label("la_2").b(0xA9, 0x00, 0x85, 0x0A, 0xA0, len(ROSE_ROWS) - 1)
     a.label("la_l").abs(0xB9, "rrow").b(0x85, 0x0B)
     for k, m in enumerate((0x00, 0x01, 0x02)):
