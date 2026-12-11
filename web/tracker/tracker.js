@@ -179,7 +179,7 @@ function renderTri() {
     const b = el("button", { type: "button", className: "tpiece" + (on ? " on" : "") + (found ? " found" : "") + (sideDone(String(n)) ? " all" : ""),
       title: `Triforce piece ${n}` + (found ? " (level found)" : "") });
     b.append(icon("triforce"), el("span", { textContent: n }));
-    b.onclick = () => { S.tri = on ? S.tri.filter((x) => x !== n) : [...S.tri, n]; save(); renderTri(); };
+    b.onclick = () => { S.tri = on ? S.tri.filter((x) => x !== n) : [...S.tri, n]; save(); renderTri(); if (!on) toView("ow"); };
     t.append(b);
   }
   const s = $("shrines"); s.replaceChildren();
@@ -188,7 +188,7 @@ function renderTri() {
     const found = Object.values(S.ow).includes(`S${c}`);
     const b = el("button", { type: "button", className: "shrine" + (on ? " on" : "") + (found ? " found" : "") + (sideDone(c) ? " all" : ""), textContent: c,
       title: `Shrine ${c} prize taken` + (found ? " (found)" : "") });
-    b.onclick = () => { S.shrines = on ? S.shrines.filter((x) => x !== c) : [...S.shrines, c]; save(); renderTri(); };
+    b.onclick = () => { S.shrines = on ? S.shrines.filter((x) => x !== c) : [...S.shrines, c]; save(); renderTri(); if (!on) toView("ow"); };
     s.append(b);
   }
   renderOM();
@@ -743,7 +743,7 @@ function openPicker(s, cell) {
       if (/^[LS]/.test(v)) {                       // a level or shrine: its map below
         S.cur = v.slice(1); save();
         if (brush === "O" && isShrine(S.cur)) brush = "room";
-        renderBrushes(); renderDun();
+        renderBrushes(); renderDun(); toView("dun");
       }
     };
     grid.append(b);
@@ -919,7 +919,7 @@ function openLvPick(s, cell, lvl) {
       if (S.ow[s] === "armos") { delete S.owArm[s]; revoke("armos:" + s); }
       S.ow[s] = v; S.cur = v.slice(1); save(); closePicker(); renderMap();
       if (brush === "O" && isShrine(S.cur)) brush = "room";
-      renderBrushes(); renderDun();
+      renderBrushes(); renderDun(); toView("dun");
     };
     grid.append(b);
   }
@@ -1378,7 +1378,7 @@ function owHot(s, v) {
   if (S.ow[s] === "shop" && v !== "shop") { delete S.owBuy[s]; revoke("shop:" + s); }
   delete S.owX[s];
   S.ow[s] = v; save(); closePicker(); renderMap();
-  if (/^[LS]/.test(v)) { S.cur = v.slice(1); save(); if (brush === "O" && isShrine(S.cur)) brush = "room"; renderBrushes(); renderDun(); }
+  if (/^[LS]/.test(v)) { S.cur = v.slice(1); save(); if (brush === "O" && isShrine(S.cur)) brush = "room"; renderBrushes(); renderDun(); toView("dun"); }
 }
 function dunHot(i, k) {
   const d = dun(S.cur), c = d.cells[i] || {};
@@ -1719,7 +1719,7 @@ function renderSide() {
     b.onclick = (e) => {
       e.stopPropagation();
       sidePick(b, `Shrine ${k} prize`, PRIZEOPTS, v, (img, lit) => {
-        sd.prize = img; grant(`side:${k}:prize`, img, lit); if (!S.shrines.includes(k)) S.shrines = [...S.shrines, k]; save();
+        sd.prize = img; grant(`side:${k}:prize`, img, lit); if (!S.shrines.includes(k)) S.shrines = [...S.shrines, k]; save(); toView("ow");
       }, () => { sd.prize = null; revoke(`side:${k}:prize`); S.shrines = S.shrines.filter((x) => x !== k); save(); }, 2);
     };
     box.append(b);
@@ -1734,7 +1734,7 @@ function renderSide() {
   if (lv <= 8) {
     const on = S.tri.includes(lv);
     sbtn("tri" + (on ? " on" : ""), `Triforce piece ${lv}`, [icon("triforce"), el("span", { className: "sn", textContent: lv })], () => {
-      S.tri = on ? S.tri.filter((x) => x !== lv) : [...S.tri, lv]; save();
+      S.tri = on ? S.tri.filter((x) => x !== lv) : [...S.tri, lv]; save(); if (!on) toView("ow");
     });
     const o = S.om[lv] || {};
     if (OPT("gz")) sbtn("om" + (o.item ? " on" : ""), `Level ${lv} old man` + (o.item ? ": took " + optName(OM_ITEMS, o.item) : ""),
@@ -1860,6 +1860,9 @@ function setWide(on) {
 // switch above it (each window its own; not with Wide, which has room for both)
 const ONEMAP_KEY = "gambit-tracker-onemap", VIEW_KEY = "gambit-tracker-mapview";
 let oneMap = false, mapView = "ow";
+// (owner 2026-12-10) one map: a level or shrine marked on the overworld shows its map; a triforce piece or a shrine's
+// prize marked shows the overworld again
+function toView(v) { if (document.body.classList.contains("onemap") && mapView !== v) { mapView = v; applyOneMap(); } }
 function applyOneMap() {
   const on = oneMap && !document.body.classList.contains("wide");
   document.body.classList.toggle("onemap", on);
