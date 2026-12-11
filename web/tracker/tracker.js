@@ -1050,7 +1050,7 @@ const RENEMIES = [["dig", "en_digdogger.png", "Digdogger"], ["gohma", "en_gohma.
   ["patra", "en_patra.png", "Patra"]];   // (owner 2026-12-05: Patra; the blue Wizzrobe's is the Wizzrobes')
 // a room's kind (right-click with the Room brush): a plain room, three moats, the old man, item stairs, numbers 1-8
 const RKINDS = [["blank", "Blank room"], ["vmoat", "Vertical moat"], ["hmoat", "Horizontal moat"], ["hmoat2", "Double horizontal moat"],
-  ["chevy", "Chevy moat"], ["circle", "Circle moat"], ["hchute", "Horizontal chute"], ["vchute", "Vertical chute"],
+  ["chevy", "Chevy moat"], ["circle", "Circle moat"], ["tmoat", "T moat"], ["hchute", "Horizontal chute"], ["vchute", "Vertical chute"],
   ["O", "Old man"], ["ganon", "Ganon's room"], ["zelda", "Zelda's room"], ["stair", "Item stairs"], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ["n" + n, String(n)]), ["q", "?"], ["x", "Remove room"]];
 const ART = {
   // (owner 2026-11-27) the moats as the rooms have them: the vertical one east of the middle, the horizontal one
@@ -1061,6 +1061,8 @@ const ART = {
   chevy: '<path fill-rule="evenodd" d="M0 0 H100 V100 H0 Z M14 38 H32 V26 H68 V38 H86 V62 H68 V74 H32 V62 H14 Z'
     + ' M40 0 H60 V12 H40 Z M40 88 H60 V100 H40 Z M0 40 H10 V60 H0 Z M90 40 H100 V60 H90 Z"/>',
   circle: '<path fill-rule="evenodd" d="M14 14 H86 V86 H14 Z M27 27 V73 H73 V27 Z"/>',      // (the square moat: id kept)
+  // (owner 2026-12-10) the T room (layout $12): water all round a T of land up from the south door (its own side)
+  tmoat: '<path fill-rule="evenodd" d="M8 14 H92 V100 H8 Z M25 43 H75 V71 H58 V100 H42 V71 H25 Z"/>',
   hchute: '<rect class="blk" x="10" y="28" width="80" height="10"/><rect class="blk" x="10" y="62" width="80" height="10"/>',
   vchute: '<rect class="blk" x="34" y="8" width="8" height="84"/><rect class="blk" x="58" y="8" width="8" height="84"/>',
   stair: '<path class="st" d="M20 80 H40 V62 H58 V44 H76 V26 H86 V80 Z"/>',
@@ -1288,7 +1290,7 @@ document.addEventListener("click", (e) => { if (rpicking !== null && !$("rpick")
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeRoomItems(); });
 // (owner 2026-11-29) hotkeys, for the square or room under the mouse. Overworld: 1-9 a level, A-D a shrine, S a shop,
 // U an upgrade cave (the same key again takes it off), X an X. Dungeon map: 1-8 a numbered stairs room, I item stairs,
-// G Ganon, Z Zelda, H / V a horizontal / vertical moat, O the circle moat, P "?", C Chevy (again: a plain room).
+// G Ganon, Z Zelda, H / V a horizontal / vertical moat, O the circle moat, P "?", C Chevy, T the T moat (again: a plain room).
 // A room's item window open (mouse wheel): K key, B bomb, I item, P potion, T triforce, M map, C compass, R rupees.
 // A BLOCKED box: L ladder, R recorder, A bow, M bait, B bomb, K key, C combat. Not while typing, nor with Ctrl / Alt / Cmd.
 // (owner 2026-11-29) each player's own keys: the Keys button (top right) opens a box to change them, kept in this
@@ -1303,7 +1305,7 @@ const HOTKEYS = {
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ["n" + n, "Stairs " + n, String(n)]),
     ["stair", "Item stairs", "I"], ["ganon", "Ganon's room", "G"], ["zelda", "Zelda's room", "Z"],
     ["hmoat", "Horizontal moat", "H"], ["vmoat", "Vertical moat", "V"], ["circle", "Circle moat", "O"],
-    ["q", "? (possible stairs)", "P"], ["chevy", "Chevy moat", "C"]] },
+    ["q", "? (possible stairs)", "P"], ["chevy", "Chevy moat", "C"], ["tmoat", "T moat", "T"]] },
   it: { name: "Room items (item window open)", acts: [
     ["key", "Key", "K"], ["bomb", "Bomb", "B"], ["I", "Item", "I"], ["potion", "Potion", "P"], ["tri", "Triforce", "T"],
     ["map", "Map", "M"], ["compass", "Compass", "C"], ["rupee5", "Rupees", "R"]] },
