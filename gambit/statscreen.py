@@ -190,7 +190,8 @@ SHRINE_MEM, SHRINE_CELLS = 0x7F45, 62                 # the shrines' room memory
 CR_ROWS = {1: 0, 4: ("t", "LINK'S JOURNEY"), 6: ("s", 0), 7: ("s", 1), 10: 1, 11: 2, 15: 3, 18: ("s", 2),
            19: ("s", 3), 22: 4, 25: 5, 28: ("s", 4), 29: ("s", 5), 32: 6, 35: ("s", 6), 38: 7, 41: 8, 44: 9,
            **{48 + k: ("s", 7 + k) for k in range(9)}, **{57 + k: ("s", 16 + k) for k in range(4)}, 64: 10, 65: 11,
-           78: ("t", "YOUR QUEST CONTINUES"), 80: 13, 83: 14, 91: 15}
+           77: ("t", "A BIG THANK YOU TO"), 79: ("t", "EVERYONE WHO HAS PLAYED"),   # (owner 2026-12-11: the end)
+           82: ("t", "PRESS START TO VIEW"), 84: ("t", "YOUR SCORECARDS"), 91: 15}
 CR_GAME_PAL = {0: 0, 1: 2, 2: 2, 3: 3, 4: 1, 5: 1, 6: 2, 7: 3, 8: 3, 9: 3, 10: 1, 11: 1, 13: 0, 14: 0, 15: 0}
 CR_STATS = [("TOTAL TIME", 1, 0), ("DEATHS", 2, 0), ("ENEMIES SLAIN", 3, ST.ENEMIES), ("BOSSES SLAIN", 4, 0),
             ("UP AND A USED", 3, ST.UPA), ("FORCED BOMB DROPS", 3, ST.BDROP), ("OVERWORLD", 5, 0),
