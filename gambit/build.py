@@ -103,6 +103,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     space.reset(out)
     from . import enemies2 as E2w       # (owner 2026-12-10: the bone grey Manhandla's wand hook: its trampoline in bank 1's
     E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None)   #  first bytes, which the game copies into WRAM -
+    rare_gold = bool(enemies) and E2w.rare(seed, shrines)     # (owner 2026-12-11: the rare gold Aquamentus, Shrine A)
                                         #  before anything else takes them; again after the second quest's new ROM)
     from . import columns as CL0
     CL0.OLD.pop(id(out), None)          # (a ROM before at the same id: its heaps' moves aren't this one's)
@@ -177,9 +178,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     lsets = LS.deal(seed) if mix else None
     if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"),
-                             LS.sets_of(lsets) if lsets else None)
+                             LS.sets_of(lsets) if lsets else None, gold=rare_gold)
         if bdeal:                       # (the guardians from their boss groups' blocks)
-            BG.redraw_shrines(plan, bdeal, seed)
+            BG.redraw_shrines(plan, bdeal, seed, rare_gold)
     if bdeal:                           # (each level's block: every block in 3 of the levels and shrines at least)
         btiers = BG.tiers(seed, [sh["boss_set"] for sh in plan or ()])
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
@@ -228,7 +229,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
                       aqua_at={"rose": E2.ROSE_AT, "dark": E2.DAQ_AT}.get(E2.variants(seed)["aquamentus"]))
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
         en["goh_xp"] = {t: E2.GFORM_XP[f] for t, f in E2.gohma_forms(E2.variants(seed)).items()}
-        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed), bossgroups,   # (the seed's boss
+        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), {**E2.variants(seed), "gold": rare_gold}, bossgroups,
                       GN.pick_standin(out, bytes(src), seed), E2.vire_table(DG.LAST, mixrep["groups"] if mix else None))  #  forms; with Boss Groups the Ganon helper's tiles are the common block's;
                                         #  the hard fight's stand-in for the Lanmolas, the seed's)
         en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)

@@ -469,6 +469,36 @@ DAQ_ROUNDS, DAQ_N, DAQ_KEEP, DAQ_STAG, DAQ_GAP, DAQ_FIRST, DAQ_NEAR = 4, 3, 2, 1
 DAQ_XS = (0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0x40, 0x60, 0x90, 0xB0)
 DAQ_YS = (0x5D, 0x6D, 0x7D, 0x8D, 0x9D, 0xAD, 0xBD, 0x8D)
 DAQ_DIRS = (0x01, 0x02, 0x04, 0x08)
+# (owner 2026-12-11, stats) the gold Aquamentus, the seed's sixth form: from Lv14 (GAQ_AT; Boss Levels moves it; not
+# Ganon's helper), 15 health, gold (GOLD_COLORS, palette 3: its own and its flames'). Its fireballs the game's. A red
+# and a blue bubble ($2D, $2C: the game's walk) about the room from its start; touched, Link is immune for the room - the
+# red to the flames and their bursts, the blue to the red bombs' blasts (each object harmless to him: its stun timer
+# held, the game's Link check skipping it) - and his colors red (RED_LINK) or ice (gambit.enemies2's ICE_LINK) by the
+# last touched; the sword never blocked by them (SwordBlocked $052E kept 0). Volleys every GV_GAP frames of 1, 2, 4,
+# 1, 2, 4 ... (GV_SIZES), each one kind - red bombs (type $29, lit GV_FUSE frames, the blast's 4 to Link within $18)
+# or flames (BAT state 2 in gold, GF_BURN frames, then a burst: a red bomb's blast where it burned, its touch 4) - the
+# kind random each stretch; on random walkable squares not within GV_NEAR of Link. At 12, 8 and 4 health (GAQ_THR) it
+# vanishes (a still BAT in its slot, the kills pinned, as the dark's) for GV_BIG_N volleys of GV_BIG, then, all gone,
+# back with the health it had, the volleys from 1 again of a new random kind; back after 8, it charges as the frost
+# one does (bank 4's AQMV; AQK on). Link gone: off. RAM: AQF the phase (1 up, 2 gone), AQK the charge, AQN the
+# thresholds passed, AQT the timer, D1CNT the volley's place (gone: volleys left), D1SAVE / D1SLOT / D1KILL / D1ROOM
+# as the dark's; its slot's ZMARK byte the flags (GQ_FIRE the kind, GQ_RED / GQ_BLUE the immunities, GQ_SHOW_* the
+# colors shown). Bank 9: GAQ (its init), GAFR (the frame).
+GAQ_AT, GAQ_HP, GAQ_THR, GOLD_COLORS, RED_LINK = 13, 0xF0, (0xC0, 0x80, 0x40), (0x07, 0x27, 0x38), (0x16, 0x36, 0x06)
+GV_GAP, GV_FUSE, GF_BURN, GV_SIZES, GV_BIG, GV_BIG_N, GV_FIRST, GV_NEAR, GQ_DMG = 120, 90, 90, (1, 2, 4), 6, 5, 60, 0x20, 4
+GQ_FIRE, GQ_RED, GQ_BLUE, GQ_SHOW_RED, GQ_SHOW_ICE = 0x01, 0x02, 0x04, 0x40, 0x80
+BUBBLE_BLUE, BUBBLE_RED, SWORD_BLOCKED, FN_GAQ, FN_GAFR = 0x2C, 0x2D, 0x052E, 0x55, 0x56
+# (owner 2026-12-11) rare: 1 seed in 100 with shrines on (RARE_ODDS, its own draw - rare()), only in Shrine A (SHRINE
+# 1; its guardian an Aquamentus, boss group A: gambit.shrines), active at any level; the seed's other Aquamentus its
+# own form (FORMS), so the gold one keeps off their bytes: GQF its phase (ZMARK's Link entry - per slot, never slot 0),
+# GQK its charge (KMARK's), the rest as above (the boss rooms one at a time). var["gold"] True in a rare seed.
+GQF, GQK, RARE_ODDS = 0x0140, 0x0130, 100
+
+
+def rare(seed, shrines) -> bool:
+    """(owner 2026-12-11) the rare gold Aquamentus' seed: 1 in RARE_ODDS with shrines on."""
+    import random
+    return bool(shrines) and random.Random(f"gambitomizer {seed} rare gold").randrange(RARE_ODDS) == 0
 
 
 # (owner 2026-12-07) the firebat Gleeok, the seed's other Gleeok (gambit.enemies' dark one the first), from Lv13 or
@@ -580,7 +610,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     from . import enemies as EN
     a = Asm(org)
     lvl_code(a)
-    EN.init8_code(a, rom, plum, fr_aq, var["gleeok"], rose, adark)  # (gambit.enemies' kinds first; the rest on to E2INIT)
+    agold = bool(var.get("gold"))           # (owner 2026-12-11: the rare gold Aquamentus, GAQ above)
+    EN.init8_code(a, rom, plum, fr_aq, var["gleeok"], rose, adark, agold)  # (gambit.enemies' kinds first; the rest on to E2INIT)
     # E2INIT (ESLOT the object, $00 its type)
     a.label("e2init").abs(0xAE, ESLOT)
     a.abs(0xEC, CSLOT).br(0xD0, "i_0").b(0xA9, 0x00).abs(0x8D, CSLOT).abs(0x8D, CTIME).abs(0x8D, CHG)
@@ -702,6 +733,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         _aqua8(a, G)
     if adark:
         _aquad8(a, G)
+    if agold:   # (owner 2026-12-11) AQG: the gold Aquamentus' init - from GAQ_AT (not Ganon's helper) bank 9's GAQ, armed
+        a.label("aqg").b(0xA9, 0x00).abs(0x8D, GQF).abs(0x8D, GQK).abs(0xAD, G.GFLAG).br(0xD0, "aqg_o")
+        a.b(0xA2, FN_GAQ).abs(0x20, RL.TO9).abs(0xAE, ESLOT).abs(0x20, "arm")
+        a.label("aqg_o").abs(0x4C, "out")
     if rose or mrose or drose or prose or grose or var["dodongo"] == "rose":
         _rose8(a, G, rose, mrose)
     if dplum:
@@ -800,6 +835,9 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if adark:                           # (owner 2026-12-11: the dark Aquamentus' fight on - its flame, started)
         a.abs(0xAD, AQF).br(0xF0, "bs_bg").abs(0x4C, "dqf")
         a.label("bs_bg")
+    if agold:                           # (owner 2026-12-11: the gold one's fight on - its flame lit, GF_BURN frames)
+        a.abs(0xAD, GQF).br(0xF0, "bs_gg").b(0xA9, 0x02, 0x95, 0xAC, 0xA9, GF_BURN, 0x95, 0x28, 0x60)
+        a.label("bs_gg")
     a.b(0xA0, 0x0B)
     a.label("bs_g").abs(0xB9, 0x034F).b(0xC9, gt.get("purple", GOHMAS[0])).br(0xF0, "bs_go")   # (its purple Gohma).b(0x88).br(0xD0, "bs_g")
     a.b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)                                       # (its Gohma gone: none)
@@ -1056,6 +1094,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("fr1g")
     if plum or adark:
         a.abs(0xAD, AQF).br(0xF0, "fr1h").abs(0x20, "afr" if plum else "dafr")
+    if agold:                           # (owner 2026-12-11: the gold Aquamentus' frame, bank 9's GAFR)
+        a.abs(0xAD, GQF).br(0xF0, "fr1h").b(0xA2, FN_GAFR).abs(0x20, RL.TO9)
     if rose:
         a.abs(0xAD, ROF).br(0xF0, "fr1h").abs(0x20, "rofr")
     a.label("fr1h")
@@ -1096,6 +1136,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF)
     if plum or adark:
         a.abs(0x0D, AQF)
+    if agold:
+        a.abs(0x0D, GQF)
     if rose:
         a.abs(0x0D, ROF)
     if dplum or var["dodongo"] == "rose":
@@ -1816,6 +1858,177 @@ def _ddod9(org):
     for k in range(4):
         a.abs(0x8D, 0x04E8 + k)
     a.b(0x60)
+    return a
+
+
+def _gaq9(org):
+    """(owner 2026-12-11, stats) The gold Aquamentus' bank 9 code (GAQ above): GAQ (FN_GAQ, its init; ESLOT it) and
+    GAFR (FN_GAFR, the armed play frame while GQF)."""
+    from .enemies import LINK_PAL, BOMB
+    a = Asm(org)
+    n = [0]
+
+    def adiff(m):                       # A = |A - m| (m zero page)
+        n[0] += 1
+        a.b(0x38, 0xE5, m).br(0xB0, f"ga{n[0]}").b(0x49, 0xFF, 0x69, 0x01).label(f"ga{n[0]}")
+
+    hp = SC.hp(AQUA, GAQ_HP)
+    # GAQ: the fight on - its slot, health, kind, the flames' touch, its room, gold; the bubbles
+    a.label("gaq").abs(0xAE, ESLOT).b(0xA9, 0x01).abs(0x8D, GQF).abs(0x8E, D1SLOT)
+    a.b(0xA9, 0x00).abs(0x8D, GQK).abs(0x8D, AQN).abs(0x8D, D1CNT)
+    a.b(0xA5, 0x18, 0x29, GQ_FIRE).abs(0x9D, ZMARK).b(0xA9, GV_FIRST).abs(0x8D, AQT)
+    a.b(0xA9, hp).abs(0x9D, 0x0485).b(0xA9, GQ_DMG).abs(0x8D, DMG + BAT).b(0xA5, 0xEB).abs(0x8D, D1ROOM)
+    a.abs(0x20, "gold")
+    a.b(0xA9, BUBBLE_RED).abs(0x20, "bub").b(0xA9, BUBBLE_BLUE).abs(0x20, "bub")
+    a.abs(0xAE, ESLOT).b(0x60)
+    # BUB (A its type): a bubble on a random square away from Link (X kept)
+    a.label("bub").b(0x85, 0x09, 0x8A, 0x48).abs(0x20, "seed").abs(0x20, "spot").br(0x90, "bu_x").abs(0x20, 0xFEBB).br(0xF0, "bu_x")
+    a.b(0x98, 0xAA, 0xA5, 0x09).abs(0x20, 0xFEB3).b(0xA5, 0x00, 0x95, 0x70, 0xA5, 0x01, 0x95, 0x84)
+    a.label("bu_x").b(0x68, 0xAA, 0x60)
+    # GOLD: sprite palette 3's colors gold (the tile buffer, once a frame; X kept)
+    a.label("gold").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "go_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x1D, 0x03) + GOLD_COLORS + (0xFF,)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.label("go_r").b(0x60)
+    # LINKC (A: 0 his own, 1 ice, 2 red): sprite palette 0's colors 1-3 (X kept)
+    a.label("linkc").b(0xA8, 0x8A, 0x48).abs(0xAE, BUF)
+    for k, v in enumerate((0x3F, 0x11, 0x03)):
+        a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
+    a.b(0xC0, 0x01).br(0xF0, "lc_i").br(0xB0, "lc_r")
+    a.abs(0xAD, LINK_PAL).abs(0x9D, BUF + 4)
+    for k, v in enumerate(LINK_REST):
+        a.b(0xA9, v).abs(0x9D, BUF + 5 + k)
+    a.br(0xD0, "lc_e")
+    for tag, cols in (("lc_i", ICE_LINK), ("lc_r", RED_LINK)):
+        a.label(tag)
+        for k, v in enumerate(cols):
+            a.b(0xA9, v).abs(0x9D, BUF + 4 + k)
+        if tag == "lc_i":
+            a.br(0xD0, "lc_e")
+    a.label("lc_e").b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA, 0x60)
+    # SPOT: ($00, $01) a random walkable square, GV_NEAR or more from Link on an axis (C set; 12 tries; X kept; $0A
+    #  the walk's seed, SEED's, on from the last)
+    a.label("seed").b(0xA5, 0x18, 0x45, 0x19, 0x45, 0x15, 0x85, 0x0A, 0x60)    # (SEED: $0A, once a volley)
+    a.label("spot").b(0xA9, 0x0C, 0x85, 0x0C)
+    a.label("so_t").b(0xA5, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x0A, 0x69, 0x1B, 0x85, 0x0A)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x0C).br(0x90, "so_c").b(0xE9, 0x0C)
+    a.label("so_c").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x20, 0x85, 0x00)
+    a.b(0xA5, 0x0A, 0x29, 0x07, 0xC9, 0x07).br(0x90, "so_r").b(0xA9, 0x03)
+    a.label("so_r").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x5D, 0x85, 0x01)
+    a.b(0xA5, 0x70)
+    adiff(0x00)
+    a.b(0xC9, GV_NEAR).br(0xB0, "so_f").b(0xA5, 0x84)
+    adiff(0x01)
+    a.b(0xC9, GV_NEAR).br(0x90, "so_b")
+    a.label("so_f").b(0xA5, 0x00).abs(0x20, "walk").br(0x90, "so_b").b(0xA5, 0x00, 0x18, 0x69, 0x08)
+    a.abs(0x20, "walk").br(0x90, "so_b").b(0x60)
+    a.label("so_b").b(0xC6, 0x0C).br(0xD0, "so_t").b(0x18, 0x60)
+    # WALK (A x; $01 the square's y): C set if the room's tile there (its lower half) is walkable (Y lost)
+    a.label("walk").b(0x4A, 0x4A, 0x4A, 0xA8).abs(0xB9, "colo").b(0x85, 0x04).abs(0xB9, "cohi").b(0x85, 0x05)
+    a.b(0xA5, 0x01, 0x18, 0x69, 0x0B, 0x38, 0xE9, 0x40, 0x4A, 0x4A, 0x4A, 0xA8, 0xB1, 0x04).abs(0xCD, FIRST_SOLID)
+    a.br(0xB0, "wa_n").b(0x38, 0x60)
+    a.label("wa_n").b(0x18, 0x60)
+    a.label("colo").b(*[(PLAY_TILES + c * 0x16) & 0xFF for c in range(32)])
+    a.label("cohi").b(*[(PLAY_TILES + c * 0x16) >> 8 for c in range(32)])
+    # VOLLEY (A how many): each on a SPOT - its kind (GQ_FIRE): a flame (a BAT, waiting: bank 8's BS_B lights it,
+    # GF_BURN) or a red bomb (type $29 lit GV_FUSE frames); none made where no spot or slot ($0B the count left)
+    a.label("volley").b(0x85, 0x0B).abs(0x20, "seed")
+    a.label("vo_l").abs(0x20, "spot").br(0x90, "vo_n").abs(0x20, 0xFEBB).br(0xF0, "vo_r").b(0x98, 0xAA)
+    a.abs(0xAC, D1SLOT).abs(0xB9, ZMARK).b(0x29, GQ_FIRE).br(0xD0, "vo_f")
+    a.b(0xA9, BOMB).abs(0x20, 0xFEB3).b(0xA9, 0x01, 0x95, 0xAC, 0xA5, 0x0B, 0x0A, 0x0A, 0x69, GV_FUSE - 4, 0x95, 0x28)
+    a.b(0xA9, 0xFF).abs(0x9D, 0x04B2)                                  # (the fuses 4 frames apart: fewer blasts at once)
+    a.abs(0xAD, ATTR + BOMB).b(0x09, 0x20).abs(0x9D, 0x04BF).b(0xA9, 0x00).abs(0x9D, 0x0437).br(0xF0, "vo_p")
+    a.label("vo_f").b(0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0xAD, ATTR + BAT)
+    a.abs(0x9D, 0x04BF).b(0xA9, 0x00, 0x95, 0xAC)
+    a.label("vo_p").b(0xA5, 0x00, 0x95, 0x70, 0xA5, 0x01, 0x95, 0x84)
+    a.label("vo_n").b(0xC6, 0x0B).br(0xD0, "vo_l")
+    a.label("vo_r").abs(0xAE, D1SLOT).b(0x60)
+    # LIVE: A = our volleys out (red bombs, BATs waiting or burning; Y lost)
+    a.label("live").b(0xA9, 0x00, 0x85, 0x0F, 0xA0, 0x0B)
+    a.label("li_l").abs(0xB9, 0x034F).b(0xC9, BOMB).br(0xF0, "li_y").b(0xC9, BAT).br(0xD0, "li_n")
+    a.abs(0xB9, 0x00AC).br(0xF0, "li_y").b(0xC9, 0x02).br(0xD0, "li_n")
+    a.label("li_y").b(0xE6, 0x0F)
+    a.label("li_n").b(0x88).br(0xD0, "li_l").b(0xA5, 0x0F, 0x60)
+    # BURST: each flame on its last frame (not on the clock) a red bomb's blast where it burned ($0437 1: a flame's)
+    a.label("burst").abs(0xAD, 0x066C).br(0xD0, "bs_r").b(0xA0, 0x0B)
+    a.label("bs_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "bs_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "bs_n")
+    a.abs(0xB9, 0x0028).b(0xC9, 0x02).br(0xB0, "bs_n")
+    a.b(0xA9, BOMB).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, 0x10).abs(0x99, 0x0028)
+    a.b(0xA9, 0xFF).abs(0x99, 0x04B2).abs(0x99, 0x0098).abs(0xAD, ATTR + BOMB).b(0x09, 0x20).abs(0x99, 0x04BF)
+    a.b(0xA9, 0x01).abs(0x99, 0x0437).b(0xA9, 0x10).abs(0x8D, 0x0603)
+    a.label("bs_n").b(0x88).br(0xD0, "bs_l")
+    a.label("bs_r").b(0x60)
+    # IMMUN: the bubbles touched (Link's middle within $0C of one's): its immunity, his colors; then each object he's
+    # immune to harmless (its stun timer 2); the sword not blocked; his colors again each 64 frames
+    a.label("immun").b(0xA9, 0x00).abs(0x8D, SWORD_BLOCKED).abs(0xAE, D1SLOT).b(0xA0, 0x0B)
+    a.label("im_l").abs(0xB9, 0x034F).b(0xC9, BUBBLE_BLUE).br(0x90, "im_n").b(0xC9, BUBBLE_RED + 1).br(0xB0, "im_n")
+    a.abs(0xB9, 0x0070).b(0x85, 0x00, 0xA5, 0x70)
+    adiff(0x00)
+    a.b(0xC9, 0x0C).br(0xB0, "im_n").abs(0xB9, 0x0084).b(0x85, 0x00, 0xA5, 0x84)
+    adiff(0x00)
+    a.b(0xC9, 0x0C).br(0xB0, "im_n").abs(0xB9, 0x034F).b(0xC9, BUBBLE_RED).br(0xF0, "im_rd")
+    a.abs(0xBD, ZMARK).b(0x29, 0xFF ^ GQ_SHOW_RED).b(0x09, GQ_BLUE | GQ_SHOW_ICE).abs(0xDD, ZMARK).br(0xF0, "im_n")
+    a.abs(0x9D, ZMARK).b(0x98, 0x48, 0xA9, 0x01).br(0xD0, "im_c")
+    a.label("im_rd").abs(0xBD, ZMARK).b(0x29, 0xFF ^ GQ_SHOW_ICE).b(0x09, GQ_RED | GQ_SHOW_RED).abs(0xDD, ZMARK)
+    a.br(0xF0, "im_n").abs(0x9D, ZMARK).b(0x98, 0x48, 0xA9, 0x02)
+    a.label("im_c").abs(0x20, "linkc").b(0x68, 0xA8)
+    a.label("im_n").b(0x88).br(0xD0, "im_l")
+    a.b(0xA5, 0x15, 0x29, 0x3F).br(0xD0, "im_a").abs(0xBD, ZMARK).b(0x29, GQ_SHOW_RED | GQ_SHOW_ICE).br(0xF0, "im_a")
+    a.b(0x29, GQ_SHOW_RED).br(0xF0, "im_ic").b(0xA9, 0x02).br(0xD0, "im_ac")
+    a.label("im_ic").b(0xA9, 0x01)
+    a.label("im_ac").abs(0x20, "linkc")
+    a.label("im_a").abs(0xBD, ZMARK).b(0x85, 0x0E, 0xA0, 0x0B)       # ($0E the flags)
+    a.label("ia_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "ia_b").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "ia_n")
+    a.b(0xA5, 0x0E, 0x29, GQ_RED).br(0xF0, "ia_n").br(0xD0, "ia_s")
+    a.label("ia_b").b(0xC9, BOMB).br(0xD0, "ia_n").abs(0xB9, 0x0437).br(0xD0, "ia_bf")
+    a.b(0xA5, 0x0E, 0x29, GQ_BLUE).br(0xF0, "ia_n").br(0xD0, "ia_s")
+    a.label("ia_bf").b(0xA5, 0x0E, 0x29, GQ_RED).br(0xF0, "ia_n")
+    a.label("ia_s").b(0xA9, 0x02).abs(0x99, 0x003D)
+    a.label("ia_n").b(0x88).br(0xD0, "ia_l").b(0x60)
+    # GAFR: Link gone - off; the bubbles, the bursts; 1 up (the thresholds, the volleys), 2 gone (the big volleys,
+    #  then back)
+    a.label("gafr").abs(0xAE, D1SLOT).b(0xA5, 0xEB).abs(0xCD, D1ROOM).br(0xF0, "gf_in").abs(0x4C, "gend")
+    a.label("gf_in").abs(0x20, "immun").abs(0x20, "burst").abs(0xAE, D1SLOT)
+    a.abs(0xAD, GQF).b(0xC9, 0x02).br(0xD0, "gf_1").abs(0x4C, "gf_2")
+    a.label("gf_1").abs(0xBD, 0x034F).b(0xC9, AQUA).br(0xF0, "gf_up").abs(0x4C, "gdead")
+    a.label("gf_up").abs(0xBD, 0x0485).br(0xF0, "gf_r").abs(0xAC, AQN).b(0xC0, len(GAQ_THR)).br(0xB0, "gf_v")
+    a.abs(0xD9, "thr").br(0xF0, "gf_go").br(0xB0, "gf_v")
+    # (gone: a still BAT in its slot, the kills pinned, the big volleys)
+    a.label("gf_go").abs(0x8D, D1SAVE).b(0xA9, BAT).abs(0x9D, 0x034F).b(0xA9, 0x03, 0x95, 0xAC)
+    a.abs(0xAD, KILLS).abs(0x8D, D1KILL).abs(0xEE, AQN).b(0xA9, GV_BIG_N).abs(0x8D, D1CNT)
+    a.b(0xA9, GV_FIRST).abs(0x8D, AQT).b(0xA9, 0x02).abs(0x8D, GQF).abs(0x20, "kind")
+    a.label("gf_r").b(0x60)
+    # (up: a volley each GV_GAP frames, its size by D1CNT)
+    a.label("gf_v").abs(0xAD, 0x066C).br(0xD0, "gf_r").abs(0xCE, AQT).br(0xD0, "gf_r").b(0xA9, GV_GAP).abs(0x8D, AQT)
+    a.abs(0xAC, D1CNT).abs(0xB9, "sizes").abs(0x20, "volley").abs(0xEE, D1CNT).abs(0xAD, D1CNT)
+    a.b(0xC9, len(GV_SIZES)).br(0x90, "gf_r").b(0xA9, 0x00).abs(0x8D, D1CNT).b(0x60)
+    # (2, gone: the kills pinned; the big volleys; all out and gone: back)
+    a.label("gf_2").abs(0xAD, D1KILL).abs(0x8D, KILLS).abs(0xAD, 0x066C).br(0xD0, "gf_r")
+    a.abs(0xCE, AQT).br(0xD0, "gf_r").b(0xA9, GV_GAP).abs(0x8D, AQT).abs(0xAD, D1CNT).br(0xF0, "gf_bk")
+    a.abs(0xCE, D1CNT).b(0xA9, GV_BIG).abs(0x4C, "volley")
+    a.label("gf_bk").abs(0x20, "live").br(0xF0, "gf_ba").b(0xA9, 0x08).abs(0x8D, AQT).b(0x60)
+    a.label("gf_ba").b(0xA9, AQUA).abs(0x9D, 0x034F).abs(0xAD, D1SAVE).abs(0x9D, 0x0485)
+    a.b(0xA9, 0x00, 0x95, 0xAC).abs(0x9D, 0x046B).abs(0x8D, D1CNT).abs(0xAD, ATTR + AQUA).abs(0x9D, 0x04BF)
+    a.b(0xA9, 0x40, 0x95, 0x28, 0xA9, RUSH_T).abs(0x9D, 0x045E).b(0xA9, 0x01).abs(0x8D, GQF)
+    a.b(0xA9, GV_FIRST).abs(0x8D, AQT).abs(0x20, "kind")
+    a.abs(0xAD, AQN).b(0xC9, 0x02).br(0x90, "gf_g").b(0xA9, 0x01).abs(0x8D, GQK)              # (after 8: it charges)
+    a.label("gf_g").abs(0x4C, "gold")
+    # KIND: a random kind for the stretch (X its slot)
+    a.label("kind").abs(0xBD, ZMARK).b(0x29, 0xFF ^ GQ_FIRE, 0x85, 0x0E, 0xA5, 0x19, 0x45, 0x15, 0x29, GQ_FIRE)
+    a.b(0x05, 0x0E).abs(0x9D, ZMARK).b(0x60)
+    # GDEAD: it's dead (or not ours): the bubbles gone, off
+    a.label("gdead").b(0xA0, 0x0B)
+    a.label("gd_l").abs(0xB9, 0x034F).b(0xC9, BUBBLE_BLUE).br(0x90, "gd_n").b(0xC9, BUBBLE_RED + 1).br(0xB0, "gd_n")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F)
+    a.label("gd_n").b(0x88).br(0xD0, "gd_l")
+    # GEND: off - the flames' touch back, Link's own colors if changed, the flags clear
+    a.label("gend").b(0xA9, 0x00).abs(0x8D, GQF).abs(0x8D, GQK).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT)
+    a.abs(0xAE, D1SLOT).abs(0xBD, ZMARK).b(0x29, GQ_SHOW_RED | GQ_SHOW_ICE).br(0xF0, "ge_c").b(0xA9, 0x00)
+    a.abs(0x20, "linkc")
+    a.label("ge_c").b(0xA9, 0x00).abs(0x9D, ZMARK).b(0x60)
+    a.label("thr").b(*GAQ_THR)
+    a.label("sizes").b(*GV_SIZES)
     return a
 
 
@@ -2840,7 +3053,11 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     def aqr(org):
         # AQMV (UpdateAquamentus' move, X it; not with the clock out - its caller's test): the rush, else its pacing
         a = Asm(org)
-        a.label("aqmv").abs(0xAD, FRF0).br(0xF0, "ar_v").abs(0xAD, G.GFLAG).br(0xD0, "ar_v")
+        if FRF0 and var.get("gold"):    # (owner 2026-12-11: the frost one's, or the gold one's after 8: GQK)
+            a.label("aqmv").abs(0xAD, FRF0).abs(0x0D, GQK).br(0xF0, "ar_v")
+        else:
+            a.label("aqmv").abs(0xAD, FRF0 or GQK).br(0xF0, "ar_v")
+        a.abs(0xAD, G.GFLAG).br(0xD0, "ar_v")
         a.abs(0xBD, 0x046B).br(0xD0, "ar_go")
         a.abs(0xDE, 0x045E).br(0xD0, "ar_v").b(0xA9, 0x01).abs(0x9D, 0x046B).b(0xA9, RUSH_ROAR).abs(0x8D, 0x0601)
         a.b(0x60)
@@ -2878,8 +3095,8 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         out["dsmk"] = dsmk      # (the Darkernut and plum Dodongos' only)
     if aplum or adark:
         out["aq"] = aq          # (the plum and dark Aquamentus' only; after the Gohmas': GSHOT's way into bank 8)
-    if var["aquamentus"] == "frost":
-        out["aqr"] = aqr        # (owner 2026-12-09: the frost Aquamentus' rush)
+    if var["aquamentus"] == "frost" or var.get("gold"):
+        out["aqr"] = aqr        # (owner 2026-12-09: the frost Aquamentus' rush; 2026-12-11 the gold one's after 8)
     return out
 
 
@@ -2971,6 +3188,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         RL.extend9(rom, {FN_FYDR: "fydr"}, lambda org: _fydr9(org))
     from . import enemies as ENp
     RL.extend9(rom, {ENp.FN_PVFR: "pvfr"}, lambda org: ENp.pvfr9(org))   # (owner 2026-12-11: Darkernut Pols Voices)
+    if fv.get("gold"):                  # (owner 2026-12-11: the gold Aquamentus' init, its frame)
+        RL.extend9(rom, {FN_GAQ: "gaq", FN_GAFR: "gafr"}, lambda org: _gaq9(org))
     if fv["dodongo"] == "rose":         # (owner 2026-12-11: the rose Dodongo's update, its frame)
         RL.extend9(rom, {FN_DDOD: "ddod", FN_DDFR: "ddfr"}, lambda org: _ddod9(org))
     if patra_of(var, "rose"):           # (owner 2026-12-10: the Pink Devil Patra's frame)

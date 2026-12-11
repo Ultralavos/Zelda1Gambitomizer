@@ -251,7 +251,7 @@ def moblin_code(a) -> None:
 
 
 def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark", rose: bool = False,
-               dark: bool = False) -> None:
+               dark: bool = False, gold: bool = False) -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -415,16 +415,21 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.b(0xA9, red_dmg).abs(0x8D, DMG + RED).b(0xA2, n - 1)
     a.label("pr").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, red_pal).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pr")
     a.abs(0x4C, "out")
+    nm = "aq"
+    if gold:                            # (owner 2026-12-11: the rare gold one, Shrine A's only: gambit.enemies2's AQG)
+        from .shrines import SHRINE
+        a.label("aq").abs(0xAD, SHRINE).b(0xC9, 0x01).br(0xD0, "aq0").abs(0x4C, "aqg")
+        nm = "aq0"
     if plum:                            # (owner 2026-12-05: the seed's plum form, gambit.enemies2's AQP)
-        a.label("aq").abs(0x4C, "aqp")
+        a.label(nm).abs(0x4C, "aqp")
     elif frost:                         # (owner 2026-12-06: the frost form, gambit.enemies2's AQFR)
-        a.label("aq").abs(0x4C, "aqfr")
+        a.label(nm).abs(0x4C, "aqfr")
     elif rose:                          # (owner 2026-12-09: the rose form, gambit.enemies2's AQRO)
-        a.label("aq").abs(0x4C, "aqro")
+        a.label(nm).abs(0x4C, "aqro")
     elif dark:                          # (owner 2026-12-11: the dark form, gambit.enemies2's DAQ)
-        a.label("aq").abs(0x4C, "aqd")
+        a.label(nm).abs(0x4C, "aqd")
     else:
-        a.label("aq")
+        a.label(nm)
     a.abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
     a.b(0xA9, SC.hp(0x3D, AQUA_HP)).abs(0x9D, 0x0485)
     _colors(a, AQUA_COLORS, "aq")

@@ -51,7 +51,7 @@ SHORT = {"Stone of the Broken Shield": "BROKEN SHIELD STONE", "Amulet of Blast P
          "Defense Potion Powder": "DEFENSE POWDER"}     # (owner 2026-12-09: "AND X." in 24)
 BOSSES = {"digdogger1": "LONE DIGDOGGERS", "dodongo": "DODONGOS", "aquamentus": "AQUAMENTUS", "digdogger": "DIGDOGGERS", "patra": "PATRAS",
           "gleeok": "GLEEOKS", "manhandla": "MANHANDLAS"}
-FORM_NAMES = {"grey": "GREY", "dark": "DARK", "plum": "PLUM", "frost": "FROST", "jade": "JADE",
+FORM_NAMES = {"grey": "GREY", "dark": "DARK", "plum": "PLUM", "frost": "FROST", "jade": "JADE", "gold": "GOLD",
               "purple": "PURPLE", "firebat": "FIREBAT", "rose": "ROSE"}
 GUARD_ROW = 24
 

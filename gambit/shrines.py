@@ -103,10 +103,11 @@ def _spots(rooms: dict, ent, table) -> None:
                 r.secret_info = SecretInfo(RoomAction.ALL_DEAD, r.item_position)
 
 
-def plan(world, dset: str, rng, sets=None):
+def plan(world, dset: str, rng, sets=None, gold=False):
     """The four shrines: [{letter, host, cells, rooms {cell: Room}, entrance, guardian, prize, item_positions}] and
     the grid's LevelBlock. world: a fresh parse (both quests' levels); sets: {set: its levels} when the levels' sets
-    are dealt (gambit.levelsets), else ENEMY_SETS."""
+    are dealt (gambit.levelsets), else ENEMY_SETS. gold (owner 2026-12-11, the rare gold Aquamentus' seed): Shrine
+    A's boss group A, its guardian an Aquamentus (gambit.enemies2's GAQ)."""
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, ItemInfo, SecretInfo
     from .shapes import grow, STYLES
@@ -115,6 +116,8 @@ def plan(world, dset: str, rng, sets=None):
     ess = rng.sample("AABBCC", 4)       # (owner 2026-12-09: no enemy set more than twice among the four)
     for k in range(4):
         es, bs = ess[k], rng.choice("ABC")
+        if gold and k == 0:
+            bs = "A"
         sets_now = sets or ENEMY_SETS
         opts = [lv for lv in sets_now[es] if lv not in used] or list(sets_now[es])
         host = rng.choice(opts)
@@ -126,7 +129,7 @@ def plan(world, dset: str, rng, sets=None):
             break
     for attempt in range(60):
         try:
-            out, block = _plan(levels, picks, counts, rng)
+            out, block = _plan(levels, picks, counts, rng, gold)
         except RuntimeError:
             counts = [max(12, c - 1) for c in counts]
             continue
@@ -138,16 +141,18 @@ def plan(world, dset: str, rng, sets=None):
     raise RuntimeError("shrines: no plan")
 
 
-def _guardian(levels, bs, rng):
-    """(level, room) of a boss of the boss group bs: one of its bosses (alike), then one of its rooms."""
+def _guardian(levels, bs, rng, kind=None):
+    """(level, room) of a boss of the boss group bs: one of its bosses (alike), then one of its rooms. kind: that
+    boss family (its name: "AQUAMENTUS") if the group has one."""
     rooms = [(lv, r) for lv in BOSS_SETS[bs] for r in _rooms(levels[lv - 1]).values()
              if r.enemy in GUARDS and _usable(r)]
     fam = lambda e: e.name.split("_")[-1] if e.name.startswith(("SINGLE", "TRIPLE")) else e.name.split("_")[0]
-    kind = rng.choice(sorted({fam(r.enemy) for _, r in rooms}))
+    kinds = sorted({fam(r.enemy) for _, r in rooms})
+    kind = kind if kind in kinds else rng.choice(kinds)
     return rng.choice(sorted(((lv, r) for lv, r in rooms if fam(r.enemy) == kind), key=lambda x: (x[0], x[1].room_num)))
 
 
-def _plan(levels, picks, counts, rng):
+def _plan(levels, picks, counts, rng, gold=False):
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, ItemInfo, SecretInfo, EnemyInfo
     from .shapes import grow, STYLES
@@ -157,7 +162,7 @@ def _plan(levels, picks, counts, rng):
     for letter, ((host, es, bs), n) in enumerate(zip(picks, counts)):
         level = levels[host - 1]
         src = dict(_rooms(level))
-        glv, groom = _guardian(levels, bs, rng)
+        glv, groom = _guardian(levels, bs, rng, "AQUAMENTUS" if gold and letter == 0 else None)
         g0 = 0x100                                                    # (the guardian's room: a key of its own)
         groom = copy.deepcopy(groom)
         q_src = levels[glv - 1].qty_table[groom.enemy_info.count_index]

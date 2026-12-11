@@ -91,7 +91,8 @@ def tiles(text: str, width: int) -> bytes:
 
 # (owner 2026-12-10) the forms' names on the card: X the boss
 FORM_TITLES = {"grey": "{} BOMBER", "dark": "DARK {}", "plum": "FIREBAT {}", "purple": "FIREBAT {}",
-               "firebat": "FIREBAT {}", "frost": "FROST {}", "rose": "PINK DEVIL {}", "jade": "SPIKE {}"}
+               "firebat": "FIREBAT {}", "frost": "FROST {}", "rose": "PINK DEVIL {}", "jade": "SPIKE {}",
+               "gold": "GOLD {}"}
 BOSS_WORDS = {"aquamentus": "AQUAMENTUS", "dodongo": "DODONGO", "manhandla": "MANHANDLA", "gleeok": "GLEEOK",
               "digdogger": "DIGDOGGER", "gohma": "GOHMA", "patra": "PATRA"}
 
