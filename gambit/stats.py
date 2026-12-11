@@ -38,6 +38,8 @@ NMI_AUDIO = (0xE561, bytes.fromhex("202598"))   # bank 7: IsrNmi's JSR DriveAudi
 DRIVE_AUDIO = 0x9825
 REG_ARM = (0x9F6E, bytes.fromhex("68aaa9018d2604"))   # bank 2: register's END, a new file's B (PLA / TAX / LDA #1 /
                                                       # STA $0426: FileBReadyToSave)
+QUEST2 = (0xABB5, bytes.fromhex("4c5aaf"))            # bank 2: the ending's JMP SwitchProfileToSecondQuest (owner
+                                                      # 2026-12-10: none - the file saved as it is, to explore on)
 DEL = (0xA007, bytes.fromhex("a007a924"))             # bank 2: elimination, the name cleared (LDY #7 / LDA #$24)
 MAJ_SRC, REL_SRC, N_RELICS = 8, 32, 15
 SPENT = 56
@@ -223,6 +225,8 @@ def apply(rom: bytearray) -> dict:
     R.expect(rom, R.off(7, NMI_AUDIO[0]), NMI_AUDIO[1], "stats: the NMI's audio call")
     R.expect(rom, R.off(2, REG_ARM[0]), REG_ARM[1], "stats: register's new file")
     R.expect(rom, R.off(2, DEL[0]), DEL[1], "stats: elimination")
+    R.expect(rom, R.off(2, QUEST2[0]), QUEST2[1], "stats: the second quest's switch")
+    rom[R.off(2, QUEST2[0]):R.off(2, QUEST2[0]) + 3] = b"\x60\xEA\xEA"     # (RTS: the save mode next, as before)
     t = _tick(space.next_free(rom, "bank0"))
     assert space.alloc(rom, "bank0", t.bytes()) == t.org
     m = _menus(space.next_free(rom, "bank2b"))
