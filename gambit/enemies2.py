@@ -487,6 +487,7 @@ DAQ_DIRS = (0x01, 0x02, 0x04, 0x08)
 GAQ_AT, GAQ_HP, GAQ_THR, GOLD_COLORS, RED_LINK = 13, 0xF0, (0xC0, 0x80, 0x40), (0x07, 0x27, 0x38), (0x16, 0x36, 0x06)
 GV_GAP, GV_FUSE, GF_BURN, GV_SIZES, GV_BIG, GV_BIG_N, GV_FIRST, GV_NEAR, GQ_DMG = 120, 90, 90, (1, 2, 4), 6, 5, 60, 0x20, 4
 GQ_FIRE, GQ_RED, GQ_BLUE, GQ_SHOW_RED, GQ_SHOW_ICE = 0x01, 0x02, 0x04, 0x40, 0x80
+GF_PAL, GF_COLORS = 0x01, (0x11, 0x21, 0x30)   # (owner 2026-12-11: its flames blue - sprite palette 1, these colors)
 BUBBLE_BLUE, BUBBLE_RED, SWORD_BLOCKED, FN_GAQ, FN_GAFR = 0x2C, 0x2D, 0x052E, 0x55, 0x56
 # (owner 2026-12-11) rare: 1 seed in 100 with shrines on (RARE_ODDS, its own draw - rare()), only in its shrine's rare
 # room (gambit.rare; the shrine's boss group A's: gambit.shrines), active at any level; the seed's other Aquamentus its
@@ -734,7 +735,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     if adark:
         _aquad8(a, G)
     if agold:   # (owner 2026-12-11) AQG: the gold Aquamentus' init - from GAQ_AT (not Ganon's helper) bank 9's GAQ, armed
-        a.label("aqg").b(0xA9, 0x00).abs(0x8D, GQF).abs(0x8D, GQK).abs(0xAD, G.GFLAG).br(0xD0, "aqg_o")
+        a.label("aqg").abs(0xAD, G.GFLAG).br(0xD0, "aqg_o")     # (GQF, GQK: GAQ's, its first slot's only)
         a.b(0xA2, FN_GAQ).abs(0x20, RL.TO9).abs(0xAE, ESLOT).abs(0x20, "arm")
         a.label("aqg_o").abs(0x4C, "out")
     if rose or mrose or drose or prose or grose or var["dodongo"] == "rose":
@@ -1861,9 +1862,11 @@ def _ddod9(org):
     return a
 
 
-def _gaq9(org):
+def _gaq9(org, flpal):
     """(owner 2026-12-11, stats) The gold Aquamentus' bank 9 code (GAQ above): GAQ (FN_GAQ, its init; ESLOT it) and
-    GAFR (FN_GAFR, the armed play frame while GQF)."""
+    GAFR (FN_GAFR, the armed play frame while GQF). flpal: the flame frame's own palette byte (PALT), put back as
+    the fight ends; during it GF_PAL (owner 2026-12-11: blue flames - the volley's flames draw by their frame's
+    palette, sprite palette 1 sent blue: GOLD)."""
     from .enemies import LINK_PAL, BOMB
     a = Asm(org)
     n = [0]
@@ -1874,22 +1877,30 @@ def _gaq9(org):
 
     hp = SC.hp(AQUA, GAQ_HP)
     # GAQ: the fight on - its slot, health, kind, the flames' touch, its room, gold; the bubbles
-    a.label("gaq").abs(0xAE, ESLOT).b(0xA9, 0x01).abs(0x8D, GQF).abs(0x8E, D1SLOT)
+    # (owner 2026-12-11: a level's Aquamentus room counts 3 - the game's own first slot is it, the others not ours)
+    a.label("gaq").abs(0xAE, ESLOT).b(0xE0, 0x01).br(0xF0, "gq_1").b(0x60)
+    a.label("gq_1").b(0xA9, 0x01).abs(0x8D, GQF).abs(0x8E, D1SLOT)
     a.b(0xA9, 0x00).abs(0x8D, GQK).abs(0x8D, AQN).abs(0x8D, D1CNT)
     a.b(0xA5, 0x18, 0x29, GQ_FIRE).abs(0x9D, ZMARK).b(0xA9, GV_FIRST).abs(0x8D, AQT)
-    a.b(0xA9, hp).abs(0x9D, 0x0485).b(0xA9, GQ_DMG).abs(0x8D, DMG + BAT).b(0xA5, 0xEB).abs(0x8D, D1ROOM)
+    a.b(0xA9, GQ_DMG).abs(0x8D, DMG + BAT).b(0xA5, 0xEB).abs(0x8D, D1ROOM)
+    a.b(0xA9, flpal & 0xFC | GF_PAL).abs(0x8D, PALT + FLAME_FRAME)
     a.abs(0x20, "gold")
+    # (2026-12-11: the bubbles' SPOT writes $00-$01 - $00 is the type InitObject goes on with: kept, or a square's x
+    # past $6A made it a person: InitUnderworldPerson, its health 0 and two flames)
+    a.b(0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48)
     a.b(0xA9, BUBBLE_RED).abs(0x20, "bub").b(0xA9, BUBBLE_BLUE).abs(0x20, "bub")
-    a.abs(0xAE, ESLOT).b(0x60)
+    a.b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00)
+    a.abs(0xAE, ESLOT).b(0xA9, hp).abs(0x9D, 0x0485).b(0x60)
     # BUB (A its type): a bubble on a random square away from Link (X kept)
     a.label("bub").b(0x85, 0x09, 0x8A, 0x48).abs(0x20, "seed").abs(0x20, "spot").br(0x90, "bu_x").abs(0x20, 0xFEBB).br(0xF0, "bu_x")
     a.b(0x98, 0xAA, 0xA5, 0x09).abs(0x20, 0xFEB3).b(0xA5, 0x00, 0x95, 0x70, 0xA5, 0x01, 0x95, 0x84)
     a.label("bu_x").b(0x68, 0xAA, 0x60)
     # GOLD: sprite palette 3's colors gold (the tile buffer, once a frame; X kept)
     a.label("gold").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "go_r").abs(0x8D, PALF).b(0x8A, 0x48).abs(0xAE, BUF)
-    for k, v in enumerate((0x3F, 0x1D, 0x03) + GOLD_COLORS + (0xFF,)):
+    rec = (0x3F, 0x1D, 0x03) + GOLD_COLORS + (0x3F, 0x15, 0x03) + GF_COLORS     # (and palette 1: the blue flames)
+    for k, v in enumerate(rec + (0xFF,)):
         a.b(0xA9, v).abs(0x9D, BUF + 1 + k)
-    a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x68, 0xAA)
+    a.b(0x8A, 0x18, 0x69, len(rec)).abs(0x8D, BUF).b(0x68, 0xAA)
     a.label("go_r").b(0x60)
     # LINKC (A: 0 his own, 1 ice, 2 red): sprite palette 0's colors 1-3 (X kept)
     a.label("linkc").b(0xA8, 0x8A, 0x48).abs(0xAE, BUF)
@@ -1940,7 +1951,7 @@ def _gaq9(org):
     a.b(0xA9, 0xFF).abs(0x9D, 0x04B2)                                  # (the fuses 4 frames apart: fewer blasts at once)
     a.abs(0xAD, ATTR + BOMB).b(0x09, 0x20).abs(0x9D, 0x04BF).b(0xA9, 0x00).abs(0x9D, 0x0437).br(0xF0, "vo_p")
     a.label("vo_f").b(0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0xAD, ATTR + BAT)
-    a.abs(0x9D, 0x04BF).b(0xA9, 0x00, 0x95, 0xAC)
+    a.b(0x29, 0xF7).abs(0x9D, 0x04BF).b(0xA9, 0x00, 0x95, 0xAC)   # (owner 2026-12-11: blue - bit 3 off: its frame's palette)
     a.label("vo_p").b(0xA5, 0x00, 0x95, 0x70, 0xA5, 0x01, 0x95, 0x84)
     a.label("vo_n").b(0xC6, 0x0B).br(0xD0, "vo_l")
     a.label("vo_r").abs(0xAE, D1SLOT).b(0x60)
@@ -1953,6 +1964,7 @@ def _gaq9(org):
     # BURST: each flame on its last frame (not on the clock) a red bomb's blast where it burned ($0437 1: a flame's)
     a.label("burst").abs(0xAD, 0x066C).br(0xD0, "bs_r").b(0xA0, 0x0B)
     a.label("bs_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "bs_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "bs_n")
+    a.abs(0xB9, 0x04BF).b(0x29, 0xF7).abs(0x99, 0x04BF)             # (owner 2026-12-11: blue - its frame's palette)
     a.abs(0xB9, 0x0028).b(0xC9, 0x02).br(0xB0, "bs_n")
     a.b(0xA9, BOMB).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, 0x10).abs(0x99, 0x0028)
     a.b(0xA9, 0xFF).abs(0x99, 0x04B2).abs(0x99, 0x0098).abs(0xAD, ATTR + BOMB).b(0x09, 0x20).abs(0x99, 0x04BF)
@@ -2028,6 +2040,7 @@ def _gaq9(org):
     a.abs(0xAD, SLAIN).b(0x09, SLAIN_BIT).abs(0x8D, SLAIN)
     # GEND: off - the flames' touch back, Link's own colors if changed, the flags clear
     a.label("gend").b(0xA9, 0x00).abs(0x8D, GQF).abs(0x8D, GQK).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT)
+    a.b(0xA9, flpal).abs(0x8D, PALT + FLAME_FRAME)
     a.abs(0xAE, D1SLOT).abs(0xBD, ZMARK).b(0x29, GQ_SHOW_RED | GQ_SHOW_ICE).br(0xF0, "ge_c").b(0xA9, 0x00)
     a.abs(0x20, "linkc")
     a.label("ge_c").b(0xA9, 0x00).abs(0x9D, ZMARK).b(0x60)
@@ -3193,7 +3206,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     from . import enemies as ENp
     RL.extend9(rom, {ENp.FN_PVFR: "pvfr"}, lambda org: ENp.pvfr9(org))   # (owner 2026-12-11: Darkernut Pols Voices)
     if fv.get("gold"):                  # (owner 2026-12-11: the gold Aquamentus' init, its frame)
-        RL.extend9(rom, {FN_GAQ: "gaq", FN_GAFR: "gafr"}, lambda org: _gaq9(org))
+        RL.extend9(rom, {FN_GAQ: "gaq", FN_GAFR: "gafr"}, lambda org: _gaq9(org, _wram(rom, PALT + FLAME_FRAME)))
     if fv["dodongo"] == "rose":         # (owner 2026-12-11: the rose Dodongo's update, its frame)
         RL.extend9(rom, {FN_DDOD: "ddod", FN_DDFR: "ddfr"}, lambda org: _ddod9(org))
     if patra_of(var, "rose"):           # (owner 2026-12-10: the Pink Devil Patra's frame)
