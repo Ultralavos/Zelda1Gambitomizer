@@ -261,7 +261,7 @@ DIG_GAPS = ((3, 120), (0, 90))
 # down, $81 up, $02 right, $82 left; 0: not one of these); $0492 0 (its init done: the game's trap init would place a formation and
 # take those), its attribute ($04BF) the type's (the init's: its draw, both halves). ($7AA7 from bank 8 isn't safe: its banks.)
 # DIGF (the grey's flag; the forms are one a seed) JDF: 1 on, 2 the split under way; DFLUTE its timer. All bank 8.
-JADE_AT, JADE_GAP, JADE_SPD, JADE_T, TRAP, JADE_DMG, TRAP_MAX = 10, 48, 2, 90, 0x49, 2, 4   # (TRAP_MAX: 6 lagged)   # (JADE_DMG: its traps' touch, 2 hearts)
+JADE_AT, JADE_GAP, JADE_SPD, JADE_T, TRAP, JADE_DMG, TRAP_MAX = 10, 48, 2, 90, 0x49, 1, 4   # (TRAP_MAX: 6 lagged)   # (JADE_DMG: its traps' touch, 1 heart - owner 2026-12-11, was 2)
 JADE_COLORS = (0x09, 0x1A, 0x3A)        # (owner 2026-12-05: dark green, green, pale green)
 JADE_TIMES = (120, 90, 75, 60)          # (1, 2, 3, 4 up; owner 2026-12-07: was 90, 45, 30, 22 - too fast)
 # (owner 2026-12-07) each trap first a jade puff (the game's spawn cloud from its first drawn step, $0405 $41: no
@@ -1909,7 +1909,7 @@ def _traps8(a, rom, dig: bool) -> None:
     assert _frames(rom, TRAP + 1) == (tf, 1), _frames(rom, TRAP + 1)  #  own in the table, $4A's is it)
     tpal, tdmg = [_wram(rom, PALT + tf + k) for k in range(tn)], _wram(rom, DMG + TRAP)
     a.label("tr_on")
-    _pals(a, "tr_p", tf, tn, 0x03)                                   # (owner 2026-12-05: the traps jade, 2 hearts)
+    _pals(a, "tr_p", tf, tn, 0x03)                                   # (owner 2026-12-05: the traps jade, JADE_DMG)
     a.b(0xA9, JADE_DMG).abs(0x8D, DMG + TRAP).b(0x60)
     a.label("jg_back")                                               # (the game's traps again: their palette, harm)
     for k, v in enumerate(tpal):
