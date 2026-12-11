@@ -426,6 +426,9 @@ function renderMap() {
       else if (m && m[0] === "road" && (S.road || {})[s]) {   // (owner 2026-12-05) Any Road: its stairs' number, bold
         const t = el("span", { className: "tag roadn" }, [stairArt(), el("b", { textContent: S.road[s] })]);
         t.title = "Any Road, stairs " + S.road[s]; cell.append(t);
+      } else if (m && m[0] === "book") {          // (owner 2026-12-10) the book old man: a book, the level he asks for
+        cell.append(bookTag(S.bookLv));
+        cell.title += ": book old man" + (S.bookLv ? `, a book at level ${S.bookLv}` : "");
       } else if (m && m[0] === "relic" && UPI(S.owBuy[s] || "")) {   // a relic shop: the relic bought
         const t = markTag("upg", ""); t.append(icon(S.owBuy[s])); cell.append(t);
         cell.title += ": relic shop, bought " + UPGRADES[+UPI(S.owBuy[s])[1]];
@@ -455,7 +458,7 @@ function renderMap() {
         if (S.owX[s]) { delete S.owX[s]; save(); renderMap(); c = $("map").querySelector(`.cell[data-s="${s}"]`) || cell; }
         return S.ow[s] === "shop" ? openShop(s, c) : S.ow[s] === "armos" ? openArmos(s, c)
           : S.ow[s] === "relic" ? openRelicShop(s, c) : S.ow[s] === "road" ? openRoad(s, c)
-          : S.ow[s] === "coast" ? openCoastAt(s, c)
+          : S.ow[s] === "coast" ? openCoastAt(s, c) : S.ow[s] === "book" ? openBook(s, c)
           : /^tri\d$/.test(S.ow[s] || "") ? openTriPick(s, c) : openPicker(s, c);
       };
       const xout = () => { if (S.owX[s]) delete S.owX[s]; else S.owX[s] = 1; save(); renderMap(); };
@@ -687,7 +690,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cvOpen !
 // (owner 2026-11-28) every overworld window: Undo (the square back to unmarked) and X (don't need it; again: off)
 function owActions(s) {
   const undo = el("button", { type: "button", className: "wide quiet", textContent: "↺ Undo", title: "Back to unmarked" });
-  undo.onclick = () => { delete S.ow[s]; delete S.owDone[s]; delete S.owX[s]; delete S.owBuy[s]; delete S.owArm[s]; if (S.road) delete S.road[s]; revoke("shop:" + s); revoke("armos:" + s); save(); closePicker(); renderAll(); };
+  undo.onclick = () => { if (S.ow[s] === "book") delete S.bookLv; delete S.ow[s]; delete S.owDone[s]; delete S.owX[s]; delete S.owBuy[s]; delete S.owArm[s]; if (S.road) delete S.road[s]; revoke("shop:" + s); revoke("armos:" + s); save(); closePicker(); renderAll(); };
   const x = el("button", { type: "button", className: "wide xbtn" + (S.owX[s] ? " sel" : ""), textContent: "✕",
     title: S.owX[s] ? "Take the X off" : "X it out (don't need it)" });
   x.onclick = () => { if (S.owX[s]) delete S.owX[s]; else S.owX[s] = 1; save(); closePicker(); renderMap(); };
@@ -734,11 +737,12 @@ function openPicker(s, cell) {
       // (owner 2026-11-27) a level or shrine: just its big box, the number or letter (no "Level" text)
       cls === "lvl" || cls === "shr" ? [markTag(cls, label)] : [markTag(cls, label), el("small", { textContent: text })]);
     b.onclick = (e) => {
-      if (v === "armos" || v === "road" || v === "coast") e.stopPropagation();   // (its own window opens next)
+      if (v === "armos" || v === "road" || v === "coast" || v === "book") e.stopPropagation();   // (its own window opens next)
       if (S.ow[s] === "armos" && v !== "armos") { delete S.owArm[s]; revoke("armos:" + s); }
       S.ow[s] = v; save(); closePicker(); renderMap();
       if (v === "armos") { openArmos(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
       if (v === "road") { e.stopPropagation(); openRoad(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
+      if (v === "book") { openBook(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
       if (v === "coast") { e.stopPropagation(); openCoastAt(s, $("map").querySelector(`.cell[data-s="${s}"]`)); return; }
       if (/^[LS]/.test(v)) {                       // a level or shrine: its map below
         S.cur = v.slice(1); save();
@@ -946,6 +950,29 @@ function openRoad(s, cell) {
   const change = el("button", { type: "button", className: "wide", textContent: "Change mark" });
   change.onclick = (e) => { e.stopPropagation(); openPicker(s, cell); };
   p.append(grid, el("div", { className: "prow" }, [change]), owActions(s));
+  placeOw(p, cell);
+}
+// (owner 2026-12-10) the book old man: "BRING ME A BOOK AT LEVEL N" (N 8-12, the seed's: gambit.relics): which N
+function bookTag(n) {
+  const t = el("span", { className: "tag bookn" }, [icon("book1")]);
+  if (n) t.append(el("b", { textContent: n }));
+  t.title = "Book old man" + (n ? `: a book at level ${n}` : "");
+  return t;
+}
+function openBook(s, cell) {
+  const p = $("picker"); picking = s; p.replaceChildren();
+  p.append(el("div", { className: "ptitle", textContent: `${"ABCDEFGH"[s >> 4]}${(s & 15) + 1}: book old man, a book at which level?` }));
+  const grid = el("div", { className: "pgrid tgrid" });
+  for (let n = 8; n <= 12; n++) {
+    const b = el("button", { type: "button", className: "pick book" + (S.bookLv === n ? " sel" : ""), title: `Level ${n}` }, [bookTag(n)]);
+    b.onclick = (e) => { e.stopPropagation(); if (S.bookLv === n) delete S.bookLv; else S.bookLv = n; save(); closePicker(); renderMap(); };
+    grid.append(b);
+  }
+  const change = el("button", { type: "button", className: "wide", textContent: "Change mark" });
+  change.onclick = (e) => { e.stopPropagation(); openPicker(s, cell); };
+  const done = el("button", { type: "button", className: "wide quiet", textContent: S.owDone[s] ? "Unmark done" : "Mark done ✓" });
+  done.onclick = (e) => { e.stopPropagation(); S.owDone[s] = !S.owDone[s]; save(); closePicker(); renderMap(); };
+  p.append(grid, el("div", { className: "prow" }, [change, done]), owActions(s));
   placeOw(p, cell);
 }
 // a relic shop: the relics Link doesn't own yet; the one bought: his (filled in above) and the shop X'd out
