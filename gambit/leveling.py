@@ -244,11 +244,17 @@ def room_code(org: int, xp: bool = True, prize: bool = False, lavos=None, unmark
     if prize:                                                   # (gambit.shrines: no prize here until gambit.deck's
         from .shrines import PRIZE, NO_PRIZE                    #  room routine, just after, says so)
         a.b(0xA9, NO_PRIZE).abs(0x8D, PRIZE)
+    if RARE_ROOM[0]:                                            # (owner 2026-12-11: gambit.rare's RROOM, the rare
+        from .rare import FN_RROOM                              #  one's shutter at its level)
+        a.b(0x8A, 0x48, 0xA2, FN_RROOM).abs(0x20, RL.GATE).b(0x68, 0xAA)
     if xp:
         draw(a)
         a.b(0x8A, 0x48, 0xA2, RL.FN_LVDRAW).abs(0x20, RL.GATE).b(0x68, 0xAA)    # "LV-N" (gambit.relics' LVDRAW)
     a.b(0x60)
     return a
+
+
+RARE_ROOM = [False]                     # (the build's: a rare seed's - RROOM each room loaded)
 
 
 def room_hook(rom: bytearray, xp: bool = True, prize: bool = False, lavos: bool = True) -> None:

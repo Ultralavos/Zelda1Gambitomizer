@@ -416,9 +416,10 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.label("pr").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, red_pal).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pr")
     a.abs(0x4C, "out")
     nm = "aq"
-    if gold:                            # (owner 2026-12-11: the rare gold one, Shrine A's only: gambit.enemies2's AQG)
-        from .shrines import SHRINE
-        a.label("aq").abs(0xAD, SHRINE).b(0xC9, 0x01).br(0xD0, "aq0").abs(0x4C, "aqg")
+    if gold:                            # (owner 2026-12-11: the rare gold one, its shrine's rare room's only - gold:
+        from .shrines import SHRINE     #  (SHRINE's value, the room): gambit.enemies2's AQG)
+        a.label("aq").abs(0xAD, SHRINE).b(0xC9, gold[0]).br(0xD0, "aq0").b(0xA5, 0xEB, 0xC9, gold[1]).br(0xD0, "aq0")
+        a.abs(0x4C, "aqg")
         nm = "aq0"
     if plum:                            # (owner 2026-12-05: the seed's plum form, gambit.enemies2's AQP)
         a.label(nm).abs(0x4C, "aqp")

@@ -213,20 +213,19 @@ def shutters(world, seed) -> int:
     return n
 
 
-def redraw_shrines(plan, bd, seed, gold=False) -> int:
+def redraw_shrines(plan, bd, seed, gold=None) -> int:
     """Each shrine's guardian from its boss group's block (gambit.shrines' plan). gold (owner 2026-12-11, the rare
-    gold Aquamentus' seed): Shrine A's stays an Aquamentus - its boss group the block that has one."""
+    gold Aquamentus' seed): that shrine's number - its boss group the block that has an Aquamentus (its rare room's)."""
     from zora.model.rooms import EnemyInfo
     rng = random.Random(f"gambitomizer {seed} shrine guardians")
     n = 0
     for k, sh in enumerate(plan):
         room = sh["rooms"][sh["guardian"]]
-        if gold and k == 0:
+        if gold is not None and k == gold:
             has = [b for b, i in sorted(SET_BLOCK.items()) if any(v.name == "AQUAMENTUS" for v in bd.widened(i))]
             assert has, "no boss block has Aquamentus"
             if sh["boss_set"] not in has:
                 sh["boss_set"] = has[0]
-            continue
         p = _pick(bd, SET_BLOCK[sh["boss_set"]], room, rng)
         if p is not None:
             room.enemy_info = EnemyInfo(p, room.enemy_info.count_index)

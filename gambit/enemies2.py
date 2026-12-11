@@ -488,10 +488,10 @@ GAQ_AT, GAQ_HP, GAQ_THR, GOLD_COLORS, RED_LINK = 13, 0xF0, (0xC0, 0x80, 0x40), (
 GV_GAP, GV_FUSE, GF_BURN, GV_SIZES, GV_BIG, GV_BIG_N, GV_FIRST, GV_NEAR, GQ_DMG = 120, 90, 90, (1, 2, 4), 6, 5, 60, 0x20, 4
 GQ_FIRE, GQ_RED, GQ_BLUE, GQ_SHOW_RED, GQ_SHOW_ICE = 0x01, 0x02, 0x04, 0x40, 0x80
 BUBBLE_BLUE, BUBBLE_RED, SWORD_BLOCKED, FN_GAQ, FN_GAFR = 0x2C, 0x2D, 0x052E, 0x55, 0x56
-# (owner 2026-12-11) rare: 1 seed in 100 with shrines on (RARE_ODDS, its own draw - rare()), only in Shrine A (SHRINE
-# 1; its guardian an Aquamentus, boss group A: gambit.shrines), active at any level; the seed's other Aquamentus its
+# (owner 2026-12-11) rare: 1 seed in 100 with shrines on (RARE_ODDS, its own draw - rare()), only in its shrine's rare
+# room (gambit.rare; the shrine's boss group A's: gambit.shrines), active at any level; the seed's other Aquamentus its
 # own form (FORMS), so the gold one keeps off their bytes: GQF its phase (ZMARK's Link entry - per slot, never slot 0),
-# GQK its charge (KMARK's), the rest as above (the boss rooms one at a time). var["gold"] True in a rare seed.
+# GQK its charge (KMARK's), the rest as above (the boss rooms one at a time). var["gold"] (SHRINE, the room) in a rare seed.
 GQF, GQK, RARE_ODDS = 0x0140, 0x0130, 100
 
 
@@ -610,7 +610,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     from . import enemies as EN
     a = Asm(org)
     lvl_code(a)
-    agold = bool(var.get("gold"))           # (owner 2026-12-11: the rare gold Aquamentus, GAQ above)
+    agold = var.get("gold")                 # (owner 2026-12-11: the rare gold Aquamentus, GAQ above: (SHRINE, room))
     EN.init8_code(a, rom, plum, fr_aq, var["gleeok"], rose, adark, agold)  # (gambit.enemies' kinds first; the rest on to E2INIT)
     # E2INIT (ESLOT the object, $00 its type)
     a.label("e2init").abs(0xAE, ESLOT)

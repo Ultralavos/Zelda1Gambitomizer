@@ -103,11 +103,12 @@ def _spots(rooms: dict, ent, table) -> None:
                 r.secret_info = SecretInfo(RoomAction.ALL_DEAD, r.item_position)
 
 
-def plan(world, dset: str, rng, sets=None, gold=False):
+def plan(world, dset: str, rng, sets=None, gold=None):
     """The four shrines: [{letter, host, cells, rooms {cell: Room}, entrance, guardian, prize, item_positions}] and
     the grid's LevelBlock. world: a fresh parse (both quests' levels); sets: {set: its levels} when the levels' sets
-    are dealt (gambit.levelsets), else ENEMY_SETS. gold (owner 2026-12-11, the rare gold Aquamentus' seed): Shrine
-    A's boss group A, its guardian an Aquamentus (gambit.enemies2's GAQ)."""
+    are dealt (gambit.levelsets), else ENEMY_SETS. gold (owner 2026-12-11, the rare gold Aquamentus' seed): that
+    shrine's number (0-3): its boss group A (an Aquamentus' graphics) and one more room, the gold Aquamentus' (GAQ),
+    a dead end off a room by its shutter (gambit.rare's RROOM opens it at the seed's level): "rare", "rare_from"."""
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, ItemInfo, SecretInfo
     from .shapes import grow, STYLES
@@ -116,7 +117,7 @@ def plan(world, dset: str, rng, sets=None, gold=False):
     ess = rng.sample("AABBCC", 4)       # (owner 2026-12-09: no enemy set more than twice among the four)
     for k in range(4):
         es, bs = ess[k], rng.choice("ABC")
-        if gold and k == 0:
+        if gold is not None and k == gold:
             bs = "A"
         sets_now = sets or ENEMY_SETS
         opts = [lv for lv in sets_now[es] if lv not in used] or list(sets_now[es])
@@ -125,7 +126,7 @@ def plan(world, dset: str, rng, sets=None, gold=False):
         picks.append((host, es, bs))
     for _ in range(1000):
         counts = [rng.randint(12, 16) for _ in range(4)]
-        if sum(counts) <= CELLS:
+        if sum(counts) <= CELLS - (gold is not None):   # (the rare room's cell)
             break
     for attempt in range(60):
         try:
@@ -152,7 +153,7 @@ def _guardian(levels, bs, rng, kind=None):
     return rng.choice(sorted(((lv, r) for lv, r in rooms if fam(r.enemy) == kind), key=lambda x: (x[0], x[1].room_num)))
 
 
-def _plan(levels, picks, counts, rng, gold=False):
+def _plan(levels, picks, counts, rng, gold=None):
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, ItemInfo, SecretInfo, EnemyInfo
     from .shapes import grow, STYLES
@@ -162,7 +163,7 @@ def _plan(levels, picks, counts, rng, gold=False):
     for letter, ((host, es, bs), n) in enumerate(zip(picks, counts)):
         level = levels[host - 1]
         src = dict(_rooms(level))
-        glv, groom = _guardian(levels, bs, rng, "AQUAMENTUS" if gold and letter == 0 else None)
+        glv, groom = _guardian(levels, bs, rng)
         g0 = 0x100                                                    # (the guardian's room: a key of its own)
         groom = copy.deepcopy(groom)
         q_src = levels[glv - 1].qty_table[groom.enemy_info.count_index]
@@ -222,13 +223,57 @@ def _plan(levels, picks, counts, rng, gold=False):
         rooms[guard].secret_info = SecretInfo(RoomAction.ALL_DEAD, rooms[guard].item_position)
         if not _doors(rooms, tree, ent, guard, prize, rng):
             raise RuntimeError(f"shrine {'ABCD'[letter]}: no doors")
+        extra = {}
+        if gold == letter:              # (owner 2026-12-11: the rare gold Aquamentus' room)
+            rare, frm = _rare_room(levels, level, rooms, cells, taken, ent, guard, prize, rng)
+            taken.add(rare)
+            cells = list(cells) + [rare]
+            extra = dict(rare=rare, rare_from=frm)
         _spots(rooms, ent, list(level.item_position_table))
         for c, r in rooms.items():
             block[c] = r
         out.append(dict(letter=letter, host=host, enemy_set=es, boss_set=bs, guardian_from=glv,
                         cells=sorted(cells), rooms=rooms, entrance=ent, guardian=guard,
-                        prize=prize, item_positions=list(level.item_position_table)))
+                        prize=prize, item_positions=list(level.item_position_table), **extra))
     return out, block
+
+
+def _rare_room(levels, level, rooms, cells, taken, ent, guard, prize, rng):
+    """(owner 2026-12-11) The gold Aquamentus' room: a free cell beside a room of the shrine (not the guardian's or
+    the prize's; no item to drop), an Aquamentus' room (boss group A's) with its one door open to it; that room's
+    side a shutter, its only one (its others open, its monsters no longer open shutters): gambit.rare's RROOM opens
+    it at the seed's level. Returns (the cell, the room it's off)."""
+    from zora.model.rooms import ItemInfo, SecretInfo, EnemyInfo
+    cs = set(cells)
+    opts = [(c, sd, n) for c in sorted(cells) if c not in (guard, prize) and
+            rooms[c].room_action != RoomAction.ALL_DEAD_ITEM and rooms[c].room_type not in STAIR_TYPES
+            for sd in Side if not (c == ent and sd == S)
+            and (n := neighbor(c, sd)) is not None and n < CELLS and n not in taken and n not in cs]
+    if not opts:
+        raise RuntimeError("shrine: no room for the rare one")
+    c, sd, n = rng.choice(opts)
+    glv, groom = _guardian(levels, "A", rng, "AQUAMENTUS")
+    r = copy.deepcopy(groom)
+    q_src = levels[glv - 1].qty_table[r.enemy_info.count_index]
+    if q_src in level.qty_table:
+        r.enemy_info = EnemyInfo(r.enemy, level.qty_table.index(q_src))
+    r.room_num = n
+    r.item_info = ItemInfo(Item.NOTHING)
+    r.secret_info = SecretInfo(RoomAction.NONE, r.item_position)
+    if r.movable_block:
+        r.layout_info = replace(r.layout_info, movable_block=False)
+    for s in Side:
+        r.walls[s] = SOLID
+    r.walls[sd.opposite] = OPEN
+    rooms[n] = r
+    p = rooms[c]
+    for s in Side:
+        if p.walls[s] == SHUTTER:
+            p.walls[s] = OPEN
+    p.walls[sd] = SHUTTER
+    if p.room_action == RoomAction.ALL_DEAD:
+        p.secret_info = SecretInfo(RoomAction.NONE, p.item_position)
+    return n, c
 
 
 def _lay(cells, rng):

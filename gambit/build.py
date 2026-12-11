@@ -104,8 +104,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import enemies2 as E2w       # (owner 2026-12-10: the bone grey Manhandla's wand hook: its trampoline in bank 1's
     E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None)   #  first bytes, which the game copies into WRAM -
     rare_gold = bool(enemies) and ow in ("gambit", "chaos", "1q", "2q") and E2w.rare(seed, shrines)   # (owner 2026-12-11: the rare
-                                        #  gold Aquamentus, Shrine A; three more caves on the Gambit / Chaos map: gambit.rare)
+                                        #  gold Aquamentus in a shrine's room of its own; three more caves on the overworld: gambit.rare)
     from . import rare as RA
+    rare_at, rare_lv = RA.where(seed)   # (owner 2026-12-11: its shrine, the level its shutter opens at)
                                         #  before anything else takes them; again after the second quest's new ROM)
     from . import columns as CL0
     CL0.OLD.pop(id(out), None)          # (a ROM before at the same id: its heaps' moves aren't this one's)
@@ -189,9 +190,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     lsets = LS.deal(seed) if mix else None
     if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"),
-                             LS.sets_of(lsets) if lsets else None, gold=rare_gold)
+                             LS.sets_of(lsets) if lsets else None, gold=rare_at if rare_gold else None)
         if bdeal:                       # (the guardians from their boss groups' blocks)
-            BG.redraw_shrines(plan, bdeal, seed, rare_gold)
+            BG.redraw_shrines(plan, bdeal, seed, rare_at if rare_gold else None)
     if bdeal:                           # (each level's block: every block in 3 of the levels and shrines at least)
         btiers = BG.tiers(seed, [sh["boss_set"] for sh in plan or ()])
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
@@ -240,15 +241,16 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
                       aqua_at={"rose": E2.ROSE_AT, "dark": E2.DAQ_AT}.get(E2.variants(seed)["aquamentus"]))
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
         en["goh_xp"] = {t: E2.GFORM_XP[f] for t, f in E2.gohma_forms(E2.variants(seed)).items()}
-        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), {**E2.variants(seed), "gold": rare_gold}, bossgroups,
+        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), {**E2.variants(seed), "gold": (rare_at + 1, plan[rare_at]["rare"]) if rare_gold else None}, bossgroups,
                       GN.pick_standin(out, bytes(src), seed), E2.vire_table(DG.LAST, mixrep["groups"] if mix else None))  #  forms; with Boss Groups the Ganon helper's tiles are the common block's;
                                         #  the hard fight's stand-in for the Lanmolas, the seed's)
         en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)
     elif mix:                           # (the blue Moblin's colors in a level)
         from . import enemies as EN
         EN.moblins_only(out)
+    from . import leveling as LV
+    LV.RARE_ROOM[0] = rare_gold         # (owner 2026-12-11: the rare room's shutter, gambit.rare's RROOM)
     if leveling == "on":
-        from . import leveling as LV
         LV.apply(out, en, prize=shrines)
     else:                               # (the room hook: the shrine prize forgotten; LAVOS's test items)
         from . import leveling as LV
@@ -264,10 +266,12 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     HN.apply(out, seed, dict(deck=gambitomize, hearts=(0 if leveling == "on" else deck.HEART_CARDS) + extra_hc, relics=relics,
                              shrines=shrines, enemies=enemies, quest=quest),
              DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None,
-             RA.WORDS if rare_gold else ())
+             RA.words(rare_at, rare_lv) if rare_gold else ())
     if rare_gold:                       # (owner 2026-12-11: the three old men's words past the hints')
         RL0 = __import__("gambit.relics", fromlist=["extend9"])
         RL0.extend9(out, {RA.FN_RCAVE: "rcave"}, lambda org: RA.bank9(org, rare_screens, HN.RARE_Q[0]))
+        RL0.extend9(out, {RA.FN_RROOM: "rroom"},
+                    lambda org: RA.room9(org, rare_at, plan[rare_at]["rare_from"], rare_lv))
         RA.stub(out, eng["labels"]["rcj"])   # (bank 1: q0a free now; before the relics' words, which fit what's left)
     l9 = [lv for lv in (DG.LAST.levels if DG.LAST else ()) if lv.level_num == 9]   # (owner 2026-12-07: Ganon's guard
     GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)

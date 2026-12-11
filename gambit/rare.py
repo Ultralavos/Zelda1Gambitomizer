@@ -1,15 +1,22 @@
-"""The rare gold Aquamentus' seed (owner 2026-12-11; gambit.enemies2's GAQ: 1 seed in 100 with shrines on, Shrine A's
-guardian). On the Gambit or Chaos overworld three more caves: screens with a way in on some map that this one leaves
-out (Gambit: three of them drawn as their map has them; Chaos: 78 screens instead of 75), each an old man. Until the
-gold Aquamentus is slain (the file's flags $067B bit 4, SLAIN: set as it dies) all three say "THERE IS A RARE
-AQUAMENTUS. SLAY HIM AND RETURN TO ME."; then the first gives the letter ("SHOW THIS TO THE OLD MAN IN LEVEL 9."),
-the second the bow (a red potion if Link has it), the third the silver arrows (a red potion if he has them) - each
-"YOU SLEW IT! TAKE THIS." - once (the screen's own item-taken bit, the game's).
+"""The rare gold Aquamentus' seed (owner 2026-12-11; gambit.enemies2's GAQ: 1 seed in 100 with shrines on).
+
+Where: a room of its own in one of the four shrines (where(): the seed's shrine, A-D), a dead end off another of its
+rooms (gambit.shrines' _rare_room); that room's door to it a shutter that opens only once Link is at the seed's level
+(LEVELS: "LV-N" 3-10; RROOM, from gambit.leveling's room hook, as each room loads). The shrine's guardian is its own.
+
+The old men: three more caves, on screens that overworld doesn't use (Gambit: drawn as some quest's map has them;
+Chaos: 78 screens instead of 75; the first or second quest: screens with a way in on the other quest's map), each an
+old man, each marked whatever the markers' mode (settle: each on a screen with a marker's way in). Until the gold
+Aquamentus is slain (the file's flags $067B bit 4, SLAIN: set as it dies) the first says "THERE IS A RARE AQUAMENTUS.
+SLAY HIM AND RETURN TO ME.", the second "A RARE BEAST IS IN SHRINE N.", the third "A RARE BEAST MAY APPEAR AT LEVEL
+N OR HIGHER."; then the first gives the letter ("SHOW THIS TO THE OLD MAN IN LEVEL 9."), the second the bow (a red
+potion if Link has it), the third the silver arrows (a red potion if he has them) - each "YOU SLEW IT! TAKE THIS." -
+once (the screen's own item-taken bit, the game's).
 
 How: the three screens lead to RARE_DEST (no cave's) while the overworld is dealt, then become the letter cave's
-type (finish: their order the old men's). gambit.offers' SHOP (a cave's start, bank 1) asks bank 9's RCAVE first: on
-one of them, the old man, his words (gambit.hints' text: quotes past the hints', WORDS) and his ware (the cave
-table in RAM, as SHOP writes the shops')."""
+type (finish: their order the old men's). gambit.offers' SHOP (a cave's start, bank 1) asks bank 9's RCAVE first
+(stub's): on one of them, the old man, his words (gambit.hints' text: quotes past the hints', words()) and his ware
+(the cave table in RAM, as SHOP writes the shops'). No shrine secret on a rare seed (bank 1's room)."""
 from .asm import Asm
 
 RARE_DEST = 0x24                        # (no cave's: the three screens' while the overworld is dealt)
@@ -25,7 +32,39 @@ HAS_BOW, ARROW_KIND = 0x065A, 0x0659    # (Link's bow; his arrows: 2 silver)
 WORDS = (["THERE IS A RARE", "AQUAMENTUS. SLAY HIM", "AND RETURN TO ME."],
          ["SHOW THIS TO THE OLD", "MAN IN LEVEL 9."],
          ["YOU SLEW IT!", "TAKE THIS."])
+FN_RROOM = 0x58
+OPEN_REQ = 0x04CE                       # (the room's shutters open: gambit.ganon's)
+LEVELS = (3, 10)                        # (owner 2026-12-11: the level its shutter opens at, Link's "LV-N")
 SCREENS = []                            # (the last build's, in the old men's order)
+
+
+def where(seed) -> tuple:
+    """(owner 2026-12-11) The rare seed's shrine (0-3: A-D) and the level (LEVELS) its room's shutter opens at."""
+    import random
+    r = random.Random(f"gambitomizer {seed} rare room")
+    return r.randrange(4), r.randint(*LEVELS)
+
+
+def words(shrine: int, level: int) -> list:
+    """The old men's words: WORDS, then the bow one's and the silver arrows one's before it's slain (owner
+    2026-12-11): its shrine, the level it may appear at."""
+    return [list(w) for w in WORDS] + [["A RARE BEAST IS IN", f"SHRINE {'ABCD'[shrine]}."],
+                                       ["A RARE BEAST MAY", f"APPEAR AT LEVEL {level}", "OR HIGHER."]]
+
+
+def room9(org: int, shrine: int, frm: int, level: int) -> Asm:
+    """RROOM (FN_RROOM, gambit.leveling's room hook: every room and screen loaded): in the shrine (SHRINE = shrine + 1),
+    the room the rare one's is off, Link at the level (LVL + 1 >= level): its shutter opens (OPEN_REQ)."""
+    from . import scaling as SC
+    from .enemies2 import LVT, SWORD, RING, HEARTS
+    from .shrines import SHRINE
+    a = Asm(org)
+    a.label("rroom").abs(0xAD, SHRINE).b(0xC9, shrine + 1).br(0xD0, "rr_x").b(0xA5, 0xEB, 0xC9, frm).br(0xD0, "rr_x")
+    a.abs(0x20, "lvl").b(0xC9, level - 1).br(0x90, "rr_x")
+    a.b(0xA9, 0x01).abs(0x8D, OPEN_REQ)
+    a.label("rr_x").b(0x60)
+    SC.lvl_code(a, LVT, SWORD, RING, HEARTS, False)
+    return a
 
 
 def pool(van: bytes, drawn, skip=()) -> list:
@@ -142,7 +181,7 @@ def stub(rom: bytearray, at: int) -> int:
 
 def bank9(org: int, screens, q0: int) -> Asm:
     """RCAVE (FN_RCAVE, from gambit.offers' SHOP; the gate's argument the cave): on one of the screens, 1 back (done):
-    the old man, his words (quote q0 + 0-2: gambit.hints' text) and his one ware; else 0."""
+    the old man, his words (quote q0 + 0-4: gambit.hints' text, words' order) and his one ware; else 0."""
     a = Asm(org)
 
     def answer(v, tag):
@@ -156,7 +195,7 @@ def bank9(org: int, screens, q0: int) -> Asm:
     a.b(0xA4, 0x0E, 0xA2, 0x02)                                     # (the three wares none, free)
     a.label("rc_e").abs(0xB9, WARES).b(0x29, 0xC0, 0x09, 0x3F).abs(0x99, WARES).b(0xA9, 0x00).abs(0x99, PRICES)
     a.b(0xC8, 0xCA).br(0x10, "rc_e")
-    a.abs(0xAD, SLAIN).b(0x29, SLAIN_BIT).br(0xD0, "rc_s").b(0xA9, 2 * q0).abs(0x8D, 0x0415)
+    a.abs(0xAD, SLAIN).b(0x29, SLAIN_BIT).br(0xD0, "rc_s").b(0xA6, 0x0C).abs(0xBD, "pre").abs(0x8D, 0x0415)
     answer(1, "rc_ok")
     # (slain: his words; his ware unless taken - the bow / silver arrows a red potion when Link has them)
     a.label("rc_s").b(0xA6, 0x0C).abs(0xBD, "qid").abs(0x8D, 0x0415)
@@ -169,5 +208,6 @@ def bank9(org: int, screens, q0: int) -> Asm:
     a.abs(0x4C, "rc_ok")
     a.label("scr").b(*screens)
     a.label("qid").b(2 * (q0 + 1), 2 * (q0 + 2), 2 * (q0 + 2))
+    a.label("pre").b(2 * q0, 2 * (q0 + 3), 2 * (q0 + 4))        # (before: the bow one's its shrine, the third its level)
     a.label("item").b(LETTER, BOW_ITEM, SILVER)
     return a
