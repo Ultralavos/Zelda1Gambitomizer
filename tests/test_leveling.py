@@ -42,6 +42,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
                    or R.off(5, RL.ROOM4_HOOK) <= i < R.off(5, RL.ROOM4_HOOK) + 3   # (gambit.relics' stubs move with them)
                    or R.off(5, RL.SPEED_AT) <= i < R.off(5, RL.SPEED_AT) + 3      # (the Gem of Haste's)
                    or R.off(4, 0x83C5) <= i < R.off(4, 0x83C5) + 3      # (the Ember Hourglass' aim: its routine moves)
+                   or R.off(4, 0xB0CB) <= i < R.off(4, 0xB0CB) + 3      # (gambit.stats' forced bomb drop count: its stub moves)
                    or i in (R.off(5, 0x8825), R.off(5, 0x8826))          # (the guard room's door-behind hook: moves)
                    or any(R.off(1, h) <= i < R.off(1, h) + 3 for h in (BU.SELL_PRICE, BU.SELL_ADD)))   # (gambit.bombup's too)
         assert all(ok(i) for i in diff), [hex(i) for i in diff if not ok(i)][:6]

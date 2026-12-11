@@ -251,8 +251,12 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)
     fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok")]
     from . import stats as ST           # (owner 2026-12-10: the stats card's take, bank 9 - before the gate's install)
+    # (owner 2026-12-10) the credits' rooms: Levels 1-9's (as Gambit built them, else the game's), Shrines A-D's cells
+    lvw = DG.LAST if DG.LAST is not None else DG.parse(bytes(out))
+    lrooms = {lv.level_num: sorted(lv.room_nums) for lv in lvw.levels}
     ST.prepare(out, relics, shrines, secret["spot"]["screen"] if secret and secret["spot"] else None, woodsword,
-               bool(enemies))
+               bool(enemies), ([lrooms.get(k, []) for k in range(1, 10)],
+                               [sorted(sh["cells"]) for sh in plan] if shrines and plan else None))
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
                SR.PRIZE if shrines else None, gambitomize, fz)                             #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)

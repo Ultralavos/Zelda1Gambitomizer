@@ -12,6 +12,9 @@ CARD_SIZE on. A card (offsets):
   8-29      MAJ_SRC: where each of MAJORS was first taken (a SOURCES code; 0: never taken)
   32-46     REL_SRC: where each of the seed's 15 relics was taken (by its place in the seed's relics)
   48-54     KILLS: the bosses slain, by family (BOSSES; at most 255 each)
+  64-69     ENEMIES, UPA, BDROP: the enemies slain (not the bosses; a Lanmola's or Moldorm's last piece), Up + A on
+            the item screen, the forced bomb drops (the 10th kill unhurt by a bomb; not a Dodongo's) (16 bits each)
+  72-87     OWB: the overworld's 128 screens, a bit each (bit 7 of byte 0 screen 0), set as Link stands on one
   56-63     SPENT: the rupees paid (16 bits each, low first): the shops (the potion shop, bomb upgrades too), the
             relic shops, door repair, the Keese's bites (owner 2026-12-10)
 
@@ -43,6 +46,10 @@ QUEST2 = (0xABB5, bytes.fromhex("4c5aaf"))            # bank 2: the ending's JMP
 DEL = (0xA007, bytes.fromhex("a007a924"))             # bank 2: elimination, the name cleared (LDY #7 / LDA #$24)
 MAJ_SRC, REL_SRC, N_RELICS = 8, 32, 15
 SPENT = 56
+ENEMIES, UPA, BDROP, OWB = 64, 66, 68, 72   # (owner 2026-12-10, for the credits: the enemies slain, Up + A's, the
+                                            # forced bomb drops (16 bits each), the overworld screens entered (bits)
+UPA_AT = (0x80E2, bytes.fromhex("20a3eb85e1"))      # bank 5: Up + A held on the item screen: JSR EndGameMode
+BDROP_AT = (0xB0C9, bytes.fromhex("a90fa451f002a9008500"))   # bank 4: the help drop: 5 rupees, or a bomb ([$51])
 SP_SHOP, SP_REL, SP_DOOR, SP_KEESE = 0, 2, 4, 6
 PREVR, PSUB, CAT, DR, DR2 = 0x608E, 0x608F, 0x6090, 0x6091, 0x606B   # (save RAM, the third file's items: free;
                                             # DR, DR2 ACCT's scratch) the rupees and the debt last
@@ -56,7 +63,7 @@ MAJORS = (("wood sword", 0x01), ("white sword", 0x02), ("magical sword", 0x03), 
 SOURCES = {**{f"Level {n}": n for n in range(1, 10)}, **{f"Shrine {n}": 9 + n for n in range(1, 5)},
            "White sword cave": 14, "Magic sword cave": 15, "Shop": 16, "Relic shop": 17, "Book old man": 18,
            "Smuggler's hideout": 19, "Wood sword cave": 20, "Cave": 21, "Overworld": 22}
-FN_TAKE, FN_KILL = 0x48, 0x49          # (the gate: bank 9's TAKE and KILL; relics.FN_COUNT 0x4A)
+FN_TAKE, FN_KILL, FN_BD = 0x48, 0x49, 0x50   # (the gate: bank 9's TAKE, KILL and BD)
 KILLS = 48
 SCRATCH = 0x606A                        # (save RAM: the third file's items, free: gambit.slots) KILL's two bytes
 # (owner 2026-12-10) each family's object types; a family of parts (Manhandla's, the Gleeok's heads, the Digdoggers
@@ -67,7 +74,7 @@ BOSSES = (("aquamentus", (0x3D,), False), ("dodongo", (0x31, 0x32), False), ("ma
 OLD_LIST = 0xEF66                       # bank 7: the recorder's old list (11 bytes), free once gambit.overworld rewrote it
 TAKE_SRC = 0x6C11                       # (file) bank 1's copy of TakeItem's $7391 (gambit.relics' hook there)
 assert CARD + 2 * CARD_SIZE <= FILE3_ROOM[1] and MAJ_SRC + len(MAJORS) <= REL_SRC
-assert REL_SRC + N_RELICS <= KILLS and KILLS + len(BOSSES) <= SPENT and SPENT + 8 <= CARD_SIZE
+assert REL_SRC + N_RELICS <= KILLS and KILLS + len(BOSSES) <= SPENT and SPENT + 8 <= ENEMIES and OWB + 16 <= CARD_SIZE
 
 
 def _tick(org) -> Asm:
@@ -99,7 +106,10 @@ def _tick(org) -> Asm:
     # Link hurt - a Keese's bite (an arrow's: not counted)
     from .relics import CURSH
     a.label("acct").b(0xA5, 0x12, 0xC9, 0x05).br(0xF0, "ac_go").abs(0x4C, "ac_u")
-    a.label("ac_go")
+    a.label("ac_go").b(0xA5, 0x10).br(0xD0, "ac_ow").abs(0xAD, 0x00EB).b(0x29, 0x07, 0xA8).abs(0xB9, "owbit")
+    a.abs(0x8D, DR).abs(0xAD, 0x00EB).b(0x4A, 0x4A, 0x4A, 0x29, 0x0F).abs(0x8E, DR2).b(0x18).abs(0x6D, DR2).b(0xA8)
+    a.abs(0xB9, CARD + OWB).abs(0x0D, DR).abs(0x99, CARD + OWB)       # (the overworld: its screen's bit)
+    a.label("ac_ow")
     a.abs(0xAD, 0x067E).abs(0xCD, PSUB).br(0xF0, "ac_r").br(0x90, "ac_r")
     a.b(0xA0, SP_DOOR).abs(0xAD, 0x0350).b(0xC9, DOOR_MAN).br(0xF0, "ac_c")
     a.b(0xA0, SP_REL).abs(0xAD, CURSH).b(0xC9, 0xFF).br(0xD0, "ac_c")
@@ -113,6 +123,7 @@ def _tick(org) -> Asm:
     a.abs(0xB9, CARD + SPENT).b(0x18).abs(0x6D, DR).abs(0x99, CARD + SPENT).br(0x90, "ac_u")
     a.abs(0xB9, CARD + SPENT + 1).b(0x69, 0x00).abs(0x99, CARD + SPENT + 1)
     a.label("ac_u").abs(0xAD, 0x066D).abs(0x8D, PREVR).abs(0xAD, 0x067E).abs(0x8D, PSUB).b(0x60)
+    a.label("owbit").b(0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01)
     return a
 
 
@@ -180,6 +191,24 @@ def _take9(org, relics: bool, shrines: bool, smuggler, woodsword: bool) -> Asm:
     return a
 
 
+def _bd9(org) -> Asm:
+    """BD (bank 9, FN_BD from bank 4's help drop, a bomb: the object's type the argument): a forced bomb drop counted
+    in the file's card - not a Dodongo's (owner 2026-12-10)."""
+    from .enemies2 import DODONGOS
+    a = Asm(org)
+    a.label("bd9").b(0xBA).abs(0xBD, 0x0106).b(0xC9, DODONGOS[0]).br(0xF0, "b9_x").b(0xC9, DODONGOS[1]).br(0xF0, "b9_x")
+    _card_x(a, "b9_x")
+    a.abs(0xFE, CARD + BDROP).br(0xD0, "b9_x").abs(0xFE, CARD + BDROP + 1)
+    a.label("b9_x").b(0x60)
+    return a
+
+
+def _card_x(a, lab):
+    """X: the file's card - or out to lab (no card, or the run done)."""
+    a.b(0xA2, 0x00, 0xA5, 0x16).br(0xF0, lab + "b").b(0xA2, CARD_SIZE)
+    a.label(lab + "b").abs(0xBD, CARD + MAGIC).b(0xC9, MAGIC_V).br(0xD0, lab).abs(0xBD, CARD + FLAGS).br(0x30, lab)
+
+
 def _kill9(org) -> Asm:
     """KILL (bank 9, from gambit.enemies2's DEATH8 through TO9; the object gambit.enemies2.ESLOT): a boss's death
     counted in the file's card (X, Y kept). SCRATCH: the family (save RAM, the third file's items: free)."""
@@ -191,7 +220,8 @@ def _kill9(org) -> Asm:
             fam[t - LO] = k | (0x80 if parts else 0)
     a = Asm(org)
     a.label("kill").b(0x98, 0x48, 0x8A, 0x48).abs(0xAE, ESLOT).abs(0xBD, 0x034F).abs(0x20, "kfam")
-    a.br(0xB0, "kl_x").abs(0x8D, SCRATCH).abs(0xAD, SCRATCH).br(0x10, "kl_c")
+    a.br(0x90, "kl_b0").abs(0x4C, "kl_e")
+    a.label("kl_b0").abs(0x8D, SCRATCH).abs(0xAD, SCRATCH).br(0x10, "kl_c")
     # (a family of parts: no other slot holds one of the family)
     a.b(0xA2, 0x0B)
     a.label("kl_p").abs(0xEC, ESLOT).br(0xF0, "kl_n").abs(0xBD, 0x034F).abs(0x20, "kfam").br(0xB0, "kl_n")
@@ -202,6 +232,18 @@ def _kill9(org) -> Asm:
     a.b(0x8A, 0x18, 0x69, KILLS).abs(0x8D, SCRATCH + 1).abs(0xAD, SCRATCH).b(0x29, 0x7F, 0x18).abs(0x6D, SCRATCH + 1)
     a.b(0xA8).abs(0xB9, CARD).b(0xC9, 0xFF).br(0xF0, "kl_x").b(0x18, 0x69, 0x01).abs(0x99, CARD)
     a.label("kl_x").b(0x68, 0xAA, 0x68, 0xA8, 0x60)
+    # (owner 2026-12-10) not a boss: an enemy (a type under $49), a Lanmola's or Moldorm's only as its last piece
+    # (none other of its type in its half of the slots, 1-5 or 6-10) - ENEMIES + 1
+    a.label("kl_e").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, 0x49).br(0xB0, "kl_x").b(0xC9, 0x3A).br(0xF0, "ke_s")
+    a.b(0xC9, 0x3B).br(0xF0, "ke_s").b(0xC9, 0x41).br(0xD0, "ke_c")
+    a.label("ke_s").b(0xA0, 0x01, 0xE0, 0x06).br(0x90, "ke_lo").b(0xA0, 0x06)
+    a.label("ke_lo").abs(0x8C, SCRATCH + 1).b(0x98, 0x18, 0x69, 0x05).abs(0x8D, SCRATCH).abs(0xBD, 0x034F)
+    a.abs(0xAC, SCRATCH + 1)
+    a.label("ke_l").abs(0xCC, ESLOT).br(0xF0, "ke_n").abs(0xD9, 0x034F).br(0xF0, "kl_x")
+    a.label("ke_n").b(0xC8).abs(0xCC, SCRATCH).br(0x90, "ke_l")
+    a.label("ke_c").b(0xA2, 0x00, 0xA5, 0x16).br(0xF0, "ke_b").b(0xA2, CARD_SIZE)
+    a.label("ke_b").abs(0xBD, CARD + MAGIC).b(0xC9, MAGIC_V).br(0xD0, "kl_x").abs(0xBD, CARD + FLAGS).br(0x30, "kl_x")
+    a.abs(0xFE, CARD + ENEMIES).br(0xD0, "kl_x").abs(0xFE, CARD + ENEMIES + 1).abs(0x4C, "kl_x")
     # KFAM: A = an object type -> A = its family (bit 7: of parts), carry clear; or carry set (not a boss). Y lost.
     a.label("kfam").b(0x38, 0xE9, LO).br(0x90, "kf_n").b(0xC9, len(fam)).br(0xB0, "kf_x").b(0xA8)
     a.abs(0xB9, "fam").b(0xC9, 0xFF).br(0xF0, "kf_n").b(0x18, 0x60)
@@ -211,13 +253,18 @@ def _kill9(org) -> Asm:
     return a
 
 
-def prepare(rom: bytearray, relics: bool, shrines: bool, smuggler, woodsword: bool, enemies: bool = False) -> None:
+def prepare(rom: bytearray, relics: bool, shrines: bool, smuggler, woodsword: bool, enemies: bool = False,
+            credits=None) -> None:
     """Before gambit.relics' install: TAKE (and, New Enemies on, KILL) into bank 9 (their gate entries). smuggler:
-    the hideout's screen, or None."""
-    from . import relics as RL
+    the hideout's screen, or None. credits: (Levels 1-9's rooms, Shrines A-D's cells or None) - the credits' stats,
+    gambit.statscreen's CRED (owner 2026-12-10)."""
+    from . import relics as RL, statscreen as SS
     RL.extend9(rom, {FN_TAKE: "take"}, lambda org: _take9(org, relics, shrines, smuggler, woodsword))
     if enemies:
         RL.extend9(rom, {FN_KILL: "kill"}, _kill9)
+    rooms, scells = credits or ([[] for _ in range(9)], None)
+    RL.extend9(rom, {SS.FN_CRED: "cred"}, lambda org: SS.credits9(org, rom, rooms, scells))
+    RL.extend9(rom, {FN_BD: "bd9"}, _bd9)
 
 
 def apply(rom: bytearray) -> dict:
@@ -227,6 +274,27 @@ def apply(rom: bytearray) -> dict:
     R.expect(rom, R.off(2, DEL[0]), DEL[1], "stats: elimination")
     R.expect(rom, R.off(2, QUEST2[0]), QUEST2[1], "stats: the second quest's switch")
     rom[R.off(2, QUEST2[0]):R.off(2, QUEST2[0]) + 3] = b"\x60\xEA\xEA"     # (RTS: the save mode next, as before)
+    # (owner 2026-12-10) Up + A (bank 5) and the forced bomb drop (bank 4): each counted, then on as before
+    R.expect(rom, R.off(5, UPA_AT[0]), UPA_AT[1], "stats: Up + A")
+    R.expect(rom, R.off(4, BDROP_AT[0]), BDROP_AT[1], "stats: the help drop")
+    def card_x(a, lab):                 # X: the file's card - or out to lab (no card, or the run done)
+        a.b(0xA2, 0x00, 0xA5, 0x16).br(0xF0, lab + "b").b(0xA2, CARD_SIZE)
+        a.label(lab + "b").abs(0xBD, CARD + MAGIC).b(0xC9, MAGIC_V).br(0xD0, lab).abs(0xBD, CARD + FLAGS).br(0x30, lab)
+    u = Asm(space.next_free(rom, "bank5b"))
+    u.label("upa")
+    card_x(u, "ua_x")
+    u.abs(0xFE, CARD + UPA).br(0xD0, "ua_x").abs(0xFE, CARD + UPA + 1)
+    u.label("ua_x").abs(0x4C, 0xEBA3)
+    assert space.alloc(rom, "bank5b", u.bytes()) == u.org
+    rom[R.off(5, UPA_AT[0]):R.off(5, UPA_AT[0]) + 3] = bytes([0x20, u.org & 0xFF, u.org >> 8])
+    from . import relics as RL0
+    b = Asm(space.next_free(rom, "bank4"))      # (bank 4 tight: the count bank 9's, BD through the gate)
+    b.label("bd").b(0xA4, 0x51).br(0xF0, "bd_r").b(0x8A, 0x48).abs(0xBD, 0x034F).b(0xA2, FN_BD).abs(0x20, RL0.GATE)
+    b.b(0x68, 0xAA, 0xA9, 0x00)
+    b.label("bd_r").b(0x60)
+    assert space.alloc(rom, "bank4", b.bytes()) == b.org
+    at = R.off(4, BDROP_AT[0]) + 2
+    rom[at:at + 6] = bytes([0x20, b.org & 0xFF, b.org >> 8, 0xEA, 0xEA, 0xEA])
     t = _tick(space.next_free(rom, "bank0"))
     assert space.alloc(rom, "bank0", t.bytes()) == t.org
     m = _menus(space.next_free(rom, "bank2b"))

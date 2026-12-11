@@ -128,9 +128,9 @@ DEAL_DAMAGE = 0x7C54
 DOOM_TYPES = (tuple(range(0x01, 0x18)) + (0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0x2A,
               0x30))       # (Lynels to Like Likes, Peahats, Keese, Armos, Ghini, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos)
 FN_BEND = 0x13
-FN_COUNT = 0x4F                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+FN_COUNT = 0x51                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
-                                          #  gambit.leveling's $4E)
+                                          #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen

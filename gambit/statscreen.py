@@ -164,6 +164,190 @@ def program(seed_relics, forms=None, tri=None, seed=None, shrines=True) -> tuple
     return prog, rows
 
 
+# ---- (owner 2026-12-10) the credits: stats among the staff's names ----
+CR_MASK = (0xAE60, bytes.fromhex("bd22ac"))           # DrawCredits: the row's text mask -> JMP CLINE
+CR_NEXT = 0xAEE2                                      # (on: the next VRAM line)
+CR_WALL = (0xAE26, bytes.fromhex("c92e"))            # the frame's last row ($2E)
+CR_ATTR = (0xAF1A, bytes.fromhex("b9faad"))          # the rows' attributes: LDA CreditsAttrs, Y
+CR_END = (0xABC0, bytes.fromhex("02037800"))         # the scroll's last screen, its last V-scroll (quests 1, 2)
+CR_PAGES = (0xAF00, bytes.fromhex("c00c"))           # the VRAM pages' wrap: 12 ($28-$2B, $20-$23, $28-$2B) -> 8:
+                                                      # (the scroll past 3 screens: each its nametable in turn)
+CR_RECS = 0xAC2E                                      # the credits' text records (lo, then hi at + 23)
+CR_DELTA = 25                                         # (the lines more: the frame's last row the game's $2E + 25)
+
+
+def cr_row(line: int) -> int:
+    """A line (the scroll's Nth) as CreditsRow counts: 0-29, 32-61, 64-93 (its low 5 bits a nametable's row)."""
+    return line + 2 * (line // 30)
+
+
+CR_FRAME = cr_row(44 + CR_DELTA)
+DEATHS = 0x0630                                       # the files' death counts
+LV_FLAGS = (0x06FF, 0x077F)                           # the levels' room flags (1-6, 7-9) in RAM; $20: entered
+SHRINE_MEM, SHRINE_CELLS = 0x7F45, 62                 # the shrines' room memory (gambit.shrines), a file's
+# the lines (the scroll's Nth, cr_row): the game's (its record number: 0 STAFF ... 15 (C)1986), ours ("t", text)
+# and the stats ("s", k); the game's frame ends at line 44 (row $2E), ours 25 lines on
+CR_ROWS = {1: 0, 4: ("t", "LINK'S JOURNEY"), 6: ("s", 0), 7: ("s", 1), 10: 1, 11: 2, 15: 3, 18: ("s", 2),
+           19: ("s", 3), 22: 4, 25: 5, 28: ("s", 4), 29: ("s", 5), 32: 6, 35: ("s", 6), 38: 7, 41: 8, 44: 9,
+           **{48 + k: ("s", 7 + k) for k in range(9)}, **{57 + k: ("s", 16 + k) for k in range(4)}, 64: 10, 65: 11,
+           78: ("t", "YOUR QUEST CONTINUES"), 80: 13, 83: 14, 91: 15}
+CR_GAME_PAL = {0: 0, 1: 2, 2: 2, 3: 3, 4: 1, 5: 1, 6: 2, 7: 3, 8: 3, 9: 3, 10: 1, 11: 1, 13: 0, 14: 0, 15: 0}
+CR_STATS = [("TOTAL TIME", 1, 0), ("DEATHS", 2, 0), ("ENEMIES SLAIN", 3, ST.ENEMIES), ("BOSSES SLAIN", 4, 0),
+            ("UP AND A USED", 3, ST.UPA), ("FORCED BOMB DROPS", 3, ST.BDROP), ("OVERWORLD", 5, 0),
+            *[(f"LEVEL {k}", 6, k - 1) for k in range(1, 10)], *[(f"SHRINE {c}", 7, k) for k, c in enumerate("ABCD")]]
+
+
+FN_CRED = 0x4F                                        # (the gate: bank 9's CRED)
+T = 0x0305                                            # the row's tiles (DynTileBuf + 3: column 0)
+
+
+def _rows():
+    """(rows (CreditsRow) in all, each row's palette)"""
+    nrows = cr_row(max(CR_ROWS)) + 1
+    pal = [0] * (nrows + 4)
+    for line, what in CR_ROWS.items():
+        pal[cr_row(line)] = CR_GAME_PAL.get(what, 0) if isinstance(what, int) else 0
+    return nrows, pal
+
+
+def credits9(org, rom, rooms, scells) -> Asm:
+    """CRED (bank 9, FN_CRED from bank 2's CLINE through the gate): the credits' row CreditsRow ($050A) - the game's
+    line, ours, or a stat (the file's card's: no card, no line) - into its tiles (T + column). rooms: [the rooms of
+    Levels 1-9]; scells: [the cells of Shrines A-D] (None: no shrine lines)."""
+    C = ST.CARD
+    nrows, _ = _rows()
+    scr, recs = [0] * nrows, []
+    for line, what in CR_ROWS.items():
+        row = cr_row(line)
+        if isinstance(what, int):           # (the game's record, as it is: its length, column, tiles)
+            at = R.off(2, rom[R.off(2, CR_RECS) + what] | rom[R.off(2, CR_RECS + 23) + what] << 8)
+            recs.append(bytes(rom[at:at + 2 + rom[at]]))
+            scr[row] = len(recs)
+        elif what[0] == "t":
+            t = tiles(what[1], len(what[1]))
+            recs.append(bytes([len(t), (32 - len(t)) // 2]) + t)
+            scr[row] = len(recs)
+        elif what[0] == "s" and not (CR_STATS[what[1]][1] == 7 and not scells):
+            scr[row] = 0x80 | what[1]
+    a = Asm(org)
+    a.label("cred").abs(0xAC, 0x050A).b(0xC0, nrows).br(0xB0, "cd_x").abs(0xB9, "cscr").br(0xF0, "cd_x")
+    a.br(0x30, "cd_s").b(0xA8).abs(0xB9, "crlo").b(0x85, 0x00).abs(0xB9, "crhi").b(0x85, 0x01)
+    # REC: the record at ($00) - its length, column, tiles
+    a.label("rec").b(0xA0, 0x00, 0xB1, 0x00, 0x85, 0x02, 0xC8, 0xB1, 0x00, 0xAA, 0xC8)
+    a.label("rc_l").b(0xB1, 0x00).abs(0x9D, T).b(0xC8, 0xE8, 0xC6, 0x02).br(0xD0, "rc_l")
+    a.label("cd_x").b(0x60)
+    # (a stat: the card ($09) - none, no line; its name, its number)
+    a.label("cd_s").b(0x29, 0x7F, 0x85, 0x0F, 0xA0, 0x00, 0xA5, 0x16).br(0xF0, "cs_b").b(0xA0, ST.CARD_SIZE)
+    a.label("cs_b").b(0x84, 0x09).abs(0xB9, C + ST.MAGIC).b(0xC9, ST.MAGIC_V).br(0xD0, "cd_x")
+    a.b(0xA4, 0x0F).abs(0xB9, "cslo").b(0x85, 0x00).abs(0xB9, "cshi").b(0x85, 0x01).abs(0x20, "rec")
+    a.b(0xA4, 0x0F).abs(0xB9, "csp").b(0x85, 0x0E).abs(0xB9, "csk")
+    a.b(0xC9, 1).br(0xD0, "ck2")                    # (the time: 2H 13M 47S)
+    a.b(0xA2, 17, 0xA9, ST.HOURS).abs(0x20, "cy").abs(0x20, "dec").b(0xA9, CHARS["H"]).abs(0x9D, T)
+    a.b(0xE8, 0xE8, 0xA9, ST.MINS).abs(0x20, "cy").abs(0x20, "dec2").b(0xA9, CHARS["M"]).abs(0x9D, T)
+    a.b(0xE8, 0xE8, 0xA9, ST.SECS).abs(0x20, "cy").abs(0x20, "dec2").b(0xA9, CHARS["S"]).abs(0x9D, T).b(0x60)
+    a.label("ck2").b(0xC9, 2).br(0xD0, "ck3").b(0xA4, 0x16).abs(0xB9, DEATHS).b(0x85, 0x0B, 0xA9, 0x00, 0x85, 0x0C)
+    a.label("cs_n").b(0xA2, 22).abs(0x4C, "d16")
+    a.label("ck3").b(0xC9, 3).br(0xD0, "ck4").b(0xA5, 0x0E).abs(0x20, "cy").b(0x85, 0x0B).abs(0xB9, C + 1)
+    a.b(0x85, 0x0C).abs(0x4C, "cs_n")
+    a.label("ck4").b(0xC9, 4).br(0xD0, "ck5").b(0xA9, 0x00, 0x85, 0x0B, 0x85, 0x0C, 0xA2, 0x00)   # (the bosses: the sum)
+    a.label("cb_l").b(0x8A, 0x18, 0x69, ST.KILLS).abs(0x20, "cy").b(0x18, 0x65, 0x0B, 0x85, 0x0B)
+    a.br(0x90, "cb_n").b(0xE6, 0x0C)
+    a.label("cb_n").b(0xE8, 0xE0, len(ST.BOSSES)).br(0x90, "cb_l").br(0xB0, "cs_n")
+    a.label("ck5").b(0xC9, 5).br(0xD0, "ck6").b(0xA9, 0x00, 0x85, 0x0B, 0xA2, 0x00)   # (the overworld: its bits)
+    a.label("co_l").b(0x8A, 0x18, 0x69, ST.OWB).abs(0x20, "cy")
+    a.label("co_b").b(0x0A).br(0x90, "co_z").b(0xE6, 0x0B)
+    a.label("co_z").br(0xD0, "co_b").b(0xE8, 0xE0, 16).br(0x90, "co_l").b(0xA9, 128).br(0xD0, "cs_of")
+    # (a level's or shrine's rooms: those entered ($20) of its list)
+    a.label("ck6").b(0xC9, 6).br(0xD0, "ck7").b(0xA6, 0x0E).abs(0xBD, "lvblk").b(0xA8).abs(0xB9, "lvflo").b(0x85, 0x00)
+    a.abs(0xB9, "lvfhi").b(0x85, 0x01).abs(0xBD, "lvst").b(0xA8).abs(0xBD, "lvn")
+    a.b(0x85, 0x0D, 0x48, 0xA9, 0x00, 0x85, 0x0B, 0x98, 0xAA)
+    a.label("cc_l").abs(0xBC, "rlist").b(0xB1, 0x00, 0x29, 0x20).br(0xF0, "cc_n").b(0xE6, 0x0B)
+    a.label("cc_n").b(0xE8, 0xC6, 0x0D).br(0xD0, "cc_l").b(0x68).br(0xD0, "cs_of")
+    a.label("ck7").b(0xA9, SHRINE_MEM & 0xFF, 0x85, 0x00, 0xA9, SHRINE_MEM >> 8, 0x85, 0x01, 0xA5, 0x16)
+    a.br(0xF0, "c7b").b(0xA9, (SHRINE_MEM + SHRINE_CELLS) & 0xFF, 0x85, 0x00)
+    a.label("c7b").b(0xA6, 0x0E).abs(0xBD, "shst").b(0xA8).abs(0xBD, "shn")
+    a.b(0x85, 0x0D, 0x48, 0xA9, 0x00, 0x85, 0x0B, 0x98, 0xAA)
+    a.label("cs_l").abs(0xBC, "slist").b(0xB1, 0x00, 0x29, 0x20).br(0xF0, "cs_m").b(0xE6, 0x0B)
+    a.label("cs_m").b(0xE8, 0xC6, 0x0D).br(0xD0, "cs_l").b(0x68)
+    # (A of B: the count at 15-19, OF at 21, the total at 24)
+    a.label("cs_of").b(0x48, 0xA9, 0x00, 0x85, 0x0C, 0xA2, 15).abs(0x20, "d16").b(0xA9, CHARS["O"]).abs(0x8D, T + 21)
+    a.b(0xA9, CHARS["F"]).abs(0x8D, T + 22).b(0x68, 0xA2, 24).abs(0x4C, "dec")
+    # CY: A = the card's byte A (Y its offset)
+    a.label("cy").b(0x18, 0x65, 0x09, 0xA8).abs(0xB9, C).b(0x60)
+    # DEC: A (0-255) at column X, no leading 0s (X past it); DEC2: A (0-99), two digits
+    a.label("dec").b(0xA0, 0x00, 0x84, 0x0D)
+    a.label("dc_h").b(0xC9, 100).br(0x90, "dc_t").b(0xE9, 100, 0xC8).br(0xD0, "dc_h")
+    a.label("dc_t").b(0x48, 0x98).br(0xF0, "dc_t2").abs(0x9D, T).b(0xE8, 0xE6, 0x0D)
+    a.label("dc_t2").b(0x68, 0xA0, 0x00)
+    a.label("dc_tl").b(0xC9, 10).br(0x90, "dc_o").b(0xE9, 10, 0xC8).br(0xD0, "dc_tl")
+    a.label("dc_o").b(0x48, 0x98, 0x05, 0x0D).br(0xF0, "dc_o2").b(0x98).abs(0x9D, T).b(0xE8)
+    a.label("dc_o2").b(0x68).abs(0x9D, T).b(0xE8, 0x60)
+    a.label("dec2").b(0xA0, 0x00)
+    a.label("d2_l").b(0xC9, 10).br(0x90, "d2_o").b(0xE9, 10, 0xC8).br(0xD0, "d2_l")
+    a.label("d2_o").b(0x48, 0x98).abs(0x9D, T).b(0xE8, 0x68).abs(0x9D, T).b(0xE8, 0x60)
+    # D16: $0B-$0C at column X, 5 digits (no leading 0s)
+    a.label("d16").b(0xA0, 0x00, 0x84, 0x0D)
+    a.label("d16p").b(0xA9, 0x00, 0x85, 0x0A)
+    a.label("d16s").b(0xA5, 0x0B, 0x38).abs(0xF9, "plo").b(0x85, 0x06, 0xA5, 0x0C).abs(0xF9, "phi").br(0x90, "d16e")
+    a.b(0x85, 0x0C, 0xA5, 0x06, 0x85, 0x0B, 0xE6, 0x0A).br(0xD0, "d16s")
+    a.label("d16e").b(0xA5, 0x0A, 0x05, 0x0D).br(0xD0, "d16w").b(0xC0, 0x04).br(0xD0, "d16n")
+    a.label("d16w").b(0xA5, 0x0A).abs(0x9D, T).b(0xE6, 0x0D)
+    a.label("d16n").b(0xE8, 0xC8, 0xC0, 0x05).br(0xD0, "d16p").b(0x60)
+    a.label("plo").b(*[p & 0xFF for p in (10000, 1000, 100, 10, 1)])
+    a.label("phi").b(*[p >> 8 for p in (10000, 1000, 100, 10, 1)])
+    # data
+    a.label("cscr").b(*scr)
+    a.label("crlo").b(0)
+    for k in range(len(recs)):
+        a.out.append(("lo", f"crec{k}"))
+    a.label("crhi").b(0)
+    for k in range(len(recs)):
+        a.out.append(("hi", f"crec{k}"))
+    for k, r in enumerate(recs):
+        a.label(f"crec{k}").b(*r)
+    for name, key in (("cslo", "lo"), ("cshi", "hi")):
+        a.label(name)
+        for k in range(len(CR_STATS)):
+            a.out.append((key, f"csname{k}"))
+    a.label("csk").b(*[kind for _, kind, _ in CR_STATS])
+    a.label("csp").b(*[p for _, _, p in CR_STATS])
+    for k, (n, _, _) in enumerate(CR_STATS):
+        a.label(f"csname{k}").b(len(n), 5, *tiles(n, len(n)))
+    a.label("lvflo").b(LV_FLAGS[0] & 0xFF, LV_FLAGS[1] & 0xFF)
+    a.label("lvfhi").b(LV_FLAGS[0] >> 8, LV_FLAGS[1] >> 8)
+
+    def lists(groups):
+        lst, st, n = [], [], []
+        for rs in groups:
+            st.append(len(lst)); n.append(len(rs) or 1); lst += list(rs) or [0]
+        assert len(lst) <= 256, len(lst)
+        return lst, st, n
+    lst, st, n = lists(rooms)
+    a.label("lvblk").b(*[0 if k < 6 else 1 for k in range(9)])
+    a.label("lvst").b(*st)
+    a.label("lvn").b(*n)
+    a.label("rlist").b(*lst)
+    lst, st, n = lists(scells or [[]] * 4)
+    a.label("shst").b(*st)
+    a.label("shn").b(*n)
+    a.label("slist").b(*lst)
+    return a
+
+
+def _bank2_credits(org) -> Asm:
+    """(over the game's own lines' logic, $AE63-$AEE1, which CLINE skips) CLINE: bank 9's CRED, then on; CATTR: the
+    rows' attributes, a byte each 4 rows (CreditsRow / 4) - the palette of rows 0-1 (bits 0-3), of 2-3 (bits 4-7)."""
+    nrows, pal = _rows()
+    a = Asm(org)
+    from .relics import GATE
+    a.label("cline").b(0xA2, FN_CRED).abs(0x20, GATE).abs(0x4C, CR_NEXT)
+    a.label("cattr")
+    for g in range((nrows + 3) // 4):
+        a.b((pal[4 * g] or pal[4 * g + 1]) * 5 + (pal[4 * g + 2] or pal[4 * g + 3]) * 80)
+    assert a.org + len(a.bytes()) <= CR_NEXT, hex(a.org + len(a.bytes()))
+    return a
+
+
 def _code(org, prog, rows, seed_relics, nrel) -> Asm:
     """The screen's code and data (bank 2). Zero page within the frame (every mode's scratch): $00-$01 the
     program, $02 the list's row, $03 the window's first row, $04-$05 a text, $06-$07 an index and a source, $08 the
@@ -349,7 +533,8 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
     a.label("spent").b(0x0A, 0x48, 0x0A, 0x0A, 0xA8, 0xA2, SPENT_COL)
     a.label("sp_l").abs(0xB9, "spnames").abs(0x9D, ROWBUF).b(0xE8, 0xC8, 0xE0, SPENT_COL + 8).br(0xD0, "sp_l")
     a.b(0x68, 0x48, 0x18, 0x69, ST.SPENT).abs(0x20, "cardy").b(0x85, 0x0B).abs(0xB9, ST.CARD + 1).b(0x85, 0x0C, 0x68)
-    a.b(0xA2, SPENT_NUM, 0xA0, 0x00, 0x84, 0x0D)
+    a.b(0xA2, SPENT_NUM)
+    a.label("d16").b(0xA0, 0x00, 0x84, 0x0D)       # D16: $0B-$0C at column X, 5 digits (no leading 0s)
     a.label("d16p").b(0xA9, 0x00, 0x85, 0x0A)
     a.label("d16s").b(0xA5, 0x0B, 0x38).abs(0xF9, "plo").b(0x85, 0x06, 0xA5, 0x0C).abs(0xF9, "phi").br(0x90, "d16e")
     a.b(0x85, 0x0C, 0xA5, 0x06, 0x85, 0x0B, 0xE6, 0x0A).br(0xD0, "d16s")
@@ -444,8 +629,12 @@ TRI = [None]
 
 
 def apply(rom: bytearray, seed_relics, forms=None, tri=None, seed=None, shrines=True) -> dict:
-    """The screen (bank 2) and its hook. seed_relics: the seed's relics (gambit.relics' order), or ()."""
+    """The screen (bank 2) and its hook. seed_relics: the seed's relics (gambit.relics' order), or (). (owner
+    2026-12-10) the credits' stats: CLINE (bank 2, over the game's line logic) to bank 9's CRED (gambit.stats.prepare
+    registers it: credits9)."""
     R.expect(rom, R.off(2, FRAME_AT), FRAME_BYTES, "statscreen: the ending's last submode")
+    for at, old in (CR_MASK, CR_WALL, CR_ATTR, CR_END, CR_PAGES):
+        R.expect(rom, R.off(2, at), old, f"statscreen: the credits ({at:04X})")
     prog, rows = program(seed_relics, forms, tri, seed, shrines)
     TRI[0] = tri
     nrel = min(len(seed_relics), ST.N_RELICS)
@@ -453,4 +642,14 @@ def apply(rom: bytearray, seed_relics, forms=None, tri=None, seed=None, shrines=
     assert space.alloc(rom, "bank2b", a.bytes()) == a.org
     L = a.labels
     rom[R.off(2, FRAME_AT):R.off(2, FRAME_AT) + 3] = bytes([0x20, L["frame"] & 0xFF, L["frame"] >> 8])
+    c = _bank2_credits(CR_MASK[0] + 3)
+    rom[R.off(2, c.org):R.off(2, c.org) + len(c.bytes())] = c.bytes()
+    C = c.labels
+    j = lambda op, lab: bytes([op, C[lab] & 0xFF, C[lab] >> 8])
+    rom[R.off(2, CR_MASK[0]):R.off(2, CR_MASK[0]) + 3] = j(0x4C, "cline")
+    rom[R.off(2, CR_WALL[0]) + 1] = CR_FRAME
+    rom[R.off(2, CR_PAGES[0]) + 1] = 8
+    rom[R.off(2, CR_ATTR[0]):R.off(2, CR_ATTR[0]) + 3] = j(0xB9, "cattr")
+    end = 2 * 240 + 0x78 + 8 * CR_DELTA         # (the scroll: the game's, and the frame's rows more)
+    rom[R.off(2, CR_END[0]):R.off(2, CR_END[0]) + 4] = bytes([end // 240, end // 240, end % 240, end % 240])
     return L
