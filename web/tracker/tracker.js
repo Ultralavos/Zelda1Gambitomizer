@@ -1077,7 +1077,7 @@ const RENEMIES = [["dig", "en_digdogger.png", "Digdogger"], ["gohma", "en_gohma.
   ["patra", "en_patra.png", "Patra"]];   // (owner 2026-12-05: Patra; the blue Wizzrobe's is the Wizzrobes')
 // a room's kind (right-click with the Room brush): a plain room, three moats, the old man, item stairs, numbers 1-8
 const RKINDS = [["blank", "Blank room"], ["vmoat", "Vertical moat"], ["hmoat", "Horizontal moat"], ["hmoat2", "Double horizontal moat"],
-  ["chevy", "Chevy moat"], ["circle", "Circle moat"], ["tmoat", "T moat"], ["hchute", "Horizontal chute"], ["vchute", "Vertical chute"],
+  ["chevy", "Chevy moat"], ["circle", "Circle moat"], ["tmoat", "T moat"], ["lava", "Lava moat (2Q 6)"], ["hchute", "Horizontal chute"], ["vchute", "Vertical chute"],
   ["O", "Old man"], ["ganon", "Ganon's room"], ["zelda", "Zelda's room"], ["stair", "Item stairs"], ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ["n" + n, String(n)]), ["q", "?"], ["x", "Remove room"]];
 const ART = {
   // (owner 2026-11-27) the moats as the rooms have them: the vertical one east of the middle, the horizontal one
@@ -1090,6 +1090,9 @@ const ART = {
   circle: '<path fill-rule="evenodd" d="M14 14 H86 V86 H14 Z M27 27 V73 H73 V27 Z"/>',      // (the square moat: id kept)
   // (owner 2026-12-10) the T room (layout $12): water all round a T of land up from the south door (its own side)
   tmoat: '<path fill-rule="evenodd" d="M8 14 H92 V100 H8 Z M25 43 H75 V71 H58 V100 H42 V71 H25 Z"/>',
+  // (owner 2026-12-10) the second quest's Level 6 lava room (layout $0B): lava down the west side, across the top and
+  // down the east, a land pocket open to the south (its one notch by the west lava kept)
+  lava: '<path d="M8 0 H25 V43 H17 V57 H25 V100 H8 Z M17 14 H92 V43 H17 Z M75 43 H92 V100 H75 Z"/>',
   hchute: '<rect class="blk" x="10" y="28" width="80" height="10"/><rect class="blk" x="10" y="62" width="80" height="10"/>',
   vchute: '<rect class="blk" x="34" y="8" width="8" height="84"/><rect class="blk" x="58" y="8" width="8" height="84"/>',
   stair: '<path class="st" d="M20 80 H40 V62 H58 V44 H76 V26 H86 V80 Z"/>',
