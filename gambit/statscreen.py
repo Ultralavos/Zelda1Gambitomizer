@@ -123,22 +123,24 @@ def program(seed_relics, forms=None, tri=None, seed=None, shrines=True) -> tuple
         prog.append((cmd, *extra, ("row", len(rows))))
         rows.append(tiles(text, 28))
 
-    def group(source, always=True, mode=0, label=None):
-        prog.append((9, mode, source, source if label is None else label, 1 if always else 0))
+    def group(source, always=True, mode=0, label=None, tight=False):
+        # (the last byte: bit 0 the label even with no pictures; bit 1 no blank row after - owner 2026-12-10: page 2
+        #  tight, its places all on the one page)
+        prog.append((9, mode, source, source if label is None else label, (1 if always else 0) | (2 if tight else 0)))
     static("TOTAL TIME", 2)
     for lv in range(1, 10):
         group(lv)
     prog.append((8,))
     if shrines:
         for n in range(1, 5):
-            group(9 + n)
-    group(14, bool(tri))
-    group(15, bool(tri))
-    group(16)
-    group(17, bool(seed_relics))
-    group(18, bool(seed_relics))
+            group(9 + n, tight=True)
+    group(14, bool(tri), tight=True)
+    group(15, bool(tri), tight=True)
+    group(16, tight=True)
+    group(17, bool(seed_relics), tight=True)
+    group(18, bool(seed_relics), tight=True)
     for src in (19, 20, 21, 22):
-        group(src, False)
+        group(src, False, tight=True)
     prog.append((8,))
     static("INVENTORY")                 # (owner 2026-12-10: as the item screen's top: its rows, the counts, the relics)
     for row in INV_ROWS:
@@ -323,10 +325,11 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
     a.abs(0x20, "gp_f")
     a.label("gp_n").b(0xE6, 0x06, 0xA5, 0x06, 0xC9, len(ST.MAJORS) + nrel).br(0x90, "gp_l")
     a.abs(0xAD, NICON).br(0xF0, "gp_e").abs(0x20, "gp_f")
-    a.label("gp_e").abs(0xAD, FIRST).br(0xD0, "gp_sp").abs(0xAD, ALWAYS).br(0xF0, "gp_x")
+    a.label("gp_e").abs(0xAD, FIRST).br(0xD0, "gp_sp").abs(0xAD, ALWAYS).b(0x29, 0x01).br(0xF0, "gp_x")
     a.abs(0x20, "blank").abs(0xAD, LABEL).abs(0x20, "sname").b(0xA2, 0x00, 0xA9, SRC_W, 0x85, 0x0A).abs(0x20, "putn")
     a.abs(0x20, "gp_f")                                             # (ALWAYS: the label, no pictures)
-    a.label("gp_sp").b(0xA9, 0x01).abs(0x8D, PEND).b(0x60)           # (a blank row after the group, waiting)
+    a.label("gp_sp").abs(0xAD, ALWAYS).b(0x29, 0x02).br(0xD0, "gp_x")   # (tight: none)
+    a.b(0xA9, 0x01).abs(0x8D, PEND).b(0x60)                         # (a blank row after the group, waiting)
     a.label("gp_x").b(0x60)
     a.label("gp_f").abs(0x20, "out").abs(0x20, "blank").abs(0x20, "out").b(0xA9, 0x00).abs(0x8D, NICON).b(0x60)
     # INVROW (($04) the row: slots, each its candidates then $FE; $FF the end): each slot's first held, in place
