@@ -30,8 +30,9 @@ else OFFER[k] (set where a relic is offered). LOADED[k] is what the slot holds n
 Nothing of this runs in play's ordinary frames.
 
 Save state (with the file: unused inventory bytes, cleared for a new file by the game): 2 bits a relic, relic i at
-PLACES[i] (its byte, its lowest bit; never bit 0 of $0669 / $066A, Level 9's compass and map): 0 in its line, 1 gone (seen), 2 owned, 3 a shop's ware. STATE[4] ($067A) bits 0-2:
-per tier, the shop of its lower-numbered ware (0 the first shop); bits 3-4: shop 1, 2 closed."""
+PLACES[i] (its byte, its lowest bit; never bit 0 of $0669 / $066A, Level 9's compass and map): 0 in its line, 1 gone (seen), 2 owned, 3 a shop's ware. STATE[4] ($067A) bits 3, 4, 0:
+shop 1, 2, 3 has locked its wares (VISITED); bit 5 the book traded. (owner 2026-12-11) Each shop's locked ware per tier:
+the file's stats card (gambit.stats.SHOPW)."""
 from . import rom as R, space
 from .asm import Asm
 
@@ -65,12 +66,14 @@ XM = 0x01B5                             # RAM: X-ray Glasses' writes: 0 straight
 # save (the inventory's unused bytes; gambit.ram)
 STATE = (0x066B, 0x0669, 0x0678, 0x0679, 0x067A)
 # (owner 2026-12-04: Level 9's compass and map are bit 0 of $0669 / $066A, the game's - a relic there showed them)
-# relic i's byte and lowest bit: 0-3 $066B (the fairy's slot, never kept); 4-6 $0669 bits 1-6; 7 $066A bits 1-2;
-# 8-14 $0678-$0679
-PLACES = ([(0x066B, 2 * i) for i in range(4)] + [(0x0669, 1 + 2 * i) for i in range(3)] + [(0x066A, 1)]
+# relic i's byte and lowest bit: 0-3 $066B (the fairy's slot, never kept); 4-6 $0669 bits 1-6; 7-9 $066A bits 1-6;
+# 10-17 $0678-$0679
+PLACES = ([(0x066B, 2 * i) for i in range(4)] + [(0x0669, 1 + 2 * i) for i in range(3)]
+          + [(0x066A, 1 + 2 * i) for i in range(3)]     # (owner 2026-12-11: 18 relics - $066A bits 3-6 too)
           + [(0x0678 + (i >> 2), 2 * (i & 3)) for i in range(8)])
 OWNED = 2
-TIERS, PER_TIER = 3, 5
+TIERS, PER_TIER = 3, 6                  # (owner 2026-12-11: 18 relics, 6 a tier)
+NSHOPS, BOOK_I = 3, 3                   # (owner 2026-12-11: three relic shops; the book old man's index, CURSH 3)
 NREL = TIERS * PER_TIER
 BLANK = NREL                            # the blank picture's index (an empty RELICS box place)
 FN_BOMB, FN_JAM, FN_XRAY, FN_XRAY2, FN_XRAY4, FN_FIRE, FN_BOOM = 7, 8, 9, 10, 11, 12, 13
@@ -128,9 +131,10 @@ DEAL_DAMAGE = 0x7C54
 DOOM_TYPES = (tuple(range(0x01, 0x18)) + (0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0x2A,
               0x30))       # (Lynels to Like Likes, Peahats, Keese, Armos, Ghini, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos)
 FN_BEND = 0x13
-FN_COUNT = 0x51                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+FN_COUNT = 0x52                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
-                                          #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50)
+                                          #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50,
+                                          #  2026-12-11: gambit.statscreen's RPIC $51)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
@@ -317,7 +321,7 @@ RELIC_SLOT, FLOOR_SLOT = 1, 3           # the picture slots: an old man's or a s
 OLD_MAN_RELIC = 0x04                    # gambit.bombup.FLAGS bit 2: a relic taken from an old man
 LABELS = {}                             # (bank 8's routines' labels, for gambit.offers' OK8)
 WARE, GONE = 3, 1
-VISITED = (0x08, 0x10)                  # STATE[4]: shop 1, 2 has locked its wares
+VISITED = (0x08, 0x10, 0x01)            # STATE[4]: shop 1, 2, 3 has locked its wares
 TAKE_SRC, TAKE_BYTES = 0x6C11, bytes.fromhex("aabda472")   # (file) bank 1's copy of TakeItem's $7391: TAX / LDA $72A4,X
 SHOP_QUOTE = 0x0E                       # shop A's words (gambit.offers.SHOP_QUOTES[0]): YOU CAN ONLY BUY ONE.
 SHOP_DEST = 0x1D                        # a relic shop's destination: shop A's cave (its keeper, its take memory)
@@ -759,7 +763,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.br(0xD0, "p_end")
     a.label("p_none").abs(0xAE, TMPO).b(0xA9, 0xFF).abs(0x9D, BUF)
     a.label("p_end").b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x60)
-    RELIC_Q_ON[0] = len(shops) > 2      # (the quote selector is there with the book old man)
+    RELIC_Q_ON[0] = len(shops) > BOOK_I     # (the quote selector is there with the book old man)
     _shop_take(a, seed_relics, book_level, bombs, prize, book_list)
     # RCAP: C set when Link holds 3 relics, the book's not counted (Y kept, X lost)
     a.label("rcap").b(0x98, 0x48, 0xA9, 0x00).abs(0x8D, CNT).b(0xA0, NREL - 1)
@@ -1001,9 +1005,8 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.label("pa2").b(*[PREREQ2.get(CATALOG[n][3], (0x57, 0xFF))[0] if n else 0x57 for n in seed_relics])
     a.label("pm2").b(*[PREREQ2.get(CATALOG[n][3], (0x57, 0xFF))[1] if n else 0xFF for n in seed_relics])
     a.label("tfirst").b(*[PER_TIER * t for t in range(TIERS)])
-    a.label("tbit").b(1, 2, 4)
     a.label("vbit").b(*VISITED)
-    a.label("rscr").b(*(list(shops) + [0xFF, 0xFF, 0xFF])[:3])
+    a.label("rscr").b(*(list(shops) + [0xFF] * 4)[:BOOK_I + 1])
     recs = [box_record(r) for r in range(len(BOX))] + [box_record(r, BOX4) for r in range(len(BOX4))]
     offs = [sum(len(x) for x in recs[:k]) for k in range(len(recs) + 1)]
     a.label("boxoff").b(*offs[:-1])     # (row r of the box: records r, or 4 + r when Link may hold 4)
@@ -1040,28 +1043,19 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None,
         a.label("pq_ok").b(0x38, 0x60)
         a.label("pq_no").b(0x18)
     a.label("pq_r").b(0x60)
-    # mine: A = this shop's (CURSH) ware in tier TT, or $FF (X, Y lost)
-    a.label("mine").b(0xA9, 0xFF).abs(0x8D, F1).abs(0x8D, F2).abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8)
-    a.b(0xA9, PER_TIER).abs(0x8D, CNT)
-    a.label("m_l").abs(0x20, "state").b(0xC9, WARE).br(0xD0, "m_n").abs(0xAD, F1).b(0xC9, 0xFF).br(0xD0, "m_2")
-    a.abs(0x8C, F1).br(0xF0, "m_n")
-    a.label("m_2").abs(0x8C, F2)
-    a.label("m_n").b(0xC8).abs(0xCE, CNT).br(0xD0, "m_l")
-    a.abs(0xAE, TT).abs(0xAD, S4).abs(0x3D, "tbit").br(0xF0, "m_o").b(0xA9, 0x01)   # (the first's shop)
-    a.label("m_o").abs(0xCD, CURSH).br(0xF0, "m_f").abs(0xAD, F2).b(0x60)
-    a.label("m_f").abs(0xAD, F1).b(0x60)
-    # own: Y = the ware this shop (CURSH) just locked in tier TT: TT's bit = the shop of the tier's first ware
-    a.label("own").abs(0x8C, F1).b(0xA9, 0xFF).abs(0x8D, F2).abs(0xAE, TT).abs(0xBD, "tfirst").b(0xA8)
-    a.b(0xA9, PER_TIER).abs(0x8D, CNT)
-    a.label("o_l").abs(0xCC, F1).br(0xF0, "o_n").abs(0x20, "state").b(0xC9, WARE).br(0xD0, "o_n").abs(0x8C, F2)
-    a.label("o_n").b(0xC8).abs(0xCE, CNT).br(0xD0, "o_l")
-    a.abs(0xAD, CURSH).abs(0xAC, F2).b(0xC0, 0xFF).br(0xF0, "o_set")       # (no other: this shop's)
-    a.abs(0xAD, F1).abs(0xCD, F2).abs(0xAD, CURSH).br(0x90, "o_set").b(0x49, 0x01)   # (other first: its shop)
-    a.label("o_set").abs(0xAE, TT).abs(0x20, "tset").abs(0xAC, F1).b(0x60)
-    # tset: X = tier, A = shop (0/1): its bit in STATE[4]
-    a.label("tset").b(0xC9, 0x00).br(0xD0, "ts_1").abs(0xBD, "tbit").b(0x49, 0xFF).abs(0x2D, S4).abs(0x8D, S4).b(0x60)
-    a.label("ts_1").abs(0xBD, "tbit").abs(0x0D, S4).abs(0x8D, S4).b(0x60)
-    # SHOP: argument = the relic shop (0/1), TMPO = 3 * the cave: its wares (locked the first visit) and prices into
+    # (owner 2026-12-11: three relic shops) each shop's locked ware per tier in the file's stats card (SHOPW: 1 + the
+    # relic, 0 none - the card is cleared for a new file): swx: X = the card's SHOPW index of shop CURSH, tier TT
+    from .stats import CARD, CARD_SIZE, SHOPW
+    a.label("swx").abs(0xAD, CURSH).b(0x0A, 0x18).abs(0x6D, CURSH).b(0x18).abs(0x6D, TT).b(0xAA, 0xA5, 0x16)
+    a.br(0xF0, "sx_r").b(0x8A, 0x18, 0x69, CARD_SIZE, 0xAA)
+    a.label("sx_r").b(0x60)
+    # mine: A = this shop's (CURSH) ware in tier TT (still a ware), or $FF (X lost, Y lost)
+    a.label("mine").abs(0x20, "swx").abs(0xBD, CARD + SHOPW).br(0xF0, "m_no").b(0xA8, 0x88).abs(0x20, "state")
+    a.b(0xC9, WARE).br(0xD0, "m_no").b(0x98, 0x60)
+    a.label("m_no").b(0xA9, 0xFF, 0x60)
+    # own: Y = the ware this shop (CURSH) just locked in tier TT: kept in its SHOPW (Y kept, X lost)
+    a.label("own").abs(0x20, "swx").b(0x98, 0x18, 0x69, 0x01).abs(0x9D, CARD + SHOPW).b(0x60)
+    # SHOP: argument = the relic shop (0-2), TMPO = 3 * the cave: its wares (locked the first visit) and prices into
     # the cave table, OFFER[0-2]; the argument back $FF instead when Link holds 3 relics (it is shop D then)
     a.label("shop").b(0xBA).abs(0xBD, 0x0104).abs(0x8D, CURSH).abs(0x8C, SAVY)
     a.abs(0x20, "rcap").br(0x90, "c_ok")                     # (owner 2026-12-04: the book's not counted)
@@ -1088,20 +1082,20 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None,
     # RSHOP (gambit.offers' SHOP, a shop's start; Y = the cave, kept): argument = the cave's type. On a relic
     # shop's screen: its wares (SHOP) and shop A's words, and 0 back (done); else the type back (shop D's when
     # Link holds 3 relics). CURSH: the relic shop, else $FF.
-    a.label("rshop").b(0xA5, 0xEB, 0xA2, 0x02)
+    a.label("rshop").b(0xA5, 0xEB, 0xA2, BOOK_I)
     a.label("r_l").abs(0xDD, "rscr").br(0xF0, "r_yes").b(0xCA).br(0x10, "r_l")
     a.b(0xA9, 0xFF).abs(0x8D, CURSH).b(0x60)
     a.label("r_yes").b(0x98).abs(0x8D, TMPO).b(0x0A, 0x18).abs(0x6D, TMPO).abs(0x8D, TMPO)
-    a.b(0xE0, 0x02).br(0xD0, "r_shop").abs(0x20, "book").b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
+    a.b(0xE0, BOOK_I).br(0xD0, "r_shop").abs(0x20, "book").b(0xBA, 0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
     a.label("r_shop")
     a.b(0x8A, 0x48, 0x48).abs(0x20, "shop").b(0x68, 0x68)          # (SHOP's argument where it looks: $0104 + S)
     a.b(0xBA, 0xC9, 0xFF).br(0xF0, "r_d")
     a.b(0xA9, 2 * (RELIC_Q if RELIC_Q_ON[0] else SHOP_QUOTE)).abs(0x8D, 0x0415).b(0xA9, 0x00).abs(0x9D, 0x0104).b(0x60)
     a.label("r_d").b(0xA9, 0x7A).abs(0x9D, 0x0104).b(0x60)
-    # BOOK (the book old man's visit; TMPO = 3 * the cave; Y kept): CURSH 2; his words, his wares (none unless Link
+    # BOOK (the book old man's visit; TMPO = 3 * the cave; Y kept): CURSH 3; his words, his wares (none unless Link
     # is at level N with the book: his list's first BOOK_N Link doesn't own and may have, at half price, in
     # BOOK_SLOTS); drawn as an old man
-    a.label("book").abs(0x8C, SAVY).b(0xA9, 0x02).abs(0x8D, CURSH).b(0xA9, OLD_MAN).abs(0x8D, 0x0350)
+    a.label("book").abs(0x8C, SAVY).b(0xA9, BOOK_I).abs(0x8D, CURSH).b(0xA9, OLD_MAN).abs(0x8D, 0x0350)
     a.b(0xA9, 0xFF).abs(0x8D, OFFER).abs(0x8D, OFFER + 1).abs(0x8D, OFFER + 2)
     a.abs(0xAD, STATE[4]).b(0x29, BOOK_DONE).br(0xD0, "bk_sh").abs(0xAD, BOOK).br(0xF0, "bk_sh")
     from . import hard as HD
@@ -1130,8 +1124,7 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None,
     a.label("bk_q").abs(0x8D, 0x0415).abs(0xAC, SAVY).b(0x60)
     a.label("blist").b(*list(book_list), 0xFF)
     a.label("bslot").b(*BOOK_SLOTS[:BOOK_N])
-    # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone (and each
-    # tier's first ware is the other shop's)
+    # TAKE: argument = the relic's item code: Link owns it; in a relic shop the other wares are gone
     # (gambit.bombup: the bomb upgrade's draw and take)
     BU.bank8(a, bombs)
     a.label("take").b(0xBA)
@@ -1157,7 +1150,7 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None,
     if "divining rod" in seed_relics:                       # (the Divining Rod: every level's compass)
         a.b(0xC0, seed_relics.index("divining rod")).br(0xD0, "k_c").b(0xA9, 0xFF).abs(0x8D, 0x0667)
         a.label("k_c")
-    a.abs(0xAD, CURSH).b(0xC9, 0x02).br(0x90, "k_shop").br(0xF0, "k_book").abs(0x4C, "k_x")
+    a.abs(0xAD, CURSH).b(0xC9, BOOK_I).br(0x90, "k_shop").br(0xF0, "k_book").abs(0x4C, "k_x")
     a.label("k_book")
     # (the book old man's: the book is his, the book blue; the other he offered stays where it is)
     a.abs(0xAD, STATE[4]).b(0x09, BOOK_DONE).abs(0x8D, STATE[4]).b(0xA9, 0x01).abs(0x8D, BOOK_PAL)
@@ -1165,19 +1158,19 @@ def _shop_take(a: Asm, seed_relics=(), book_level=8, bombs: int = 4, prize=None,
     a.label("k_shop").b(0xA2, TIERS - 1)
     a.label("k_l").abs(0x8E, TT).abs(0xBD, OFFER).b(0xC9, 0xFF).br(0xF0, "k_n").b(0xA8).abs(0x20, "state")
     a.b(0xC9, WARE).br(0xD0, "k_n").b(0xA9, GONE).abs(0x20, "setst")
-    a.label("k_n").abs(0xAE, TT).abs(0xAD, CURSH).b(0x49, 0x01).abs(0x20, "tset").b(0xCA).br(0x10, "k_l")
+    a.label("k_n").abs(0xAE, TT).b(0xCA).br(0x10, "k_l")
     a.b(0xA9, 0xFF).abs(0x8D, CURSH)
     a.label("k_x").abs(0xAC, SAVY).b(0x60)
 
 
 def place(rom: bytearray, quest: int, rng) -> list:
-    """Two of the potion shops left become the relic shops, a third the book old man's (shop A's cave). Their
-    screens: the relic shops', then the book's (fewer if fewer left)."""
+    """Three of the potion shops left become the relic shops (owner 2026-12-11: three), a fourth the book old man's
+    (shop A's cave). Their screens: the relic shops', then the book's (fewer if fewer left)."""
     from .overworld import B, ways_in
     shops = [s for s in range(128) if rom[B + s] >> 2 == POTION_SHOP and ways_in(rom, s, quest, True)]
-    picks = sorted(rng.sample(shops, min(2, len(shops))))
+    picks = sorted(rng.sample(shops, min(NSHOPS, len(shops))))
     rest = [s for s in shops if s not in picks]
-    if len(picks) == 2 and rest:
+    if len(picks) == NSHOPS and rest:
         picks.append(rng.choice(rest))
     for s in picks:
         rom[B + s] = (rom[B + s] & 0x03) | (SHOP_DEST << 2)
@@ -1761,7 +1754,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         R.expect(rom, R.off(1, FIRE_HOOK), FIRE_BYTES, "a bomb's or a flame's hit")
         rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, j.org & 0xFF, j.org >> 8])
         return dict(labels=a.labels, relics=seed_relics, prices=prices, size=len(a.bytes()), book_level=book_level)
-    if len(shops) > 2:                              # (the book old man's cave there)
+    if len(shops) > BOOK_I:                         # (the book old man's cave there)
         _book_words(rom, book_level, (a.labels["flo"], a.labels["fhi"]))
     R.expect(rom, R.off(7, TOV_HOOK), TOV_BYTES, "TurnOffVideo")
     rom[R.off(7, TOV_HOOK):R.off(7, TOV_HOOK) + 8] = bytes([0xA9, 0x00, 0x8D, 0x01, 0x20, 0x4C, TOV & 0xFF, TOV >> 8])
@@ -1801,16 +1794,19 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     R.expect(rom, R.off(2, rs.org), b"\xFF" * len(rs.bytes()), "bank 2's free room (the Divining Rod's stubs)")
     rom[R.off(2, rs.org):R.off(2, rs.org) + len(rs.bytes())] = rs.bytes()
     j = Asm(space.next_free(rom, "bank4"))
-    j.label("jam").abs(0x8E, TMPX).b(0xA9, 0x55, 0xA2, FN_JAM).abs(0x20, GATE).abs(0xAE, TMPX)
-    j.b(0xC9, 0x55).br(0xD0, "jm_o").abs(0x4C, 0x82AF)
-    j.label("jm_o").b(0x60)
+    jam, skull = "statue jammer" in seed_relics, "skull ring" in seed_relics   # (owner 2026-12-11: 18 relics - their
+    if jam:                                                                     #  stubs only in their seeds: bank 4)
+        j.label("jam").abs(0x8E, TMPX).b(0xA9, 0x55, 0xA2, FN_JAM).abs(0x20, GATE).abs(0xAE, TMPX)
+        j.b(0xC9, 0x55).br(0xD0, "jm_o").abs(0x4C, 0x82AF)
+        j.label("jm_o").b(0x60)
     j.label("fire").abs(0x8E, TMPX).b(0x8A, 0xA2, FN_FIRE).abs(0x20, GATE).abs(0xAE, TMPX)
     j.b(0xA4, 0x00, 0xC9, 0xFE).br(0xF0, "fi_g").abs(0x4C, 0x7C16)      # (Y: the weapon, kept in $00)
     j.label("fi_g").b(0xA9, 0x02).abs(0x8D, 0x0601).abs(0x20, 0x7C54).abs(0x4C, 0x800D)   # (bank 4's $A466)
     # (Skull Ring: a bubble's touch; Z set: none)
-    j.label("bubble").abs(0xAD, SKULL).br(0xD0, "bu_no").b(0xA5, 0x06).br(0xF0, "bu_r").abs(0xBD, 0x034F).b(0x60)
-    j.label("bu_no").b(0xA9, 0x00)
-    j.label("bu_r").b(0x60)
+    if skull:
+        j.label("bubble").abs(0xAD, SKULL).br(0xD0, "bu_no").b(0xA5, 0x06).br(0xF0, "bu_r").abs(0xBD, 0x034F).b(0x60)
+        j.label("bu_no").b(0xA9, 0x00)
+        j.label("bu_r").b(0x60)
     assert space.alloc(rom, "bank4", j.bytes()) == j.org
     if "stone of the dueling wizard" in seed_relics:    # (owner 2026-12-08; only its seeds: bank 4's room)
         # WMASK (the Wizzrobe's mask each frame, before the game's own beam check, X): $F6, or $E6 without the
@@ -1828,9 +1824,10 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     bb = R.off(4, BUBBLE_HIT)
     R.expect(rom, bb, BUBBLE_BYTES, "a bubble's touch")
     R.expect(rom, bb + 4, bytes([0xBD, 0x4F, 0x03]), "a bubble's touch")
-    exit_ = BUBBLE_HIT + 4 + rom[bb + 3]
-    bu = j.labels["bubble"]
-    rom[bb:bb + 7] = bytes([0x20, bu & 0xFF, bu >> 8, 0xF0, (exit_ - (BUBBLE_HIT + 5)) & 0xFF, 0xEA, 0xEA])
+    if skull:
+        exit_ = BUBBLE_HIT + 4 + rom[bb + 3]
+        bu = j.labels["bubble"]
+        rom[bb:bb + 7] = bytes([0x20, bu & 0xFF, bu >> 8, 0xF0, (exit_ - (BUBBLE_HIT + 5)) & 0xFF, 0xEA, 0xEA])
     for at, old, new in ((ROD_PAL_HOOK, ROD_PAL_BYTES, bytes([0x4C, rs.labels["rpal"] & 0xFF, rs.labels["rpal"] >> 8, 0xEA, 0xEA])),
                          (ROD_SHOT_HOOK, ROD_SHOT_BYTES, bytes([0x20, rs.labels["rshot"] & 0xFF, rs.labels["rshot"] >> 8, 0xEA])),
                          (BOOM_HOOK, BOOM_BYTES, bytes([0xA2, FN_BOOM, 0x20, GATE & 0xFF, GATE >> 8]))):
@@ -1855,7 +1852,9 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         w = FB_STUB - 0x3870
         rom[R.off(7, FB_TOUCH):R.off(7, FB_TOUCH) + 3] = bytes([0x20, w & 0xFF, w >> 8])
     R.expect(rom, R.off(4, STATUE_HOOK), STATUE_BYTES, "a statue's fireball")
-    rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, j.org & 0xFF, j.org >> 8, 0xEA, 0xEA])
+    if jam:
+        jm = j.labels["jam"]
+        rom[R.off(4, STATUE_HOOK):R.off(4, STATUE_HOOK) + 5] = bytes([0x20, jm & 0xFF, jm >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(5, ROOM4_HOOK), bytes.fromhex("8d1f0560"), "mode 4's last step")
     rom[R.off(5, ROOM4_HOOK):R.off(5, ROOM4_HOOK) + 3] = bytes([0x4C, s.labels["x4"] & 0xFF, s.labels["x4"] >> 8])
     xh = xray_hook(rom)

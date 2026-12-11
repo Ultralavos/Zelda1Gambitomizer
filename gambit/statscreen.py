@@ -59,7 +59,7 @@ INV_ROWS = ((("raft",), ("book",), ("red ring", "blue ring"), ("ladder",), ("mag
 SPENT_NAMES = ("SHOPS", "RELICS", "DOOR FIX", "KEESE")   # (the card's SPENT, in its order; one by each inventory row)
 SPENT_COL, SPENT_NUM = 14, 23                         # (its name's column; its number's, 5 digits)
 ICONS = 6                                             # pictures a row (8 sprites a line at most: raft, ladder 2)
-RELIC_TILE = 0x72                                     # the relics' pictures: background tiles $72-$8F
+RELIC_TILE = 0x72                                     # the relics' pictures: background tiles $72-$95 (18)
 SPRITE_PAL = 0x6B91                                   # the loaded level's palette record's sprite colors
 TMPX, LABEL, FIRST, NICON, ICX, ICT, ICA, ICD = range(0x6012, 0x601A)
 ALWAYS, PEND, ICB = 0x608B, 0x608C, 0x608D          # (a group's label shown with no pictures; its blank row after, waiting)
@@ -198,6 +198,7 @@ CR_STATS = [("TOTAL TIME", 1, 0), ("DEATHS", 2, 0), ("ENEMIES SLAIN", 3, ST.ENEM
 
 
 FN_CRED = 0x4F                                        # (the gate: bank 9's CRED)
+FN_RPIC = 0x51                                        # (owner 2026-12-11: bank 9's RPIC, the relics' pictures)
 T = 0x0305                                            # the row's tiles (DynTileBuf + 3: column 0)
 
 
@@ -383,13 +384,9 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
     a.label("d_g").abs(0xBD, "colon").abs(0x8D, W).b(0xE8, 0xE0, 0x10).br(0xD0, "d_g")
     if nrel:                            # (the relics' pictures: background tiles RELIC_TILE.., drawn as sprites)
         a.b(0xA9, 0x10 + (RELIC_TILE >> 4), 0xA0, (RELIC_TILE & 0x0F) << 4).abs(0x20, "addr")
-        a.b(0xA9).out.append(("lo", "rpics"))
-        a.b(0x85, 0x04, 0xA9).out.append(("hi", "rpics"))
-        a.b(0x85, 0x05, 0xA2, nrel)
-        a.label("d_r").b(0xA0, 0x00)
-        a.label("d_rl").b(0xB1, 0x04).abs(0x8D, W).b(0xC8, 0xC0, 32).br(0xD0, "d_rl")
-        a.b(0xA5, 0x04, 0x18, 0x69, 32, 0x85, 0x04).br(0x90, "d_rc").b(0xE6, 0x05)
-        a.label("d_rc").b(0xCA).br(0xD0, "d_r")
+        # (owner 2026-12-11: 18 relics - their pictures in bank 9, RPIC writes them on through the gate)
+        from .relics import GATE as G9
+        a.b(0xA9, nrel, 0xA2, FN_RPIC).abs(0x20, G9)
     a.b(0xA9, 0x00, 0x85, 0x0E)          # ($0E: the next sprite's place)
     a.b(0xA9, (2 + 11) * 8).abs(0x8D, ICB)
     a.b(0xA9, 0x20, 0xA0, 0x00).abs(0x20, "addr")
@@ -598,7 +595,6 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
         a.labels[f"spr{k}"] = a.labels["spr"] + k
     from .relics import CATALOG, picture, PICTURES
     a.label("rpal").b(*([CATALOG[n][2] for n in seed_relics[:nrel]] or [0]))
-    a.label("rpics").b(*b"".join(picture(PICTURES[n]) for n in seed_relics[:nrel]))
     lab = labels(TRI[0])
     names = [("s", lab[s], SRC_W) for s in range(RELICS + 1)]
     for t in "s":
@@ -626,6 +622,23 @@ def _code(org, prog, rows, seed_relics, nrel) -> Asm:
 
 
 TRI = [None]
+
+
+def rpic9(org: int, seed_relics) -> Asm:
+    """RPIC (bank 9, FN_RPIC from the card's draw, the PPU's address set; the argument: how many): the seed's relics'
+    pictures (32 bytes each) on to $2007."""
+    from .relics import picture, PICTURES
+    nrel = min(len(seed_relics), ST.N_RELICS)
+    a = Asm(org)
+    a.label("rpic").b(0xA9).out.append(("lo", "rp_t"))
+    a.b(0x85, 0x04, 0xA9).out.append(("hi", "rp_t"))
+    a.b(0x85, 0x05, 0xA2, max(nrel, 1))
+    a.label("rp_r").b(0xA0, 0x00)
+    a.label("rp_l").b(0xB1, 0x04).abs(0x8D, 0x2007).b(0xC8, 0xC0, 32).br(0xD0, "rp_l")
+    a.b(0xA5, 0x04, 0x18, 0x69, 32, 0x85, 0x04).br(0x90, "rp_c").b(0xE6, 0x05)
+    a.label("rp_c").b(0xCA).br(0xD0, "rp_r").b(0x60)
+    a.label("rp_t").b(*(b"".join(picture(PICTURES[n]) for n in seed_relics[:nrel]) or bytes(32)))
+    return a
 
 
 def apply(rom: bytearray, seed_relics, forms=None, tri=None, seed=None, shrines=True) -> dict:

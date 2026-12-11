@@ -970,6 +970,29 @@ def recorder(rom: bytearray, screens) -> None:
 TAKE_ANY_SWAP = (0x21, 0x23, 0x23, 0x16)
 
 
+SHOP_A, SHOP_C, POTION, SECRET_MED = 0x1D, 0x1F, 0x1A, 0x21
+
+
+TRIMMED = {}                            # (the last build's trim_shops: {screen: (old kind, new kind)})
+
+
+def trim_shops(rom: bytearray, quest: int, rng) -> tuple:
+    """(owner 2026-12-11, Relics on) Shops A and C down to 3 each: one shop A cave becomes a medium secret, one shop
+    C cave a potion shop (gambit.relics.place makes it the third relic shop). Their screens."""
+    out = []
+    TRIMMED.clear()
+    for kind, to in ((SHOP_A, SECRET_MED), (SHOP_C, POTION)):
+        caves = sorted(s for s in range(128) if rom[B + s] >> 2 == kind and ways_in(rom, s, quest, True))
+        if len(caves) <= 3:
+            out.append(None)
+            continue
+        s = rng.choice(caves)
+        rom[B + s] = (rom[B + s] & 0x03) | (to << 2)
+        TRIMMED[s] = (kind, to)
+        out.append(s)
+    return tuple(out)
+
+
 def swap_take_anys(rom: bytearray, quest: int, rng) -> dict:
     """The take-any caves (destination $11) the overworld's quest reaches -> TAKE_ANY_SWAP. Returns {screen: dest}."""
     screens = [s for s in range(128) if rom[B + s] >> 2 == 0x11 and ways_in(rom, s, quest, True)]

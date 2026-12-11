@@ -403,13 +403,13 @@ BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve th
 # ---------------- relics
 P(f'''<section class="page"><h1 class="band">RELICS</h1>
 <div class="two">{shot("img/relicshop.png", "A relic shop: one relic of each tier.")}{shot("img/itemscreen.png", "Owned relics, left of the B box.")}</div>
-<p><b>Relics</b> are charms that change how Link fights. Two caves on the overworld are <b>relic shops</b>. Each
-shows one relic of each tier: <b>buy one, and the others there are gone</b>. The two shops never show the same
-relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
+<p><b>Relics</b> are charms that change how Link fights: 18 in each seed, six of each tier. Three caves on the
+overworld are <b>relic shops</b>. Each shows one relic of each tier: <b>buy one, and the others there are gone</b>.
+No two shops show the same relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
 <p>Link can hold <b>three</b> (the book's doesn't count). Once he has three, a relic shop sells ordinary wares, as a
 better shop would.</p>
 <h2>The Book Old Man</h2>
-<p>A third cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
+<p>A fourth cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
 says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe {BOOK_COUNT}: {BOOK_LIST},
 and only those your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
 already own and could have, at <b>half price</b>. The book turns blue and carries that relic's power, a fourth

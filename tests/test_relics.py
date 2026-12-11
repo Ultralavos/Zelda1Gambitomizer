@@ -71,10 +71,10 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # a bomb's door check goes through bank 5's check (Bombsmith); 
             b = out[fx(RL.BOMB_HOOK) + 1] | out[fx(RL.BOMB_HOOK) + 2] << 8
             assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x8E, RL.TMPX & 0xFF, 0x01])
-            assert out[R.off(4, RL.STATUE_HOOK)] == 0x20                # (Statue Jammer)
+            assert (out[R.off(4, RL.STATUE_HOOK)] == 0x20) == ("statue jammer" in RL.SEED)   # (Statue Jammer: its seeds)
             assert out[R.off(1, RL.FIRE_HOOK)] == 0x20 and out[R.off(1, RL.FIRE_HOOK) + 3:R.off(1, RL.FIRE_HOOK) + 8] \
                 == RL.FIRE_BYTES[3:]                                    # (the red candle, Holy Fire)
-            assert out[R.off(4, RL.BUBBLE_HIT)] == 0x20                 # (Skull Ring)
+            assert (out[R.off(4, RL.BUBBLE_HIT)] == 0x20) == ("skull ring" in RL.SEED)      # (Skull Ring: its seeds)
             assert out[R.off(1, RL.QUOTE_LDY)] in (0x20, 0xAC)          # (the book old man's quotes, when he is there)
             # (Divining Rod; 0.211: its stubs in bank 5 and the same in bank 2, the whirlwind's)
             assert out[fx(RL.ROD_PAL_HOOK)] == 0x4C and out[fx(RL.ROD_SHOT_HOOK)] == 0x20

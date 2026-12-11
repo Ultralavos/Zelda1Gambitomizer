@@ -10,11 +10,12 @@ CARD_SIZE on. A card (offsets):
   3 PHASE   the second of the ten (0-9)
   4-6       seconds, minutes, hours (the hours stop at 255)
   8-29      MAJ_SRC: where each of MAJORS was first taken (a SOURCES code; 0: never taken)
-  32-46     REL_SRC: where each of the seed's 15 relics was taken (by its place in the seed's relics)
+  30-47     REL_SRC: where each of the seed's 18 relics was taken (by its place in the seed's relics)
   48-54     KILLS: the bosses slain, by family (BOSSES; at most 255 each)
   64-69     ENEMIES, UPA, BDROP: the enemies slain (not the bosses; a Lanmola's or Moldorm's last piece), Up + A on
             the item screen, the forced bomb drops (the 10th kill unhurt by a bomb; not a Dodongo's) (16 bits each)
   72-87     OWB: the overworld's 128 screens, a bit each (bit 7 of byte 0 screen 0), set as Link stands on one
+  96-104    SHOPW: gambit.relics' three relic shops' locked wares, shop x 3 + tier (1 + the relic; 0 none)
   56-63     SPENT: the rupees paid (16 bits each, low first): the shops (the potion shop, bomb upgrades too), the
             relic shops, door repair, the Keese's bites (owner 2026-12-10)
 
@@ -44,8 +45,9 @@ REG_ARM = (0x9F6E, bytes.fromhex("68aaa9018d2604"))   # bank 2: register's END, 
 QUEST2 = (0xABB5, bytes.fromhex("4c5aaf"))            # bank 2: the ending's JMP SwitchProfileToSecondQuest (owner
                                                       # 2026-12-10: none - the file saved as it is, to explore on)
 DEL = (0xA007, bytes.fromhex("a007a924"))             # bank 2: elimination, the name cleared (LDY #7 / LDA #$24)
-MAJ_SRC, REL_SRC, N_RELICS = 8, 32, 15
+MAJ_SRC, REL_SRC, N_RELICS = 8, 30, 18  # (owner 2026-12-11: 18 relics - from 30, before KILLS)
 SPENT = 56
+SHOPW = 96                              # (owner 2026-12-11) gambit.relics: the three relic shops' locked wares, 3 x 3
 ENEMIES, UPA, BDROP, OWB = 64, 66, 68, 72   # (owner 2026-12-10, for the credits: the enemies slain, Up + A's, the
                                             # forced bomb drops (16 bits each), the overworld screens entered (bits)
 UPA_AT = (0x80E2, bytes.fromhex("20a3eb85e1"))      # bank 5: Up + A held on the item screen: JSR EndGameMode
@@ -74,7 +76,7 @@ BOSSES = (("aquamentus", (0x3D,), False), ("dodongo", (0x31, 0x32), False), ("ma
 OLD_LIST = 0xEF66                       # bank 7: the recorder's old list (11 bytes), free once gambit.overworld rewrote it
 TAKE_SRC = 0x6C11                       # (file) bank 1's copy of TakeItem's $7391 (gambit.relics' hook there)
 assert CARD + 2 * CARD_SIZE <= FILE3_ROOM[1] and MAJ_SRC + len(MAJORS) <= REL_SRC
-assert REL_SRC + N_RELICS <= KILLS and KILLS + len(BOSSES) <= SPENT and SPENT + 8 <= ENEMIES and OWB + 16 <= CARD_SIZE
+assert MAJ_SRC + len(MAJORS) <= REL_SRC and REL_SRC + N_RELICS <= KILLS and OWB + 16 <= SHOPW and SHOPW + 9 <= CARD_SIZE and KILLS + len(BOSSES) <= SPENT and SPENT + 8 <= ENEMIES and OWB + 16 <= CARD_SIZE
 
 
 def _tick(org) -> Asm:
@@ -170,7 +172,7 @@ def _take9(org, relics: bool, shrines: bool, smuggler, woodsword: bool) -> Asm:
     a.b(0xA5, 0x12, 0xC9, 0x05).br(0xD0, "sr_cv").b(0xA9, SOURCES["Overworld"]).br(0xD0, "sr_st")
     a.label("sr_cv")
     if relics:
-        a.abs(0xAD, RL.CURSH).b(0xC9, 0x02).br(0xB0, "sr_nr").b(0xA9, SOURCES["Relic shop"]).br(0xD0, "sr_st")
+        a.abs(0xAD, RL.CURSH).b(0xC9, RL.BOOK_I).br(0xB0, "sr_nr").b(0xA9, SOURCES["Relic shop"]).br(0xD0, "sr_st")
         a.label("sr_nr").br(0xD0, "sr_sm").b(0xA9, SOURCES["Book old man"]).br(0xD0, "sr_st")
     a.label("sr_sm")
     if smuggler is not None:
@@ -264,6 +266,7 @@ def prepare(rom: bytearray, relics: bool, shrines: bool, smuggler, woodsword: bo
         RL.extend9(rom, {FN_KILL: "kill"}, _kill9)
     rooms, scells = credits or ([[] for _ in range(9)], None)
     RL.extend9(rom, {SS.FN_CRED: "cred"}, lambda org: SS.credits9(org, rom, rooms, scells))
+    RL.extend9(rom, {SS.FN_RPIC: "rpic"}, lambda org: SS.rpic9(org, [n for n in RL.SEED if n]))   # (RL.SEED: the seed's, by then)
     RL.extend9(rom, {FN_BD: "bd9"}, _bd9)
 
 

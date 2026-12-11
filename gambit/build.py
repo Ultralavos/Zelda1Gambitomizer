@@ -156,7 +156,10 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
             spot["sale"] = sr.choice(SC.SALES)
         secret = dict(spot=spot, hint=hint)
     from . import relics as RL
-    relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (two potion shops)
+    overworld.TRIMMED.clear()
+    if relics:                          # (owner 2026-12-11: shops A and C 3 each - a medium secret, a third relic shop)
+        overworld.trim_shops(out, quest, random.Random(f"gambitomizer {seed} trim shops"))
+    relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (three potion shops, the book's)
     overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
     overworld.fix_recorder(out, quest)  # (the whirlwind to the levels where the deal put them)
     extra = []
@@ -290,8 +293,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
     from . import spoiler as SP         # (owner 2026-12-08: the spoiler log, from the finished game)
-    special = {sc: "Relic shop" for sc in relic_shops[:2]}
-    special.update({sc: "Book old man" for sc in relic_shops[2:3]})
+    special = {sc: "Relic shop" for sc in relic_shops[:RL.NSHOPS]}
+    special.update({sc: "Book old man" for sc in relic_shops[RL.NSHOPS:RL.NSHOPS + 1]})
     if secret:
         special[secret["hint"]] = "Smuggler's hint"
     SPOILER[:] = [SP.make(out, shown, quest, {

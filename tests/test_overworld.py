@@ -20,6 +20,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         assert 0xB760 <= t < 0xBF50, lv
     q2 = build(van, "2q", deal=False)
     g = build(van, deal=False)          # (the placements as designed; built, they're dealt at random: below)
+    trim = dict(O.TRIMMED)              # (owner 2026-12-11, Relics on: a shop A cave a medium secret, a shop C a potion shop)
     assert R.apply_ips(van, R.make_ips(van, g)) == g
     n1 = sum(bool(O.ways_in(q1, s, 1)) for s in range(128))
     n2 = sum(bool(O.ways_in(q2, s, 2)) for s in range(128))
@@ -50,9 +51,14 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     both = {RL.POTION_SHOP: RL.SHOP_DEST, RL.SHOP_DEST: RL.POTION_SHOP}
     for dest, ns in O.CAVES.items():     # each placed cave where CAVES puts it, and nowhere else
         ds = (dest, both[dest]) if dest in both else (dest,)
+        want = {sw(n) for d in ds for n in O.CAVES[d]}
+        for t, (old, new) in trim.items():
+            if old in ds and new not in ds:
+                want.discard(O.name(t))
+            if new in ds and old not in ds:
+                want.add(O.name(t))
         assert sorted(O.name(s) for s in range(128) if g[O.B + s] >> 2 in ds and
-                      (dest != O.PLACEHOLDER or O.name(s) in placed)) == \
-            sorted(sw(n) for d in ds for n in O.CAVES[d]), hex(dest)
+                      (dest != O.PLACEHOLDER or O.name(s) in placed)) == sorted(want), hex(dest)
     assert len(placed) + len(O.DUNGEONS) == 75, "every gambit screen placed"
     for s in range(128):                # the unplaced gambit screens: the placeholder
         if O.GAMBIT in fl[s] and O.name(s) not in placed and O.name(s) not in O.DUNGEONS.values():
