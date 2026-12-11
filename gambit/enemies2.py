@@ -130,7 +130,7 @@ PBOMB, PD_TURN, PD_BOMB, PD_CAP3 = 0x013F, 2, 3, 4   # (PD_CAP3: bats out at mos
 # (BAT state DR_FAIRY, any weapon kills it) and a red bomb (DR_BOMB, untouchable) on random walkable squares, and it
 # holds still DD_STUN frames - then both go and it wakes. The fairy hit first: Link stands frozen (bank 9's DDFR in
 # the play frame takes his buttons - Start and Select kept) and the d-pad walks the Dodongo (the game's own walker,
-# a turn on each square); its mouth on the red bomb: it eats it and dies, bloated, as the game's own second bomb
+# a turn on each square; over blocks and water too, owner 2026-12-11); its mouth on the red bomb: it eats it and dies, bloated, as the game's own second bomb
 # kills it. Link hurt, or a fairy twin at its head: Link free, it wakes, the bomb gone. Stunned or ridden, every
 # DD_LANE frames (the first at once) two fairy twins (ROSE_ST, 2 hearts) cross the room on two random rows none of
 # the fairy, the bomb or it is on. Statues don't fire while one is up ($04E8-$04EB, their timers, held). Per slot
@@ -143,6 +143,7 @@ DDP, DDT, DDW, DDPAD = 0x042C, 0x045E, 0x0437, 0x0478
 DDFY = 0x041F                           # (owner 2026-12-11: the fairy's row, kept after it's gone - no twins on it;
                                         #  its walk's turn rate, set again each step once it's back to the game's)
 FN_DDOD, FN_DDFR = 0x52, 0x53
+DD_FLASH = 40                           # (owner 2026-12-11: ridden, its colors Rose A and Link's in turn, 40 frames each)
 WALKER_MOVE, DOD_COLL, DOD_BOMB, DOD_DRAW = 0xEFD0, 0x995F, 0x99B9, 0x9A84
 RBOMB_AT = 0x98AF                       # bank 4: UpdateDodongo's JSR Dodongo_CheckBombHit
 BOOM_MASK_AT = 0x998A                   # bank 4: its collision check's LDA #$FF (the mask)
@@ -1658,7 +1659,7 @@ def _ddod9(org):
     a.b(0xA9, DR_FAIRY).abs(0x20, "find").br(0x90, "dd_pos")
     a.abs(0xAD, 0x066C).br(0xD0, "dd_1").abs(0xDE, DDT).br(0xD0, "dd_1")
     a.label("dd_end").abs(0x20, "clear").b(0xA9, 0x00).abs(0x9D, DDP).b(0x95, 0xAC, 0x95, 0x3D).br(0xF0, "dd_1")
-    a.label("dd_pos").b(0xA9, 0x02).abs(0x9D, DDP).b(0xA9, 0x00).abs(0x8D, 0x04F0).abs(0x9D, DDPAD)
+    a.label("dd_pos").b(0xA9, 0x02).abs(0x9D, DDP).b(0xA9, 0x00).abs(0x8D, 0x04F0).abs(0x9D, DDPAD).abs(0x9D, DDT)
     a.b(0x95, 0xAC, 0x95, 0x3D).br(0xF0, "dd_1")
     # (2, ridden: the twins; Link hurt: free; a twin at its head: free; the red bomb at its mouth: eaten - the
     #  game's bloat, its second bomb (it dies); else the d-pad's walk)
@@ -1673,7 +1674,9 @@ def _ddod9(org):
     a.b(0xA9, 0x01, 0x95, 0xAC, 0xA9, 0x00).abs(0x9D, DDP).abs(0x9D, DDT).b(0xA9, 0x01).abs(0x9D, DDW)
     a.b(0xA9, 0x20).abs(0x8D, 0x0604)                          # (the roar)
     answer(0, "dd_eat")
-    a.label("dd_mv").abs(0x20, "pmove").abs(0x4C, "dd_1")
+    a.label("dd_mv").abs(0x20, "pmove").abs(0xFE, DDT).abs(0xBD, DDT).b(0xC9, 2 * DD_FLASH).br(0x90, "dd_mx")
+    a.b(0xA9, 0x00).abs(0x9D, DDT)                              # (its colors' count: Rose A, then Link's)
+    a.label("dd_mx").abs(0x4C, "dd_1")
     # BOOM: Link hurt with the bomb at him (its touch): it blows up - gone, the blast's sound
     a.label("boom").abs(0xAD, 0x04F0).br(0xF0, "bo_r").b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x85, 0x00)
     a.b(0xA5, 0x84, 0x18, 0x69, 0x08, 0x85, 0x01)
@@ -1782,10 +1785,12 @@ def _ddod9(org):
     a.label("colo").b(*[(PLAY_TILES + c * 0x16) & 0xFF for c in range(32)])
     a.label("cohi").b(*[(PLAY_TILES + c * 0x16) >> 8 for c in range(32)])
     # PMOVE: ridden - the game's walker (its x as the game's own walk has it), a turn on each square: the d-pad's
-    #  way (up or down first), none: it stops there
+    #  way (up or down first), none: it stops there; every tile walkable for its step (blocks, water), the room's walls
+#  still its bounds
     a.label("pmove").b(0xA0, 0x00, 0xB5, 0x98, 0x29, 0x0D).br(0xF0, "pm_1")
     a.b(0xB5, 0x70, 0x18, 0x69, 0x10, 0x95, 0x70, 0xA0, 0xF0)
-    a.label("pm_1").b(0x98, 0x48).abs(0x20, WALKER_MOVE)
+    a.label("pm_1").b(0x98, 0x48).abs(0xAD, FIRST_SOLID).b(0x48, 0xA9, 0xFF).abs(0x8D, FIRST_SOLID)   # (owner 2026-12-11:
+    a.abs(0x20, WALKER_MOVE).b(0x68).abs(0x8D, FIRST_SOLID)        #  ridden, over blocks and water - the walls hold)
     a.b(0xB5, 0xC0).br(0xD0, "pm_d").abs(0xBD, 0x03BC).br(0xF0, "pm_c").abs(0xBD, 0x0394).b(0x29, 0x0F)
     a.br(0xD0, "pm_c").abs(0x9D, 0x0394)
     a.abs(0xBD, DDPAD).b(0x29, 0x0F).br(0xF0, "pm_s").b(0xA8, 0x29, 0x0C).br(0xF0, "pm_h").b(0x29, 0x08)
@@ -2656,7 +2661,11 @@ def blobs(L: dict, L4=None, var=None) -> dict:
             a.label("rbomb").abs(0xAD, DODF).br(0xF0, "rb_g").b(0xA5, 0xBC, 0xC9, 0x12).br(0xF0, "rb_r")
             a.label("rb_g").abs(0x4C, DOD_BOMB)
             a.label("rb_r").b(0x60)
-            a.label("dpal").abs(0x20, LEVEL_PAL).abs(0xAD, DODF).br(0xF0, "dq_r").b(0xA9, 0x03, 0x85, 0x04, 0x85, 0x05)
+            # DPAL: leveled, palette 3 (Rose A); ridden, Link's (0) every other DD_FLASH frames (DDT its count)
+            a.label("dpal").abs(0x20, LEVEL_PAL).abs(0xAD, DODF).br(0xF0, "dq_r").abs(0xBD, DDP).b(0xC9, 0x02)
+            a.br(0xD0, "dq_3").abs(0xBD, DDT).b(0xC9, DD_FLASH, 0xA9, 0x00).br(0xB0, "dq_s")
+            a.label("dq_3").b(0xA9, 0x03)
+            a.label("dq_s").b(0x85, 0x04, 0x85, 0x05)
             a.label("dq_r").b(0x60)
             return a
         # DSTATE (its state update, X): the game's; a blue one that turned drops a red bomb
