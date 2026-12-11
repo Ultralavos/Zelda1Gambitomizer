@@ -346,8 +346,31 @@ def _tables(a, d, allspots, level_spots, part) -> None:
     a.label("fhi").b(*[x >> 8 for x in fl])
 
 
+# (owner 2026-12-11, a bug report: a cellar's Keese froze for good once Link took a bomb pack there) TakeItem ($7370,
+# bank 1's power-on copy at $ABE0) holds every item a cave or cellar gives up for 128 frames ($0506 = $80, the world
+# still meanwhile) - but bombs are never held up, so nothing counts $0506 down and the monsters stay still. The game's
+# cellars never held bombs; the deck's do. Its first lines say the same in 3 bytes fewer, and those 3 skip the hold
+# for bombs (the song and $0505 kept)
+TAKE_AT = 0xABE0
+TAKE_OLD = bytes.fromhex("a2088e0206c90ed005a2028e0206a612e005f00da2808e0605a2088e00068d0505")
+TAKE_NEW = bytes.fromhex("a208c90ed002a2028e0206a612e005f010a2088e00068d0505aaf005a2808e0605")
+
+
+def fix_bomb_hold(rom: bytearray) -> None:
+    """TakeItem: no 128-frame hold (the world still) for bombs, never held up."""
+    o = R.off(1, TAKE_AT)
+    if rom[o:o + len(TAKE_NEW)] == TAKE_NEW:
+        return
+    R.expect(rom, o, TAKE_OLD, "TakeItem's start")
+    rom[o:o + len(TAKE_NEW)] = TAKE_NEW
+
+
+assert len(TAKE_OLD) == len(TAKE_NEW) == 0xAC01 - TAKE_AT
+
+
 def apply(rom: bytearray, src: bytes, seed, hearts=0, dset: str = "1q", shrine=None, roar=None, relics=False) -> dict:
     """The deck's routines and hooks (after the dungeon shuffle); shrine: gambit.shrines.apply's (its prize)."""
+    fix_bomb_hold(rom)
     d = make(seed, hearts, relics)
     level_spots, l9 = spots(src, bytes(rom), dset)
     armos = rom[R.off(4, ARMOS_TABLE)]
