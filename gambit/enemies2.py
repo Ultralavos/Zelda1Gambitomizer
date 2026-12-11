@@ -123,9 +123,31 @@ DSMK_AT, DSMK_BYTES = 0x99EB, bytes.fromhex("c920b00b")     # bank 4: the bomb c
 # kills it as the game's own stab does after the smoke (the death, $50 / $51 $0A: the bomb drop). It still eats bombs:
 # the third kills it (its first doesn't count: ZMARK, per slot, 1 once taken off). All in the armed play frame (PDFR).
 PBOMB, PD_TURN, PD_BOMB, PD_CAP3 = 0x013F, 2, 3, 4   # (PD_CAP3: bats out at most with 3 Dodongos up: lag)
+# (owner 2026-12-11) its rose form, the seed's fourth pick: from Lv10 (RDOD_AT; Boss Levels moves it), Rose A (palette
+# 3). It never eats Link's bombs (RBOMB: the bomb check skipped while one sits unlit in slot $10); a bomb's blast stuns
+# it, and so does the magic boomerang (its collision mask's boomerang bit off - BOOM_MASK_AT, the rose seeds' - a
+# wooden one's stun undone). Stunned (bank 9's DDOD, through the gate from its state update - DSTATE): a still fairy
+# (BAT state DR_FAIRY, any weapon kills it) and a red bomb (DR_BOMB, untouchable) on random walkable squares, and it
+# holds still DD_STUN frames - then both go and it wakes. The fairy hit first: Link stands frozen (bank 9's DDFR in
+# the play frame takes his buttons - Start and Select kept) and the d-pad walks the Dodongo (the game's own walker,
+# a turn on each square); its mouth on the red bomb: it eats it and dies, bloated, as the game's own second bomb
+# kills it. Link hurt, or a fairy twin at its head: Link free, it wakes, the bomb gone. Stunned or ridden, every
+# DD_LANE frames (the first at once) two fairy twins (ROSE_ST, 2 hearts) cross the room on two random rows none of
+# the fairy, the bomb or it is on. Statues don't fire while one is up ($04E8-$04EB, their timers, held). Per slot
+# (the bloat's own bytes, unused till it eats): DDP its phase (0, 1 stunned, 2 ridden), DDT the stun's time, DDW the
+# twins' timer (the bloat's bomb count once it eats), DDPAD the d-pad (its turn timer's byte, the wander's).
+RDOD_AT, DD_STUN, DD_LANE, DR_FAIRY, DR_BOMB, DD_BOOM = 9, 150, 150, 11, 12, 4
+# (owner 2026-12-11, the red bomb: Link's touch sets it off - 4 hearts (DD_BOOM, its touch's damage), it's gone, and
+# the stun ends with it)
+DDP, DDT, DDW, DDPAD = 0x042C, 0x045E, 0x0437, 0x0478
+FN_DDOD, FN_DDFR = 0x52, 0x53
+WALKER_MOVE, DOD_COLL, DOD_BOMB, DOD_DRAW = 0xEFD0, 0x995F, 0x99B9, 0x9A84
+RBOMB_AT = 0x98AF                       # bank 4: UpdateDodongo's JSR Dodongo_CheckBombHit
+BOOM_MASK_AT = 0x998A                   # bank 4: its collision check's LDA #$FF (the mask)
+BOMB_TILE, PLAY_TILES, FIRST_SOLID = 0x34, 0x6530, 0x034A   # (the bomb's tile; the room's tiles, columns of $16)
 
 
-FORMS = {"dodongo": ("grey", "dark", "plum"),      # (owner 2026-12-05) each boss's forms; the seed picks one (New Enemies on)
+FORMS = {"dodongo": ("grey", "dark", "plum", "rose"),      # (owner 2026-12-05) each boss's forms; the seed picks one (New Enemies on)
          "aquamentus": ("grey", "plum", "frost", "rose", "dark"),   # (owner 2026-12-09: rose, the fairy twins: ROSE below;
                                                                     #  owner 2026-12-11: dark, the beams: DAQ below)
          "digdogger": ("grey", "jade", "frost"),   # (owner 2026-12-06: frost, the ice family: FROST below)     # (the one that splits in 3, $38: grey DIGF/DFR above, jade JADE below)
@@ -602,9 +624,14 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.b(0xA9, SC.hp(GEL, GEL_HP)).abs(0x9D, 0x0485).b(0xA9, 0x01).abs(0x8D, ZOLF).b(0x60)
     a.label("ge_n").b(0xA9, 0x00).abs(0x8D, ZOLF).b(0x60)
     # (a Dodongo: DODF, at DOD_AT bone grey (owner 2026-12-05: the red bombs' family, the grey Digdogger's colors))
-    a.label("dod").abs(0x20, "blvl").b(0xC9, SC.lv("dodongo", DOD_AT), 0xA9, 0x00, 0x2A).abs(0x8D, DODF).br(0xF0, "dd_r")
+    rdod = var["dodongo"] == "rose"     # (owner 2026-12-11: the rose Dodongo, RDOD above: from Lv10)
+    a.label("dod").abs(0x20, "blvl").b(0xC9, SC.lv("dodongo", RDOD_AT if rdod else DOD_AT), 0xA9, 0x00, 0x2A)
+    a.abs(0x8D, DODF).br(0xF0, "dd_r")
     if var["dodongo"] == "plum":        # (its first bomb not counted yet; the bombs; its colors; the frame armed)
         a.b(0xA9, 0x00).abs(0x9D, ZMARK).abs(0xAD, 0x0658).abs(0x8D, PBOMB).abs(0x20, "purple").abs(0x4C, "arm")
+    elif rdod:                          # (its phase, timers clear; the twins' touch 2 hearts; Rose A; the frame armed)
+        a.b(0xA9, 0x00).abs(0x9D, DDP).abs(0x9D, DDT).abs(0x9D, DDW).abs(0x9D, DDPAD)
+        a.b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).abs(0x20, "rose").abs(0x4C, "arm")
     else:
         a.abs(0x4C, "brown" if var["dodongo"] == "dark" else "grey")   # (the seed's form: its colors)
     a.label("dd_r").b(0x60)
@@ -673,7 +700,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         _aqua8(a, G)
     if adark:
         _aquad8(a, G)
-    if rose or mrose or drose or prose or grose:
+    if rose or mrose or drose or prose or grose or var["dodongo"] == "rose":
         _rose8(a, G, rose, mrose)
     if dplum:
         _dodo8(a)
@@ -1055,6 +1082,8 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.label("fr1o")
     if dplum:
         a.abs(0xAD, DODF).br(0xF0, "fr1l").abs(0x20, "pdfr")
+    if var["dodongo"] == "rose":        # (owner 2026-12-11: the rose Dodongo's frame, bank 9's DDFR)
+        a.abs(0xAD, DODF).br(0xF0, "fr1l").b(0xA2, FN_DDFR).abs(0x20, RL.TO9)
     a.label("fr1l")
     if var["gleeok"] == "firebat":
         from . import relics as RL
@@ -1064,7 +1093,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
         a.abs(0x0D, AQF)
     if rose:
         a.abs(0x0D, ROF)
-    if dplum:
+    if dplum or var["dodongo"] == "rose":
         a.abs(0x0D, DODF)
     if gjade:
         a.abs(0x0D, GJF)
@@ -1545,7 +1574,13 @@ def _fydr9(org):
     a = Asm(org)
     a.label("fydr").b(0xBA).abs(0xBD, 0x0106).b(0xAA)
     a.b(0xB5, 0xAC, 0xC9, RD_ORB).br(0xF0, "fy_o").b(0xC9, PR_ORB).br(0xF0, "fy_o")   # (the Pink Devil Patra's too)
+    a.b(0xC9, DR_FAIRY).br(0xF0, "fy_f0").b(0xC9, DR_BOMB).br(0xF0, "fy_bm")   # (owner 2026-12-11: the rose Dodongo's)
     a.b(0xC9, PG_FAIRY).br(0xF0, "fy_f0").br(0xD0, "fy_f")          # (the Pink Devil Gohma's corners: still)
+    # (owner 2026-12-11) the rose Dodongo's bomb: still, the bomb's tile in its square's middle, palette 3 (Rose A: pink)
+    a.label("fy_bm").abs(0x20, 0xFA93).b(0xA5, 0x00, 0x18, 0x69, 0x04, 0x85, 0x00, 0xA9, 0x03).abs(0x20, 0x7988)
+    a.b(0xA9, BOMB_TILE, 0x85, 0x02, 0x85, 0x03, 0x86, 0x08)
+    a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
+    a.b(0xA9, 0x00, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
     a.label("fy_o").abs(0x4C, "orb")
     a.label("fy_f0").abs(0x4C, "one")
     a.label("fy_f").b(0xC9, RD_FLY).br(0xD0, "fy_t").abs(0x4C, "fly")
@@ -1583,6 +1618,192 @@ def _fydr9(org):
     import math
     a.label("rcos").b(*[round(r * math.cos(2 * math.pi * i / 32)) & 0xFF for r in (RD_R, PR_R) for i in range(32)])
     a.label("rsin").b(*[round(r * math.sin(2 * math.pi * i / 32)) & 0xFF for r in (RD_R, PR_R) for i in range(32)])
+    return a
+
+
+def _ddod9(org):
+    """(owner 2026-12-11) The rose Dodongo's bank 9 code (RDOD above): DDOD (FN_DDOD, through the gate from its state
+    update; ESLOT it) its phases - the answer 0 the game's update, else drawn only; DDFR (FN_DDFR, the armed play
+    frame) Link's buttons while one is ridden, the statues held, DODF off once none is up."""
+    a = Asm(org)
+    n = [0]
+
+    def adiff(m):                       # A = |A - m| (m zero page)
+        n[0] += 1
+        a.b(0x38, 0xE5, m).br(0xB0, f"ad{n[0]}").b(0x49, 0xFF, 0x69, 0x01).label(f"ad{n[0]}")
+
+    def answer(v, tag):
+        a.label(tag).b(0xA9, v, 0xBA).abs(0x9D, 0x0106).b(0x60)
+
+    a.label("ddod").abs(0xAE, ESLOT)
+    a.b(0xB5, 0xAC, 0xC9, 0x01).br(0xF0, "dd_g")              # (bloated: the game's - it dies)
+    a.abs(0xBD, DDP).br(0xF0, "dd_0").abs(0x4C, "dd_ph")
+    # (0: a stun - the magic boomerang's ($3D), a blast's (state 2) - starts the fairy and the bomb; a wooden one's
+    #  undone; one already stunned or ridden in the room: none)
+    a.label("dd_0").b(0xB5, 0x3D).br(0xF0, "dd_c2").abs(0xAD, 0x0675).br(0xD0, "dd_st").b(0xA9, 0x00, 0x95, 0x3D)
+    a.label("dd_c2").b(0xB5, 0xAC, 0xC9, 0x02).br(0xF0, "dd_st")
+    answer(0, "dd_g")
+    a.label("dd_st").abs(0x20, "busy").br(0x90, "dd_go").b(0xA9, 0x00, 0x95, 0xAC, 0x95, 0x3D).br(0xF0, "dd_g")
+    a.label("dd_go").b(0xA9, 0x00, 0x95, 0x3D, 0xA9, 0x02, 0x95, 0xAC)
+    a.b(0xA9, 0x01).abs(0x9D, DDP).b(0xA9, DD_STUN).abs(0x9D, DDT).b(0xA9, 0x01).abs(0x9D, DDW)
+    a.b(0xA9, DR_FAIRY).abs(0x20, "spawn").b(0xA9, DR_BOMB).abs(0x20, "spawn")
+    answer(1, "dd_1")
+    # (1, stunned: the twins; the bomb set off (gone): it wakes; the fairy gone: ridden; its time out: it wakes)
+    a.label("dd_ph").b(0xC9, 0x01).br(0xD0, "dd_p2").abs(0x20, "lanes").abs(0x20, "boom")
+    a.b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "dd_end")
+    a.b(0xA9, DR_FAIRY).abs(0x20, "find").br(0x90, "dd_pos")
+    a.abs(0xAD, 0x066C).br(0xD0, "dd_1").abs(0xDE, DDT).br(0xD0, "dd_1")
+    a.label("dd_end").abs(0x20, "clear").b(0xA9, 0x00).abs(0x9D, DDP).b(0x95, 0xAC, 0x95, 0x3D).br(0xF0, "dd_1")
+    a.label("dd_pos").b(0xA9, 0x02).abs(0x9D, DDP).b(0xA9, 0x00).abs(0x8D, 0x04F0).abs(0x9D, DDPAD)
+    a.b(0x95, 0xAC, 0x95, 0x3D).br(0xF0, "dd_1")
+    # (2, ridden: the twins; Link hurt: free; a twin at its head: free; the red bomb at its mouth: eaten - the
+    #  game's bloat, its second bomb (it dies); else the d-pad's walk)
+    a.label("dd_p2").abs(0x20, "lanes").abs(0xAD, 0x04F0).br(0xD0, "dd_end").abs(0x20, "head")
+    a.b(0xA0, 0x0B)
+    a.label("dd_tl").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "dd_tn").abs(0xB9, 0x00AC).b(0xC9, ROSE_ST)
+    a.br(0xD0, "dd_tn").b(0xA9, 0x0C).abs(0x20, "near").br(0x90, "dd_tn")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F).abs(0x4C, "dd_end")
+    a.label("dd_tn").b(0x88).br(0xD0, "dd_tl")
+    a.b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "dd_mv").b(0xA9, 0x0A).abs(0x20, "near").br(0x90, "dd_mv")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F).abs(0x20, "clear")
+    a.b(0xA9, 0x01, 0x95, 0xAC, 0xA9, 0x00).abs(0x9D, DDP).abs(0x9D, DDT).b(0xA9, 0x01).abs(0x9D, DDW)
+    a.b(0xA9, 0x20).abs(0x8D, 0x0604)                          # (the roar)
+    answer(0, "dd_eat")
+    a.label("dd_mv").abs(0x20, "pmove").abs(0x4C, "dd_1")
+    # BOOM: Link hurt with the bomb at him (its touch): it blows up - gone, the blast's sound
+    a.label("boom").abs(0xAD, 0x04F0).br(0xF0, "bo_r").b(0xA5, 0x70, 0x18, 0x69, 0x08, 0x85, 0x00)
+    a.b(0xA5, 0x84, 0x18, 0x69, 0x08, 0x85, 0x01)
+    a.b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "bo_r").b(0xA9, 0x14).abs(0x20, "near").br(0x90, "bo_r")
+    a.b(0xA9, 0x00).abs(0x99, 0x034F).b(0xA9, 0x10).abs(0x8D, 0x0603)
+    a.label("bo_r").b(0x60)
+    # FIND (A: a BAT state): C set, Y a live one in it (not dying)
+    a.label("find").b(0x85, 0x0B, 0xA0, 0x0B)
+    a.label("fi_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fi_n").abs(0xB9, 0x00AC).b(0xC5, 0x0B).br(0xD0, "fi_n")
+    a.abs(0xB9, 0x0405).br(0xF0, "fi_y")
+    a.label("fi_n").b(0x88).br(0xD0, "fi_l").b(0x18, 0x60)
+    a.label("fi_y").b(0x38, 0x60)
+    # NEAR (A: the reach; Y an object): C set if its middle ($70 + 8, $84 + 8) is within it of ($00, $01)
+    a.label("near").b(0x85, 0x0C).abs(0xB9, 0x0070).b(0x18, 0x69, 0x08)
+    adiff(0x00)
+    a.b(0xC5, 0x0C).br(0xB0, "ne_n").abs(0xB9, 0x0084).b(0x18, 0x69, 0x08)
+    adiff(0x01)
+    a.b(0xC5, 0x0C).br(0xB0, "ne_n").b(0x38, 0x60)
+    a.label("ne_n").b(0x18, 0x60)
+    # CLEAR: the fairy and the bomb gone
+    a.label("clear").b(0xA0, 0x0B)
+    a.label("cl_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "cl_n").abs(0xB9, 0x00AC).b(0xC9, DR_FAIRY)
+    a.br(0x90, "cl_n").b(0xA9, 0x00).abs(0x99, 0x034F)
+    a.label("cl_n").b(0x88).br(0xD0, "cl_l").b(0x60)
+    # BUSY: C set if another Dodongo is stunned or ridden
+    a.label("busy").b(0x86, 0x0B, 0xA0, 0x0B)
+    a.label("bu_l").b(0xC4, 0x0B).br(0xF0, "bu_n").abs(0xB9, 0x034F).b(0xC9, DODONGOS[0]).br(0xF0, "bu_c")
+    a.b(0xC9, DODONGOS[1]).br(0xD0, "bu_n")
+    a.label("bu_c").abs(0xB9, DDP).br(0xF0, "bu_n").abs(0xB9, 0x00AC).b(0xC9, 0x01).br(0xF0, "bu_n").b(0x38, 0x60)
+    a.label("bu_n").b(0x88).br(0xD0, "bu_l").b(0x18, 0x60)
+    # HEAD ($00, $01): its mouth's middle, by its facing
+    a.label("head").b(0xB5, 0x98, 0xA0, 0x00)
+    a.label("he_l").b(0x4A).br(0xB0, "he_f").b(0xC8, 0xC0, 0x03).br(0x90, "he_l")
+    a.label("he_f").b(0xB5, 0x70, 0x18).abs(0x79, "hdx").b(0x85, 0x00, 0xB5, 0x84, 0x18).abs(0x79, "hdy")
+    a.b(0x85, 0x01, 0x60)
+    a.label("hdx").b(0x18, 0x08, 0x08, 0x08)     # (right, left, down, up)
+    a.label("hdy").b(0x08, 0x08, 0x10, 0x00)
+    # LANES: each DD_LANE frames (not on the clock) two fairy twins on two random rows clear of the fairy, the bomb
+    #  and it ($00-$02 those rows; $03-$09 the rows left, $0A how many)
+    a.label("la_q").b(0x60)
+    a.label("lanes").abs(0xAD, 0x066C).br(0xD0, "la_q").abs(0xDE, DDW).br(0xD0, "la_q")
+    a.b(0xA9, DD_LANE).abs(0x9D, DDW)
+    a.b(0xB5, 0x84, 0x85, 0x02, 0xA9, 0x00, 0x85, 0x00, 0x85, 0x01)
+    a.b(0xA9, DR_FAIRY).abs(0x20, "find").br(0x90, "la_1").abs(0xB9, 0x0084).b(0x85, 0x00)
+    a.label("la_1").b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "la_2").abs(0xB9, 0x0084).b(0x85, 0x01)
+    a.label("la_2").b(0xA9, 0x00, 0x85, 0x0A, 0xA0, len(ROSE_ROWS) - 1)
+    a.label("la_l").abs(0xB9, "rrow").b(0x85, 0x0B)
+    for k, m in enumerate((0x00, 0x01, 0x02)):
+        a.b(0xA5, m).br(0xF0, f"la_k{k}")
+        adiff(0x0B)
+        a.b(0xC9, 0x10).br(0x90, "la_n")
+        a.label(f"la_k{k}")
+    a.b(0xA5, 0x0B, 0x84, 0x0C, 0xA4, 0x0A).abs(0x99, 0x0003).b(0xE6, 0x0A, 0xA4, 0x0C)
+    a.label("la_n").b(0x88).br(0x10, "la_l")
+    a.b(0xA5, 0x0A).br(0xF0, "la_r").b(0x85, 0x0B, 0xA5, 0x18).abs(0x20, "mod").b(0x85, 0x0C, 0xA8)
+    a.abs(0xB9, 0x0003).abs(0x20, "twin")
+    a.b(0xA5, 0x0A, 0xC9, 0x02).br(0x90, "la_r").b(0x38, 0xE9, 0x01, 0x85, 0x0B, 0xA5, 0x19).abs(0x20, "mod")
+    a.b(0x38, 0x65, 0x0C, 0xC5, 0x0A).br(0x90, "la_s").b(0xE5, 0x0A)     # (i + 1 + r % (n - 1), round n)
+    a.label("la_s").b(0xA8).abs(0xB9, 0x0003).abs(0x20, "twin")
+    a.label("la_r").b(0x60)
+    a.label("mod").b(0xC5, 0x0B).br(0x90, "mo_r").b(0xE5, 0x0B).br(0xB0, "mod")
+    a.label("mo_r").b(0x60)
+    # TWIN (A: its row): a fairy twin from a random wall (X kept)
+    a.label("twin").b(0x85, 0x0B, 0x8A, 0x48).abs(0x20, 0xFEBB).br(0xF0, "tw_r")
+    a.b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, ROSE_ST).abs(0x99, 0x00AC)
+    a.b(0xA9, 0x00).abs(0x99, 0x0028).abs(0x99, 0x0492).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, 0x01).abs(0x99, 0x0405).b(0xA9, 0xA9).abs(0x99, 0x04BF)
+    a.b(0xA5, 0x0B).abs(0x99, 0x0084)
+    a.b(0xA5, 0x1A, 0x45, 0x0B, 0x4A, 0xA9, 0x01, 0xA2, ROSE_X[0]).br(0xB0, "tw_d").b(0xA9, 0x02, 0xA2, ROSE_X[1])
+    a.label("tw_d").abs(0x99, 0x0098).b(0x8A).abs(0x99, 0x0070)
+    a.label("tw_r").b(0x68, 0xAA, 0x60)
+    a.label("rrow").b(*ROSE_ROWS)
+    # SPAWN (A: DR_FAIRY or DR_BOMB): on a random walkable square, 32 px or more from Link and it, not on the other
+    #  (16 tries; X kept; $09 the state)
+    a.label("spawn").b(0x85, 0x09, 0x8A, 0x48, 0xA9, 0x10, 0x85, 0x0C, 0xA5, 0x18, 0x45, 0x19, 0x85, 0x0A)
+    a.label("sp_t").b(0xA5, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x0A, 0x69, 0x1B, 0x85, 0x0A)   # (x5 + 27)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x0C).br(0x90, "sp_c").b(0xE9, 0x0C)
+    a.label("sp_c").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x20, 0x85, 0x00)
+    a.b(0xA5, 0x0A, 0x29, 0x07, 0xC9, 0x07).br(0x90, "sp_r").b(0xA9, 0x03)
+    a.label("sp_r").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x5D, 0x85, 0x01)
+    a.b(0xA0, 0x00).abs(0x20, "far").br(0x90, "sp_b")
+    a.b(0x68, 0x48, 0xA8).abs(0x20, "far").br(0x90, "sp_b")
+    a.b(0xA9, DR_FAIRY).abs(0x20, "find").br(0x90, "sp_o").abs(0x20, "far").br(0x90, "sp_b")
+    a.label("sp_o").b(0xA9, DR_BOMB).abs(0x20, "find").br(0x90, "sp_w").abs(0x20, "far").br(0x90, "sp_b")
+    a.label("sp_w").b(0xA5, 0x00).abs(0x20, "walk").br(0x90, "sp_b").b(0xA5, 0x00, 0x18, 0x69, 0x08)
+    a.abs(0x20, "walk").br(0xB0, "sp_ok")
+    a.label("sp_b").b(0xC6, 0x0C).br(0xD0, "sp_t")
+    a.label("sp_ok").abs(0x20, 0xFEBB).br(0xF0, "sp_x")
+    a.b(0xA9, BAT).abs(0x99, 0x034F).b(0xA5, 0x09).abs(0x99, 0x00AC)
+    a.b(0xA9, 0x00).abs(0x99, 0x0028).abs(0x99, 0x0492).abs(0x99, 0x04B2).abs(0x99, 0x003D).abs(0x99, 0x0405)
+    a.b(0xA9, 0x89).abs(0x99, 0x04BF).b(0xA9, 0x01).abs(0x99, 0x0485)    # (weapons touch it; one hit)
+    a.b(0xA5, 0x00).abs(0x99, 0x0070).b(0xA5, 0x01).abs(0x99, 0x0084)
+    a.label("sp_x").b(0x68, 0xAA, 0x60)
+    # FAR (Y an object): C set if ($00, $01) is 32 px or more from it on either axis
+    a.label("far").abs(0xB9, 0x0070)
+    adiff(0x00)
+    a.b(0xC9, 0x20).br(0xB0, "fa_r").abs(0xB9, 0x0084)
+    adiff(0x01)
+    a.b(0xC9, 0x20)
+    a.label("fa_r").b(0x60)
+    # WALK (A: x; $01 the square's y): C set if the room's tile there (its lower half) is walkable
+    a.label("walk").b(0x4A, 0x4A, 0x4A, 0xA8).abs(0xB9, "colo").b(0x85, 0x04).abs(0xB9, "cohi").b(0x85, 0x05)
+    a.b(0xA5, 0x01, 0x18, 0x69, 0x0B, 0x38, 0xE9, 0x40, 0x4A, 0x4A, 0x4A, 0xA8, 0xB1, 0x04).abs(0xCD, FIRST_SOLID)
+    a.br(0xB0, "wa_n").b(0x38, 0x60)
+    a.label("wa_n").b(0x18, 0x60)
+    a.label("colo").b(*[(PLAY_TILES + c * 0x16) & 0xFF for c in range(32)])
+    a.label("cohi").b(*[(PLAY_TILES + c * 0x16) >> 8 for c in range(32)])
+    # PMOVE: ridden - the game's walker (its x as the game's own walk has it), a turn on each square: the d-pad's
+    #  way (up or down first), none: it stops there
+    a.label("pmove").b(0xA0, 0x00, 0xB5, 0x98, 0x29, 0x0D).br(0xF0, "pm_1")
+    a.b(0xB5, 0x70, 0x18, 0x69, 0x10, 0x95, 0x70, 0xA0, 0xF0)
+    a.label("pm_1").b(0x98, 0x48).abs(0x20, WALKER_MOVE)
+    a.b(0xB5, 0xC0).br(0xD0, "pm_d").abs(0xBD, 0x03BC).br(0xF0, "pm_c").abs(0xBD, 0x0394).b(0x29, 0x0F)
+    a.br(0xD0, "pm_c").abs(0x9D, 0x0394)
+    a.abs(0xBD, DDPAD).b(0x29, 0x0F).br(0xF0, "pm_s").b(0xA8, 0x29, 0x0C).br(0xF0, "pm_h").b(0x29, 0x08)
+    a.br(0xD0, "pm_t").b(0xA9, 0x04).br(0xD0, "pm_t")
+    a.label("pm_h").b(0x98, 0x29, 0x01).br(0xD0, "pm_t").b(0xA9, 0x02)
+    a.label("pm_t").b(0x95, 0x98).abs(0x9D, 0x03F8).br(0xD0, "pm_d")
+    a.label("pm_s").abs(0x9D, 0x03F8).br(0xF0, "pm_d")
+    a.label("pm_c").b(0xB5, 0x98).abs(0x9D, 0x03F8)
+    a.label("pm_d").b(0x68, 0x18, 0x75, 0x70, 0x95, 0x70, 0x60)
+    # DDFR (the play frame): count them ($00); a ridden one gets the d-pad and Link none of A, B or the d-pad; the
+    #  statues held; none up: off
+    a.label("ddfr").b(0xA9, 0x00, 0x85, 0x00, 0xA0, 0x0B)
+    a.label("df_l").abs(0xB9, 0x034F).b(0xC9, DODONGOS[0]).br(0xF0, "df_c").b(0xC9, DODONGOS[1]).br(0xD0, "df_n")
+    a.label("df_c").b(0xE6, 0x00).abs(0xB9, DDP).b(0xC9, 0x02).br(0xD0, "df_n").abs(0xB9, 0x00AC).b(0xC9, 0x01)
+    a.br(0xF0, "df_n").b(0xA5, 0xF8, 0x29, 0x0F).abs(0x99, DDPAD)
+    a.b(0xA5, 0xF8, 0x29, 0x30, 0x85, 0xF8, 0xA5, 0xFA, 0x29, 0x30, 0x85, 0xFA)
+    a.label("df_n").b(0x88).br(0xD0, "df_l")
+    a.b(0xA5, 0x00).br(0xD0, "df_on").abs(0x8D, DODF).b(0x60)
+    a.label("df_on").b(0xA9, 0x20)
+    for k in range(4):
+        a.abs(0x8D, 0x04E8 + k)
+    a.b(0x60)
     return a
 
 
@@ -2327,8 +2548,9 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     drose = {**DEFAULT_FORMS, **(var or {})}["digdogger1"] == "rose"
     prose = bool(patra_of(var, "rose"))
     grose = "rose" in gohma_forms(var).values()
+    rdodb = {**DEFAULT_FORMS, **(var or {})}["dodongo"] == "rose"     # (owner 2026-12-11: the rose Dodongo)
     rose = {**DEFAULT_FORMS, **(var or {})}["aquamentus"] == "rose" or \
-        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose" or drose or prose or grose   # (the fairy twins' state)
+        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose" or drose or prose or grose or rdodb   # (the fairy twins' state)
 
     def mob(org):
         # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one that turned to face Link (MDIR, set by
@@ -2416,9 +2638,23 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     dplum = var["dodongo"] == "plum"
     gt = {f: t for t, f in gohma_forms(var).items()}
 
+    rdod = var["dodongo"] == "rose"
+
     def dod(org):
         from . import enemies as EN
         a = Asm(org)
+        if rdod:    # (owner 2026-12-11) the rose one (RDOD above): DSTATE - leveled, bank 9's DDOD first (0: the
+            #  game's update; else stunned or ridden: drawn only); RBOMB - its bomb check skipped while Link's bomb in
+            #  slot $10 sits unlit ($12: no eating)
+            a.label("dstate").abs(0xAD, DODF).br(0xF0, "ds_g").abs(0x8E, ESLOT).b(0xA2, FN_DDOD).abs(0x20, GATE)
+            a.abs(0xAE, ESLOT).b(0xC9, 0x00).br(0xF0, "ds_g").b(0x68, 0x68).abs(0x4C, DOD_DRAW)
+            a.label("ds_g").abs(0x4C, DSTATE)
+            a.label("rbomb").abs(0xAD, DODF).br(0xF0, "rb_g").b(0xA5, 0xBC, 0xC9, 0x12).br(0xF0, "rb_r")
+            a.label("rb_g").abs(0x4C, DOD_BOMB)
+            a.label("rb_r").b(0x60)
+            a.label("dpal").abs(0x20, LEVEL_PAL).abs(0xAD, DODF).br(0xF0, "dq_r").b(0xA9, 0x03, 0x85, 0x04, 0x85, 0x05)
+            a.label("dq_r").b(0x60)
+            return a
         # DSTATE (its state update, X): the game's; a blue one that turned drops a red bomb
         a.label("dstate").b(0xB5, 0x98, 0x48).abs(0x20, DSTATE).b(0x68).abs(0xAC, DODF).br(0xF0, "ds_r")
         a.b(0xD5, 0x98).br(0xF0, "ds_r").abs(0x8E, ESLOT).b(0xA2, FN_DOD).abs(0x20, GATE).abs(0xAE, ESLOT)
@@ -2426,7 +2662,7 @@ def blobs(L: dict, L4=None, var=None) -> dict:
         a.label("ds_r").b(0x60)
         if dplum:               # DHIT (stunned, X; plum): the sword's check; a plum one's none (its stun the arrows')
             a.label("dhit").abs(0xAD, DODF).br(0xD0, "dp_x").b(0xA0, 0x0D).abs(0x4C, SWORD_HIT)
-        if not dark and not dplum:   # DHIT (stunned, X; grey only): the sword's check; a grey one's the wand's stab only
+        if not dark and not dplum and not rdod:   # DHIT (stunned, X; grey only): the sword's check; a grey one's the wand's stab only
             a.label("dhit").abs(0xAD, DODF).br(0xD0, "dh_b").b(0xA0, 0x0D).abs(0x4C, SWORD_HIT)
             a.label("dh_b").b(0xA5, 0xAC + ROD_SLOT, 0xC9, 0x30).br(0x90, "dh_r").b(0xA0, ROD_SLOT).abs(0x4C, ROD_HIT)
             a.label("dh_r").b(0x60)
@@ -2480,8 +2716,14 @@ def blobs(L: dict, L4=None, var=None) -> dict:
             # (owner 2026-12-10, bank 4 full with the rose Manhandla: the move and the draw bank 9's, FYDR; here the
             #  touch only - $7AA7 needs bank 4 in - unless FYDR took it off, past the wall)
             a.label("b_fy").b(0x8A, 0xA2, FN_FYDR).abs(0x20, GATE).b(0xAA).abs(0xBD, 0x034F).br(0xF0, "fy_r")
-            if prose or grose:          # (owner 2026-12-10: the Pink Devil Patra's ring, the Gohma's corners - weapons
-                a.b(0xB4, 0xAC, 0xC0, PR_ORB).br(0x90, "fy_k").abs(0x4C, 0x79D0)   # hurt them)
+            if prose or grose or rdodb:  # (owner 2026-12-10: the Pink Devil Patra's ring, the Gohma's corners - weapons
+                a.b(0xB4, 0xAC)                                                     #  hurt them)
+                if rdodb:               # (owner 2026-12-11: the rose Dodongo's red bomb: no weapon touches it; Link's
+                    a.b(0xC0, DR_BOMB).br(0xD0, "fy_nb")    # touch 4 hearts - bank 9's DDOD then blows it up)
+                    a.b(0xA9, DD_BOOM).abs(0x8D, DMG + BAT).abs(0x20, 0x7AA7).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT)
+                    a.b(0x60)
+                    a.label("fy_nb")
+                a.b(0xC0, PR_ORB).br(0x90, "fy_k").abs(0x4C, 0x79D0)
                 a.label("fy_k")
             a.abs(0x4C, 0x7AA7)
             a.label("fy_r").b(0x60)
@@ -2708,9 +2950,11 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
         RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
     RL.extend9(rom, {FN_VINIT: "vinit", FN_VSPL: "vspl"}, lambda org: vire9(org, rom, vtab))   # (the orange Vire)
-    if "rose" in (fv["aquamentus"], fv["manhandla"], fv["digdogger1"], fv["patra"], fv["patra2"]) or \
+    if "rose" in (fv["aquamentus"], fv["manhandla"], fv["digdogger1"], fv["patra"], fv["patra2"], fv["dodongo"]) or \
             "rose" in gohma_forms(var).values():   # (the fairies' draw)
         RL.extend9(rom, {FN_FYDR: "fydr"}, lambda org: _fydr9(org))
+    if fv["dodongo"] == "rose":         # (owner 2026-12-11: the rose Dodongo's update, its frame)
+        RL.extend9(rom, {FN_DDOD: "ddod", FN_DDFR: "ddfr"}, lambda org: _ddod9(org))
     if patra_of(var, "rose"):           # (owner 2026-12-10: the Pink Devil Patra's frame)
         RL.extend9(rom, {FN_PRFR: "prfr"}, lambda org: _prfr9(org, rom))
     if "rose" in gohma_forms(var).values():   # (owner 2026-12-10: the Pink Devil Gohma's frame, its legs)
@@ -2773,6 +3017,11 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     R.expect(rom, R.off(4, DSMK_AT), DSMK_BYTES, "the Dodongo's bomb check")
     if "dhit" in out:                                   # (grey: the wand only; plum: nothing; the Darkernut's: the game's)
         rom[R.off(4, DHIT_AT):R.off(4, DHIT_AT) + 5] = J(0x4C, "dhit") + b"\xEA\xEA"
+    if "rbomb" in out:                                  # (owner 2026-12-11: the rose one's - no eating; the boomerang
+        R.expect(rom, R.off(4, RBOMB_AT), bytes([0x20, DOD_BOMB & 0xFF, DOD_BOMB >> 8]), "the Dodongo's bomb check")
+        rom[R.off(4, RBOMB_AT):R.off(4, RBOMB_AT) + 3] = J(0x20, "rbomb")      #  hits it: its mask's boomerang bit off)
+        R.expect(rom, R.off(4, BOOM_MASK_AT), b"\xA9\xFF\x9D\xB2\x04", "the Dodongo's collision mask")
+        rom[R.off(4, BOOM_MASK_AT) + 1] = 0xFF ^ BOOM_BIT
     if "dsmk" in out:                                   # (the Darkernut form's: no blast stun, fire's)
         rom[R.off(4, DSMK_AT):R.off(4, DSMK_AT) + 4] = J(0x20, "dsmk") + b"\xEA"
     for at in DPAL_AT:
