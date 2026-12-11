@@ -66,6 +66,8 @@ def second_quest_option(rom: bytearray) -> bytearray:
     from . import space
     out = second_quest(rom)
     space.reset(out)
+    from .enemies2 import keep_wbeam
+    keep_wbeam(out)                     # (owner 2026-12-10: the wand trampoline's WRAM room, before the recorder's stub)
     for s in range(128):
         q = out[F + s] >> 6
         if q == 1:
@@ -424,7 +426,13 @@ def place_levels(rom: bytearray, quest: int, mode: str, rng) -> None:
             rom[B + s] = k << 2 | rom[B + s] & 3
         return
     assert mode == "open", mode
-    cands = [s for s in screens if s != H8 and set(ways_in(rom, s, quest, True)) & OPEN_KINDS]
+    # (owner 2026-12-10: "raft spots aren't open") and Link walks to its way in from the start, on foot - no raft,
+    # ladder or recorder (H8's land: every start option's reaches the wood sword cave, on it)
+    w = walk(rom)
+    land = reach(w, start_node(w, H8, 8))
+    cands = [s for s in screens if s != H8 and set(ways_in(rom, s, quest, True)) & OPEN_KINDS
+             and entrance_nodes(rom, w, s) & land]
+    assert len(cands) >= 8, f"Open 1-8: only {len(cands)} screens Link walks to"
     for k, t in zip(range(1, 9), rng.sample(cands, 8)):
         x = next(s for s in screens if rom[B + s] >> 2 == k)
         dx, dt = rom[B + x] >> 2, rom[B + t] >> 2
@@ -1535,7 +1543,7 @@ def entrance_nodes(rom: bytes, w: dict, s: int) -> set:
     out = set()
     for c, squares in enumerate(lay):
         for r, sq in enumerate(squares):
-            if sq == SQ_OPEN or (sq == SQ_ARMOS and c == armos_col):
+            if sq in (SQ_OPEN, SQ_GRAVE) or (sq == SQ_ARMOS and c == armos_col):   # (a gravestone: Link pushes it)
                 for dr in range(2 * r - 1, 2 * r + 4):
                     for dc in range(2 * c - 2, 2 * c + 3):
                         if (dr, dc) in rg.positions:

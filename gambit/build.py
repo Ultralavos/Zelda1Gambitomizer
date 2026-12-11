@@ -101,6 +101,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import space
     out = R.expand(src)                 # (256 KB: banks 8-14 new; gambit.rom)
     space.reset(out)
+    from . import enemies2 as E2w       # (owner 2026-12-10: the bone grey Manhandla's wand hook: its trampoline in bank 1's
+    E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None)   #  first bytes, which the game copies into WRAM -
+                                        #  before anything else takes them; again after the second quest's new ROM)
     from . import columns as CL0
     CL0.OLD.pop(id(out), None)          # (a ROM before at the same id: its heaps' moves aren't this one's)
     import random

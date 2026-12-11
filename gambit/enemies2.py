@@ -317,6 +317,30 @@ MANF, MPREV, MBITE = 0x017D, 0x017E, 0x017F
 # masks, each frame), the wand's beam twice (WBEAM, every bank's common stub: WRAM $7CCA's beam damage). MBITE the
 # volley's bombs left, MIMM their gap (the plum's RAM: one Manhandla form a seed). GMFR: the armed play frame.
 GM_GAP, GM_FIRST, BOMB_BIT, WAND_BIT, WBEAM_AT, WBEAM_BYTES = 16, 60, 0x08, 0x10, 0x7CCA, bytes.fromhex("9820867d")
+# (owner 2026-12-10, a freeze: Level 9's guard) WRAM $6C90-$7EFF is the game's copy of bank 1 $A500-$B76F, so the
+# hook's JSR (WRAM, run with whichever bank is in: 4 for the monsters, 1 for the people - the guard) goes to a
+# trampoline there, bank 1 $B760 (WRAM $7EF0): Manhandla (bank 4's) to WBEAM, the rest the game's $7D86
+WRAM_COPY, WRAM_DELTA = (0xA500, 0xB770), 0x3870
+WBEAM_TRAMP = {}
+
+
+def reserve_wbeam(rom: bytearray, var=None) -> None:
+    """Before anything else takes bank 1's room (right after space.reset): the trampoline's 14 bytes (bone grey only;
+    var None: New Enemies off, none). gambit.overworld.second_quest_option's new ROM: keep_wbeam."""
+    WBEAM_TRAMP.pop("at", None)
+    if var is None or {**DEFAULT_FORMS, **var}["manhandla"] != "grey":
+        return
+    from . import space
+    at = space.alloc(rom, "bank1", b"\xFF" * 14)
+    assert at + 14 <= WRAM_COPY[1], "the wand trampoline isn't in the WRAM copy"
+    WBEAM_TRAMP["at"] = at                 # (the build's: its ROM may be a new object by apply)
+
+
+def keep_wbeam(rom: bytearray) -> None:
+    """A new ROM object (space.reset): the trampoline's room taken again, first, if this build has one."""
+    if "at" in WBEAM_TRAMP:
+        from . import space
+        assert space.alloc(rom, "bank1", b"\xFF" * 14) == WBEAM_TRAMP["at"]
 MIMM = D1SAVE                           # (never in the plum Digdogger's room) the newest Keese's immune frames left
 MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
 MDIE_AT, MDIE_BYTES = 0xA279, bytes.fromhex("ee830360")        # bank 4: a head gone (INC its speed-up / RTS)
@@ -2174,19 +2198,23 @@ def vire_table(world, groups=None) -> bytes:
     """(owner 2026-12-08) Each level's (0-9) pick for the orange Vire's split: the first of VIRE_PICKS its enemy group
     has (groups: Enemy Mix's dealt groups, tier: member names; else the game's), 0 none."""
     import zora.generate.steps.shuffle_enemy_groups as SEG
-    from zora.model.enums import Enemy, EnemySpriteSet
-    tiers = {EnemySpriteSet.A: 0, EnemySpriteSet.B: 1, EnemySpriteSet.C: 2}
+    from zora.model.enums import Enemy
     if groups is None:
         groups = {}
         for e, g in SEG.OLD_ENEMY_GROUPS.items():
             groups.setdefault(g, []).append(e.name)
+    # (owner 2026-12-10, a bug report: Level 6's Vires split into Wizzrobes drawn with the Goriyas' tiles) a Vire is
+    # only ever where its own group's tiles are loaded, so its split comes from its own group - not the level's
+    # recorded sprite set, which can differ from the one the game loads for it
     out = bytearray(10)
+    vg = next((g for g, names in groups.items() if "VIRE" in names), None)
+    if vg is None:
+        return bytes(out)
+    have = {Enemy[n].value for n in groups[vg]}
+    pick = next((t for t in VIRE_PICKS if t in have), 0)
     for lv in world.levels:
-        k = lv.level_num
-        if not 1 <= k <= 9:
-            continue
-        have = {Enemy[n].value for n in groups.get(tiers.get(lv.enemy_sprite_set, -1), [])}
-        out[k] = next((t for t in VIRE_PICKS if t in have), 0)
+        if 1 <= lv.level_num <= 9:
+            out[lv.level_num] = pick
     return bytes(out)
 
 
@@ -2305,7 +2333,14 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     mg = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "grey"
     if mg:                              # (the bone grey Manhandla's: the wand's beam twice)
         R.expect(rom, R.off(1, WBEAM_AT + 0x3870), WBEAM_BYTES, "the beam's damage")
-        rom[R.off(1, WBEAM_AT + 0x3870) + 1:R.off(1, WBEAM_AT + 0x3870) + 4] = J(0x20, "wbeam")   # (its TYA kept)
+        at = WBEAM_TRAMP.get("at")
+        assert at is not None, "reserve_wbeam first"
+        w = at - WRAM_DELTA                     # (its WRAM address)
+        wb = out["wbeam"]
+        t = bytes([0xBC, 0x4F, 0x03, 0xC0, MANH, 0xF0, 0x04, 0xA8, 0x4C, 0x86, 0x7D, 0x4C, wb & 0xFF, wb >> 8])
+        assert len(t) == 14                     # (LDY $034F,X / CPY #MANH / BEQ / TAY / JMP $7D86 / JMP WBEAM)
+        rom[R.off(1, at):R.off(1, at) + 14] = t
+        rom[R.off(1, WBEAM_AT + 0x3870) + 1:R.off(1, WBEAM_AT + 0x3870) + 4] = bytes([0x20, w & 0xFF, w >> 8])   # (its TYA kept)
     for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"),
                           *(() if mg or {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose"
                             else ((MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),)),   # ($A27C's RTS stays: a branch's)
