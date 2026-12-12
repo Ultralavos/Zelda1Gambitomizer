@@ -18,6 +18,11 @@ when Link levels up.
               B  BUY ONE AND THE OTHERS / ARE GONE.
               C  IF YOU DON'T BUY NOW, / MY WARES MAY CHANGE / ONCE YOU LEVEL UP.
               D  I HAVE BETTER WARES / THAN THE OTHERS.
+  decks     (owner 2026-12-12, Item Shop Decks: on / off / random, Gambitomize only) each shop kind a deck instead:
+            SHOP_DECK_ODDS rolled once by the seed (lasting items only), the same line at every level (no level-up
+            for Shop D either); an offer is still PICK's first three Link can get, and a purchase still closes the
+            shop. gambit.overworld.deck_shops takes the shops down to A 3, B 2, C 2, D 1 (one door repair, the rest
+            small and medium secrets); Shop C says only IF YOU DON'T BUY NOW, / MY WARES MAY CHANGE.
   secrets   each size's amount rolled once per seed (every cave of that size the same): small 1-20, medium 20-45,
             large 51-150.
 
@@ -165,11 +170,37 @@ def top(line, lab, relics=True):
     return ["relic"] + [n for n in line if n != "relic"] if relics and lab in RELIC_TOP else line
 
 
-def lines(seed, relics: bool = False):
-    """[kind][band] -> item names: kind 0 the old men, 1-4 shops A-D."""
+# (owner 2026-12-12) Item Shop Decks: each shop kind's deck, rolled once by the seed from its odds (out of 100; no
+# repeats, likelier items tend to come first): lasting items only. A visit offers the first three Link can still get
+# (an upgrade he can't have yet: its lower tier), whatever his level; buy one and that shop is closed, as before.
+# (Drafted 2026-12-12 for the owner to tweak.)
+SHOP_DECK_ODDS = [
+    {"boomerang": 15, "blue candle": 15, "bait": 15, "arrows": 15, "bomb upgrade": 10, "magic shield": 10,     # A
+     "power bracelet": 5, "raft": 5, "ladder": 5, "recorder": 5},
+    {"bow": 15, "white sword": 15, "wand": 10, "ladder": 10, "recorder": 10, "raft": 10, "power bracelet": 10,  # B
+     "red candle": 10, "magic boomer": 5, "red book": 5},
+    {"blue ring": 15, "magic shield": 10, "silver arrows": 10, "bow": 10, "wand": 10, "red candle": 10,         # C
+     "magic boomer": 10, "red book": 10, "bomb upgrade": 10, "magic key": 5},
+    {"magical sword": 20, "red ring": 20, "silver arrows": 15, "magic key": 15, "blue ring": 10,               # D
+     "white sword": 10, "wand": 10},
+]
+assert all(sum(o.values()) == 100 and set(o) <= set(NAMES) for o in SHOP_DECK_ODDS)
+DECK_WORDS_C = ["IF YOU DON'T BUY NOW,", "MY WARES MAY CHANGE."]   # (no levels with the decks)
+
+
+def shop_decks(seed):
+    """[shop kind 0-3] -> item names, in the order the deck deals."""
+    return [roll(o, random.Random(f"gambitomizer {seed} shop deck {k}")) for k, o in enumerate(SHOP_DECK_ODDS)]
+
+
+def lines(seed, relics: bool = False, decks: bool = False):
+    """[kind][band] -> item names: kind 0 the old men, 1-4 shops A-D (decks: each shop's deck at every band)."""
     t = table(relics)
     out = []
     for kind in range(KINDS):
+        if decks and kind:
+            out.append([list(shop_decks(seed)[kind - 1]) for _ in t])
+            continue
         r = random.Random(f"gambitomizer {seed} offers {kind}")
         col = 0 if kind == 0 else 1
         out.append([top(roll({k: v[col] for k, v in t[lab].items()}, r), lab, relics) if col == 0 else
@@ -757,19 +788,19 @@ def wood_prices(seed):
 
 
 def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secret=None, gambit: bool = True,
-          relics: bool = False, rare: bool = False) -> dict:
+          relics: bool = False, rare: bool = False, decks: bool = False) -> dict:
     """The shops, the secret amounts and the engine; returns the engine's labels (gambit.oldman uses PICK). With
     shrines, their prize lines are kind 5 (lines 70-83). gambit False (Gambitomize off, owner 2026-12-03): the shops,
     the sword caves, the hint folk and the secret amounts as vanilla; the engine only for the shrines' prizes, the
     smuggler and the relic shops."""
-    ls, pr = lines(seed, relics), prices(seed)
+    ls, pr = lines(seed, relics, decks and gambit), prices(seed)
     if not gambit:
         wood = "off"
     if shrines:
         ls.append(shrine_lines(seed, relics))
     b1 = lambda x: R.off(1, x)
     # the quotes: the four shops' words over the old ones
-    for q, w in (zip(SHOP_QUOTES, WORDS) if gambit else ()):
+    for q, w in (zip(SHOP_QUOTES, WORDS[:2] + [DECK_WORDS_C if decks else WORDS[2]] + WORDS[3:]) if gambit else ()):
         p = rom[b1(QUOTES) + 2 * q] | rom[b1(QUOTES) + 2 * q + 1] << 8
         end = p
         while rom[b1(end)] & 0xC0 != 0xC0:

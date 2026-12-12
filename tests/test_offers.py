@@ -79,3 +79,34 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         t = OF.words([f"SHOW ME {count} TRIFORCES", "AND YOU CAN HAVE THIS."])
         assert g[R.off(1, p):R.off(1, p) + len(t)] == t
     print(var, "triforce caves ok")
+
+# (owner 2026-12-12) Item Shop Decks: each kind's deck every item of its odds once; every band the deck; the shops
+# 3/2/2/1 (Relics or not), the caves taken off a door repair and secrets; Shop C's words; the lines in the ROM
+from gambit import overworld as O, build as B
+for seed in range(20):
+    d = OF.shop_decks(seed)
+    assert [set(x) for x in d] == [set(o) for o in OF.SHOP_DECK_ODDS] and all(len(x) == len(set(x)) for x in d)
+    ls = OF.lines(seed, False, True)
+    assert all(ls[k + 1][b] == d[k] for k in range(4) for b in range(OF.BANDS)) and ls[0] == OF.lines(seed)[0]
+for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
+    van = open(os.environ[var], "rb").read()
+    off = build(van, seed=4)
+    assert build(van, seed=4, shopdecks="off") == off
+    for ow, rel in (("gambit", "on"), ("gambit", "off"), ("1q", "on"), ("chaos", "off")):
+        q = 2 if ow == "2q" else 1
+        n = lambda g: {k: sum(1 for s in range(128) if g[O.B + s] >> 2 == k and O.ways_in(g, s, q, True))
+                       for k in O.DECK_SHOPS}
+        base = n(build(van, ow, seed=4, relics=rel))
+        g = build(van, ow, seed=4, relics=rel, shopdecks="on")
+        count = n(g)
+        relic = base[O.SHOP_A] - (3 if rel == "on" else 4)      # (the relic shops and the book: shop A's cave)
+        assert count == {**O.DECK_SHOPS, O.SHOP_A: 3 + relic}, (ow, rel, base, count)
+        assert sum(1 for kind, to in O.TRIMMED.values() if to == O.DOOR_REPAIR) == 1
+        assert all(to in (O.DOOR_REPAIR, O.SECRET_SMALL, O.SECRET_MED) for _, to in O.TRIMMED.values() if _ != O.SHOP_C or to != O.POTION)
+        data, _ = OF.pack(OF.lines(B.SEED[0], rel == "on", True))
+        assert bytes(data[:40]) in g
+        p = g[R.off(1, OF.QUOTES) + 2 * OF.SHOP_QUOTES[2]] | g[R.off(1, OF.QUOTES) + 2 * OF.SHOP_QUOTES[2] + 1] << 8
+        t = OF.words(OF.DECK_WORDS_C)
+        assert g[R.off(1, p):R.off(1, p) + len(t)] == t
+    assert build(van, "gambit", seed=4, gambitomize="off", shopdecks="on") == build(van, "gambit", seed=4, gambitomize="off")
+    print(var, "item shop decks ok")

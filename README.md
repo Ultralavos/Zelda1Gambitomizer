@@ -333,6 +333,16 @@ way), and each arrow in its eye (its health down) 10 pairs more, one each 12 fra
 turns, the swapped deal (a red purple Gohma's bats), the jade Digdogger on the shared traps; no lag frame (2400 frames
 moving, a burst every 300).
 
+Item Shop Decks (`--shopdecks on|off|random`, owner 2026-12-12; `gambit/offers.py`, `gambit/overworld.py`'s
+deck_shops; Gambitomize only, off by default): the shops go down to A 3, B 2, C 2, D 1 (after Relics' trim; the caves
+taken off become one door repair and small / medium secrets), and each kind has a deck rolled once by the seed from
+its odds table (offers.SHOP_DECK_ODDS, lasting items only). The deck is that kind's line at every level, so PICK
+offers the first three items Link can still get (an upgrade's lower tier when he lacks it); a purchase still closes
+the shop. Shop C's words lose "ONCE YOU LEVEL UP". It joins the flagset only when on (seeds with it off as before), is
+drawn last among the random options, and is the last place of flags format I. The spoiler log lists the decks.
+Checked in the emulator (PRG1): shops A, B, C and D offer their decks' first three, and Shop C skips the bow once
+Link has it.
+
 Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
 Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads
 (ZORA's odds: A and B even, Patra's C rare, rarer in later levels; bank 3's boss-set pointers $8014); Level 9 stays as

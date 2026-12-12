@@ -165,6 +165,8 @@ each sword, ring and triforce piece he holds.</dd>
 <dt>Difficulty</dt><dd>Gambitomize only. <b>Casual</b>, <b>Normal</b> (the default, and the rules this booklet
 describes) or <b>Hardcore</b>. Page @@DF@@.</dd>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
+<dt>Item Shop Decks</dt><dd>Gambitomize only. Fewer shops, each kind with its own deck of wares set by the seed.
+Page @@SP@@.</dd>
 </dl>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
@@ -241,6 +243,10 @@ are gone</b>, and that shop closes for good. There are four kinds, and each keep
 <p>Until Link buys, the wares are worked out again each visit, so a shop you skipped may offer something better
 later. The <b>magical sword</b> and the <b>silver arrows</b> wait for all 8 triforce pieces: no shop sells them
 before.</p>
+<div class="hint"><b>ITEM SHOP DECKS</b> With this option on there are fewer shops: 3 of A, 2 of B, 2 of C and 1
+of D (the rest become a door repair and secret caves). Each kind deals from its own deck, set by the seed: a visit
+offers the first three items in it that Link doesn't have yet, whatever his level. Buy one and that shop closes, as
+always. Shop C's keeper says only IF YOU DON'T BUY NOW, MY WARES MAY CHANGE.</div>
 </section>''')
 P('''<section class="page"><h1 class="band">DIFFICULTY</h1>
 <p>This booklet describes <b>Normal</b>, the default. The other two change only what's below.</p>
@@ -684,7 +690,8 @@ rows = "".join(f'<div class="tr"><span>{E(t)}</span><span class="dots"></span><s
                for t, m in toc)
 pages[1] = pages[1].replace("@@TOC@@", rows)
 refs = {"@@GZ@@": "GAMBITOMIZED!", "@@OW@@": "THE OVERWORLD", "@@MK@@": "MARKERS", "@@LV@@": "LEVELING",
-        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>", "@@DF@@": "DIFFICULTY"}
+        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>", "@@DF@@": "DIFFICULTY",
+        "@@SP@@": "GAMBITOMIZED! (CONT.)</h1>\n<h2>Shops"}
 for k, m in refs.items():
     pages[:] = [pg.replace(k, str(find(m))) for pg in pages]
 for i, p in enumerate(pages):

@@ -101,6 +101,11 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
             else:
                 names.append(FILLER[k - DK.FILL_KIND])
         out += ["ITEM DECK (in the order it deals)"] + [f"  {i + 1:2}. {n}" for i, n in enumerate(names)] + [""]
+    if gz and opts.get("item shop decks"):   # (owner 2026-12-12: Item Shop Decks)
+        out.append("SHOP DECKS (in the order they deal: a visit offers the first three Link can still get)")
+        for k, d in enumerate(OF.shop_decks(draw)):
+            out.append(f"  Shop {'ABCD'[k]}: " + ", ".join(_title(n) for n in d))
+        out.append("")
     if not gz:                          # (owner 2026-12-09: Gambitomize off - no deck: where the items are;
         items = _items(rom)             #  Leveling on: the containers left are blue potions, gambit.leveling)
         if opts.get("leveling") == "on":

@@ -26,7 +26,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
           ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
           bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8, spoiler="off",
-          race="off", _flagset=None) -> bytes:
+          race="off", shopdecks="off", _flagset=None) -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -82,10 +82,12 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         ow = opt.choice(OVERWORLDS[:4])  #  they play)
     from . import markers as M0
     markers = M0.pick(markers, opt.random())
+    shopdecks = onoff(shopdecks) and gambitomize   # (owner 2026-12-12: Item Shop Decks, gambit.offers; drawn last: the
+                                                   #  other random options' draws as before)
     flagset = "|".join(str(v) for v in (ow, markers, dungeonset, dungeons, leveling, start, woodsword, shrines, items,
                                         enemies, relics, gambitomize, majors, candles, mix, ehp, elv, bhp, blv, elmode,
                                         ganonzelda, HD.HARD["on"], HD.HARD["core"], bossgroups, owshuffle, need,
-                                        spoiler == "on", deal, race == "on"))
+                                        spoiler == "on", deal, race == "on") + (("shopdecks",) if shopdecks else ()))
     seed = f"{seed}|{flagset if _flagset is None else _flagset}"
     SEED[:] = [seed]   # (_flagset: tests that compare two options' games)
     bdeal = None
@@ -169,6 +171,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     overworld.TRIMMED.clear()
     if relics:                          # (owner 2026-12-11: shops A and C 3 each - a medium secret, a third relic shop)
         overworld.trim_shops(out, quest, random.Random(f"gambitomizer {seed} trim shops"))
+    if shopdecks:                       # (owner 2026-12-12: the shops 3, 2, 2, 1 - a door repair and secrets)
+        overworld.deck_shops(out, quest, random.Random(f"gambitomizer {seed} deck shops"))
     relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (three potion shops, the book's)
     overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
     overworld.fix_recorder(out, quest)  # (the whirlwind to the levels where the deal put them)
@@ -210,7 +214,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         DG.write(out, DG.LAST, dungeonset)
     eng = offers.apply(out, seed, shrines,   # (Gambitomize: the shops, prices, secret amounts; old men's items;
                        "hearts" if leveling == "on" else "taken", secret, gambitomize,   #  the wood sword cave's
-                       relics, rare_gold)                                               #  shop; Relics: the relic odds)
+                       relics, rare_gold, shopdecks)                                               #  shop; Relics: the relic odds)
     if gambitomize:                     # (off: the levels' old men as vanilla)
         oldman.apply(out, moved, eng["labels"], men, oldman.takers(seed))
     oldman.tunic_fix(out)               # (owner 2026-12-09: a ring from a person shows on Link at once)
@@ -328,7 +332,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
         "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
         "shrines": shrines, "leveling": leveling, "dungeon quest": dungeonset, "dungeon rooms": dungeons,
-        "_seed": seed, "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
+        "item shop decks": shopdecks, "_seed": seed, "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
     if secret and secret["spot"]:
         SPOILER[0] += f"\nSMUGGLER'S CAVE (opens with all 4 shrine prizes)\n  {overworld.name(secret['spot']['screen'])}\n"
     if race == "on":                    # (owner 2026-12-08: Race ROM, last: the levels' and overworld's data scrambled)
@@ -398,7 +402,7 @@ def main(argv):
     src = open(args[0], "rb").read()
     sc = {}
     for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix", "owshuffle", "triforces", "trimin",
-              "trimax", "spoiler", "race"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+              "trimax", "spoiler", "race", "shopdecks"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])

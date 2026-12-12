@@ -1000,6 +1000,29 @@ def trim_shops(rom: bytearray, quest: int, rng) -> tuple:
     return tuple(out)
 
 
+# (owner 2026-12-12) Item Shop Decks: the shops down to A 3, B 2, C 2, D 1; the caves taken off: one door repair,
+# the rest small and medium secrets (at least one of each when there are three or more)
+SHOP_B, SHOP_D, DOOR_REPAIR, SECRET_SMALL = 0x1E, 0x20, 0x17, 0x23
+DECK_SHOPS = {SHOP_A: 3, SHOP_B: 2, SHOP_C: 2, SHOP_D: 1}
+
+
+def deck_shops(rom: bytearray, quest: int, rng) -> list:
+    """(owner 2026-12-12, Item Shop Decks) Each shop kind down to DECK_SHOPS (after Relics' trim_shops); the caves
+    taken off become one door repair, then small / medium secrets. Their screens."""
+    gone = []
+    for kind, keep in DECK_SHOPS.items():
+        caves = sorted(s for s in range(128) if rom[B + s] >> 2 == kind and ways_in(rom, s, quest, True))
+        rng.shuffle(caves)
+        gone += [(s, kind) for s in caves[keep:]]
+    rng.shuffle(gone)
+    to = [DOOR_REPAIR] + ([SECRET_SMALL, SECRET_MED] if len(gone) > 2 else [])
+    to += [rng.choice((SECRET_SMALL, SECRET_MED)) for _ in range(len(gone) - len(to))]
+    for (s, kind), d in zip(gone, to):
+        rom[B + s] = (rom[B + s] & 0x03) | (d << 2)
+        TRIMMED[s] = (kind, d)
+    return [s for s, _ in gone]
+
+
 def swap_take_anys(rom: bytearray, quest: int, rng) -> dict:
     """The take-any caves (destination $11) the overworld's quest reaches -> TAKE_ANY_SWAP. Returns {screen: dest}."""
     screens = [s for s in range(128) if rom[B + s] >> 2 == 0x11 and ways_in(rom, s, quest, True)]
