@@ -81,7 +81,8 @@ overworlds, reshaped dungeons, four <b>shrines</b>, <b>experience</b>, <b>relics
 <tr><th>Up + A</th><td>On the item screen, controller 2: Continue / Save / Retry (controller 1 with the Player option)</td></tr>
 </table>
 <div class="hint"><b>HINT</b> Link's <b>level</b> is how many heart containers he has. Old men, shops,
-shrines and enemies all look at it, so this booklet talks about it a lot.</div>
+shrines and enemies all look at it, so this booklet talks about it a lot. New enemies also take Link's rings and
+swords into account (page @@EN@@).</div>
 </section>''')
 
 # ---------------- building
@@ -391,7 +392,8 @@ his sword (the A button) hits for.</p>
 <tr><td>Blue Wizzrobe</td><td>15</td><td>Aquamentus</td><td>15</td></tr></table>
 <h2>Link's Level</h2>
 <p>Link's level is his number of heart containers. Old men and shops offer by it, shrines prize by it, and with
-<b>New Enemies</b> the monsters grow by it. Without Leveling, the deck carries 9 heart container cards instead.</p>
+<b>New Enemies</b> the monsters grow by it. New enemies also take Link's rings and swords into account (see Enemies
+That Grow, page @@EN@@). Without Leveling, the deck carries 9 heart container cards instead.</p>
 <div class="hint"><b>HINT</b> Fight early: the same Octorok is worth less once you're stronger.</div>
 </section>''')
 
