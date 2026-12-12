@@ -159,6 +159,7 @@ PAT_FRAME, EYE_FRAMES = 200, (144, 145)
 CENTER_T, EYE_T = 0xF8, 0xFC
 WORDS = ["ZELDA IS MINE!"]
 WAIT, SHOT_T, FLAME_HP, FAIRY_HP, OM_HP, POT_T, REV_T = 60, 90, 0xA0, 0x80, 0xF0, 120, 160
+RING_R = 28                             # (the flames' and fairies' ring round him, px)
 TWIN_ST, TWIN_SPD, HOLD_STUN = 14, 0x200, 100   # (a BAT state past the rose ones: bank 9's FYDR flies
                                         #  and draws it; HOLD_STUN over FREEZE_T: the frost bosses' ice blue never)
 FLAME8 = ["...1....", "...1....", "..11....", "..121...", ".1221...", ".12221..", "1222221.", "1223221.",
@@ -288,7 +289,7 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
             a.b(0xA9, OM_HP).abs(0x8D, 0x0486).abs(0x8D, OHP).b(0xA9, SHOT_T).abs(0x8D, OBT).abs(0xEE, OMBF).b(0x60)
             a.label(f"y{i}k").b(*[1 if s in keep else 0 for s in range(12)])
         elif k == "fight":  # (arg 1: flames, beams; 2: fairies, twins)
-            a.b(0xA9, 0x02).abs(0x8D, PATF).abs(0x20, "eyes").b(0x85, 0x0E)
+            a.b(0xA9, 0x02).abs(0x8D, PATF).abs(0x20, "eyes").b(0x85, 0x0E).abs(0x20, "ring")
             if arg == 2:
                 a.abs(0x20, "twhit")
             a.b(0xA5, 0x0E).br(0xD0, f"f{i}s")
@@ -375,6 +376,20 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
             a.b(0xA9, len(rec) - 1).abs(0x8D, 0x0301).abs(0xEE, OMBF).b(0x60)
         else:               # done
             a.b(0x60)
+    # RING ($0E the eyes up): the eyes on a ring round him, evenly (their own orbit off: speed 0; the ring turns, OT
+    # its angle; RING_R px) - the Patra's own orbit swings wide and out of the room
+    a.label("ring").abs(0xEE, OT).b(0xA5, 0x0E).br(0xF0, "rg_r").b(0x0A, 0x85, 0x0C, 0x0A, 0x65, 0x0C, 0x85, 0x0C)   # ($0C: n * 6)
+    a.b(0xA0, 0x0B)
+    a.label("rg_l").abs(0xB9, 0x034F).b(0xC9, EYE).br(0xF0, "rg_e").b(0xC9, EYE + 1).br(0xD0, "rg_n")
+    a.label("rg_e").b(0xA9, 0x00).abs(0x99, 0x03BC).b(0xA6, 0x0C).abs(0xAD, OT).b(0x4A, 0x4A).abs(0x7D, "rg_off")
+    a.b(0x29, 0x1F, 0xAA).abs(0xBD, "rg_cos").b(0x18).abs(0x6D, 0x0071).b(0x69, 0x04).abs(0x99, 0x0070)
+    a.abs(0xBD, "rg_sin").b(0x18).abs(0x6D, 0x0085).abs(0x99, 0x0084).b(0xE6, 0x0C)
+    a.label("rg_n").b(0x88).br(0xD0, "rg_l")
+    a.label("rg_r").b(0x60)
+    import math
+    a.label("rg_off").b(*[round(32 * k / n) & 0x1F if k < n else 0 for n in range(0, 8) for k in range(6)])
+    a.label("rg_cos").b(*[round(RING_R * math.cos(2 * math.pi * i / 32)) & 0xFF for i in range(32)])
+    a.label("rg_sin").b(*[round(RING_R * math.sin(2 * math.pi * i / 32)) & 0xFF for i in range(32)])
     # EYES: A = the Patra's eyes up
     a.label("eyes").b(0xA9, 0x00, 0x85, 0x0E, 0xA0, 0x0B)
     a.label("ey_l").abs(0xB9, 0x034F).b(0xC9, EYE).br(0xF0, "ey_o").b(0xC9, EYE + 1).br(0xD0, "ey_n")
