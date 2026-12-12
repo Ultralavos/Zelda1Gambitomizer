@@ -398,7 +398,7 @@ That Grow, page @@EN@@). Without Leveling, the deck carries 9 heart container ca
 </section>''')
 
 # ---------------- relics
-_bk = ["the " + RL.NAMES[n] for n in RL.BOOK_RELICS]   # (the book old man's list, from gambit.relics: boss stones too)
+_bk = ["the " + RL.NAMES[n] for n in RL.BOOK_RELICS]   # (the Book Enchanter's list, from gambit.relics: boss stones too)
 BOOK_LIST = ", ".join(_bk[:-1]) + " and " + _bk[-1]
 BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
               " seventeen eighteen nineteen twenty".split() + [str(n) for n in range(21, 40)])[len(_bk) - 1]
@@ -410,8 +410,8 @@ shows one relic of each tier: <b>buy one, and the others there are gone</b>. The
 relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
 <p>Link can hold <b>three</b> (the book's doesn't count). Once he has three, a relic shop sells ordinary wares, as a
 better shop would.</p>
-<h2>The Book Old Man</h2>
-<p>A third cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
+<h2>The Book Enchanter</h2>
+<p>A third cave holds the <b>Book Enchanter</b>, an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
 says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe {BOOK_COUNT}: {BOOK_LIST},
 and only those your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
 already own and could have, at <b>half price</b>. The book turns blue and carries that relic's power, a fourth
@@ -470,8 +470,8 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
     "Stone of the Dueling Wizard": "Wizzrobes no longer shrug off the wand: its swing and its beam both hurt them.",
     "Anti-Magic Charm": "Beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells; rings still halve that), but Link shoots no beams of his own: no sword beam, no wand shot. Never in a seed with the Beam Emblem, the Boomstick, the Stone of the Dueling Wizard or the Fire Bracelet.",
-    "Doomsday Clock": "A clock Link picks up kills every monster in the room instead of stopping them; they drop items and give XP as ever. Bosses, Bubbles and traps are spared. The old man's book can offer it.",
-    "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The old man's book can offer it.",
+    "Doomsday Clock": "A clock Link picks up kills every monster in the room instead of stopping them; they drop items and give XP as ever. Bosses, Bubbles and traps are spared. The Book Enchanter can offer it.",
+    "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The Book Enchanter can offer it.",
     "Power Potion Powder": "Link sprinkles some into every potion he drinks: drinking one gives all his weapons 2 more damage until he leaves the room. A seed has this powder or the Defense one, never both.",
     "Defense Potion Powder": "Link sprinkles some into every potion he drinks: drinking one doubles his defense (he takes half the damage) until he leaves the room. A seed has this powder or the Power one, never both.",
     "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger and Gleeok), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
