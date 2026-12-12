@@ -72,6 +72,7 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
     out = [f"GAMBITOMIZER SPOILER LOG", f"Seed {seed}", ""]
     out += [f"  {k}: {v}" for k, v in opts.items() if not k.startswith("_")] + [""]
     gz, rel = opts.get("gambitomize"), opts.get("relics")
+    draw = opts.get("_seed", seed)      # (the seed with its flagset: every draw's - the one shown only titles it)
     st = rom[O.START_SCREEN]
     out += ["START SCREEN", f"  {O.name(st)}", ""]
     out += ["ENTRANCES (screen: what is there - the way in)"]
@@ -83,10 +84,10 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
         what = special.get(s) or (f"Level {d}" if 1 <= d <= 9 else DEST.get(d, f"cave ${d:02X}"))
         out.append(f"  {O.name(s):4} {what} - {', '.join(w)}")
     out.append("")
-    amounts = OF.secrets(seed) if gz else VANILLA_SECRETS
+    amounts = OF.secrets(draw) if gz else VANILLA_SECRETS
     out += ["SECRET AMOUNTS"] + [f"  {n}: {amounts[c]} rupees" for _, c, n in SECRET_CAVES] + [""]
     if gz:
-        d = DK.make(seed, opts.get("_hearts", 0), rel)
+        d = DK.make(draw, opts.get("_hearts", 0), rel)
         names = []
         for k in d["deck"]:
             if k < len(DK.KINDS):
