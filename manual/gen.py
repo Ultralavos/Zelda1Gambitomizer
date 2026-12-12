@@ -474,6 +474,7 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The Book Enchanter can offer it.",
     "Power Potion Powder": "Link sprinkles some into every potion he drinks: drinking one gives all his weapons 2 more damage until he leaves the room. A seed has this powder or the Defense one, never both.",
     "Defense Potion Powder": "Link sprinkles some into every potion he drinks: drinking one doubles his defense (he takes half the damage) until he leaves the room. A seed has this powder or the Power one, never both.",
+    "Frozen Wand Tip": "The wand's shot deals only 1 damage, but anything it can hurt is frozen in place for about 4 seconds (not bosses). In levels, water, lava and the river of blood freeze over where the shot flies, into ice Link can walk on until he leaves the room. Needs the wand; never in a seed with the Divining Rod or the Anti-Magic Charm.",
     "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger and Gleeok), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
@@ -512,7 +513,7 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Ganon": "Ganon stays visible",
     "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
     "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
-    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame", "Doomsday Clock": "Clocks kill the room", "Heart Retainer": "Continue with full hearts", "Power Potion Powder": "Potions: +2 damage this room", "Defense Potion Powder": "Potions: double defense this room",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame", "Doomsday Clock": "Clocks kill the room", "Heart Retainer": "Continue with full hearts", "Power Potion Powder": "Potions: +2 damage this room", "Defense Potion Powder": "Potions: double defense this room", "Frozen Wand Tip": "Wand shots freeze; ice over water",
 }
 
 

@@ -131,12 +131,24 @@ DEAL_DAMAGE = 0x7C54
 DOOM_TYPES = (tuple(range(0x01, 0x18)) + (0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x21, 0x22, 0x23, 0x24, 0x27, 0x28, 0x2A,
               0x30))       # (Lynels to Like Likes, Peahats, Keese, Armos, Ghini, Wizzrobes, Wallmasters, Ropes, Stalfos, Gibdos)
 FN_BEND = 0x13
-FN_COUNT = 0x59                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+# (owner 2026-12-12) the Frozen Wand Tip: 1 damage (WRAM_POKES); BOOM (the shot's hit) freezes the monster it hits
+# (its stun $3D, FROST_T: one it can hurt - its mask's $10 bit clear - still alive, of DOOM_TYPES: no boss), the
+# monster's slot the WRAM hit check's PHA ($0109 + S in BOOM, the return to $7CD8 under it: a hit, not a wall). The
+# shot's flight ($F379: LDA $0394,X / BNE +0, the game's dead bytes) becomes LDX #FN_ICE / JSR GATE: bank 9's ICE -
+# owned, in a level, the wand's shot ($AC bit 7): the square under its middle, water ($F4: the lava and blood are
+# the level's colors), becomes ice - PlayAreaTiles' four $68 (sand: walkable, below the room's first solid $78; no
+# water layout has sand) and the same through the tile buffer, its attribute quadrant palette 0 (white, grey, blue;
+# the byte's other squares palette 2 unless ice too - a level's play area is all palette 2). The room's next layout
+# brings the water back. X back to the shot's $0E.
+FN_ICE, FROST_T = 0x59, 0x18     # (FROST_T: the stun counts down once in 10 frames - 4 seconds)
+ICE_AT, ICE_BYTES = 0xF379, bytes.fromhex("bd9403d000")
+ICE_TILE, WATER_TILE = 0x68, 0xF4
+FN_COUNT = 0x5A                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
                                           #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50,
                                           #  2026-12-11: gambit.statscreen's RPIC $51, gambit.enemies2's rose
                                           #  Dodongo $52-$53, gambit.enemies' Pols $54, the gold
-                                          #  Aquamentus $55-$56, gambit.rare $57-$58)
+                                          #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
@@ -197,7 +209,8 @@ EXCLUSIVE = ("divining rod", "boomstick")
 MUTEX = {"anti-magic charm": ("sword beams", "stone of the dueling wizard", "boomstick"),   # (+ the Boomstick: its shot)
          "power potion powder": ("defense potion powder", "fire bracelet"),   # (owner 2026-12-09: one or the other;
                                                                           #  POW in the Fire Bracelet's FB_STUB)
-         "fire bracelet": ("boomstick", "anti-magic charm")}     # (owner 2026-12-08: its beams' flames)
+         "fire bracelet": ("boomstick", "anti-magic charm"),
+         "frozen wand tip": ("divining rod", "anti-magic charm")}    # (owner 2026-12-12: no wand shot with them)     # (owner 2026-12-08: its beams' flames)
 # (owner 2026-12-03) The book old man: a third potion shop (shop A's cave, the old man drawn: $0350 $6A). "BRING ME A
 # BOOK WHEN YOU'RE LEVEL N" (N 8-12 a seed; Link's level: his heart containers); at level N with the book: one relic
 # of each tier not seen yet (in its line, Link may have it) at half price; one bought (Link may then hold 4), the
@@ -304,6 +317,8 @@ WRAM_POKES = {
     "anti-magic charm": [(0x711F, 0xA0, 0x4C), (0x7120, 0xF0, 0x55), (0x7121, 0x85, 0xF8), (RODPAL, 0x01, 0x00),
                          (0x7A4A + 0x57, 0x02, 0x80), (0x7A4A + 0x58, 0x02, 0x80), (0x7A4A + 0x59, 0x04, 0x01),
                          (0x7A4A + 0x5A, 0x04, 0x01)],
+    # (owner 2026-12-12) the Frozen Wand Tip: the wand's shot's damage (WRAM $7CB0, the shot's hit: LDY #$20) 1
+    "frozen wand tip": [(0x7CB1, 0x20, 0x10)],
 }
 BOMB_HOOK = 0xF99F                      # (fixed bank) a bomb's blast by a wall: JSR $A3F6 (bank 5: the door's type)
 DOOR_TYPE = 0xA3F6
@@ -419,6 +434,9 @@ PICTURES = {
     "defense potion powder": ["...33...", "...11...", "..1221..", ".123321.", ".123321.", ".122221.", "..1221..",
                               "...11...", "........", "........", "........", "........", "........", "........",
                               "........", "........"],
+    # (owner 2026-12-12) an ice crystal on a wand's tip
+    "frozen wand tip": ["...3....", ".3.3.3..", "..323...", "3332333.", "..323...", ".3.3.3..", "...3....", "...2....",
+                        "..222...", "..121...", "..121...", "..121...", "..121...", "..121...", "..111...", "........"],
     "heart retainer": ["..3333..", ".3....3.", "3.2..2.3", "32222223", "32222223", "3.2222.3", "3..22..3", ".3....3.",
                        "..3333..", "........", "........", "........", "........", "........", "........", "........"],
     "fire bracelet": ["....2...", "...22...", "..2232..", "..2332..", ".233332.", ".233332.", "..2332..", "...22...",
@@ -513,6 +531,7 @@ CATALOG = {
     "heart retainer": (3, 200, 2, None),                    # (owner 2026-12-09)
     "power potion powder": (2, 65, 2, None),                # (owner 2026-12-09; never with the other, MUTEX)
     "defense potion powder": (2, 65, 1, None),              # (owner 2026-12-09)
+    "frozen wand tip": (2, 120, 1, "wand"),                 # (owner 2026-12-12; never with MUTEX's)
 }
 # (owner 2026-12-03) the relics' names (the keys above stay the working names the code uses)
 NAMES = {
@@ -538,6 +557,7 @@ NAMES = {
     "heart retainer": "Heart Retainer",
     "power potion powder": "Power Potion Powder",
     "defense potion powder": "Defense Potion Powder",
+    "frozen wand tip": "Frozen Wand Tip",
 }
 NAMES.update({"mystical map": "Mystical Map", "gem of haste": "Gem of Haste", "ring of bargaining": "Ring of Bargaining",
               "ember hourglass": "Ember Hourglass", "vampiric boomerang": "Vampiric Boomerang",
@@ -590,6 +610,7 @@ EFFECTS = {
     "heart retainer": "Link starts again with every heart full after a continue",
     "power potion powder": "a potion Link drinks gives every weapon +2 damage until he leaves the room",
     "defense potion powder": "a potion Link drinks doubles his defense (half the damage) until he leaves the room",
+    "frozen wand tip": "the wand's shot deals 1 damage and freezes what it can hurt (not bosses); in levels the water, lava or blood it flies over freezes into ice Link can walk on until he leaves the room",
     "fire bracelet": "Link's own flames never burn him; the sword hurts the frost bosses and swinging at them doesn't freeze him; sword and wand beams end in a flame",
 }
 
@@ -970,6 +991,15 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     # 2026-12-03): the caller's return becomes the shot's end ($F411).
     bk = seed_relics.index("boomstick") if "boomstick" in seed_relics else None
     a.label("boom").abs(0x8C, SAVY)
+    if "frozen wand tip" in seed_relics:    # (owner 2026-12-12: a monster hit, FROST_T frozen; X back to FN_BOOM)
+        _owned(a, seed_relics, "frozen wand tip", "bo_nf")
+        a.b(0xBA).abs(0xBD, 0x0108).b(0xC9, 0x7C).br(0xD0, "bo_nf").abs(0xBD, 0x0107).b(0xC9, 0xD8).br(0xD0, "bo_nf")
+        a.abs(0xBC, 0x0109).abs(0xB9, 0x04B2).b(0x29, 0x10).br(0xD0, "bo_nf").abs(0xB9, 0x0485).br(0xF0, "bo_nf")
+        a.abs(0xB9, 0x034F).b(0xA2, len(DOOM_TYPES) - 1)
+        a.label("bo_ft").abs(0xDD, "bo_tab").br(0xF0, "bo_fz").b(0xCA).br(0x10, "bo_ft").br(0x30, "bo_nf")
+        a.label("bo_tab").b(*DOOM_TYPES)
+        a.label("bo_fz").b(0xA9, FROST_T).abs(0x99, 0x003D)
+        a.label("bo_nf").b(0xA2, FN_BOOM)
     if "fire bracelet" in seed_relics:      # (owner 2026-12-08: the Fire Bracelet owned - the book's flame, $F3DE)
         a.abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xD0, "bo_f")
     if bk is not None:
@@ -1350,6 +1380,7 @@ def bank9(seed_relics) -> Asm:
              FN_BDET: "bdet", FN_LVDRAW: "lvdraw", **({FN_BEND: "bend"} if has("fire bracelet") else {}),
              **({FN_DOOM: "doom"} if has("doomsday clock") else {}),
              **({FN_HRET: "hret"} if has("heart retainer") else {}),
+             **({FN_ICE: "ice"} if has("frozen wand tip") else {}),
              **({FN_POTFX: "potfx", FN_POTOFF: "potoff"} if any(map(has, POWDERS)) else {})}
     fl = [names.get(i, "none9") for i in range(FN_COUNT)]
     a.label("f9lo").out += [("lo", f + "_1") for f in fl]
@@ -1366,6 +1397,43 @@ def bank9(seed_relics) -> Asm:
         a.label("dm_x").b(0xCA).br(0xD0, "dm_l").abs(0xAC, SAVY).b(0x60)
         a.label("dm_n").abs(0xAD, 0x04F0).b(0x18, 0x69, 0x10).abs(0x8D, 0x04F0).abs(0xAC, SAVY).b(0x60)
         a.label("dm_tab").b(*DOOM_TYPES)
+    if has("frozen wand tip"):          # (owner 2026-12-12) ICE: the shot's flight, each frame (Y kept; X: $0E)
+        play = 0x6530
+        a.label("ic_x").abs(0xAC, SAVY).b(0xA2, 0x0E, 0x60)
+        a.label("ice").abs(0x8C, SAVY)
+        _owned(a, seed_relics, "frozen wand tip", "ic_x")
+        a.b(0xA5, 0x10).br(0xF0, "ic_x").b(0xA5, 0xAC + 0x0E).br(0x10, "ic_x")
+        a.abs(0xAD, 0x0301).b(0xC9, 0x20).br(0xB0, "ic_x")                    # (the tile buffer long already)
+        a.b(0xA5, 0x84 + 0x0E, 0x18, 0x69, 0x08, 0x38, 0xE9, 0x3D).br(0x90, "ic_x")
+        a.b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x0B).br(0xB0, "ic_x").b(0x85, 0x02)   # $02: the square's row
+        a.b(0xA5, 0x70 + 0x0E, 0x18, 0x69, 0x08, 0x4A, 0x4A, 0x4A, 0x4A, 0x85, 0x03)   # $03: its column
+        a.abs(0x20, "ic_sq").b(0xA0, 0x00, 0xB1, 0x00, 0xC9, WATER_TILE).br(0xD0, "ic_x")
+        a.b(0xA9, ICE_TILE, 0x91, 0x00, 0xC8, 0x91, 0x00, 0xA0, 0x16, 0x91, 0x00, 0xC8, 0x91, 0x00)
+        a.abs(0xAE, 0x0301)                                                     # the tiles: two rows of two
+        a.b(0xA5, 0x02, 0x4A, 0x4A, 0x18, 0x69, 0x21).abs(0x9D, 0x0302).abs(0x9D, 0x0307)
+        a.b(0xA5, 0x02, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x0A, 0x85, 0x04, 0xA5, 0x03, 0x0A, 0x05, 0x04)
+        a.abs(0x9D, 0x0303).b(0x09, 0x20).abs(0x9D, 0x0308)
+        a.b(0xA9, 0x02).abs(0x9D, 0x0304).abs(0x9D, 0x0309)
+        a.b(0xA9, ICE_TILE).abs(0x9D, 0x0305).abs(0x9D, 0x0306).abs(0x9D, 0x030A).abs(0x9D, 0x030B)
+        a.b(0xA9, 0x23).abs(0x9D, 0x030C).b(0xA9, 0x01).abs(0x9D, 0x030E)    # its attribute byte
+        a.b(0xA5, 0x02, 0x4A, 0x18, 0x69, 0x02, 0x0A, 0x0A, 0x0A, 0x85, 0x04, 0xA5, 0x03, 0x4A, 0x05, 0x04)
+        a.b(0x18, 0x69, 0xC0).abs(0x9D, 0x030D)
+        a.b(0xA5, 0x02, 0x29, 0xFE, 0x85, 0x02, 0xA5, 0x03, 0x29, 0xFE, 0x85, 0x03, 0xA9, 0x00, 0x85, 0x04)
+        a.b(0xE6, 0x02, 0xE6, 0x03).abs(0x20, "ic_q").b(0xC6, 0x03).abs(0x20, "ic_q")      # BR, BL
+        a.b(0xC6, 0x02, 0xE6, 0x03).abs(0x20, "ic_q").b(0xC6, 0x03).abs(0x20, "ic_q")      # TR, TL
+        a.b(0xA5, 0x04).abs(0x9D, 0x030F).b(0xA9, 0xFF).abs(0x9D, 0x0310)
+        a.b(0x8A, 0x18, 0x69, 0x0E).abs(0x8D, 0x0301).abs(0x4C, "ic_x")
+        # ic_q: the square ($02 row, $03 column) into $04's next 2 bits: 0 ice, 2 else
+        a.label("ic_q").abs(0x20, "ic_sq").b(0x06, 0x04, 0x06, 0x04, 0xA0, 0x00, 0xB1, 0x00, 0xC9, ICE_TILE)
+        a.br(0xF0, "ic_qr").b(0xA5, 0x04, 0x09, 0x02, 0x85, 0x04)
+        a.label("ic_qr").b(0x60)
+        # ic_sq: ($00) = PlayAreaTiles + 44 * column + 2 * row (Y lost)
+        a.label("ic_sq").b(0xA9, play & 0xFF, 0x85, 0x00, 0xA9, play >> 8, 0x85, 0x01)
+        a.b(0xA5, 0x02, 0x0A, 0x18, 0x65, 0x00, 0x85, 0x00).br(0x90, "ic_s1").b(0xE6, 0x01)
+        a.label("ic_s1").b(0xA4, 0x03).br(0xF0, "ic_sr")
+        a.label("ic_sl").b(0xA5, 0x00, 0x18, 0x69, 44, 0x85, 0x00).br(0x90, "ic_s2").b(0xE6, 0x01)
+        a.label("ic_s2").b(0x88).br(0xD0, "ic_sl")
+        a.label("ic_sr").b(0x60)
     if any(map(has, POWDERS)):          # (owner 2026-12-09) POTFX: a potion drunk; POTOFF: a room entered (Y kept)
         a.label("potfx")
         if has("power potion powder"):
@@ -1644,7 +1712,7 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         assert FB_STUB - 0x3870 == POW_STUB[0]
     nine = bank9(seed_relics)
     assert space.alloc(rom, "bank9", nine.bytes()) == 0x8000
-    for fn in FNS9 + tuple(f for f, n in ((FN_DOOM, "doomsday clock"), (FN_HRET, "heart retainer"),
+    for fn in FNS9 + tuple(f for f, n in ((FN_DOOM, "doomsday clock"), (FN_HRET, "heart retainer"), (FN_ICE, "frozen wand tip"),
                                           (FN_POTFX, POWDERS), (FN_POTOFF, POWDERS))
                            if (set(n) & set(seed_relics) if isinstance(n, tuple) else n in seed_relics)):
         rom[R.off(8, a.labels["flo"]) + fn] = (TO9 - 1) & 0xFF
@@ -1835,6 +1903,9 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
                          (BOOM_HOOK, BOOM_BYTES, bytes([0xA2, FN_BOOM, 0x20, GATE & 0xFF, GATE >> 8]))):
         R.expect(rom, R.off(7, at), old, "the wand (Divining Rod, Boomstick)")
         rom[R.off(7, at):R.off(7, at) + len(new)] = new
+    if "frozen wand tip" in seed_relics:    # (owner 2026-12-12: the shot's flight, bank 9's ICE)
+        R.expect(rom, R.off(7, ICE_AT), ICE_BYTES, "the shot's flight")
+        rom[R.off(7, ICE_AT):R.off(7, ICE_AT) + 5] = bytes([0xA2, FN_ICE, 0x20, GATE & 0xFF, GATE >> 8])
     if "doomsday clock" in seed_relics:     # (owner 2026-12-09: the clock's frame step, bank 9's DOOM)
         R.expect(rom, R.off(7, CLOCK_AT), CLOCK_BYTES, "the play frame's clock step")
         rom[R.off(7, CLOCK_AT):R.off(7, CLOCK_AT) + 14] = bytes([0xAD, 0x6C, 0x06, 0xF0, 0x05, 0xA2, FN_DOOM, 0x20,

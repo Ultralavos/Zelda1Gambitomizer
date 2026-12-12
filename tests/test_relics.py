@@ -31,7 +31,7 @@ from gambit import ram as RAM
 assert all(any(a <= at < a + n and who == "relics" for (a, n), (who, _) in RAM.MAP.items()) for at, _ in RL.PLACES)
 # (owner 2026-12-04; 2026-12-05: seven; 2026-12-06: the boss stones, 12 / 8 / 8) five dealt a tier; the Ring of
 # Bargaining never with Gambitomize off
-assert [sum(c[0] == t for c in RL.CATALOG.values()) for t in (1, 2, 3)] == [12, 16, 13]
+assert [sum(c[0] == t for c in RL.CATALOG.values()) for t in (1, 2, 3)] == [12, 17, 13]
 assert all(n in RL.CATALOG and n in RL.PICTURES for n in RL.BOMB_RELICS) and RL.PREREQ["bombup"] == (0x7C, 9)
 assert set(RL.BOSS_STONES) <= set(RL.BOOK_RELICS) and set(RL.STONE_HOOKS) | set(RL.STONE_BIT) | {"stone of ghoma"} == set(RL.BOSS_STONES) | set(RL.ENEMY_STONES)
 assert all("ring of bargaining" not in RL.pick(random.Random(k), ("ring of bargaining",)) for k in range(30))
