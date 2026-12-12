@@ -149,6 +149,8 @@ const icon = (name, cls = "") => {
   const m = UPI(name);
   return el("img", { src: m ? `img/rel_${m[1].padStart(2, "0")}.png` : `img/${name}.png`, className: `px ${cls}`, alt: "", draggable: false });
 };
+// (owner 2026-12-12) a picker's picture: the bomb upgrade with its big plus (not the plain bombs)
+const omiKids = (img) => (img === "bombs" ? [icon(img), el("b", { className: "bplus", textContent: "+" })] : [icon(img)]);
 const optName = (list, v) => { const m = UPI(v); if (m) return UPGRADES[+m[1]]; const f = list.find((x) => x[0] === v); return f ? f[1] : v; };
 
 // ---------------------------------------------------------------- items, counters, triforce, cards
@@ -195,10 +197,10 @@ function renderTri() {
   renderOM();
 }
 
-// ---------------------------------------------------------------- old men (levels 1-8)
+// ---------------------------------------------------------------- old men (levels 1-9: owner 2026-12-12, Level 9's A7)
 // the shops' wares (lol_choice SHOP_ITEMS, the bookworm's red book, the potion shop's potions): icon, name, gives
 // (owner 2026-11-28) 1.0's shops sell the bomb upgrade (the bomb-bag picture: +1 to the counter) and bomb packs
-const SHOP_WARES = [["key", "Key", null], ["bomb", "Bomb pack", null], ["bait", "Bait", "bait"], ["candle1", "Blue candle", "candle1"],
+const SHOP_WARES = [["key", "Key", null], ["bomb", "Bomb pack", null], ["bombs", "Bomb upgrade", "bombs"], ["bait", "Bait", "bait"], ["candle1", "Blue candle", "candle1"],
   ["boom1", "Boomerang", "boom1"], ["arrow1", "Arrows", "arrow1"], ["heart", "Pity heart", null], ["raft", "Raft", "raft"],
   ["recorder", "Recorder", "recorder"], ["bracelet", "Power bracelet", "bracelet"], ["bow", "Bow", "bow"], ["wand", "Wand", "wand"],
   ["ladder", "Ladder", "ladder"], ["candle2", "Red candle", "candle2"], ["boom2", "Magical boomerang", "boom2"],
@@ -249,7 +251,7 @@ let omOpen = null;
 function renderOM() {
   S.om = S.om || {};
   const box = $("oldmen"); box.replaceChildren();
-  for (let n = 1; n <= 8; n++) {
+  for (let n = 1; n <= 9; n++) {
     const o = S.om[n] || {};
     const auto = omDrawn(n), lit = auto || o.found || o.item;
     const name = o.item ? optName(OM_ITEMS, o.item) : null;
@@ -266,7 +268,7 @@ function openOM(n, btn) {
   p.append(el("div", { className: "ptitle", textContent: `Level ${n} old man: what did you take?` }));
   const g = el("div", { className: "omgrid" });
   for (const [img, name] of OM_ITEMS) {
-    const b = el("button", { type: "button", className: "omi" + (o.item === img ? " sel" : ""), title: name }, [icon(img)]);
+    const b = el("button", { type: "button", className: "omi" + (o.item === img ? " sel" : "") + (img === "bombs" ? " plus" : ""), title: name }, omiKids(img));
     b.onclick = () => { o.item = img; o.found = true; grant("om:" + n, img); save(); closeOM(); renderAll(); };
     g.append(b);
   }
@@ -640,7 +642,7 @@ function cvGrid(p, k, done) {
     save(); done(); renderAll();
   };
   const add = (img, name) => {
-    const b = el("button", { type: "button", className: "omi" + (c.img === img ? " sel" + (c.taken ? "" : " seen") : ""), title: name }, [icon(img)]);
+    const b = el("button", { type: "button", className: "omi" + (c.img === img ? " sel" + (c.taken ? "" : " seen") : "") + (img === "bombs" ? " plus" : ""), title: name }, omiKids(img));
     // (owner 2026-12-11) a click on the one already seen: taken (a slip of the button fixed with a click)
     b.onclick = (e) => { e.stopPropagation(); set(img, c.img === img); };
     b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); set(img, true); };
@@ -824,7 +826,7 @@ function openShop(s, cell) {
   for (const [img, name, gives] of SHOP_WARES) {
     // (owner 2026-11-28) the bomb upgrade: a big plus on it (not the plain bombs)
     const b = el("button", { type: "button", className: "omi" + (S.owBuy[s] === img ? " sel" : "") + (img === "bombs" ? " plus" : ""), title: name },
-      img === "bombs" ? [icon(img), el("b", { className: "bplus", textContent: "+" })] : [icon(img)]);
+      omiKids(img));
     const buy = (e) => {
       if (e) e.preventDefault();
       S.owBuy[s] = img; S.owX[s] = 1; if (gives) grant("shop:" + s, gives); else revoke("shop:" + s);
@@ -855,7 +857,7 @@ function openWoodShop(s, cell) {
   p.append(el("div", { className: "ptitle", textContent: "Wood sword cave shop: what did you buy? (again: not bought)" }));
   const grid = el("div", { className: "omgrid" });
   for (const [img, name, gives] of WOOD_WARES) {
-    const b = el("button", { type: "button", className: "omi" + (S.woodBuys[img] ? " sel" : ""), title: name }, [icon(img)]);
+    const b = el("button", { type: "button", className: "omi" + (S.woodBuys[img] ? " sel" : "") + (img === "bombs" ? " plus" : ""), title: name }, omiKids(img));
     b.onclick = (e) => {
       e.stopPropagation();
       if (S.woodBuys[img]) { delete S.woodBuys[img]; revoke("wood:" + img); }
@@ -886,7 +888,7 @@ function openArmos(s, cell) {
   const grid = el("div", { className: "omgrid" });
   const pick = (img) => { S.owArm[s] = img; grant("armos:" + s, img, true); save(); closePicker(); renderAll(); };
   for (const [img, name] of ARMOS_OPTS) {
-    const b = el("button", { type: "button", className: "omi" + (S.owArm[s] === img ? " sel" : ""), title: name }, [icon(img)]);
+    const b = el("button", { type: "button", className: "omi" + (S.owArm[s] === img ? " sel" : "") + (img === "bombs" ? " plus" : ""), title: name }, omiKids(img));
     b.onclick = () => pick(img);
     grid.append(b);
   }
@@ -897,7 +899,7 @@ function openArmos(s, cell) {
       UPGRADES.forEach((name, i) => {
         const v = `up:${i}`;
         if ((S.ups[i] || 0) === 2 && S.owArm[s] !== v) return;
-        const u = el("button", { type: "button", className: "omi" + (S.owArm[s] === v ? " sel" : ""), title: name }, [icon(v)]);
+        const u = el("button", { type: "button", className: "omi" + (S.owArm[s] === v ? " sel" : "") + (v === "bombs" ? " plus" : ""), title: name }, omiKids(v));
         const set = (lit) => { S.owArm[s] = v; grant("armos:" + s, v, lit); save(); closePicker(); renderAll(); };
         u.onclick = (ev) => { ev.stopPropagation(); set(S.owArm[s] === v); };   // (again: bought)
         u.oncontextmenu = (ev) => { ev.preventDefault(); ev.stopPropagation(); set(true); };
@@ -1001,7 +1003,7 @@ function openRelicShop(s, cell) {
   UPGRADES.forEach((name, i) => {
     const v = `up:${i}`;
     if ((S.ups[i] || 0) === 2 && S.owBuy[s] !== v) return;
-    const b = el("button", { type: "button", className: "omi" + (S.owBuy[s] === v ? " sel" : ""), title: `${name} (tier ${tierOf(i) + 1})` }, [icon(v)]);
+    const b = el("button", { type: "button", className: "omi" + (S.owBuy[s] === v ? " sel" : "") + (v === "bombs" ? " plus" : ""), title: `${name} (tier ${tierOf(i) + 1})` }, omiKids(v));
     const buy = (e) => { e.preventDefault(); e.stopPropagation(); S.owBuy[s] = v; S.owX[s] = 1; grant("shop:" + s, v, true); save(); closePicker(); renderAll(); };
     b.onclick = buy; b.oncontextmenu = buy;
     grid.append(b);
@@ -1183,7 +1185,7 @@ function renderDun() {
       if (!Object.keys(d.cells).length) {                 // an empty map: the first room is the entrance
         d.cells[i] = { r: 1, m: "E" }; redraw(); return;
       }
-      if ((d.cells[i] || {}).m === "O" && (brush === "O" || brush === "room") && /^[1-8]$/.test(S.cur)) {
+      if ((d.cells[i] || {}).m === "O" && (brush === "O" || brush === "room") && /^[1-9]$/.test(S.cur)) {
         e.stopPropagation(); openOMRoom(+S.cur, cell); return;                // his room again: what did you take?
       }
       if (brush === "room") { e.stopPropagation(); openKinds(i, cell, e); return; }
@@ -1309,7 +1311,7 @@ function openOMRoom(n, cell) {
   p.append(el("div", { className: "ptitle", textContent: `Level ${n} old man: what did you take?` }));
   const grid = el("div", { className: "omgrid" });
   for (const [img, name] of OM_ITEMS) {
-    const b = el("button", { type: "button", className: "omi" + (o.item === img ? " sel" : ""), title: name }, [icon(img)]);
+    const b = el("button", { type: "button", className: "omi" + (o.item === img ? " sel" : "") + (img === "bombs" ? " plus" : ""), title: name }, omiKids(img));
     b.onclick = () => { o.item = img; o.found = true; grant("om:" + n, img); save(); closeRoomItems(); renderAll(); };
     grid.append(b);
   }
@@ -1658,7 +1660,7 @@ function upPick(btn, title, tier, cur, pick) {
     if (tier >= 0 && tierOf(i) !== tier) return;
     const ok = !UP_NEEDS[i] || UP_NEEDS[i](), v = `up:${i}`;
     if ((!ok || (S.ups[i] || 0) === 2) && cur !== v) return;
-    const b = el("button", { type: "button", className: "omi" + (cur === v ? " sel" : ""), title: name }, [icon(v)]);
+    const b = el("button", { type: "button", className: "omi" + (cur === v ? " sel" : "") + (v === "bombs" ? " plus" : ""), title: name }, omiKids(v));
     b.onclick = () => { pick(v, true); closeRoomItems(); renderAll(); };
     b.oncontextmenu = (e) => { e.preventDefault(); pick(v, true); closeRoomItems(); renderAll(); };
     grid.append(b);
@@ -1679,7 +1681,7 @@ function sidePick(btn, title, opts, cur, pick, clear, tier = null, seen = false)
   if (seen) p.append(el("div", { className: "psub", textContent: "Click: seen (left there), again: got · right-click: got" }));
   const grid = el("div", { className: "omgrid" });
   for (const [img, name] of opts) {
-    const b = el("button", { type: "button", className: "omi" + (cur === img ? " sel" : ""), title: name }, [icon(img)]);
+    const b = el("button", { type: "button", className: "omi" + (cur === img ? " sel" : "") + (img === "bombs" ? " plus" : ""), title: name }, omiKids(img));
     // (owner 2026-12-11) seen, clicked again: got (a slip of the button fixed with a click)
     b.onclick = () => { pick(img, seen ? cur === img : undefined); closeRoomItems(); if (seen) renderAll(); };
     if (seen) b.oncontextmenu = (e) => { e.preventDefault(); pick(img, true); closeRoomItems(); renderAll(); };
@@ -1780,14 +1782,15 @@ function renderSide() {
     b.onclick = (e) => { e.stopPropagation(); click(b); };
     box.append(b); return b;
   };
+  const omo = S.om[lv] || {};                // (owner 2026-12-12: Level 9's too)
+  const omBox = () => { if (OPT("gz")) sbtn("om" + (omo.item ? " on" : ""), `Level ${lv} old man` + (omo.item ? ": took " + optName(OM_ITEMS, omo.item) : ""),
+    [icon(omo.item || "oldman")], (b) => openOMRoom(lv, b)); };
   if (lv <= 8) {
     const on = S.tri.includes(lv);
     sbtn("tri" + (on ? " on" : ""), `Triforce piece ${lv}`, [icon("triforce"), el("span", { className: "sn", textContent: lv })], () => {
       S.tri = on ? S.tri.filter((x) => x !== lv) : [...S.tri, lv]; save(); if (!on) toView("ow");
     });
-    const o = S.om[lv] || {};
-    if (OPT("gz")) sbtn("om" + (o.item ? " on" : ""), `Level ${lv} old man` + (o.item ? ": took " + optName(OM_ITEMS, o.item) : ""),
-      [icon(o.item || "oldman")], (b) => openOMRoom(lv, b));
+    omBox();
     // the heart container room: Gambitomized or Heart shuffle: the item deck's, like the cellars (owner 2026-12-05:
     // Gambitomized too); else a heart to click when taken (a heart container on the counter)
     if (sd.pot === true) sd.pot = "heart";
@@ -1823,6 +1826,7 @@ function renderSide() {
           () => { sd.st[i] = null; if (sd.seen) delete sd.seen[key]; revoke(`side:9:st:${i}`); save(); }, -1, true));
     };
     slot(0); slot(1);
+    omBox();
     sbtn("boss" + (sd.ganon ? " on" : ""), "Ganon", [icon("en_ganon")], () => { sd.ganon = !sd.ganon; save(); });
     sbtn("boss" + (sd.zelda ? " on" : ""), "Zelda", [icon("en_zelda")], () => { sd.zelda = !sd.zelda; save(); });
   }
