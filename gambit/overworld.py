@@ -286,7 +286,9 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None, extra: int = 0)
     if any(n in fixed for n in RAFT_ISLE) and rng.random() < 0.5:
         variants["D8"] = "raft"
         for n in RAFT_ISLE[1:]:
-            if rng.random() < 0.5:
+            # (2026-12-12, bug: E8's bush never burnt) E8's raft takes the object slot its bush's secret needs
+            # (slot 11): with the raft, E8 has no secret
+            if rng.random() < 0.5 and n != "E8":
                 fixed.add(n)
             else:
                 raft_out.add(n)
@@ -345,6 +347,8 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None, extra: int = 0)
                     variants.pop("A5", None)
             elif n == "C3" and variants.get("C3") == "lake":
                 del variants["C3"]
+            elif n == "E8" and variants.get("D8") == "raft":
+                del variants["D8"]                  # (a level's way in on E8: no raft there, above)
             fixed.add(n)
             raft_out.discard(n)
     pool = sorted(({name(s) for s in range(128) if ways[s]} | set(DESIGNED) | set(REWORKED)) - fixed - {"A12"}
@@ -1059,11 +1063,14 @@ SHORTCUT_TO_STAIRS = ((0xAB9E, 0xF0), (0xABA6, 0xD0), (0xABAD, 0xF0))   # (0.251
 #  its stairs, $ABBC: now by $ABAF, the tile object cleared first)
 
 
-def unbox_pushes(rom: bytearray, quest: int) -> list:
-    """(2026-12-11: a level on H10 - after it, its stairs boxed in) A push (bracelet or grave) whose stairs come up
-    beside the pushed square, every other side solid (the quests' C4 and H10 diamonds: once found, the game shows
-    the stairs and puts the rock back, never to push again): one of those sides plain ground (one with ground beyond
-    it). The screens changed."""
+OW_FOUND_TEST = 0xAB73                  # (bank 5, a screen's load: JSR $E6CE - its flags, then the 0x20 bit: found)
+ROOM_FLAGS_AT = 0xE6CE                  # (the room's flags: ($00),Y, $EB's)
+
+
+def boxed_pushes(rom: bytes, quest: int) -> list:
+    """(2026-12-11, a level on H10) A push (bracelet or grave) whose stairs come up beside the pushed square, every
+    other side of them solid: the quests' C4 and H10 diamonds. Once found, the game draws the stairs, puts the rock
+    back and never lets it move again: the stairs boxed in. The screens."""
     out = []
     spots = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
     for s in range(128):
@@ -1074,18 +1081,31 @@ def unbox_pushes(rom: bytearray, quest: int) -> list:
         c, r = sp >> 4, (sp & 15) - 4
         if not (0 <= c < 16 and 0 <= r < 11) or L[c][r] in (SQ_ROCK, SQ_GRAVE):
             continue
-        sides = [(dc, dr) for dc, dr in ((0, 1), (0, -1), (1, 0), (-1, 0))
-                 if 0 <= c + dc < 16 and 0 <= r + dr < 11]
-        if any(L[c + dc][r + dr] == GROUND for dc, dr in sides):
-            continue
-        way = next(((c + dc, r + dr) for dc, dr in sides
-                    if L[c + dc][r + dr] not in (SQ_ROCK, SQ_GRAVE) and 0 <= c + 2 * dc < 16 and 0 <= r + 2 * dr < 11
-                    and L[c + 2 * dc][r + 2 * dr] == GROUND), None)
-        if way is None:
-            continue
-        paint(rom, s, [(way[0], way[1], GROUND)])
-        out.append(s)
+        sides = [(c + dc, r + dr) for dc, dr in ((0, 1), (0, -1), (1, 0), (-1, 0)) if 0 <= c + dc < 16 and 0 <= r + dr < 11]
+        if not any(L[x][y] == GROUND for x, y in sides):
+            out.append(s)
     return out
+
+
+def push_again(rom: bytearray, quest: int) -> list:
+    """(owner 2026-12-12: the rock stays, it moves every time) On boxed_pushes' screens, as each loads, its found bit
+    ($20) off: the stairs under the game's own look again, the rock to push again. The screens."""
+    from . import space
+    from .asm import Asm
+    boxed = boxed_pushes(rom, quest)
+    if not boxed:
+        return []
+    at = R.off(5, OW_FOUND_TEST)
+    R.expect(rom, at, bytes([0x20, ROOM_FLAGS_AT & 0xFF, ROOM_FLAGS_AT >> 8]), "a screen's found test")
+    a = Asm(0)
+    a.b(0xA5, 0xEB)
+    for s in boxed:
+        a.b(0xC9, s).br(0xF0, "c")
+    a.abs(0x4C, ROOM_FLAGS_AT)
+    a.label("c").abs(0x20, ROOM_FLAGS_AT).b(0x29, 0xDF, 0x91, 0x00, 0x60)
+    org = space.best_fit(rom, ("bank5e", "bank5d", "bank5b"), {"push": a.bytes()})["push"]
+    rom[at + 1:at + 3] = bytes([org & 0xFF, org >> 8])
+    return boxed
 
 
 def _leaves(rom: bytes, s: int):

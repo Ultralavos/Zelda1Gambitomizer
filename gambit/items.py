@@ -6,7 +6,8 @@ Level by level (1-9), then the shrines:
      boomerang's: gambit.deck finds them again by their items);
   2. out: its 5 rupees, keys and bomb packs (its pool);
   3. the items of 1. each into an eligible room (not the way in, an old man's or any person's, a turnstile, circle
-     wall or single block room, nor a room whose push block makes stairs; nor Level 9's Ganon or Zelda rooms);
+     wall or single block room, nor a room whose push block makes stairs, nor a hungry Goriya's; nor Level 9's
+     Ganon or Zelda rooms);
   4. each eligible room left, in a random order: 50/50 an item, if so one of its pool's, at random.
 Then, while items are left from the pools, the 50/50 pass again over every level's and shrine's empty eligible
 rooms. A room keeps its own rule: an item it drops when its monsters die still drops then; else it lies on the
@@ -31,7 +32,8 @@ def _eligible(rooms: dict, entrance, table=None) -> list:
     return [c for c, r in sorted(rooms.items()) if c != entrance and not r.is_person
             and (table is None or spot_for(r.layout_code, table, r.item_position, r.room_type,
                                            arr.get(c, set())) is not None)
-            and r.room_type not in BARRED_TYPES and r.enemy not in (Enemy.THE_BEAST, Enemy.THE_KIDNAPPED)
+            and r.room_type not in BARRED_TYPES
+            and r.enemy not in (Enemy.THE_BEAST, Enemy.THE_KIDNAPPED, Enemy.HUNGRY_GORIYA)   # (2026-12-12: no bait room)
             and r.room_action not in (RoomAction.BLOCK_STAIRS,
                                                                           RoomAction.MONEY_OR_LIFE)]
 

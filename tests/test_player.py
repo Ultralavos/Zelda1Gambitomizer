@@ -22,6 +22,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         allowed |= set(range(at, at + len(old) // 2))
     allowed |= {P.CTRL1[0], P.CTRL1[0] + 1} | set(range(R.off(7, P.PAUSE), R.off(7, P.PAUSE) + 13))
     allowed |= set(range(R.off(5, 0xAC2A), R.off(5, 0xB000)))
+    allowed |= set(range(R.off(5, 0xAB73), R.off(5, 0xAB73) + 3))   # (gambit.overworld's push_again stub: it moves)
     assert all(i in allowed for i in diff), hex(next(i for i in diff if i not in allowed))
     print(var, "ok")
 
