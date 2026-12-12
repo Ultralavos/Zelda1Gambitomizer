@@ -20,7 +20,8 @@ CHANCE = 0.01
 GZ = ("no", "linked")
 RESERVE = 2
 EXIT = (13, 5)                          # (owner 2026-12-12: the stairs in his room's top right corner - x $D0, y $5D;
-                                        #  both ends share it, so Link comes up on the same square in hers)
+                                        #  both ends share it, so Link comes up on the same square in hers; where her
+                                        #  layout walls that corner in, the nearest open square: LAST["exit"])
 FORCE = {"on": None}                    # (tests: True / False over the draw)
 LAST = {}                               # (the last setup: his room, hers, the stairway's)
 
@@ -115,7 +116,9 @@ def setup(world, rng) -> dict:
     st = copy.deepcopy(model)
     st.room_num = t
     st.left_exit, st.right_exit = z, h
-    st.exit_x, st.exit_y = EXIT
+    from .dungeons import exit_for     # (owner 2026-12-12: her layout's corner may be walled in by its blocks - then
+    ex = exit_for([hr.layout_code, zr.layout_code], *EXIT)   # the nearest open square, as the square SW of it)
+    st.exit_x, st.exit_y = ex
     block[t] = st
     stairs = sorted(list(level.staircase_nums) + [t])
     if len(stairs) > 10:
@@ -125,7 +128,7 @@ def setup(world, rng) -> dict:
     level.stairway_data_raw = bytes(stairs) + b"\xFF" * (10 - len(stairs))
     level.triforce_room_ptr = z
     LAST.clear()
-    LAST.update(room=z, zelda=h, stair=t, gates=[n for n, _ in gated])
+    LAST.update(room=z, zelda=h, stair=t, gates=[n for n, _ in gated], exit=ex)
     return dict(LAST)
 
 
@@ -372,7 +375,8 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
         elif k == "stairs":  # (the old man gone; the stairs on EXIT_SQ - their four tiles, the room's and the screen's)
             a.abs(0xAD, 0x0301).br(0xF0, f"s{i}g").b(0x60)
             a.label(f"s{i}g").b(0xA9, 0x00).abs(0x8D, 0x0351).b(0xA9, 0xFF, 0x85, ITEM_ST)
-            c, r = EXIT_SQ
+            c, r = LAST.get("exit", EXIT)
+            r -= 3                  # (EXIT_SQ's way: the stairs' square, Link's feet below it)
             p = PLAY + 44 * c + 2 * r
             for off, t in ((0, 0x70), (1, 0x71), (22, 0x72), (23, 0x73)):
                 a.b(0xA9, t).abs(0x8D, p + off)

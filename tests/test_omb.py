@@ -25,7 +25,7 @@ for var, gz in (("GAMBIT_PRG1", "no"), ("GAMBIT_PRG0", "linked")):
         assert h.enemy == Enemy.THE_KIDNAPPED and h.room_type == RoomType.ZELDA_ROOM, (var, gz, seed, h.enemy, h.room_type, h.layout_info)
         assert all(getattr(h.walls, sd).name == "SOLID_WALL" for sd in ("north", "south", "east", "west"))
         assert L["zelda"] not in lv.room_nums and L["stair"] in lv.staircase_nums
-        assert (t.left_exit, t.right_exit) == (L["room"], L["zelda"]) and (t.exit_x, t.exit_y) == OB.EXIT
+        assert (t.left_exit, t.right_exit) == (L["room"], L["zelda"]) and (t.exit_x, t.exit_y) == L["exit"]
         assert lv.triforce_room_ptr == L["room"]
         assert not any(r.enemy == Enemy.THE_KIDNAPPED for r in lv.rooms), "Zelda in a level room"
         b10 = out[R.off(10, 0x8000):R.off(10, 0x8000) + 0x100]
