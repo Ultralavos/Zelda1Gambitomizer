@@ -41,14 +41,7 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
         if O.name(s) in O.REWORKED or O.name(s) in O.TREES or O.name(s) in O.GAMBIT_VARIANTS or O.GAMBIT not in fl[s]:
             continue
         if O.name(s) not in O.DESIGNED or O.DESIGNED[O.name(s)][0] == "recorder":
-            lay = O.layout(g, s)
-            if O.name(s) in ("C4", "H10"):  # (2026-12-11: unbox_pushes - the square below the stairs ground)
-                lay = [list(c) for c in lay]
-                for c in range(16):
-                    for r in range(11):
-                        if O.layout(van, s)[c][r] != lay[c][r] and lay[c][r] == O.GROUND:
-                            lay[c][r] = O.layout(van, s)[c][r]
-            assert lay in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
+            assert O.layout(g, s) in (O.layout(van, s), O.layout(q2full, s)), O.name(s)
     sw = lambda n: O.GAMBIT_SWAP.get(n, n)                  # (the Gambit quest's cards in the left-out ones' places)
     placed = [sw(n) for ns in O.CAVES.values() for n in ns]
     assert len(placed) == len(set(placed)), "a screen placed twice"
