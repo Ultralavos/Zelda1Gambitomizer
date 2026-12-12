@@ -78,8 +78,49 @@ def _rooms(level):
     return {r.room_num: r for r in level.rooms if r.room_num in level.room_nums}
 
 
+_PIECES = {}
+
+
+def _pieces(layout: int) -> set:
+    """(2026-12-11) The sides each piece of a room's floor reaches, the ladder over one square of water (a moat's,
+    a chevron's) - not over two (the second quest's Level 6 lava moat): frozensets of sides."""
+    from zora.generate.item_spots import FLOORS, LAYOUT_ID_MASK
+    from .dungeons import DOOR_SQUARES, WALK
+    lid = layout & LAYOUT_ID_MASK
+    if lid not in _PIECES:
+        rows = FLOORS[lid]
+        land = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch in WALK}
+        water = {(x, y) for y, row in enumerate(rows) for x, ch in enumerate(row) if ch == "~"}
+        land |= {(x, y) for x, y in water if {(x - 1, y), (x + 1, y)} <= land or {(x, y - 1), (x, y + 1)} <= land}
+        out, seen = set(), set()
+        for start in sorted(land):
+            if start in seen:
+                continue
+            piece, todo = set(), [start]
+            while todo:
+                q = todo.pop()
+                if q in piece or q not in land:
+                    continue
+                piece.add(q)
+                x, y = q
+                todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+            seen |= piece
+            sides = frozenset(sd for sd, sqs in DOOR_SQUARES.items() if any(q in piece for q in sqs))
+            if sides:
+                out.add(sides)
+        _PIECES[lid] = out
+    return _PIECES[lid]
+
+
+def _whole(r) -> bool:
+    """(2026-12-11) Link crosses the room, the ladder his at most (T rooms and chutes: their own rule, gambit.dungeons'
+    passes): not the lava moat (two squares wide), not the turnstile (its push block's off in a shrine)."""
+    from .dungeons import SPLIT_TYPES
+    return r.room_type in SPLIT_TYPES or len(_pieces(r.layout_code)) <= 1
+
+
 def _usable(r) -> bool:
-    return not r.is_person and r.room_type not in STAIR_TYPES and r.room_type not in (
+    return _whole(r) and not r.is_person and r.room_type not in STAIR_TYPES and r.room_type not in (
         RoomType.ZELDA_ROOM, RoomType.GANON_ROOM, RoomType.DIAMOND_STAIR_ROOM) and \
         r.room_action not in (RoomAction.BLOCK_DOOR, RoomAction.MONEY_OR_LIFE) and \
         r.enemy not in (Enemy.THE_BEAST, Enemy.THE_KIDNAPPED)
@@ -276,6 +317,36 @@ def _lay(cells, rng):
     return None
 
 
+def _crosses(r, a, b) -> bool:
+    """(2026-12-11: a shrine's lava moat was crossed by a ladder clip) Link goes from side a (None: up stairs) to side
+    b of the room: one piece of its floor (the ladder over one square of water: _pieces) reaches both doors."""
+    from .dungeons import passes
+    if a is None or a == b:
+        return True
+    if not passes(r.room_type, a, b):
+        return False
+    return any(a in sd and b in sd for sd in _pieces(r.layout_code))
+
+
+def _on_land(rooms, entrance, start=S) -> set:
+    """The cells Link walks to from a cell (arriving from side start), the ladder his at most (_crosses)."""
+    seen, todo, cells = set(), [(entrance, start)], set()
+    while todo:
+        c, a = todo.pop()
+        if (c, a) in seen:
+            continue
+        seen.add((c, a))
+        cells.add(c)
+        r = rooms[c]
+        for b in Side:
+            if r.walls[b] == SOLID or (c == entrance and b == S and start == S) or not _crosses(r, a, b):
+                continue
+            n = neighbor(c, b)
+            if n in rooms:
+                todo.append((n, b.opposite))
+    return cells
+
+
 def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
     """The doors on the tree's edges (every other side a wall)."""
     for r in rooms.values():
@@ -326,6 +397,8 @@ def _doors(rooms, tree, ent, guard, prize, rng) -> bool:
         full = {x: _Trial(r.room_type, {s: r.walls[s] for s in Side}) for x, r in rooms.items()}
         if _reach(full, {}, ent) != set(rooms) or not _back(full, {}, ent):
             continue
+        if _on_land(rooms, ent) != set(rooms) or not all(ent in _on_land(rooms, c, None) for c in rooms):
+            continue                    # (2026-12-11: never past what the ladder crosses)
         if sum(1 for e in inner if kinds[e] == "open") > 2 or sum(1 for e in inner if kinds[e] == "bomb") > 2:
             continue
         for c, r in rooms.items():                                    # a shutter: the room opens it when cleared

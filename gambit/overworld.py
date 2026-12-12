@@ -41,6 +41,7 @@ SQ_OPEN, SQ_ROCK, SQ_BOMB, SQ_TREE, SQ_GRAVE, SQ_ARMOS = 0x0C, 0x26, 0x27, 0x28,
 SQ_STAIRS = 0x12                        # (owner 2026-12-08) stairs always in sight (the East Island's; no vanilla
                                         # screen has them: a secret's stairs show only once found)
 WATER_SQUARES = (0x05, 0x06, 0x07, 0x08, 0x09)
+GROUND = 0x0E                           # (plain ground)
 WATERFALL = 0x1A                        # B11: the way in is through the waterfall
 
 
@@ -1031,6 +1032,35 @@ SHORTCUT_ROCK, SHORTCUT_ROCK_BYTES = 0xABAF, bytes.fromhex("a9008d2b05a90c850d")
 SHORTCUT_GRAVE, SHORTCUT_GRAVE_BYTES = 0xABA2, bytes.fromhex("f017")
 SHORTCUT_TO_STAIRS = ((0xAB9E, 0xF0), (0xABA6, 0xD0), (0xABAD, 0xF0))   # (0.251: CheckShortcut's other branches to
 #  its stairs, $ABBC: now by $ABAF, the tile object cleared first)
+
+
+def unbox_pushes(rom: bytearray, quest: int) -> list:
+    """(2026-12-11: a level on H10 - after it, its stairs boxed in) A push (bracelet or grave) whose stairs come up
+    beside the pushed square, every other side solid (the quests' C4 and H10 diamonds: once found, the game shows
+    the stairs and puts the rock back, never to push again): one of those sides plain ground (one with ground beyond
+    it). The screens changed."""
+    out = []
+    spots = list(rom[STAIR_SPOTS:STAIR_SPOTS + 4])
+    for s in range(128):
+        if not set(ways_in(rom, s, quest, True)) & {"bracelet", "grave"}:
+            continue
+        L = layout(rom, s)
+        sp = spots[rom[F + s] >> 4 & 3]
+        c, r = sp >> 4, (sp & 15) - 4
+        if not (0 <= c < 16 and 0 <= r < 11) or L[c][r] in (SQ_ROCK, SQ_GRAVE):
+            continue
+        sides = [(dc, dr) for dc, dr in ((0, 1), (0, -1), (1, 0), (-1, 0))
+                 if 0 <= c + dc < 16 and 0 <= r + dr < 11]
+        if any(L[c + dc][r + dr] == GROUND for dc, dr in sides):
+            continue
+        way = next(((c + dc, r + dr) for dc, dr in sides
+                    if L[c + dc][r + dr] not in (SQ_ROCK, SQ_GRAVE) and 0 <= c + 2 * dc < 16 and 0 <= r + 2 * dr < 11
+                    and L[c + 2 * dc][r + 2 * dr] == GROUND), None)
+        if way is None:
+            continue
+        paint(rom, s, [(way[0], way[1], GROUND)])
+        out.append(s)
+    return out
 
 
 def _leaves(rom: bytes, s: int):
