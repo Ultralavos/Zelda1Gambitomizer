@@ -328,7 +328,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
         "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
         "shrines": shrines, "leveling": leveling, "dungeon quest": dungeonset, "dungeon rooms": dungeons,
-        "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
+        "_seed": seed, "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
     if secret and secret["spot"]:
         SPOILER[0] += f"\nSMUGGLER'S CAVE (opens with all 4 shrine prizes)\n  {overworld.name(secret['spot']['screen'])}\n"
     if race == "on":                    # (owner 2026-12-08: Race ROM, last: the levels' and overworld's data scrambled)
