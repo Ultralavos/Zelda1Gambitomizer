@@ -398,20 +398,20 @@ That Grow, page @@EN@@). Without Leveling, the deck carries 9 heart container ca
 </section>''')
 
 # ---------------- relics
-_bk = ["the " + RL.NAMES[n] for n in RL.BOOK_RELICS]   # (the book old man's list, from gambit.relics: boss stones too)
+_bk = ["the " + RL.NAMES[n] for n in RL.BOOK_RELICS]   # (the Book Enchanter's list, from gambit.relics: boss stones too)
 BOOK_LIST = ", ".join(_bk[:-1]) + " and " + _bk[-1]
 BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen"
               " seventeen eighteen nineteen twenty".split() + [str(n) for n in range(21, 40)])[len(_bk) - 1]
 # ---------------- relics
 P(f'''<section class="page"><h1 class="band">RELICS</h1>
 <div class="two">{shot("img/relicshop.png", "A relic shop: one relic of each tier.")}{shot("img/itemscreen.png", "Owned relics, left of the B box.")}</div>
-<p><b>Relics</b> are charms that change how Link fights: 18 in each seed, six of each tier. Three caves on the
-overworld are <b>relic shops</b>. Each shows one relic of each tier: <b>buy one, and the others there are gone</b>.
-No two shops show the same relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
+<p><b>Relics</b> are charms that change how Link fights. Two caves on the overworld are <b>relic shops</b>. Each
+shows one relic of each tier: <b>buy one, and the others there are gone</b>. The two shops never show the same
+relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
 <p>Link can hold <b>three</b> (the book's doesn't count). Once he has three, a relic shop sells ordinary wares, as a
 better shop would.</p>
-<h2>The Book Old Man</h2>
-<p>A fourth cave holds an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
+<h2>The Book Enchanter</h2>
+<p>A third cave holds the <b>Book Enchanter</b>, an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
 says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe {BOOK_COUNT}: {BOOK_LIST},
 and only those your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
 already own and could have, at <b>half price</b>. The book turns blue and carries that relic's power, a fourth
@@ -470,8 +470,8 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Bomb Emblem": "Link's bombs turn red and deal 8 damage, but their blast hurts Link too: 8 hearts if he's in it (rings still halve it).",
     "Stone of the Dueling Wizard": "Wizzrobes no longer shrug off the wand: its swing and its beam both hurt them.",
     "Anti-Magic Charm": "Beams hurt Link a quarter as much (Lynels' swords, Wizzrobes' spells; rings still halve that), but Link shoots no beams of his own: no sword beam, no wand shot. Never in a seed with the Beam Emblem, the Boomstick, the Stone of the Dueling Wizard or the Fire Bracelet.",
-    "Doomsday Clock": "A clock Link picks up kills every monster in the room instead of stopping them; they drop items and give XP as ever. Bosses, Bubbles and traps are spared. The old man's book can offer it.",
-    "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The old man's book can offer it.",
+    "Doomsday Clock": "A clock Link picks up kills every monster in the room instead of stopping them; they drop items and give XP as ever. Bosses, Bubbles and traps are spared. The Book Enchanter can offer it.",
+    "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The Book Enchanter can offer it.",
     "Power Potion Powder": "Link sprinkles some into every potion he drinks: drinking one gives all his weapons 2 more damage until he leaves the room. A seed has this powder or the Defense one, never both.",
     "Defense Potion Powder": "Link sprinkles some into every potion he drinks: drinking one doubles his defense (he takes half the damage) until he leaves the room. A seed has this powder or the Power one, never both.",
     "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger and Gleeok), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
@@ -568,10 +568,10 @@ bosses count Link 5 levels higher.</p>
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
-<tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla, the rose Dodongo</td></tr>
+<tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla</td></tr>
 <tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
-<tr><td>12</td><td>Blue Goriyas, Pols Voices, Aquamentus, the dark Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the rose Aquamentus, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
@@ -589,14 +589,13 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Zol and Gel", ["zol", "gel"], [("zol_up", "Lv9")]),
     ("Gibdo", ["gibdo"], [("gibdo_up", "Lv8"), (None, "?")]),
     ("Like Like", ["likelike"], [(None, "?")]),
-    ("Pols Voice", ["pols"], [("pols_up", "Lv12")]),
     ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv10")]),
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Vire", ["vire"], [("vire_up", "Lv11")]),
-    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13"), ("aqua_dark", "Lv12")]),
+    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
-    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10"), ("dodongo_rose", "Lv9")]),
+    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),
     ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11"), ("manhandla_grey", "Lv11"), ("manhandla_rose", "Lv9")]),
     ("Gohma", ["gohma_blue", "gohma_red"], [("gohma_purple", "Lv10"), ("gohma_dark", "Lv10"), ("gohma_jade", "Lv12")]),
