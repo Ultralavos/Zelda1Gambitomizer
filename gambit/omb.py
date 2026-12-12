@@ -6,8 +6,9 @@ item; every door of his a shutter on his side that never opens (Link is shut in)
 too, opened by the Triforce of Power (LAST_BOSS: only once Ganon is dead; a room that can't hold it: a wall). The
 compass points to him. Zelda goes to a hidden room of her own on a free cell of the levels 7-9 grid: her layout,
 every wall solid, no level's room (never on the map); a new transport stairway (another free cell) joins his room
-(its left end) to hers (its right end). Link comes up out of it two squares below Zelda's left middle flame
-(EXIT: x $70, y $BD); in his room the stairs appear on that square once he is dead (gambit.omb's fight, later).
+(its left end) to hers (its right end)
+(the stairway's exit, shared by both ends, is the top right corner square: in his room the stairs appear there once
+he is dead, and Link comes up on the same square in hers).
 Random Shapes leaves the grid RESERVE free cells more for the two."""
 import copy
 import random
@@ -18,7 +19,8 @@ from .dungeons import (OPEN, S, SHUTTER, SOLID, Enemy, Item, RoomAction, RoomTyp
 CHANCE = 0.01
 GZ = ("no", "linked")
 RESERVE = 2
-EXIT = (7, 0xB)                         # (Link at x $70, y $BD: two squares below the flame at $70, $9D)
+EXIT = (13, 5)                          # (owner 2026-12-12: the stairs in his room's top right corner - x $D0, y $5D;
+                                        #  both ends share it, so Link comes up on the same square in hers)
 FORCE = {"on": None}                    # (tests: True / False over the draw)
 LAST = {}                               # (the last setup: his room, hers, the stairway's)
 
@@ -176,7 +178,9 @@ POT_SND = 0x10                          # ($0604: the potion's sound - the heart
 SLOT_ARRAYS = (0x28, 0x70, 0x84, 0x98, 0xAC, 0x034F, 0x0380, 0x0394, 0x03BC, 0x03D0, 0x03E4, 0x0405, 0x0412, 0x041F,
                0x042C, 0x0437, 0x0444, 0x0451, 0x045E, 0x046B, 0x0478, 0x0485, 0x0492, 0x04B2, 0x04BF)
 SPR_FILE, OLD_MAN_FILE = 0x808F, 0xDD6B   # (file) the common sprites' tile 0; the old man's tile $98
-EXIT_SQ = (EXIT[0], EXIT[1] - 3)        # (the stairs' square: column 7, row 8 - Link's feet at Y * 16 + $0D)
+EXIT_SQ = (EXIT[0], EXIT[1] - 3)        # (the stairs' square: column 13, row 2 - Link's feet at Y * 16 + $0D)
+ITEM_ST = 0xAC + 0x13                   # (the room item's state: $FF hidden - Ganon's death shows it, the level's
+                                        #  "nothing" a magical sword)
 
 
 def _tile(src: bytes, at: int) -> bytes:
@@ -211,7 +215,7 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
               ("freeze", 2), ("up", "pot"), ("up", "blk"), ("potion", None), ("hold", None),
               ("up", "fay"), ("up", "blk"), ("swap", None), ("eyes", 6), ("fight", 2),
               ("freeze", 1), ("up", "pot"), ("up", "blk"), ("potion", None), ("hold", None),
-              ("ganon", None), ("gfight", None), ("wait", None), ("stairs", None), ("done", None)]
+              ("ganon", None), ("gfight", None), ("gwait", None), ("stairs", None), ("done", None)]
     P = {}
     for i, (k, arg) in enumerate(phases, 1):
         P.setdefault(k, i)
@@ -243,6 +247,9 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
             a.b(0xA9, 2 * quote).abs(0x8D, 0x0415).b(0xA5, 0xAD, 0xC9, 0x02).br(0xD0, f"t{i}r")
             a.b(0xA9, WAIT).abs(0x8D, OT).abs(0xEE, OMBF)
             a.label(f"t{i}r").b(0x60)
+        elif k == "gwait":   # (Ganon dying: the room item hidden - his death shows it)
+            a.b(0xA9, 0xFF, 0x85, ITEM_ST).abs(0xCE, OT).br(0xD0, f"w{i}r").abs(0xEE, OMBF)
+            a.label(f"w{i}r").b(0x60)
         elif k == "wait":
             a.abs(0xCE, OT).br(0xD0, f"w{i}r").abs(0xEE, OMBF)
             a.label(f"w{i}r").b(0x60)
@@ -364,7 +371,7 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
             a.abs(0xAD, OBT).b(0x49, 0x01, 0x29, 0x01).abs(0x8D, OBT).b(0x60)   # (the other kind next)
         elif k == "stairs":  # (the old man gone; the stairs on EXIT_SQ - their four tiles, the room's and the screen's)
             a.abs(0xAD, 0x0301).br(0xF0, f"s{i}g").b(0x60)
-            a.label(f"s{i}g").b(0xA9, 0x00).abs(0x8D, 0x0351)
+            a.label(f"s{i}g").b(0xA9, 0x00).abs(0x8D, 0x0351).b(0xA9, 0xFF, 0x85, ITEM_ST)
             c, r = EXIT_SQ
             p = PLAY + 44 * c + 2 * r
             for off, t in ((0, 0x70), (1, 0x71), (22, 0x72), (23, 0x73)):
@@ -374,8 +381,8 @@ def bank9(org: int, room: int, quote: int, src: bytes) -> "Asm":
             for j, v in enumerate(rec):
                 a.b(0xA9, v).abs(0x8D, 0x0302 + j)
             a.b(0xA9, len(rec) - 1).abs(0x8D, 0x0301).abs(0xEE, OMBF).b(0x60)
-        else:               # done
-            a.b(0x60)
+        else:               # done (the room item kept hidden)
+            a.b(0xA9, 0xFF, 0x85, ITEM_ST, 0x60)
     # RING ($0E the eyes up): the eyes on a ring round him, evenly (their own orbit off: speed 0; the ring turns, OT
     # its angle; RING_R px) - the Patra's own orbit swings wide and out of the room
     a.label("ring").abs(0xEE, OT).b(0xA5, 0x0E).br(0xF0, "rg_r").b(0x0A, 0x85, 0x0C, 0x0A, 0x65, 0x0C, 0x85, 0x0C)   # ($0C: n * 6)
