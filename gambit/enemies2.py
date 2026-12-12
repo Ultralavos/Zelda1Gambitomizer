@@ -7,7 +7,7 @@ hooks where an enemy's own update needs it every frame (only for the kinds named
 their flags, set by each one's init). Nothing runs on an ordinary frame but a flag's check.
 
 Red Moblins (LoL's): from level 7 (8 containers' worth): 6 health, 2 on touch, the blue enemies' palette (1), XP 10;
-  as the Ropes and orange Gibdos (owner 2026-12-04): when its walk turns it to face Link, lined up with him, it charges
+  as the Ropes and grey Gibdos (owner 2026-12-04): when its walk turns it to face Link, lined up with him, it charges
   at MOB_CHARGE (owner 2026-12-04: $50, a step below the Rope's) until it turns, a wall is ahead, the room's edge or
   it stops moving (a block: MPOS); then it is set on the nearest square, its grid offset 0
   (its walk turns only on the squares: a charge's 1-2 px steps can pass them by). Hooks: gambit.enemies' FACE (the walkers' turn: MDIR), UpdateMoblin's

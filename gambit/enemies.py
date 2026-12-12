@@ -31,9 +31,9 @@ Darkernut Lynels (owner 2026-12-09): every red Lynel ($02) from Link's Lv9 (LYN_
   sent; a push screen: red); with 3 monsters or fewer in the room its sword goes four ways at once (SHOT: three more
   from SPAWN, its way set to each other one and back).
 Orange Gibdos (owner 2026-12-03, LoL's): from level 7 (8 containers' worth): 9 health, the red enemies' palette (2:
-  the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20) and, lined up with Link (the
-  walkers' own turn to face him: FACE), a charge at $68 (owner: faster than the Rope's $60) until it turns. Hook: the
-  Gibdo's update (bank 4 $9B36, 12 cycles a Gibdo a frame below the level).
+  the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20); no charge (owner 2026-12-12:
+  only the grey ones charge, below). Hook: the Gibdo's update (bank 4 $9B36, 12 cycles a Gibdo a frame below the
+  level).
 Grey Gibdos (owner 2026-12-03): whenever Link has the red ring (any level) every Gibdo is grey (the Darkernut's
   colors, palette 3: no clash with one), with the orange ones' health, walk and charge. Charging into Link with the
   red ring on it explodes: its touch is the blast's 4 (the red ring's quarter: 1 heart), one of Link's own bombs
@@ -140,8 +140,7 @@ SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walker
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
 # (owner 2026-12-03, LoL's) Orange Gibdos from level 7 (8 containers' worth): 9 health, the red enemies' palette
-# (2: the levels' red, orange, white), a quicker walk, and lined up with Link (the walkers' own turn to face him) a
-# charge, faster than the Rope's, until it turns.
+# (2: the levels' red, orange, white), a quicker walk (owner 2026-12-12: no charge - the grey ones' alone).
 GIBDO, GIBF = 0x30, 0x01BA
 GIB_AT, GIB_HP, GIB_XP = 7, 0x90, 3     # (XP on the Gibdo's)
 GIB_WALK, GIB_CHARGE = 0x20, 0x60       # (owner 2026-12-07: a step down from $28, $68 - the Gibdo's own walk, the Rope's charge)
@@ -510,8 +509,8 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     a.b(0xA5, 0x0E, 0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
     a.label("f_n").b(0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
-    # (an orange Gibdo charges: the speed + 1 marks the charge's first frame for GIB)
-    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_m").abs(0xAD, GIBF).br(0xF0, "f_r")
+    # (a grey Gibdo charges: the speed + 1 marks the charge's first frame for GIB; owner 2026-12-12: an orange one never)
+    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_m").abs(0xAD, GIBF).b(0xC9, GIB_GREY).br(0xD0, "f_r")
     a.b(0xA9, GIB_CHARGE + 1).abs(0x9D, 0x03BC).br(0xD0, "f_r")
     # (a leveled red Moblin charges: its direction in E2.MDIR, gambit.enemies2's MOB)
     from . import enemies2 as E2
