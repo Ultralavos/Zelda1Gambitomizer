@@ -338,7 +338,13 @@ deck_shops; Gambitomize only, off by default): the shops go down to A 3, B 2, C 
 taken off become one door repair and small / medium secrets), and each kind has a deck rolled once by the seed from
 its odds table (offers.SHOP_DECK_ODDS, lasting items only). The deck is that kind's line at every level, so PICK
 offers the first three items Link can still get (an upgrade's lower tier when he lacks it); a purchase still closes
-the shop. Shop C's words lose "ONCE YOU LEVEL UP". It joins the flagset only when on (seeds with it off as before), is
+the shop. Once a deck is dry its kind's fallback fills the places left, in order (offers.SHOP_DECK_FALLBACK): A and
+B a bomb upgrade (below 32), bait, a blue potion, keys, bombs, a pity heart; C the white sword, then A's; D the bow,
+ladder, red candle, recorder, raft, power bracelet, bomb upgrade, letter, then A's. The triforce hold-back (Normal and
+Hardcore: the magical sword, silver arrows and red ring for all 8) is off in the shops with the decks. The shops' bomb
+upgrade is no longer once only (FLAGS bit 1 ignored): offered again while Link carries fewer than 32 less two
+upgrades (room for the deck's card and an old man's: an amount of +6, shops to 20; +2, to 28); the old men in the
+levels still offer it once. Shop C says "IF YOU GET ONE OF THESE ELSEWHERE, I'LL REPLACE IT!". With the decks a shop reads its kind's band-0 line whatever Link's level (the other bands' lines empty: bank 1's room), and PICK's item tables run past the relic only then. It joins the flagset only when on (seeds with it off as before), is
 drawn last among the random options, and is the last place of flags format I. The spoiler log lists the decks.
 Checked in the emulator (PRG1): shops A, B, C and D offer their decks' first three, and Shop C skips the bow once
 Link has it.

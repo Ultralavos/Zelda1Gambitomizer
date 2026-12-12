@@ -20,9 +20,10 @@ when Link levels up.
               D  I HAVE BETTER WARES / THAN THE OTHERS.
   decks     (owner 2026-12-12, Item Shop Decks: on / off / random, Gambitomize only) each shop kind a deck instead:
             SHOP_DECK_ODDS rolled once by the seed (lasting items only), the same line at every level (no level-up
-            for Shop D either); an offer is still PICK's first three Link can get, and a purchase still closes the
-            shop. gambit.overworld.deck_shops takes the shops down to A 3, B 2, C 2, D 1 (one door repair, the rest
-            small and medium secrets); Shop C says only IF YOU DON'T BUY NOW, / MY WARES MAY CHANGE.
+            for Shop D either; the bomb upgrade offered by the shops till Link carries 32 less two upgrades, not just
+            once - room for the deck's and an old man's; the old men still once), then the kind's fallback (SHOP_DECK_FALLBACK); an offer is still PICK's first three
+            Link can get, and a purchase still closes the shop. No triforce hold-back in the shops (bank 8's HSHOP). gambit.overworld.deck_shops takes the shops down to A 3, B 2, C 2, D 1 (one door repair, the rest
+            small and medium secrets); Shop C says IF YOU GET ONE OF THESE / ELSEWHERE, I'LL / REPLACE IT!
   secrets   each size's amount rolled once per seed (every cave of that size the same): small 1-20, medium 20-45,
             large 51-150.
 
@@ -46,6 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SWORD, ARROWS, BOW, CANDLE, RECORDER, WAND, RAFT, BOOK, RING, LADDER, MAGIC_KEY, BRACELET = (
     0x57, 0x59, 0x5A, 0x5B, 0x5C, 0x5F, 0x60, 0x61, 0x62, 0x63, 0x64, 0x65)
 BOOMERANG, MAGIC_BOOMERANG, SHIELD, BAIT, KEYS, BOMBS, MAX_BOMBS = 0x74, 0x75, 0x76, 0x5D, 0x6E, 0x58, 0x7C
+POTION, LETTER = 0x5E, 0x66
 ANY = (0, 0, 0)
 # (name, item code, (address in page $06, lo, hi): offered while lo <= [addr] < hi (hi 0: no bound), lower tier)
 ITEMS = [
@@ -76,7 +78,14 @@ ITEMS = [
     ("bomb upgrade", 0x28, (MAX_BOMBS, 0, 32), None),   # (gambit.bombup: below 32 bombs; one from an old man / a
                                                      #  shop: no more from them, OK8)
     ("relic", 0x25, ANY, None),                      # (owner 2026-12-04, Relics on: gambit.relics' picture slot 1;
-]                                                    #  which relic, and whether any: OK8)
+                                                     #  which relic, and whether any: OK8)
+    # (owner 2026-12-12, Item Shop Decks: the fallbacks once a deck is dry - keys and bombs always, unlike the old
+    # men's "key" and "bomb pack")
+    ("blue potion", 0x1F, (POTION, 0, 2), None),     # (a blue potion over a blue one: red)
+    ("letter", 0x15, (LETTER, 0, 1), None),
+    ("keys", 0x19, ANY, None),
+    ("bombs", 0x00, ANY, None),
+]
 NAMES = [i[0] for i in ITEMS]
 # the second conditions (1-3): the magic boomerang (has the boomerang), the boomerang (no magic one), silver (the bow)
 COND2 = {"boomerang": (MAGIC_BOOMERANG, 0, 1), "magic boomer": (BOOMERANG, 1, 0), "silver arrows": (BOW, 1, 0)}
@@ -85,7 +94,7 @@ PRICES = {"key": 20, "bomb pack": 5, "bait": 20, "pity heart": 10, "arrows": 40,
           "blue candle": 40, "red candle": 80, "boomerang": 40, "magic boomer": 50, "power bracelet": 50, "raft": 50,
           "ladder": 75, "recorder": 75, "bow": 80, "wand": 125, "white sword": 150, "magical sword": 225,
           "magic shield": 50, "blue ring": 150, "red ring": 225, "red book": 75, "magic key": 200, "wood sword": 50,
-          "bomb upgrade": 75, "relic": 1}   # (the relic: never in a shop's line)
+          "bomb upgrade": 75, "relic": 1, "blue potion": 40, "letter": 50, "keys": 20, "bombs": 5}   # (the relic: never in a shop's line)
 BANDS = 14                              # levels 1-3, 4, 5, ..., 16
 KINDS = 5                               # the old men, shops A-D
 SHOP_TYPES = range(0x77, 0x7B)          # shops A-D ($6A + cave $0D-$10)
@@ -173,24 +182,39 @@ def top(line, lab, relics=True):
 # (owner 2026-12-12) Item Shop Decks: each shop kind's deck, rolled once by the seed from its odds (out of 100; no
 # repeats, likelier items tend to come first): lasting items only. A visit offers the first three Link can still get
 # (an upgrade he can't have yet: its lower tier), whatever his level; buy one and that shop is closed, as before.
-# (Drafted 2026-12-12 for the owner to tweak.)
+# The deck dry (Link has all it can give him), each kind's fallback fills the places left, in order (owner 2026-12-12;
+# a fallback item the deck holds stays where the deck put it). The triforce hold-back (Normal / Hardcore: the
+# magical sword, the silver arrows and the red ring for all 8) is off in the shops with the decks.
 SHOP_DECK_ODDS = [
     {"boomerang": 15, "blue candle": 15, "bait": 15, "arrows": 15, "bomb upgrade": 10, "magic shield": 10,     # A
      "power bracelet": 5, "raft": 5, "ladder": 5, "recorder": 5},
-    {"bow": 15, "white sword": 15, "wand": 10, "ladder": 10, "recorder": 10, "raft": 10, "power bracelet": 10,  # B
-     "red candle": 10, "magic boomer": 5, "red book": 5},
-    {"blue ring": 15, "magic shield": 10, "silver arrows": 10, "bow": 10, "wand": 10, "red candle": 10,         # C
+    {"bow": 15, "magic boomer": 15, "wand": 10, "ladder": 10, "recorder": 10, "raft": 10, "power bracelet": 10,  # B
+     "red candle": 10, "white sword": 5, "red book": 5},
+    {"blue ring": 10, "recorder": 15, "magic shield": 10, "bow": 10, "wand": 10, "red candle": 10,               # C
      "magic boomer": 10, "red book": 10, "bomb upgrade": 10, "magic key": 5},
-    {"magical sword": 20, "red ring": 20, "silver arrows": 15, "magic key": 15, "blue ring": 10,               # D
-     "white sword": 10, "wand": 10},
+    {"red ring": 5, "magical sword": 5, "silver arrows": 5, "magic key": 10, "blue ring": 25, "white sword": 25,  # D
+     "recorder": 20, "red book": 5},
 ]
+_AB = ["bomb upgrade", "bait", "blue potion", "keys", "bombs", "pity heart"]
+SHOP_DECK_FALLBACK = [_AB, _AB, ["white sword"] + _AB,
+                      ["bow", "ladder", "red candle", "recorder", "raft", "power bracelet", "bomb upgrade", "letter"]
+                      + [n for n in _AB if n != "bomb upgrade"]]
 assert all(sum(o.values()) == 100 and set(o) <= set(NAMES) for o in SHOP_DECK_ODDS)
-DECK_WORDS_C = ["IF YOU DON'T BUY NOW,", "MY WARES MAY CHANGE."]   # (no levels with the decks)
+assert all(set(f) <= set(NAMES) and len(f) == len(set(f)) for f in SHOP_DECK_FALLBACK)
+DECKS = {"on": False, "cap": 32}        # (the last apply's: bank 8's hold-back reads it; cap: the shops' bomb upgrade
+                                        #  while Link carries fewer, 32 - 2 x the seed's amount)
+DECK_WORDS_C = ["IF YOU GET ONE OF THESE", "ELSEWHERE, I'LL", "REPLACE IT!"]   # (owner 2026-12-12)
 
 
 def shop_decks(seed):
     """[shop kind 0-3] -> item names, in the order the deck deals."""
     return [roll(o, random.Random(f"gambitomizer {seed} shop deck {k}")) for k, o in enumerate(SHOP_DECK_ODDS)]
+
+
+def deck_line(seed, kind):
+    """A shop kind's line with the decks: its deck, then its fallback."""
+    d = shop_decks(seed)[kind]
+    return d + [n for n in SHOP_DECK_FALLBACK[kind] if n not in d]
 
 
 def lines(seed, relics: bool = False, decks: bool = False):
@@ -199,7 +223,7 @@ def lines(seed, relics: bool = False, decks: bool = False):
     out = []
     for kind in range(KINDS):
         if decks and kind:
-            out.append([list(shop_decks(seed)[kind - 1]) for _ in t])
+            out.append([deck_line(seed, kind - 1) for _ in t])
             continue
         r = random.Random(f"gambitomizer {seed} offers {kind}")
         col = 0 if kind == 0 else 1
@@ -297,7 +321,9 @@ def band(level: int) -> int:
 
 def can(inv, name, kind=None):
     """Link may get this item now (the conditions; kind 0 the old men, 1-4 the shops: the bomb upgrade's flags)."""
-    if name == "bomb upgrade" and kind is not None and inv.get(0x73, 0) & (1 if kind == 0 else 2):
+    if name == "bomb upgrade" and kind is not None and not (DECKS["on"] and kind) and inv.get(0x73, 0) & (1 if kind == 0 else 2):
+        return False
+    if name == "bomb upgrade" and DECKS["on"] and kind and inv.get(MAX_BOMBS, 8) >= DECKS["cap"]:
         return False
     def ok(c):
         a, lo, hi = c
@@ -348,7 +374,10 @@ def words(rows) -> bytes:
 def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None, rare=False):
     from .relics import GATE, FN_RSHOP
     """PICK and its tables. Returns the Asm (labels: pick, shop, quotes)."""
+    if DECKS["on"]:                     # (owner 2026-12-12, Item Shop Decks: a shop's line is band 0's, whatever Link's
+        ls = [ls[0]] + [[k[0]] + [[] for _ in k[1:]] for k in ls[1:5]] + ls[5:]   # level - bank 1's room)
     data, lens = pack(ls)
+    nt = len(NAMES) if DECKS["on"] else NAMES.index("relic") + 1   # (the fallbacks' items: only the decks' lines)
     lower = [NAMES.index(i[3]) if i[3] else 0x1F for i in ITEMS]
     c2names = list(COND2)
     ext = [lower[k] | ((c2names.index(n) + 1) << 5 if n in COND2 else 0) for k, n in enumerate(NAMES)]
@@ -433,10 +462,13 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None,
     a.b(0x38, 0xE9, SHOP_TYPES[0]).abs(0x8D, KIND)                           # kind 0-3
     a.b(0xAA).abs(0xBD, "qid").abs(0x8D, 0x0415)                             # its words
     a.abs(0x8C, SY)
-    HD.level_hi(a)                                                           # level - 1
-    a.abs(0xAE, KIND).b(0xE0, 0x03).br(0xD0, "s_lv").b(0xC9, 0x0F).br(0xB0, "s_lv").b(0x69, 0x01)   # D: + 1
-    a.label("s_lv").b(0xC9, 0x03).br(0x90, "s_b0").b(0xE9, 0x02).br(0xB0, "s_bd")
-    a.label("s_b0").b(0xA9, 0x00)
+    if DECKS["on"]:
+        a.b(0xA9, 0x00)                                                      # (band 0: the deck)
+    else:
+        HD.level_hi(a)                                                       # level - 1
+        a.abs(0xAE, KIND).b(0xE0, 0x03).br(0xD0, "s_lv").b(0xC9, 0x0F).br(0xB0, "s_lv").b(0x69, 0x01)   # D: + 1
+        a.label("s_lv").b(0xC9, 0x03).br(0x90, "s_b0").b(0xE9, 0x02).br(0xB0, "s_bd")
+        a.label("s_b0").b(0xA9, 0x00)
     a.label("s_bd").b(0x18).abs(0x7D, "base").b(0xA2, 0x03).abs(0x20, "pick")   # line = (kind + 1) * 14 + band
     a.abs(0xAD, SY).b(0x0A, 0x18).abs(0x6D, SY).abs(0x8D, T3)                # 3 * cave
     # (T is PICK's: the price goes in TP)
@@ -456,11 +488,11 @@ def engine(org, ls, pr, tri=None, wood=None, secret=None, gambit=True, hcp=None,
     a.label("qid").b(*[2 * q for q in SHOP_QUOTES])
     a.label("base").b(*[(k + 1) * BANDS for k in range(4)])
     a.label("poff").b(*[k * len(NAMES) for k in range(4)])
-    a.label("code").b(*[i[1] for i in ITEMS])
-    a.label("a1").b(*[i[2][0] for i in ITEMS])
-    a.label("lo1").b(*[i[2][1] for i in ITEMS])
-    a.label("hi1").b(*[i[2][2] for i in ITEMS])
-    a.label("ext").b(*ext)
+    a.label("code").b(*[i[1] for i in ITEMS[:nt]])
+    a.label("a1").b(*[i[2][0] for i in ITEMS[:nt]])
+    a.label("lo1").b(*[i[2][1] for i in ITEMS[:nt]])
+    a.label("hi1").b(*[i[2][2] for i in ITEMS[:nt]])
+    a.label("ext").b(*ext[:nt])
     a.label("a2").b(0, *[COND2[n][0] for n in c2names])
     a.label("lo2").b(0, *[COND2[n][1] for n in c2names])
     a.label("hi2").b(0, *[COND2[n][2] for n in c2names])
@@ -536,11 +568,15 @@ def bank8(org, tri, pr=None):
         a.label("hshop").b(0xA5, 0x10).br(0xD0, "hs_x").abs(0xAD, SHRINE).br(0xD0, "hs_x")
         a.abs(0xBD, 0x0104)
         core = HD.HARD["core"]          # (owner 2026-12-06: Normal holds back only the magical sword and the silvers)
-        for nm in (("red ring",) if core else ()) + ("magical sword", "silver arrows"):
+        all8 = () if DECKS["on"] else (("red ring",) if core else ()) + ("magical sword", "silver arrows")
+        for nm in all8:                 # (owner 2026-12-12: none with Item Shop Decks)
             a.b(0xC9, NAMES.index(nm)).br(0xF0, "hs_8")
         for nm in ("white sword", "blue ring") if core else ():
             a.b(0xC9, NAMES.index(nm)).br(0xF0, "hs_4")
-        a.br(0xD0, "hs_x")
+        if all8 or core:
+            a.br(0xD0, "hs_x")
+        else:
+            a.abs(0x4C, "hs_x")
         a.label("hs_8").abs(0xAD, 0x0671).b(0xC9, 0xFF).br(0xF0, "hs_x").br(0xD0, "hs_no")
         a.label("hs_4").b(0x98, 0x48, 0xA0, 0x00).abs(0xAD, 0x0671)
         a.label("hs_l").b(0x4A).br(0x90, "hs_n").b(0xC8)
@@ -561,10 +597,17 @@ def bank8(org, tri, pr=None):
     a.b(0xB1, 0x00, 0x29, 0xF0).abs(0x8D, RL.VAL).b(0x68).abs(0x0D, RL.VAL).b(0x91, 0x00)
     a.label("k_rx").b(0x68, 0xA8, 0x60)
     a.label("k_rn").b(0x68, 0xA8, 0xBA).abs(0x4C, "k_n")
-    a.label("k_nr").b(0xC9, i_bu).br(0xD0, "k_nb").b(0xA5, 0x10).br(0xF0, "k_bs")
-    a.b(0xA9, BU.OLD_MAN_BIT).br(0xD0, "k_bf")
-    a.label("k_bs").b(0xA9, BU.SHOP_BIT)
-    a.label("k_bf").abs(0x2D, BU.FLAGS).br(0xD0, "k_n").b(0x60)
+    a.label("k_nr").b(0xC9, i_bu).br(0xD0, "k_nb")
+    if DECKS["on"]:                     # (owner 2026-12-12, Item Shop Decks: the shops offer it again and again, till
+        a.b(0xA5, 0x10).br(0xD0, "k_bo").abs(0xAD, BU.MAX_BOMBS).b(0xC9, DECKS["cap"]).br(0xB0, "k_n").b(0x60)
+        # (Link carries 32 less two upgrades - owner 2026-12-12: room left for the deck's and the old men's; the old
+        #  men still once)
+        a.label("k_bo").b(0xA9, BU.OLD_MAN_BIT).abs(0x2D, BU.FLAGS).br(0xD0, "k_n").b(0x60)
+    else:
+        a.b(0xA5, 0x10).br(0xF0, "k_bs")
+        a.b(0xA9, BU.OLD_MAN_BIT).br(0xD0, "k_bf")
+        a.label("k_bs").b(0xA9, BU.SHOP_BIT)
+        a.label("k_bf").abs(0x2D, BU.FLAGS).br(0xD0, "k_n").b(0x60)
     a.label("k_nb").b(0xC9, i_rr).br(0xF0, "k_r").b(0xC9, i_ms).br(0xD0, "k_x")
     a.abs(0xAD, BROKE).b(0x29, BROKE_SWORD).br(0xF0, "k_x").br(0xD0, "k_n")
     a.label("k_r").abs(0xAD, BROKE).b(0x29, BROKE_RING).br(0xF0, "k_x")
@@ -793,6 +836,9 @@ def apply(rom: bytearray, seed, shrines: bool = False, wood: str = "taken", secr
     shrines, their prize lines are kind 5 (lines 70-83). gambit False (Gambitomize off, owner 2026-12-03): the shops,
     the sword caves, the hint folk and the secret amounts as vanilla; the engine only for the shrines' prizes, the
     smuggler and the relic shops."""
+    DECKS["on"] = decks and gambit
+    from . import bombup as BU
+    DECKS["cap"] = BU.MOST - 2 * BU.amount(seed)
     ls, pr = lines(seed, relics, decks and gambit), prices(seed)
     if not gambit:
         wood = "off"

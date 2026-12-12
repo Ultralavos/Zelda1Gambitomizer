@@ -87,7 +87,22 @@ for seed in range(20):
     d = OF.shop_decks(seed)
     assert [set(x) for x in d] == [set(o) for o in OF.SHOP_DECK_ODDS] and all(len(x) == len(set(x)) for x in d)
     ls = OF.lines(seed, False, True)
-    assert all(ls[k + 1][b] == d[k] for k in range(4) for b in range(OF.BANDS)) and ls[0] == OF.lines(seed)[0]
+    assert all(ls[k + 1][b] == OF.deck_line(seed, k) and ls[k + 1][b][:len(d[k])] == d[k]
+               for k in range(4) for b in range(OF.BANDS)) and ls[0] == OF.lines(seed)[0]
+    # (owner 2026-12-12) every deck item had: the fallbacks in order (bait while he has none; the potion till red)
+    full = {OF.SWORD: 3, OF.ARROWS: 2, OF.BOW: 1, OF.CANDLE: 2, OF.RAFT: 1, OF.RING: 2, OF.LADDER: 1,
+            OF.MAGIC_KEY: 1, OF.BRACELET: 1, OF.RECORDER: 1, OF.WAND: 1, OF.BOOK: 1, OF.BOOMERANG: 1,
+            OF.MAGIC_BOOMERANG: 1, OF.SHIELD: 1, OF.MAX_BOMBS: 32}
+    assert [OF.offer(ls, k, 5, full, 3) for k in range(1, 5)] == [["bait", "blue potion", "keys"]] * 3 + [["letter", "bait", "blue potion"]]
+    assert OF.offer(ls, 4, 5, {**full, OF.LADDER: 0}, 3) == ["ladder", "letter", "bait"]
+    assert OF.offer(ls, 1, 5, {**full, OF.BAIT: 1, OF.POTION: 2}, 3) == ["keys", "bombs", "pity heart"]
+    # (owner 2026-12-12) the shops' bomb upgrade again and again till 32 (the old men's still once)
+    OF.DECKS.update(on=True, cap=26)
+    assert not OF.can({**full, OF.MAX_BOMBS: 26}, "bomb upgrade", 1) and OF.can({**full, OF.MAX_BOMBS: 26}, "bomb upgrade", 0)
+    bu = {**full, OF.MAX_BOMBS: 20, 0x73: 3}
+    assert sorted(OF.offer(ls, 1, 5, bu, 3)) == ["bait", "blue potion", "bomb upgrade"]
+    assert OF.can(bu, "bomb upgrade", 1) and not OF.can(bu, "bomb upgrade", 0)
+    OF.DECKS.update(on=False, cap=32)
 for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
     van = open(os.environ[var], "rb").read()
     off = build(van, seed=4)
