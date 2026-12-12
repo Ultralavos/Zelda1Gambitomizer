@@ -360,7 +360,7 @@ def _dlinks(level, rooms) -> dict:
     with none is only arrived at)."""
     out = {}
     for a, b in _links(level).items():
-        if has_stairs(rooms[a]):
+        if a in rooms and b in rooms and has_stairs(rooms[a]):    # (gambit.omb: Zelda's hidden room, no level's)
             out.setdefault(a, []).append(b)
     return out
 
@@ -837,13 +837,14 @@ def _back(rooms, links, entrance) -> bool:
     return all(entrance in _reach(rooms, links, c, None) for c in rooms)
 
 
-def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=None, gz: str = "no") -> tuple:
+def shuffle(src: bytes, out: bytearray, mode: str, rng, dset: str = "1q", items=None, gz: str = "no",
+            omb: bool = False) -> tuple:
     """Apply the set and the mode to out (levels parsed from src). Returns ({level: {old cell: new cell}}, the old
     men's cells before the shuffle: {level: cell}, None for the first quest's own). items: (the shrines' plan or
     None, a Random): Shuffle Dungeon Items (gambit.items), after the rooms."""
     assert mode in MODES, mode
     if dset == "shapes":
-        return _shapes(src, out, mode, rng, items, gz)
+        return _shapes(src, out, mode, rng, items, gz, omb)
     global LAST
     if mode == "vanilla" and dset == "1q" and items is None and gz == "no":
         LAST = _sounds(src, out)
@@ -898,7 +899,7 @@ def _sounds(src: bytes, out: bytearray) -> None:
     return world
 
 
-def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None, gz: str = "no") -> tuple:
+def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None, gz: str = "no", omb: bool = False) -> tuple:
     """Random Shapes (gambit.shapes), then the room shuffle's own rules over the shapes (All Dungeons: the mix
     first). Returns as shuffle: the moves from the first quest's cells, and the old men's first-quest cells."""
     from . import shapes as SH
@@ -906,12 +907,16 @@ def _shapes(src: bytes, out: bytearray, mode: str, rng, items=None, gz: str = "n
     for attempt in range(20):
         world = parse(src)
         try:
-            reloc, pools = SH.make(world, rng)      # (owner 2026-12-08: a piece's stairway end may find no room)
+            from . import omb as OB
+            reloc, pools = SH.make(world, rng, OB.RESERVE if omb else 0)   # (owner 2026-12-08: a piece's stairway
+                                                                            #  end may find no room)
             shutters = mix(world, rng) if mode == "all" else {}
             ch = _choice_rooms()
             moved = {lv: own(world, lv, rng, shutters.get(lv), pools=pools[lv], anywhere=True, bombs=True,
                              choice=reloc[lv].get(ch.get(lv))) for lv in range(1, 10)}
             ganon_zelda(world, rng, gz)
+            if omb:                     # (owner 2026-12-12: the old man boss's Level 9, gambit.omb)
+                OB.setup(world, rng)
         except RuntimeError:
             continue
         both = {lv: {old: moved[lv].get(mid, mid) for old, mid in reloc[lv].items()} for lv in reloc}

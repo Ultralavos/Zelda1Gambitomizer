@@ -205,10 +205,15 @@ def _level9(world, choice) -> dict:
     out["zelda"] = who(0x37)
     if out["zelda"] is None:
         out["zelda"] = next((c for c, r in rooms.items() if r.room_type == RoomType.ZELDA_ROOM), None)
+    if out["zelda"] is None:            # (owner 2026-12-12: the old man boss's seeds - his room, the way to her)
+        from . import omb as OB
+        out["zelda"] = OB.LAST.get("room")
     out["ganon"] = who(0x3E)
     if out["ganon"] is None:
         out["ganon"] = next((c for c, r in rooms.items() if r.room_type == RoomType.GANON_ROOM), None)
-    men = sorted(c for c, r in rooms.items() if r.is_person and 0x4C <= int(r.enemy) <= 0x4E and c != choice)
+    from . import omb as OB
+    men = sorted(c for c, r in rooms.items() if r.is_person and 0x4C <= int(r.enemy) <= 0x4E and c != choice
+                 and c != OB.LAST.get("room"))      # (owner 2026-12-12: the old man boss isn't a hint's)
     for k, c in enumerate(men[:2]):
         out["who"][int(rooms[c].enemy) - 0x4B] = (Z_ID, G_ID)[k]
     return out

@@ -1131,10 +1131,17 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # (owner 2026-12-11, stats: the Darkernut Pols Voices' frame, bank 9's PVFR, while the arrow's case is off)
     a.abs(0xAD, EN.POLS_ARROW).b(0xC9, EN.POLS).br(0xF0, "fr1q").b(0xA2, EN.FN_PVFR).abs(0x20, RL.TO9)
     a.label("fr1q")
+    from . import omb as OB
+    omb = bool(OB.LAST)                 # (owner 2026-12-12: the old man boss's seed - his frame, bank 9's OMFR)
+    if omb:
+        a.abs(0xAD, OB.OMBF).br(0xF0, "fr1r").b(0xA2, OB.FN_OMFR).abs(0x20, RL.TO9)
+        a.label("fr1r")
     if var["gleeok"] == "firebat":
         from . import relics as RL
         a.abs(0xAD, FBF).b(0xC9, 0x02).br(0x90, "fr2").b(0xA2, FN_FBFR).abs(0x20, RL.TO9)   # (bank 9's FBFR)
     a.label("fr2").abs(0xAD, STUN).abs(0x0D, G.GFLAG).abs(0x0D, DIGF).abs(0x0D, D1F).abs(0x0D, MANF)
+    if omb:
+        a.abs(0x0D, OB.OMBF)
     if plum or adark:
         a.abs(0x0D, AQF)
     if agold:
@@ -1638,7 +1645,9 @@ def _fydr9(org):
     a.b(0xA9, 0x00, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x0A).abs(0x4C, 0x784E)
     a.label("fy_o").abs(0x4C, "orb")
     a.label("fy_f0").abs(0x4C, "one")
-    a.label("fy_f").b(0xC9, RD_FLY).br(0xD0, "fy_t").abs(0x4C, "fly")
+    a.label("fy_f").b(0xC9, RD_FLY).br(0xD0, "fy_om").abs(0x4C, "fly")
+    from .omb import TWIN_ST              # (owner 2026-12-12: the old man boss's twins - a bat's flight, drawn as twins)
+    a.label("fy_om").b(0xC9, TWIN_ST).br(0xD0, "fy_t").abs(0x20, "fl_mv").br(0xB0, "fy_dr").b(0x60)
     a.label("fy_t")
     # (the move: ROSE_SPD a frame its way, the clock: still; past the far wall gone - its type 0, no draw)
     a.abs(0xAD, 0x066C).br(0xD0, "fy_dr").b(0xB5, 0x98, 0x4A, 0xA9, ROSE_SPD).br(0xB0, "fy_m").b(0xA9, (-ROSE_SPD) & 0xFF)
@@ -1657,12 +1666,15 @@ def _fydr9(org):
     a.abs(0xB9, "rcos").b(0x18, 0xA4, 0x0C).abs(0x79, 0x0070).b(0x18, 0x69, 0x04, 0x95, 0x70)
     a.abs(0x20, "o_ang").b(0xA8)
     a.abs(0xB9, "rsin").b(0x18, 0xA4, 0x0C).abs(0x79, 0x0084).b(0x95, 0x84).abs(0x4C, "one")
-    a.label("fly").abs(0xAD, 0x066C).br(0xD0, "one")
+    a.label("fly").abs(0x20, "fl_mv").br(0xB0, "one").b(0x60)
+    # FL_MV: the flight's step (the clock: none); out of the room gone - C set while it's on
+    a.label("fl_mv").abs(0xAD, 0x066C).br(0xD0, "fl_k")
     a.abs(0xBD, 0x0451).b(0x18).abs(0x7D, 0x041F).abs(0x9D, 0x0451).b(0xB5, 0x70).abs(0x7D, 0x0412).b(0x95, 0x70)
     a.b(0xC9, 0x08).br(0x90, "fl_x").b(0xC9, 0xF1).br(0xB0, "fl_x")
     a.abs(0xBD, 0x045E).b(0x18).abs(0x7D, 0x0444).abs(0x9D, 0x045E).b(0xB5, 0x84).abs(0x7D, 0x0437).b(0x95, 0x84)
-    a.b(0xC9, 0x3E).br(0x90, "fl_x").b(0xC9, 0xE0).br(0x90, "one")
-    a.label("fl_x").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x60)
+    a.b(0xC9, 0x3E).br(0x90, "fl_x").b(0xC9, 0xE0).br(0xB0, "fl_x")
+    a.label("fl_k").b(0x38, 0x60)
+    a.label("fl_x").b(0xA9, 0x00).abs(0x9D, 0x034F).b(0x18, 0x60)
     a.label("one").abs(0x20, 0xFA93).b(0xA9, 0x03).abs(0x20, 0x7988)
     a.b(0xA5, 0x15, 0x29, 0x08, 0x4A, 0x4A, 0x18, 0x69, FAIRY_TILES[0], 0x85, 0x02, 0x85, 0x03, 0x86, 0x08)
     a.abs(0xAC, 0x0341).abs(0xB9, 0x77AB).abs(0x8D, 0x0343).abs(0xB9, 0x77AC).abs(0x8D, 0x0344)
@@ -2797,8 +2809,10 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     prose = bool(patra_of(var, "rose"))
     grose = "rose" in gohma_forms(var).values()
     rdodb = {**DEFAULT_FORMS, **(var or {})}["dodongo"] == "rose"     # (owner 2026-12-11: the rose Dodongo)
+    from . import omb as OB0
     rose = {**DEFAULT_FORMS, **(var or {})}["aquamentus"] == "rose" or \
-        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose" or drose or prose or grose or rdodb   # (the fairy twins' state)
+        {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose" or drose or prose or grose or rdodb or \
+        bool(OB0.LAST)                  # (the fairy twins' state; owner 2026-12-12: the old man boss's twins too)
 
     def mob(org):
         # MOB (UpdateMoblin's shooter setup, X the Moblin): a leveled red one that turned to face Link (MDIR, set by
@@ -3206,8 +3220,9 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     if {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat":     # (owner 2026-12-07: bank 9, bank 8 full)
         RL.extend9(rom, {FN_FBS: "fbs", FN_FBU: "fbu", FN_FBFR: "fbfr", FN_GHP: "fbghp"}, lambda org: fb9(org, rom))
     RL.extend9(rom, {FN_VINIT: "vinit", FN_VSPL: "vspl"}, lambda org: vire9(org, rom, vtab))   # (the orange Vire)
+    from . import omb as OB1
     if "rose" in (fv["aquamentus"], fv["manhandla"], fv["digdogger1"], fv["patra"], fv["patra2"], fv["dodongo"]) or \
-            "rose" in gohma_forms(var).values():   # (the fairies' draw)
+            "rose" in gohma_forms(var).values() or OB1.LAST:   # (the fairies' draw; the old man boss's twins)
         RL.extend9(rom, {FN_FYDR: "fydr"}, lambda org: _fydr9(org))
     from . import enemies as ENp
     RL.extend9(rom, {ENp.FN_PVFR: "pvfr"}, lambda org: ENp.pvfr9(org))   # (owner 2026-12-11: Darkernut Pols Voices)

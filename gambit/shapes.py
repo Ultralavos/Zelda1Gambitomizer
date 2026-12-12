@@ -54,10 +54,10 @@ def essential(level) -> set:
             or r.room_action in (RoomAction.BLOCK_DOOR, RoomAction.BLOCK_STAIRS)}
 
 
-def roll_counts(world, rng) -> dict:
+def roll_counts(world, rng, reserve: int = 0) -> dict:
     out = {}
     for grid in GRIDS:
-        cellars = sum(len(world.levels[lv - 1].staircase_nums) for lv in grid)
+        cellars = sum(len(world.levels[lv - 1].staircase_nums) for lv in grid) + (reserve if 9 in grid else 0)
         need = {lv: len(essential(world.levels[lv - 1])) for lv in grid}
         for _ in range(5000):
             n = {lv: max(need[lv], rng.randint(*RANGES[lv])) for lv in grid}
@@ -196,14 +196,15 @@ def _pools(level) -> dict:
     return pools
 
 
-def make(world, rng) -> tuple:
-    """Reshape world's first-quest levels. Returns ({level: {old cell: new cell}}, {level: door pools})."""
+def make(world, rng, reserve: int = 0) -> tuple:
+    """Reshape world's first-quest levels. Returns ({level: {old cell: new cell}}, {level: door pools}).
+    reserve: free cells more on the levels 7-9 grid (owner 2026-12-12: gambit.omb's hidden room and stairway)."""
     from zora.generate.shapes.minimap import command_block, synthesize_minimap
     from zora.model.levels import LevelBlock
     from zora.model.rooms import Room, WallSet, SecretInfo, ItemInfo, LayoutInfo
     from zora.model.enums import ItemPosition
     from zora.generate.shapes.t5_positions import item_slots_for
-    counts = roll_counts(world, rng)
+    counts = roll_counts(world, rng, reserve)
     from .dungeons import has_stairs
     trans = {lv.level_num: [st for st in lv.staircase_rooms if st.room_type == RoomType.TRANSPORT_STAIRCASE
                             and st.left_exit is not None] for lv in world.levels}
@@ -251,7 +252,7 @@ def make(world, rng) -> tuple:
     for _ in range(400):
         shapes = {}
         for grid in GRIDS:
-            cellars = sum(len(world.levels[lv - 1].staircase_nums) for lv in grid)
+            cellars = sum(len(world.levels[lv - 1].staircase_nums) for lv in grid) + (reserve if 9 in grid else 0)
             g = geometry(counts, grid, cellars, rng, trans, most)
             if g is None:
                 break

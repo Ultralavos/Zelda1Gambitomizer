@@ -247,6 +247,9 @@ def room_code(org: int, xp: bool = True, prize: bool = False, lavos=None, unmark
     if RARE_ROOM[0]:                                            # (owner 2026-12-11: gambit.rare's RROOM, the rare
         from .rare import FN_RROOM                              #  one's shutter at its level)
         a.b(0x8A, 0x48, 0xA2, FN_RROOM).abs(0x20, RL.GATE).b(0x68, 0xAA)
+    from . import omb as OB
+    if OB.LAST:                                                 # (owner 2026-12-12: gambit.omb's OMIN, his room)
+        a.b(0x8A, 0x48, 0xA2, OB.FN_OMIN).abs(0x20, RL.GATE).b(0x68, 0xAA)
     if xp:
         draw(a)
         a.b(0x8A, 0x48, 0xA2, RL.FN_LVDRAW).abs(0x20, RL.GATE).b(0x68, 0xAA)    # "LV-N" (gambit.relics' LVDRAW)

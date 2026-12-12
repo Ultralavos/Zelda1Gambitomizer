@@ -197,8 +197,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         btiers = BG.tiers(seed, [sh["boss_set"] for sh in plan or ()])
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
     DG.return_fix(out)                  # (owner 2026-12-07: out of a level, Link back where he came in, always)
+    from . import omb as OB             # (owner 2026-12-12: the old man boss, 1 seed in 100: Random Shapes, Ganon and
+    omb = OB.chosen(seed, dungeonset, ganonzelda, enemies)   #  Zelda not shuffled or linked; New Enemies on)
+    OB.LAST.clear()
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it,
-                            ganonzelda)
+                            ganonzelda, omb)
     if bdeal:                           # (the boss rooms from their blocks; before the majors' walk)
         BG.redraw_levels(DG.LAST, bdeal, btiers, seed, gambitomize)
         DG.write(out, DG.LAST, dungeonset)
@@ -266,7 +269,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     HN.apply(out, seed, dict(deck=gambitomize, hearts=(0 if leveling == "on" else deck.HEART_CARDS) + extra_hc, relics=relics,
                              shrines=shrines, enemies=enemies, quest=quest),
              DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None,
-             RA.words(rare_at, rare_lv) if rare_gold else ())
+             (RA.words(rare_at, rare_lv) if rare_gold else []) + ([OB.WORDS] if OB.LAST else []))
+    if OB.LAST:                         # (owner 2026-12-12: the old man boss's frame; his words past the rare ones)
+        OB.install(out, HN.RARE_Q[0] + (len(RA.words(rare_at, rare_lv)) if rare_gold else 0), bytes(src))
     if rare_gold:                       # (owner 2026-12-11: the three old men's words past the hints')
         RL0 = __import__("gambit.relics", fromlist=["extend9"])
         RL0.extend9(out, {RA.FN_RCAVE: "rcave"}, lambda org: RA.bank9(org, rare_screens, HN.RARE_Q[0]))

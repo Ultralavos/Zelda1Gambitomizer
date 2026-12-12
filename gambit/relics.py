@@ -143,12 +143,12 @@ FN_BEND = 0x13
 FN_ICE, FROST_T = 0x59, 0x18     # (FROST_T: the stun counts down once in 10 frames - 4 seconds)
 ICE_AT, ICE_BYTES = 0xF379, bytes.fromhex("bd9403d000")
 ICE_TILE, WATER_TILE = 0x68, 0xF4
-FN_COUNT = 0x5A                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+FN_COUNT = 0x5C                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
                                           #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50,
                                           #  2026-12-11: gambit.statscreen's RPIC $51, gambit.enemies2's rose
                                           #  Dodongo $52-$53, gambit.enemies' Pols $54, the gold
-                                          #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59)
+                                          #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59, gambit.omb $5A-$5B)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
