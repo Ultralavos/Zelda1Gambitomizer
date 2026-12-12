@@ -289,7 +289,9 @@ def _rare_room(levels, level, rooms, cells, taken, ent, guard, prize, rng):
     opts = [(c, sd, n) for c in sorted(cells) if c not in (guard, prize) and
             rooms[c].room_action != RoomAction.ALL_DEAD_ITEM and rooms[c].room_type not in STAIR_TYPES
             for sd in Side if not (c == ent and sd == S)
-            and (n := neighbor(c, sd)) is not None and n < CELLS and n not in taken and n not in cs]
+            and (n := neighbor(c, sd)) is not None and n < CELLS and n not in taken and n not in cs
+            and any(_crosses(rooms[c], o, sd) for o in Side if o != sd and rooms[c].walls[o] != SOLID)]
+    #   (its door on land Link reaches from one of the room's own, the ladder his at most)
     if not opts:
         raise RuntimeError("shrine: no room for the rare one")
     c, sd, n = rng.choice(opts)
