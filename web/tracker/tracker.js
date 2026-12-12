@@ -129,7 +129,8 @@ function save() {
   if (!upQueued && typeof renderUps === "function") {
     upQueued = true;
     queueMicrotask(() => { upQueued = false; renderUps(); renderTri(); renderItems(); renderCounters(); renderSide(); renderDTabs();
-      if (typeof renderAccessCounts === "function") renderAccessCounts(); });
+      if (typeof renderAccessCounts === "function") renderAccessCounts();
+      if (typeof autoAccess === "function") autoAccess(); });
   }
 }
 
@@ -565,6 +566,22 @@ renderAccess();
   av.onclick = () => { accHeld.has("avail") ? accHeld.delete("avail") : accHeld.add("avail"); showAccess(null); };
 }
 renderAccessCounts();
+// (owner 2026-12-11, a player's ask) an item that opens a kind of entrance, once Link has it, lights that kind's spots
+// (as if its icon were clicked; click it to turn them off); taken back off the inventory, they go dark again
+let accHad = null;                          // (each kind's "Link can open it": as last seen; null till the first look)
+function autoAccess() {
+  const now = Object.fromEntries(ACCESS.filter((a) => a[0] !== "open").map((a) => [a[0], !!ACCESS_OK[a[0]]()]));
+  if (accHad) {
+    let changed = false;
+    for (const [id, ok] of Object.entries(now)) {
+      if (ok && accHad[id] === false) { accHeld.add(id); changed = true; }
+      if (!ok && accHad[id] === true && accHeld.has(id)) { accHeld.delete(id); changed = true; }
+    }
+    if (changed) showAccess(accShown);
+  }
+  accHad = now;
+}
+autoAccess();                               // (what he has already: not lit at load)
 // (owner 2026-11-28) an overworld window: its middle at the pointer's height (the square's middle without one),
 // kept inside the panel
 let lastPtrY = null;
@@ -624,7 +641,8 @@ function cvGrid(p, k, done) {
   };
   const add = (img, name) => {
     const b = el("button", { type: "button", className: "omi" + (c.img === img ? " sel" + (c.taken ? "" : " seen") : ""), title: name }, [icon(img)]);
-    b.onclick = (e) => { e.stopPropagation(); set(img, false); };
+    // (owner 2026-12-11) a click on the one already seen: taken (a slip of the button fixed with a click)
+    b.onclick = (e) => { e.stopPropagation(); set(img, c.img === img); };
     b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); set(img, true); };
     grid.append(b);
   };
@@ -633,7 +651,7 @@ function cvGrid(p, k, done) {
   if (!only && UGON()) UPGRADES.forEach((name, i) => { if ((S.ups[i] || 0) !== 2 || c.img === `up:${i}`) add(`up:${i}`, name); });
   const undo = el("button", { type: "button", className: "wide quiet", textContent: "↺ Undo item", title: "No item marked" });
   undo.onclick = (e) => { e.stopPropagation(); revoke("cv:" + k); delete S.cv[k]; save(); done(); renderAll(); };
-  p.append(el("div", { className: "psub", textContent: "Item: click seen · right-click taken" }), grid, el("div", { className: "prow" }, [undo]));
+  p.append(el("div", { className: "psub", textContent: "Item: click seen, again taken · right-click taken" }), grid, el("div", { className: "prow" }, [undo]));
 }
 function cvTag(k, num) {
   const c = (S.cv || {})[k];
@@ -881,7 +899,7 @@ function openArmos(s, cell) {
         if ((S.ups[i] || 0) === 2 && S.owArm[s] !== v) return;
         const u = el("button", { type: "button", className: "omi" + (S.owArm[s] === v ? " sel" : ""), title: name }, [icon(v)]);
         const set = (lit) => { S.owArm[s] = v; grant("armos:" + s, v, lit); save(); closePicker(); renderAll(); };
-        u.onclick = (ev) => { ev.stopPropagation(); set(false); };
+        u.onclick = (ev) => { ev.stopPropagation(); set(S.owArm[s] === v); };   // (again: bought)
         u.oncontextmenu = (ev) => { ev.preventDefault(); ev.stopPropagation(); set(true); };
         grid.append(u);
       });
@@ -1658,11 +1676,12 @@ function upPick(btn, title, tier, cur, pick) {
 function sidePick(btn, title, opts, cur, pick, clear, tier = null, seen = false) {
   const p = $("rpick"); rpicking = -2; p.replaceChildren();
   p.append(el("div", { className: "ptitle", textContent: title }));
-  if (seen) p.append(el("div", { className: "psub", textContent: "Click: seen (left there) · right-click: got" }));
+  if (seen) p.append(el("div", { className: "psub", textContent: "Click: seen (left there), again: got · right-click: got" }));
   const grid = el("div", { className: "omgrid" });
   for (const [img, name] of opts) {
     const b = el("button", { type: "button", className: "omi" + (cur === img ? " sel" : ""), title: name }, [icon(img)]);
-    b.onclick = () => { pick(img, seen ? false : undefined); closeRoomItems(); if (seen) renderAll(); };
+    // (owner 2026-12-11) seen, clicked again: got (a slip of the button fixed with a click)
+    b.onclick = () => { pick(img, seen ? cur === img : undefined); closeRoomItems(); if (seen) renderAll(); };
     if (seen) b.oncontextmenu = (e) => { e.preventDefault(); pick(img, true); closeRoomItems(); renderAll(); };
     grid.append(b);
   }
