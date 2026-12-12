@@ -157,7 +157,6 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         secret = dict(spot=spot, hint=hint)
     from . import relics as RL
     relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (two potion shops)
-    overworld.unbox_pushes(out, quest)  # (2026-12-11: a push's stairs reached again after - H10, C4)
     overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
     overworld.fix_recorder(out, quest)  # (the whirlwind to the levels where the deal put them)
     extra = []
@@ -278,6 +277,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     special.update({sc: "Book old man" for sc in relic_shops[2:3]})
     if secret:
         special[secret["hint"]] = "Smuggler's hint"
+    overworld.push_again(out, quest)    # (owner 2026-12-12: C4's and H10's rock moves every visit)
     SPOILER[:] = [SP.make(out, shown, quest, {
         "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
         "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
