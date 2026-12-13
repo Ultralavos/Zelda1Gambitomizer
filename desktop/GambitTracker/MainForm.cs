@@ -31,7 +31,8 @@ namespace GambitTracker
             MinimumSize = new Size(700, 320);
             KeyPreview = true;
 
-            bar.Dock = DockStyle.Top; bar.Height = 36; bar.BackColor = Bar; bar.Padding = new Padding(6, 5, 6, 0); bar.WrapContents = false;
+            bar.Dock = DockStyle.Top; bar.BackColor = Bar; bar.Padding = new Padding(6, 5, 6, 4); bar.WrapContents = true;
+            bar.AutoSize = true; bar.AutoSizeMode = AutoSizeMode.GrowAndShrink;      // (a narrow window: its buttons on a second row)
             mode.DropDownStyle = ComboBoxStyle.DropDownList; mode.Width = 90; mode.FlatStyle = FlatStyle.Flat;
             for (int i = 0; i < Data.OwModes.GetLength(0); i++) mode.Items.Add(Data.OwModes[i, 1]);
             mode.SelectedIndexChanged += (o, e) => { if (loading) return; S.Owm = Data.OwModes[mode.SelectedIndex, 0]; Changed(); };
