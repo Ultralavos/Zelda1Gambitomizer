@@ -906,6 +906,8 @@ namespace GambitTracker
             {
                 if (mk.Kind == "shr" && !S.OptShrines) continue;
                 if (!S.OptRelics && (mk.Id == "relic" || mk.Id == "book")) continue;
+                // (owner 2026-12-13) Gambitomized seeds have no potion shops, sword caves or take anys: not offered
+                if (S.OptGambitomized && (mk.Id == "potion" || mk.Id == "wsw" || mk.Id == "msw" || mk.Id == "take") && cur != mk.Id) continue;
                 string id = mk.Id;
                 ch.Add(Choice.Label(mk.Label, Data.KindColor(mk.Kind), mk.Name, () => SetMark(s, id), cur == id));
             }
