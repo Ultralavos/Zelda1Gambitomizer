@@ -31,7 +31,13 @@ jobs:
       - name: The app's data matches the web tracker's
         run: python scripts/gen_tracker_app_data.py --check
       - name: Build
-        run: dotnet build desktop/GambitTracker/GambitTracker.csproj -c Release -o out
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! dotnet build desktop/GambitTracker/GambitTracker.csproj -c Release -o out 2>&1 | tee build.log; then
+            grep -E " error [A-Z]+[0-9]+" build.log | sort -u | head -30 | while read -r l; do echo "::error::${l//\\/\/}"; done
+            exit 1
+          fi
       - name: Pictures of it running
         shell: pwsh
         run: |
