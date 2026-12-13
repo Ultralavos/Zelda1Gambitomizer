@@ -351,7 +351,7 @@ Spoiler Log with maps (owner 2026-12-13): Off, Without maps (the log as before) 
 in the style of the owner's example log - each level on its block's whole 16 x 8 grid, * a room, - and | the ways
 between neighbors (any door, open from either side, its kind not told), an arrow off the entrance room (the way in)
 and the staircases by letter (a transport staircase's two rooms; an item cellar's room and the cellar's own grid
-spot), from the build's own levels (gambit.dungeons.LAST). With or without maps is the same game (the flagset has "spoiler on").
+spot), from the build's own levels (gambit.dungeons.LAST). With maps is its own game too (owner 2026-12-13: the flagset has "maps" there, Without maps True as before).
 Flags format J: format I with the Spoiler Log's radix 3 (I strings still read). Both logs list the shop decks under
 the item deck when Item Shop Decks is on.
 Checked in the emulator (PRG1): shops A, B, C and D offer their decks' first three, and Shop C skips the bow once

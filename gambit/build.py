@@ -87,7 +87,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     flagset = "|".join(str(v) for v in (ow, markers, dungeonset, dungeons, leveling, start, woodsword, shrines, items,
                                         enemies, relics, gambitomize, majors, candles, mix, ehp, elv, bhp, blv, elmode,
                                         ganonzelda, HD.HARD["on"], HD.HARD["core"], bossgroups, owshuffle, need,
-                                        spoiler != "off", deal, race == "on") + (("shopdecks",) if shopdecks else ()))
+                                        "maps" if spoiler == "maps" else spoiler == "on", deal, race == "on") + (("shopdecks",) if shopdecks else ()))
     seed = f"{seed}|{flagset if _flagset is None else _flagset}"
     SEED[:] = [seed]   # (_flagset: tests that compare two options' games)
     bdeal = None
