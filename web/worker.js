@@ -27,7 +27,7 @@ def run_build(rom_bytes, overworld, markers, dungeons, leveling, seed, player, w
     from gambit import title as TI
     icons = [[TI.CODE_ICONS[i][0], f"img/code/{i:02d}.png"] for i in B.CODE]
     log += "\\nFile code: " + ", ".join(n for n, _ in icons)
-    return out, R.make_ips(src, out), log, icons, B.SPOILER[0] if B.SPOILER and spoiler == "on" else ""
+    return out, R.make_ips(src, out), log, icons, B.SPOILER[0] if B.SPOILER and spoiler != "off" else ""
 `;
 
 async function init() {
@@ -54,7 +54,7 @@ onmessage = async (ev) => {
     const [rom, ips, log, icons, spoiler] = res.toJs();
     res.destroy();
     const romBytes = new Uint8Array(rom), ipsBytes = new Uint8Array(ips);
-    postMessage({ type: "result", rom: romBytes, ips: ipsBytes, log, icons, spoiler: msg.spoiler === "on" ? spoiler : "" },
+    postMessage({ type: "result", rom: romBytes, ips: ipsBytes, log, icons, spoiler: msg.spoiler && msg.spoiler !== "off" ? spoiler : "" },
                 [romBytes.buffer, ipsBytes.buffer]);
   } catch (e) {
     postMessage({ type: "error", text: String(e) });

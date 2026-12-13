@@ -162,8 +162,9 @@ const FLAG_IDS = ["overworld", "markers", "dungeonset", "shrines", "items", "dun
                   "owshuffle", "triforces", "trimin", "trimax", "spoiler", "race", "shopdecks"];   // (2026-12-08: format I; 2026-12-12: Item Shop Decks at its end)
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const FORMATS = { H: [5, 4, 4, 3, 3, 4, 3, 3, 5, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3],   // (each list's length, 2026-12-06)
-                  I: [5, 4, 4, 3, 3, 4, 3, 3, 6, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 11, 9, 9, 2, 2, 3] };   // (2026-12-08: Level 9 start; Overworld Shuffle, Level 9 Entrance)
-const FORMAT = "I";
+                  I: [5, 4, 4, 3, 3, 4, 3, 3, 6, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 11, 9, 9, 2, 2, 3],   // (2026-12-08: Level 9 start; Overworld Shuffle, Level 9 Entrance)
+                  J: [5, 4, 4, 3, 3, 4, 3, 3, 6, 3, 3, 3, 5, 3, 3, 4, 4, 4, 4, 3, 4, 4, 3, 5, 11, 9, 9, 3, 2, 3] };   // (2026-12-13: Spoiler Log with maps)
+const FORMAT = "J";
 const defaultIndex = (id) => { const o = $(id).querySelector("option[selected]"); return o ? o.index : 0; };
 const FLAGS_KEY = "gambitomizer-flags";
 function flagsOf() {

@@ -61,6 +61,64 @@ def _items(rom: bytes) -> list:
     return out + [""]
 
 
+MAP_LEGEND = ("  * a room; - and | the way between two rooms (any door: its kind not shown); the same letter: the two ends",
+              "  of one staircase (an item cellar: the room with its stairs, and where the cellar lies on the grid);",
+              "  v ^ < > off a room: the way in.")
+
+
+def _maps(rom: bytes) -> list:
+    """(owner 2026-12-13: Spoiler Log "with maps", in the style of the owner's example log) each level on its block's
+    whole 16 x 8 grid: * a room, - and | a way between neighbors (any door - open, key, bomb, shutter, walk-through -
+    open from either side; its kind not told), the way in (an arrow off the entrance room) and the staircases by
+    letter: a transport staircase's two rooms the same letter; an item cellar's room and the cellar's own grid spot."""
+    from zora.model.enums import RoomType, Direction, WallType
+    from . import dungeons as D
+    w = getattr(D, "LAST", None)        # (the build's own levels, as written: the finished game won't parse back)
+    if w is None or not getattr(w, "levels", None):
+        return ["LEVEL MAPS", "  (not available for this seed)", ""]
+    out = ["LEVEL MAPS"] + list(MAP_LEGEND)
+    for lv in sorted(w.levels, key=lambda v: v.level_num):
+        rooms = set(lv.room_nums)
+        tags = {}
+        letters = iter("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for n in sorted(lv.staircase_nums):
+            st = lv.block.staircase(n)
+            if st.room_type == RoomType.TRANSPORT_STAIRCASE:
+                ends = [r for r in (st.left_exit, st.right_exit) if r in rooms]
+                if ends:
+                    k = next(letters)
+                    for r in ends:
+                        tags[r] = k
+            elif st.room_type == RoomType.ITEM_STAIRCASE and st.return_dest in rooms:
+                k = next(letters)
+                tags[st.return_dest] = k
+                if n not in rooms:
+                    tags[n] = k         # (the cellar's own spot)
+        open_ = lambda n, d: n in rooms and lv.block.room(n).walls[d] != WallType.SOLID_WALL
+        grid = [[" "] * 34 for _ in range(17)]      # (a margin row and column: the way in off the edge)
+        for n in rooms | set(tags):
+            r, c = n >> 4, n & 15
+            y, x = 2 * r + 1, 2 * c + 1
+            grid[y][x] = tags.get(n, "*")
+            if n not in rooms:
+                continue
+            if c < 15 and n + 1 in rooms and (open_(n, Direction.EAST) or open_(n + 1, Direction.WEST)):
+                grid[y][x + 1] = "-"
+            if r < 7 and n + 16 in rooms and (open_(n, Direction.SOUTH) or open_(n + 16, Direction.NORTH)):
+                grid[y + 1][x] = "|"
+        e, side = lv.entrance_room, lv.entrance_direction
+        y, x = 2 * (e >> 4) + 1, 2 * (e & 15) + 1
+        dy, dx, ch = {Direction.SOUTH: (1, 0, "v"), Direction.NORTH: (-1, 0, "^"), Direction.WEST: (0, -1, "<"),
+                      Direction.EAST: (0, 1, ">")}.get(side, (1, 0, "v"))
+        grid[y + dy][x + dx] = ch
+        lines = ["".join(row).rstrip() for row in grid]
+        if not lines[0]:
+            lines = lines[1:]
+        while lines and not lines[-1]:
+            lines.pop()
+        out += ["", f"LEVEL {lv.level_num} MAP"] + lines
+    return out + [""]
+
 def _title(t: str) -> str:
     return t[:1].upper() + t[1:]
 
@@ -111,6 +169,8 @@ def make(rom: bytes, seed, quest: int, opts: dict, special: dict) -> str:
         if opts.get("leveling") == "on":
             items = [l.replace("Heart container", "Blue potion") for l in items]
         out += items
+    if opts.get("_maps"):                # (owner 2026-12-13: Spoiler Log "with maps")
+        out += _maps(rom)
     if rel and any(RL.SEED):
         out.append("RELICS (tier: name - price)")
         for i, n in enumerate(RL.SEED):

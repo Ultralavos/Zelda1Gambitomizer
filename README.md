@@ -346,6 +346,14 @@ upgrade is no longer once only (FLAGS bit 1 ignored): offered again while Link c
 upgrades (room for the deck's card and an old man's: an amount of +6, shops to 20; +2, to 28); the old men in the
 levels still offer it once. Shop C says "IF YOU GET ONE OF THESE ELSEWHERE, I'LL REPLACE IT!". With the decks a shop reads its kind's band-0 line whatever Link's level (the other bands' lines empty: bank 1's room), and PICK's item tables run past the relic only then. It joins the flagset only when on (seeds with it off as before), is
 drawn last among the random options, and is the last place of flags format I. The spoiler log lists the decks.
+
+Spoiler Log with maps (owner 2026-12-13): Off, Without maps (the log as before) or With maps: the log adds LEVEL MAPS
+in the style of the owner's example log - each level on its block's whole 16 x 8 grid, * a room, - and | the ways
+between neighbors (any door, open from either side, its kind not told), an arrow off the entrance room (the way in)
+and the staircases by letter (a transport staircase's two rooms; an item cellar's room and the cellar's own grid
+spot), from the build's own levels (gambit.dungeons.LAST). With or without maps is the same game (the flagset has "spoiler on").
+Flags format J: format I with the Spoiler Log's radix 3 (I strings still read). Both logs list the shop decks under
+the item deck when Item Shop Decks is on.
 Checked in the emulator (PRG1): shops A, B, C and D offer their decks' first three, and Shop C skips the bow once
 Link has it.
 
