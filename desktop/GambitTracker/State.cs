@@ -52,6 +52,12 @@ namespace GambitTracker
         public Dictionary<string, string> Ow = new Dictionary<string, string>();
         public Dictionary<string, bool> OwX = new Dictionary<string, bool>();
         public Dictionary<string, bool> Flip = new Dictionary<string, bool>();
+        // (owner 2026-12-13) what Link bought at a shop screen (an item picture, or "rel_NN" a relic); the triforce
+        // caves' pieces asked and items ("35", "68"); the coast item
+        public Dictionary<string, string> Buy = new Dictionary<string, string>();
+        public Dictionary<string, int> CaveN = new Dictionary<string, int>();
+        public Dictionary<string, string> CaveItem = new Dictionary<string, string>();
+        public string Coast;
         // (owner 2026-12-13) the entrance gates lit under the overworld ("avail": everything Link can open now), and
         // what Link could open when last looked (an item got lights its gate by itself)
         public List<string> AccHeld = new List<string>();
@@ -93,6 +99,9 @@ namespace GambitTracker
             Action<string> add = img => { if (img != null && Data.Lasting(img)) t.Add(img); };
             foreach (var o in OldMen.Values) add(o.Item);
             foreach (var sd in Sides.Values) { add(sd.Pot); add(sd.Box); add(sd.Prize); foreach (var x in sd.St) add(x); }
+            foreach (var x in Buy.Values) add(x);
+            foreach (var x in CaveItem.Values) add(x);
+            add(Coast);
             return t;
         }
 
@@ -140,6 +149,12 @@ namespace GambitTracker
                 {
                     var s = Json().Deserialize<State>(File.ReadAllText(RunFile)) ?? new State();
                     if (s.BombUps > 0 && s.BombMax == 8) { s.BombMax = Math.Min(32, 8 + 4 * s.BombUps); s.BombUps = 0; }
+                    foreach (var kv in new List<KeyValuePair<string, string>>(s.Ow))     // (older saves: tri3..tri8)
+                        if (kv.Value.Length == 4 && kv.Value.StartsWith("tri"))
+                        {
+                            int n = kv.Value[3] - '0'; string c = n <= 5 ? "35" : "68";
+                            s.Ow[kv.Key] = "tri" + c; s.CaveN[c] = n;
+                        }
                     return s;
                 }
             }

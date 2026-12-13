@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace GambitTracker
 {
-    enum Hit { None, Side, Blk, Acc, Avail, Item, HeartsMinus, HeartsPlus, BombMinus, BombPlus, Tri, Shrine, OldMan, TimerGo, TimerReset, Ow, Relic, Tab, Title, Done, Room, DoorH, DoorV }
+    enum Hit { None, Side, Blk, Acc, Avail, Cave, Item, HeartsMinus, HeartsPlus, BombMinus, BombPlus, Tri, Shrine, OldMan, TimerGo, TimerReset, Ow, Relic, Tab, Title, Done, Room, DoorH, DoorV }
 
     struct Target
     {
@@ -156,6 +156,8 @@ namespace GambitTracker
         // ------------------------------------------------------------ geometry
         static RectangleF ItemRect(int i) { return new RectangleF(LX + (i % 6) * ICW, ITEM_Y + (i / 6) * ICH, ICW - 4, ICH - 4); }
         static RectangleF TriRect(int n) { return new RectangleF(LX + (n - 1) * 39, TRI_Y, 36, 38); }
+        static RectangleF CaveRect(int j) { return new RectangleF(LX + 168 + j * 48, SHR_Y - 4, 44, 38); }
+        static readonly string[] CaveKeys = { "35", "68", "coast" };
         static RectangleF ShrRect(int i) { return new RectangleF(LX + i * 39, SHR_Y, 36, 30); }
         static RectangleF OMRect(int n) { return new RectangleF(LX + (n - 1) * 35, OM_Y, 32, 42); }
         RectangleF OwRect(int s) { return new RectangleF(MX + (s & 15) * CW, MY + (s >> 4) * CH, CW, CH); }
@@ -210,6 +212,7 @@ namespace GambitTracker
             if (new RectangleF(LX + 284, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.BombPlus, 0);
             for (int n = 1; n <= 8; n++) if (TriRect(n).Contains(p)) return new Target(Hit.Tri, n);
             if (S.OptShrines) for (int i = 0; i < 4; i++) if (ShrRect(i).Contains(p)) return new Target(Hit.Shrine, i);
+            for (int j = 0; j < 3; j++) if (CaveRect(j).Contains(p)) return new Target(Hit.Cave, j);
             if (S.OptGambitomized) for (int n = 1; n <= 9; n++) if (OMRect(n).Contains(p)) return new Target(Hit.OldMan, n);
             if (new RectangleF(LX + 150, TIME_Y, 76, 28).Contains(p)) return new Target(Hit.TimerGo, 0);
             if (new RectangleF(LX + 232, TIME_Y, 76, 28).Contains(p)) return new Target(Hit.TimerReset, 0);
@@ -315,7 +318,7 @@ namespace GambitTracker
             }
             if (S.OptShrines)
             {
-                Head(g, "SHRINES", LX + 164, SHR_Y + 6);
+                using (var ft = new Font("Segoe UI", 6.5f, FontStyle.Bold)) using (var db = new SolidBrush(Dim)) g.DrawString("SHRINES", ft, db, LX, SHR_Y + 30);
                 for (int i = 0; i < 4; i++)
                 {
                     var r = ShrRect(i); string c = "ABCD"[i].ToString(); bool on = S.Shrines.Contains(c);
@@ -335,6 +338,19 @@ namespace GambitTracker
                     var pic = om.Item ?? "oldman";
                     Images.Draw(g, lit ? Images.Get(pic) : Images.Grey(pic), new RectangleF(r.X + 4, r.Y + 14, r.Width - 8, 24));
                 }
+            }
+            // (owner 2026-12-13) the triforce caves' and the coast's boxes
+            for (int j = 0; j < 3; j++)
+            {
+                var r = CaveRect(j); string k = CaveKeys[j];
+                string item = k == "coast" ? S.Coast : (S.CaveItem.ContainsKey(k) ? S.CaveItem[k] : null);
+                int n; S.CaveN.TryGetValue(k, out n);
+                Box(g, r, item != null ? Color.FromArgb(40, 66, 48) : Panel, item != null ? Green : Color.FromArgb(70, 74, 90), IsHover(Hit.Cave, j));
+                if (item != null) Images.Draw(g, Images.Get(item), new RectangleF(r.X + 10, r.Y + 3, r.Width - 20, 22));
+                else if (k != "coast") Images.Draw(g, Images.Grey("triforce"), new RectangleF(r.X + 13, r.Y + 4, 18, 18));
+                else Images.Draw(g, Images.Grey("raft"), new RectangleF(r.X + 13, r.Y + 4, 18, 18));
+                string lab = k == "coast" ? "COAST" : n > 0 ? n + "▲" : (k == "35" ? "3-5" : "6-8");
+                Text(g, lab, fTag, n > 0 || item != null ? Gold : Dim, new RectangleF(r.X, r.Bottom - 13, r.Width, 12));
             }
             // timer
             Text(g, FormatTime(S.Elapsed), fBig, Ink, new RectangleF(LX, TIME_Y, 140, 30), StringAlignment.Near);
@@ -407,7 +423,7 @@ namespace GambitTracker
                     var r = OwRect(s); string m = S.OwMark(s); bool ent = IsEntrance(s);
                     if (S.Owm != "chaos" && !ent && m == null) continue;
                     if (S.OwDone(s)) g.FillRectangle(shade, r);
-                    if (m != null) DrawTag(g, Data.MarkOf(m), r, S.OwDone(s));
+                    if (m != null) DrawTag(g, Data.MarkOf(m), r, S.OwDone(s), s);
                     else if (ent && !S.OwDone(s) && S.Owm != "chaos") g.DrawRectangle(edge, r.X + r.Width / 2 - 4, r.Y + r.Height / 2 - 4, 8, 8);
                     if (S.OwDone(s) && m == null)
                     {
@@ -431,14 +447,25 @@ namespace GambitTracker
             }
         }
 
-        void DrawTag(Graphics g, Mark m, RectangleF cell, bool done)
+        void DrawTag(Graphics g, Mark m, RectangleF cell, bool done, int s = -1)
         {
             if (m == null) return;
+            if (m.Kind == "tri")
+            {
+                int n; string c = m.Id.Substring(3);
+                if (S.CaveN.TryGetValue(c, out n)) m = new Mark(m.Id, n + "▲", m.Kind, m.Name);
+            }
             var c = Data.KindColor(m.Kind);
             if (done) c = Color.FromArgb(110, c.R / 2, c.G / 2, c.B / 2);
             var r = RectangleF.Inflate(cell, -3, -5);
             Box(g, r, c, Color.FromArgb(200, 0, 0, 0));
             Text(g, m.Label, m.Label.Length > 3 ? fTag : fNum, m.Kind == "dice" || m.Kind == "tri" ? Color.Black : Color.White, r);
+            // (owner 2026-12-13) what was bought / found here: its picture in the tag's corner
+            string got = null;
+            if (s >= 0) S.Buy.TryGetValue(s.ToString(), out got);
+            if (m.Kind == "tri") { string c = m.Id.Substring(3); if (S.CaveItem.ContainsKey(c)) got = S.CaveItem[c]; }
+            if (m.Id == "coast" && S.Coast != null) got = S.Coast;
+            if (got != null) Images.Draw(g, Images.Get(got), new RectangleF(r.Right - 13, r.Bottom - 12, 14, 14));
         }
 
         void PaintRelics(Graphics g)
@@ -725,8 +752,9 @@ namespace GambitTracker
                 case Hit.TimerReset:
                     if (MessageBox.Show(this, "Reset the timer?", "Timer", MessageBoxButtons.OKCancel) == DialogResult.OK) { S.TimerMs = 0; S.TimerStart = 0; Change(); }
                     break;
+                case Hit.Cave: CaveMenu(CaveKeys[t.Index], right, at); break;
                 case Hit.Ow:
-                    if (right) { ToggleX(t.Index); Change(); } else OwMenu(t.Index, at);
+                    if (right) OwRight(t.Index, at); else OwMenu(t.Index, at);
                     break;
                 case Hit.Relic: S.Relics[t.Index.ToString()] = (S.Relic(t.Index) + (right ? 2 : 1)) % 3; Change(); break;
                 case Hit.Tab: S.Cur = t.Key; Change(); break;
@@ -756,6 +784,105 @@ namespace GambitTracker
                 foreach (var kv in S.Ow.Where(kv => kv.Value == id).ToList()) S.Ow.Remove(kv.Key);
             S.Ow[key] = id;
             Change();
+        }
+
+        /// <summary>(owner 2026-12-13) right-click on the map: a shop's purchase, a relic shop's relic, a triforce
+        /// cave's / the coast's item; anywhere else, the X.</summary>
+        void OwRight(int s, Point at)
+        {
+            string m = S.OwMark(s);
+            if (m == "shop" || m == "potion") { BuyMenu(s, at); return; }
+            if (m == "relic") { RelicBuyMenu(s, at); return; }
+            if (m == "tri35" || m == "tri68") { CaveMenu(m.Substring(3), false, at); return; }
+            if (m == "coast" || (s == Data.Coast && m == null)) { CaveMenu("coast", false, at); return; }
+            ToggleX(s); Change();
+        }
+
+        void BuyMenu(int s, Point at)
+        {
+            string key = s.ToString(), cur; S.Buy.TryGetValue(key, out cur);
+            var taken = S.Taken();
+            var ch = new List<Choice>();
+            for (int i = 0; i < Data.FindItems.GetLength(0); i++)
+            {
+                string img = Data.FindItems[i, 0], name = Data.FindItems[i, 1];
+                if (img == "rupee") continue;
+                if (taken.Contains(img) && cur != img) continue;
+                ch.Add(Choice.Pic(img, name, () => { S.Buy[key] = img; Give(img, at); Change(); }, cur == img));
+            }
+            var btn = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Clear", () => { S.Buy.Remove(key); Change(); }),
+                new KeyValuePair<string, Action>(S.OwDone(s) ? "Take the X off" : "X it out", () => { ToggleX(s); Change(); }),
+            };
+            new Picker(Data.ScreenName(s) + " shop: what did you buy?", ch, btn, 8).ShowAt(this, at);
+        }
+
+        void RelicBuyMenu(int s, Point at)
+        {
+            string key = s.ToString(), cur; S.Buy.TryGetValue(key, out cur);
+            var ch = new List<Choice>();
+            for (int i = 0; i < Data.RelicNames.Length; i++)
+            {
+                int ri = i; string pic = "rel_" + i.ToString("00");
+                if (S.Relic(i) == 2 && cur != pic) continue;                      // (bought already)
+                if (!S.ShowAllRelics && !Data.RelicOffered(S, i) && S.Relic(i) == 0) continue;
+                ch.Add(Choice.Pic(pic, Data.RelicNames[i] + "  ·  " + Data.RelicEffects[i], () =>
+                {
+                    string old; if (S.Buy.TryGetValue(key, out old) && old.StartsWith("rel_")) S.Relics[int.Parse(old.Substring(4)).ToString()] = 1;
+                    S.Buy[key] = pic; S.Relics[ri.ToString()] = 2; Change();
+                }, cur == pic));
+            }
+            var btn = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Clear", () =>
+                {
+                    string old; if (S.Buy.TryGetValue(key, out old) && old.StartsWith("rel_")) S.Relics[int.Parse(old.Substring(4)).ToString()] = 1;
+                    S.Buy.Remove(key); Change();
+                }),
+                new KeyValuePair<string, Action>(S.OwDone(s) ? "Take the X off" : "X it out", () => { ToggleX(s); Change(); }),
+            };
+            new Picker(Data.ScreenName(s) + " relic shop: what did you buy?", ch, btn, 9).ShowAt(this, at);
+        }
+
+        /// <summary>A triforce cave (its pieces asked, then its item) or the coast (its item).</summary>
+        void CaveMenu(string k, bool right, Point at)
+        {
+            if (right)
+            {
+                if (k == "coast") S.Coast = null; else { S.CaveItem.Remove(k); S.CaveN.Remove(k); }
+                Change(); return;
+            }
+            var ch = new List<Choice>();
+            string cur = k == "coast" ? S.Coast : (S.CaveItem.ContainsKey(k) ? S.CaveItem[k] : null);
+            int n0; S.CaveN.TryGetValue(k, out n0);
+            if (k != "coast")
+                for (int n = k == "35" ? 3 : 6; n <= (k == "35" ? 5 : 8); n++)
+                {
+                    int v = n;
+                    ch.Add(Choice.Label(n + "▲", Color.FromArgb(240, 140, 30), "Asks for " + n + " triforce pieces", () =>
+                    {
+                        S.CaveN[k] = v; Change();
+                        if (!S.CaveItem.ContainsKey(k)) CaveMenu(k, false, at);       // (then its item)
+                    }, n0 == n));
+                }
+            var taken = S.Taken();
+            for (int i = 0; i < Data.FindItems.GetLength(0); i++)
+            {
+                string img = Data.FindItems[i, 0], name = Data.FindItems[i, 1];
+                if (taken.Contains(img) && cur != img) continue;
+                ch.Add(Choice.Pic(img, name, () =>
+                {
+                    if (k == "coast") S.Coast = img; else S.CaveItem[k] = img;
+                    Give(img, at); Change();
+                }, cur == img));
+            }
+            var btn = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Clear", () => CaveMenu(k, true, at)),
+            };
+            string title = k == "coast" ? "The coast item" : "Triforce cave (" + (k == "35" ? "3-5" : "6-8") + " pieces): pieces asked, and its item";
+            new Picker(title, ch, btn, 8).ShowAt(this, at);
         }
 
         ContextMenuStrip NewMenu(string title)

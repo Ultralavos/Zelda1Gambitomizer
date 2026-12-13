@@ -79,7 +79,7 @@ namespace GambitTracker
             s.OM(1).Found = true; s.OM(1).Item = "bow"; s.OM(2).Found = true; s.OM(4).Item = "ring1"; s.OM(4).Found = true;
             s.Relics["1"] = 2; s.Relics["4"] = 1; s.Relics["13"] = 1;
             s.Ow["119"] = "wood"; s.Ow["116"] = "L1"; s.Ow["60"] = "L2"; s.Ow["86"] = "shop"; s.Ow["102"] = "sec2"; s.Ow["123"] = "hint";
-            s.Ow["74"] = "L4"; s.Ow["40"] = "SA"; s.Ow["100"] = "tri4"; s.Ow["28"] = "relic"; s.Ow["111"] = "door";
+            s.Ow["74"] = "L4"; s.Ow["40"] = "SA"; s.Ow["100"] = "tri35"; s.CaveN["35"] = 4; s.CaveItem["35"] = "wand"; s.Buy["86"] = "shield"; s.Buy["28"] = "rel_04"; s.Coast = "recorder"; s.Ow["28"] = "relic"; s.Ow["111"] = "door";
             s.OwX["102"] = true; s.OwX["123"] = true; s.OwX["10"] = true;
             var d = s.D("1"); d.Name = "The Serpent";
             int[] rooms = { 59, 51, 50, 43, 42, 35, 34, 26, 27, 19, 18 };

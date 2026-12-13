@@ -67,7 +67,9 @@ namespace GambitTracker
             m.Add(new Mark("sec3", "$", "sec", "Large secret"));
             m.Add(new Mark("secq", "?", "sec", "Secret, not taken"));
             m.Add(new Mark("rupee", "$", "misc", "Secret rupees"));
-            for (int n = 3; n <= 8; n++) m.Add(new Mark("tri" + n, n + "▲", "tri", n + "-triforce cave"));
+            // (owner 2026-12-13) the two triforce caves: 3-5 pieces (the white sword's) and 6-8 (the magical sword's)
+            m.Add(new Mark("tri35", "3-5", "tri", "Triforce cave (3-5 pieces)"));
+            m.Add(new Mark("tri68", "6-8", "tri", "Triforce cave (6-8 pieces)"));
             m.Add(new Mark("armos", "ARM", "arm", "Armos item"));
             m.Add(new Mark("door", "DOOR", "door", "Door repair"));
             m.Add(new Mark("road", "ROAD", "road", "Any Road"));
