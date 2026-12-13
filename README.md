@@ -333,6 +333,38 @@ way), and each arrow in its eye (its health down) 10 pairs more, one each 12 fra
 turns, the swapped deal (a red purple Gohma's bats), the jade Digdogger on the shared traps; no lag frame (2400 frames
 moving, a burst every 300).
 
+Item Shop Decks (`--shopdecks on|off|random`, owner 2026-12-12; `gambit/offers.py`, `gambit/overworld.py`'s
+deck_shops; Gambitomize only, off by default): the shops go down to A 3, B 2, C 2, D 1 (after Relics' trim; the caves
+taken off become one door repair and small / medium secrets), and each kind has a deck rolled once by the seed from
+its odds table (offers.SHOP_DECK_ODDS, lasting items only). The deck is that kind's line at every level, so PICK
+offers the first three items Link can still get (an upgrade's lower tier when he lacks it); a purchase still closes
+the shop. Once a deck is dry its kind's fallback fills the places left, in order (offers.SHOP_DECK_FALLBACK): A and
+B a bomb upgrade (below 32), bait, a blue potion, keys, bombs, a pity heart; C the white sword, then A's; D the bow,
+ladder, red candle, recorder, raft, power bracelet, bomb upgrade, letter, then A's. The triforce hold-back (Normal and
+Hardcore: the magical sword, silver arrows and red ring for all 8) is off in the shops with the decks. The shops' bomb
+upgrade is no longer once only (FLAGS bit 1 ignored): offered again while Link carries fewer than 32 less two
+upgrades (room for the deck's card and an old man's: an amount of +6, shops to 20; +2, to 28); the old men in the
+levels still offer it once. Shop C says "IF YOU GET ONE OF THESE ELSEWHERE, I'LL REPLACE IT!". With the decks a shop reads its kind's band-0 line whatever Link's level (the other bands' lines empty: bank 1's room), and PICK's item tables run past the relic only then. It joins the flagset only when on (seeds with it off as before), is
+drawn last among the random options, and is the last place of flags format I. The spoiler log lists the decks.
+
+Frozen Wand Tip on the firebat bosses (owner 2026-12-13): owned, the purple Gohma, the plum Aquamentus, Manhandla and
+Digdogger (its mini too) and the firebat Gleeok take double from its shot and from the wand's stab (where they can be
+hurt by them at all); the plum Dodongo doesn't, but stunned, its shot kills it as the bats' flames do (its bomb
+drop). gambit.relics' WDBL (bank 8, FN $5D) doubles $07 at every weapon's hit (WRAM $7C16's LDA $04B2,X: a JSR to a
+15-byte trampoline in bank 1's WRAM copy, gambit.enemies2.reserve_wbeam's room: TXA / PHA / the gate / PLA / TAX / LDY
+$00 / LDA $04B2,X - any bank in); the bone grey Manhandla's wand beam twice moved there too (its $7CCA hook and bank
+4 code gone). The Dodongo: BOOM's BO_DOD.
+
+Spoiler Log with maps (owner 2026-12-13): Off, Without maps (the log as before) or With maps: the log adds LEVEL MAPS
+in the style of the owner's example log - each level on its block's whole 16 x 8 grid, * a room, - and | the ways
+between neighbors (any door, open from either side, its kind not told), an arrow off the entrance room (the way in)
+and the staircases by letter (a transport staircase's two rooms; an item cellar's room and the cellar's own grid
+spot), from the build's own levels (gambit.dungeons.LAST). With maps is its own game too (owner 2026-12-13: the flagset has "maps" there, Without maps True as before).
+Flags format J: format I with the Spoiler Log's radix 3 (I strings still read). Both logs list the shop decks under
+the item deck when Item Shop Decks is on.
+Checked in the emulator (PRG1): shops A, B, C and D offer their decks' first three, and Shop C skips the bow once
+Link has it.
+
 Boss Mix (`--bossmix on|off|random`, owner 2026-12-05; `gambit/bossgroups.py`): one option for ZORA's Randomize Boss
 Groups (B40) and Shuffle Bosses (B34), done in Gambit's own build. Each of Levels 1-8 draws which boss block it loads
 (ZORA's odds: A and B even, Patra's C rare, rarer in later levels; bank 3's boss-set pointers $8014); Level 9 stays as
@@ -389,6 +421,16 @@ the room's again (MFR), so Link leaving brings it back whole. gambit.enemies2: E
 head's shot ($A217), a head gone ($A279) and its palette ($A2F6), bank 8 BSPAWN / KSPAWN / MFR; MANF $017D, MPREV
 $017E, MBITE $017F (MIMM shares the plum Digdogger's D1SAVE). Lag: none measured (the game's own fight lags 2-23
 frames over 2,000 with its fireballs, 31,677 cycles at most; the plum one 29,367 at most).
+
+Frost Manhandla (owner 2026-12-13, New Enemies, its fourth form): from Lv10 (Boss Levels moves it), ice colors, each
+head 10 health. The sword clinks off it, and a sword or wand swing that touches it freezes Link, as touching it does;
+its fireballs hurt as ever and freeze him too. Fire (the candles' flames, the Fire Bracelet's) deals double; the
+wand's beam, arrows and bombs as the game's. A head gone leaves the frost family's ice flame where it was (200
+frames, then a blast: 1 heart, frozen within $18). The Fire Bracelet owned: the sword hurts it, swings don't freeze.
+gambit.enemies2: bank 9's FMFR (FN $5C: its colors, its parts' masks each frame, the swing's freeze, the heads'
+flames - a head's dying puff, $5D; the last head's when the body's puff is up - the flames' fuses) and FTOUCH (FN_FGT,
+HARM's: its parts, its fireballs $56); the double in gambit.relics' FIRE (FROST_MAN). MPREV its colors done, MBITE
+the heads whose flame is out.
 
 Plum Digdogger (owner 2026-12-05, New Enemies): the single Digdogger (the one that splits in one) from Lv10 (Boss
 Levels moves it), in the purple Gohma's colors. The recorder shrinks it as ever; then the room goes dark (the

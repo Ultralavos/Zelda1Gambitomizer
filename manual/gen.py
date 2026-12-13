@@ -165,6 +165,8 @@ each sword, ring and triforce piece he holds.</dd>
 <dt>Difficulty</dt><dd>Gambitomize only. <b>Casual</b>, <b>Normal</b> (the default, and the rules this booklet
 describes) or <b>Hardcore</b>. Page @@DF@@.</dd>
 <dt>Relics</dt><dd>Two shops sell relics, charms that change how Link fights; he can hold three. Page @@RL@@.</dd>
+<dt>Item Shop Decks</dt><dd>Gambitomize only. Fewer shops, each kind with its own deck of wares set by the seed.
+Page @@SP@@.</dd>
 </dl>
 </section>''')
 P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
@@ -181,8 +183,11 @@ P(f'''<section class="page"><h1 class="band">THE OPTIONS (CONT.)</h1>
 key, so map viewers and hex editors can't read where anything is. The game unscrambles it as it plays. It's part of
 the flags: the same seed number is a different game with it on.</p>
 <h2>Spoiler Log</h2>
-<p>Below the tabs: <b>Spoiler Log</b> On also gives you a text file with the seed's start screen, every entrance and
-what's there, the secret amounts, the item deck and the relics. It's part of the flags and the file code, so a spoiler seed is its own game.</p>
+<p>Below the tabs: <b>Spoiler Log</b> on also gives you a text file with the seed's start screen, every entrance and
+what's there, the secret amounts, the item deck (and the shop decks, with Item Shop Decks on) and the relics. <b>With maps</b>
+also draws each level's rooms and the ways between them (not what kind of door), the way in, the staircases by letter (the two ends of a
+staircase share a letter; an item cellar's letter is also put where the cellar lies on the grid). It's part of the flags and the file
+code, so a spoiler seed is its own game, and with maps is a different one again.</p>
 <div class="hint"><b>TIP</b> Friends racing the same seed should share the <b>flags</b> and the <b>seed</b>.
 Player options can differ: they don't change the game.</div>
 <h2>Custom Graphics</h2>
@@ -241,6 +246,12 @@ are gone</b>, and that shop closes for good. There are four kinds, and each keep
 <p>Until Link buys, the wares are worked out again each visit, so a shop you skipped may offer something better
 later. The <b>magical sword</b> and the <b>silver arrows</b> wait for all 8 triforce pieces: no shop sells them
 before.</p>
+<div class="hint"><b>ITEM SHOP DECKS</b> With this option on there are fewer shops: 3 of A, 2 of B, 2 of C and 1
+of D (the rest become a door repair and secret caves). Each kind deals from its own deck, set by the seed: a visit
+offers the first three items in it that Link doesn't have yet, whatever his level, and no shop holds anything back
+for the triforce. Once a deck runs dry, the shop fills up with useful stock instead: potions, keys, bombs and the
+like (Shop D first offers the basic gear Link still lacks, and the letter). A shop's <b>bomb upgrade</b> keeps coming back until Link is two upgrades short of 32 bombs (the last two come from
+the item deck and an old man). Buy one and that shop closes, as always. Shop C's keeper says IF YOU GET ONE OF THESE ELSEWHERE, I'LL REPLACE IT!</div>
 </section>''')
 P('''<section class="page"><h1 class="band">DIFFICULTY</h1>
 <p>This booklet describes <b>Normal</b>, the default. The other two change only what's below.</p>
@@ -405,13 +416,13 @@ BOOK_COUNT = ("one two three four five six seven eight nine ten eleven twelve th
 # ---------------- relics
 P(f'''<section class="page"><h1 class="band">RELICS</h1>
 <div class="two">{shot("img/relicshop.png", "A relic shop: one relic of each tier.")}{shot("img/itemscreen.png", "Owned relics, left of the B box.")}</div>
-<p><b>Relics</b> are charms that change how Link fights. Two caves on the overworld are <b>relic shops</b>. Each
-shows one relic of each tier: <b>buy one, and the others there are gone</b>. The two shops never show the same
-relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
+<p><b>Relics</b> are charms that change how Link fights: 18 in each seed, six of each tier. Three caves on the
+overworld are <b>relic shops</b>. Each shows one relic of each tier: <b>buy one, and the others there are gone</b>.
+No two shops show the same relic, and a relic only appears once Link can use it (a sword relic needs a sword).</p>
 <p>Link can hold <b>three</b> (the book's doesn't count). Once he has three, a relic shop sells ordinary wares, as a
 better shop would.</p>
 <h2>The Book Enchanter</h2>
-<p>A third cave holds the <b>Book Enchanter</b>, an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
+<p>A fourth cave holds the <b>Book Enchanter</b>, an old man who says "BRING ME A BOOK AT LEVEL N." Reach that level with the book and he
 says "CHOOSE THE ENCHANTMENT FOR ME TO INSCRIBE IN YOUR BOOK." He can only inscribe {BOOK_COUNT}: {BOOK_LIST},
 and only those your seed has. He keeps them in his own order, set when the seed is made, and offers the first <b>two</b> Link doesn't
 already own and could have, at <b>half price</b>. The book turns blue and carries that relic's power, a fourth
@@ -474,7 +485,8 @@ PLAIN = {   # (the code's notes, in a player's words)
     "Heart Retainer": "After a continue (Up+A on controller 2, or after a game over), Link starts again with every heart full instead of three. The Book Enchanter can offer it.",
     "Power Potion Powder": "Link sprinkles some into every potion he drinks: drinking one gives all his weapons 2 more damage until he leaves the room. A seed has this powder or the Defense one, never both.",
     "Defense Potion Powder": "Link sprinkles some into every potion he drinks: drinking one doubles his defense (he takes half the damage) until he leaves the room. A seed has this powder or the Power one, never both.",
-    "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger and Gleeok), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
+    "Frozen Wand Tip": "The wand's shot deals only 1 damage, but anything it can hurt is frozen in place for about 4 seconds (not bosses). In levels, water, lava and the river of blood freeze over where the shot flies, into ice Link can walk on until he leaves the room. The purple bosses take double damage from its shot and from the wand's stab, and a stunned purple Dodongo dies to its shot (dropping bombs). Needs the wand; never in a seed with the Divining Rod or the Anti-Magic Charm.",
+    "Fire Bracelet": "Link's own flames never burn him. The sword hurts the frost bosses (the frost Aquamentus, Digdogger, Gleeok and Manhandla), and swinging at them no longer freezes him. Sword beams and wand shots end in a flame, as the book's would. Needs the power bracelet; only in seeds with a frost boss, never with the Boomstick or the Anti-Magic Charm.",
     "Ring of Bargaining": "Every purchase in a regular shop after Link gets it takes 10% off all later ones (down to 10 rupees). The wood sword shop's prices drop too, but buying there doesn't count.",
 }
 
@@ -512,7 +524,7 @@ BRIEF = {   # (owner 2026-12-04) a few words each, for Relics at a Glance
     "Stone of Ganon": "Ganon stays visible",
     "Pouch of Extra Potions": "Carry up to 4 potions", "Ghost Farmer Charm": "Ghinis drop blue rupees",
     "Amulet of Blast Protection": "Bombs hurt Link half", "Bomb Bag of Replenishment": "A bomb every 10 kills",
-    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame", "Doomsday Clock": "Clocks kill the room", "Heart Retainer": "Continue with full hearts", "Power Potion Powder": "Potions: +2 damage this room", "Defense Potion Powder": "Potions: double defense this room",
+    "Explosive Charm": "Shots set off a blast", "Bomb Emblem": "Red bombs: 8 damage, hurt Link", "Stone of the Dueling Wizard": "The wand hurts Wizzrobes", "Anti-Magic Charm": "Beams 1/4 damage, no beams", "Fire Bracelet": "Fire-proof; beams end in flame", "Doomsday Clock": "Clocks kill the room", "Heart Retainer": "Continue with full hearts", "Power Potion Powder": "Potions: +2 damage this room", "Defense Potion Powder": "Potions: double defense this room", "Frozen Wand Tip": "Wand shots freeze; ice over water",
 }
 
 
@@ -568,10 +580,10 @@ bosses count Link 5 levels higher.</p>
 <tr><th>Lv</th><th>Changes</th></tr>
 <tr><td>6</td><td>Ropes, Stalfos, Keese</td></tr>
 <tr><td>8</td><td>Red Moblins, Gibdos, Digdogger</td></tr>
-<tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla</td></tr>
-<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, Peahats</td></tr>
+<tr><td>9</td><td>Red Octoroks, Zols, Red Lynels, the rose Manhandla, the rose Dodongo</td></tr>
+<tr><td>10</td><td>Red Darknuts, Dodongos, Gohmas, the other Digdogger, the other Aquamentus, the frost Aquamentus, the frost Manhandla, Peahats</td></tr>
 <tr><td>11</td><td>Vires, Manhandla (plum or bone grey), the jade Digdogger, the frost Digdogger</td></tr>
-<tr><td>12</td><td>Blue Goriyas, Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
+<tr><td>12</td><td>Blue Goriyas, Pols Voices, Aquamentus, the dark Aquamentus, Gleeok, the jade Gohma, Boulders</td></tr>
 <tr><td>13</td><td>Red Wizzrobes, Patra, the rose Aquamentus, the firebat and frost Gleeoks (or once Link has the magical sword)</td></tr>
 <tr><td>14</td><td>Ganon</td></tr>
 </table>
@@ -589,15 +601,16 @@ ENEMIES = [   # name, its own looks, what it becomes (picture or None: a secret,
     ("Zol and Gel", ["zol", "gel"], [("zol_up", "Lv9")]),
     ("Gibdo", ["gibdo"], [("gibdo_up", "Lv8"), (None, "?")]),
     ("Like Like", ["likelike"], [(None, "?")]),
+    ("Pols Voice", ["pols"], [("pols_up", "Lv12")]),
     ("Darknut", ["darknut_red", "darknut_blue"], [("darknut_up", "Lv10")]),
     ("Goriya", ["goriya_red", "goriya_blue"], [("goriya_up", "Lv12")]),
     ("Wizzrobe", ["wizz_red", "wizz_blue"], [("wizz_up", "Lv13")]),
     ("Vire", ["vire"], [("vire_up", "Lv11")]),
-    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13")]),
+    ("Aquamentus", ["aqua"], [("aqua_up", "Lv12"), ("aqua_plum", "Lv10"), ("aqua_frost", "Lv10"), ("aqua_rose", "Lv13"), ("aqua_dark", "Lv12")]),
     ("Gleeok", ["gleeok"], [("gleeok_up", "Lv12"), ("gleeok_firebat", "Lv13"), ("gleeok_frost", "Lv13")]),
-    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10")]),
+    ("Dodongo", ["dodongo"], [("dodongo_up", "Lv10"), ("dodongo_dark", "Lv10"), ("dodongo_plum", "Lv10"), ("dodongo_rose", "Lv9")]),
     ("Digdogger", ["digdogger"], [("digdogger_up", "Lv8"), ("digdogger_plum", "Lv10"), ("digdogger_jade", "Lv11"), ("digdogger_frost", "Lv11")]),
-    ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11"), ("manhandla_grey", "Lv11"), ("manhandla_rose", "Lv9")]),
+    ("Manhandla", ["manhandla"], [("manhandla_plum", "Lv11"), ("manhandla_grey", "Lv11"), ("manhandla_rose", "Lv9"), ("manhandla_frost", "Lv10")]),
     ("Gohma", ["gohma_blue", "gohma_red"], [("gohma_purple", "Lv10"), ("gohma_dark", "Lv10"), ("gohma_jade", "Lv12")]),
     ("Patra", ["patra"], [("patra_dark", "Lv13"), ("patra_jade", "Lv13")]),
     ("Ganon", ["ganon"], [(None, "?")]),                # (owner 2026-12-04: his fights a secret, as the sword-eater's)
@@ -682,7 +695,8 @@ rows = "".join(f'<div class="tr"><span>{E(t)}</span><span class="dots"></span><s
                for t, m in toc)
 pages[1] = pages[1].replace("@@TOC@@", rows)
 refs = {"@@GZ@@": "GAMBITOMIZED!", "@@OW@@": "THE OVERWORLD", "@@MK@@": "MARKERS", "@@LV@@": "LEVELING",
-        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>", "@@DF@@": "DIFFICULTY"}
+        "@@SH@@": "SHRINES", "@@EN@@": "ENEMIES THAT GROW", "@@RL@@": "RELICS</h1>", "@@DF@@": "DIFFICULTY",
+        "@@SP@@": "GAMBITOMIZED! (CONT.)</h1>\n<h2>Shops"}
 for k, m in refs.items():
     pages[:] = [pg.replace(k, str(find(m))) for pg in pages]
 for i, p in enumerate(pages):
