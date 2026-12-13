@@ -161,7 +161,7 @@ FORMS = {"dodongo": ("grey", "dark", "plum", "rose"),      # (owner 2026-12-05) 
          "patra": ("dark", "jade", "rose"),   # (the first Patra's, $47; owner 2026-12-09: each its own draw;
          "patra2": ("dark", "jade", "rose"),  # (the second's, $48)        owner 2026-12-10: the Pink Devil, PR below)
          "gleeok": ("dark", "firebat", "frost"),   # (owner 2026-12-08: the frost Gleeok, FG below)
-         "manhandla": ("plum", "grey", "rose"),
+         "manhandla": ("plum", "grey", "rose", "frost"),   # (owner 2026-12-13: frost, FM below)
          "digdogger1": ("plum", "rose")}      # (owner 2026-12-10: the single Digdogger ($39): plum, or the Pink Devil)   # (owner 2026-12-07: the plum Manhandla or the bone grey one, GMAN below)   # (owner 2026-12-07: the dark Gleeok (gambit.enemies) or the firebat one, FB below)   # (owner 2026-12-06: the Darkernut Patra or the jade one, JPAT below)    # (grey: gambit.enemies' Bombamentus; plum: AQP below)
 DEFAULT_FORMS = {b: f[0] for b, f in FORMS.items()}
 
@@ -239,6 +239,16 @@ ROSEM_AT, ROSEM_HP, ROSEM_GAP = 8, 0x50, 120
 ROSEM_WAVES = (3, 5)
 BOOM_BIT = 0x02                         # (an object's $04B2 weapon mask: the boomerang's bit)                    # (owner 2026-12-10, its fireballs gone: 3 heads or 4 up 3 pairs, 1 or 2 up 5)
 ROF, ROT = 0x011E, 0x011F               # (AQF, AQK)
+# (owner 2026-12-13) the frost Manhandla, its fourth form: from Lv10 (FM_AT; Boss Levels moves it; a shrine's sooner),
+# ice colors (FROST_COLORS: its draw's palette 3, MPAL, MANF 3; its flames' too), each head FM_HP (10) health; its
+# fireballs the game's, but one that hits Link freezes him too (FM_SHOT). The sword can't hurt it (a clink: its parts'
+# masks each frame, its swing, its beam, the rod's swing) and a swing that touches a part freezes Link, as its body's
+# touch does (the Fire Bracelet owned: the sword hurts, no swing's freeze); fire (the candles' flames, the Fire
+# Bracelet's) deals double (gambit.relics' FIRE: FROST_MAN); the wand's beam, arrows and bombs as the game's. A head
+# gone leaves the frost family's ice flame where it was (FROST_FUSE frames, then a blast: FROST_BLAST hearts, frozen
+# within $18). Bank 9's FMFR (FN_FMFR: the armed play frame) and FTOUCH (FN_FGT, HARM's). RAM: MPREV its colors done,
+# MBITE the heads whose flame is out (the plum's).
+FM_AT, FM_HP, FM_DEAD, FM_SHOT, FN_FMFR = 9, 0xA0, 0x5D, 0x56, 0x5C
 
 
 def frost_flag(var):
@@ -570,6 +580,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     adark = var["aquamentus"] == "dark"    # (owner 2026-12-11: the dark Aquamentus, DAQ above)
     rose = var["aquamentus"] == "rose"     # (owner 2026-12-09: the rose Aquamentus, ROSE above)
     mrose = var["manhandla"] == "rose"     # (owner 2026-12-10: the rose Manhandla, ROSEM above)
+    mfrost = var["manhandla"] == "frost"   # (owner 2026-12-13: the frost Manhandla, FM above: bank 9's)
     drose = var["digdogger1"] == "rose"    # (owner 2026-12-10: the Pink Devil Digdogger, RD above)
     dplum = var["dodongo"] == "plum"
     jade = var["digdogger"] == "jade"
@@ -696,13 +707,14 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("d1_n").b(0x60)
     # (the plum Manhandla: MANF 3, the heads' health (its init copies it), its colors, the frame armed)
     a.label("man").b(0xA9, 0x00).abs(0x8D, MANF).abs(0x8D, MPREV).abs(0x8D, MBITE).abs(0x8D, MIMM).abs(0x20, "blvl")
-    a.b(0xC9, SC.lv("manhandla", ROSEM_AT if mrose else MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
+    a.b(0xC9, SC.lv("manhandla", ROSEM_AT if mrose else FM_AT if mfrost else MAN_AT)).br(0x90, "mn_n").b(0xA9, 0x03).abs(0x8D, MANF)
     if var["manhandla"] == "grey":      # (owner 2026-12-07: the bone grey one, its first volley soon)
         a.b(0xA9, GM_FIRST).abs(0x8D, MPREV)
     if mrose:                           # (owner 2026-12-10: the rose one, its first wave ROSEM_GAP on: in 4s)
         a.b(0xA9, ROSEM_GAP // 4).abs(0x8D, MPREV)
-    a.b(0xA9, SC.hp(MANH, ROSEM_HP if mrose else MAN_HP)).abs(0x9D, 0x0485)
-    a.abs(0x20, "grey" if var["manhandla"] == "grey" else "rose" if mrose else "purple")
+    a.b(0xA9, SC.hp(MANH, ROSEM_HP if mrose else FM_HP if mfrost else MAN_HP)).abs(0x9D, 0x0485)
+    if not mfrost:                      # (the frost one's colors: its frame's first, bank 9's FMFR)
+        a.abs(0x20, "grey" if var["manhandla"] == "grey" else "rose" if mrose else "purple")
     a.abs(0x4C, "arm")
     a.label("mn_n").b(0x60)
     # (the Darkernut Patra: PATF 1, its center's frame in palette 3, its colors, the timer, the frame armed)
@@ -1050,7 +1062,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     # HARM (Link hit by the object ESLOT, before its knockback and damage): RES 1: no harm (a Charger's boomerang:
     # the stun); a leveled Keese's bite: 1 heart and a rupee, or 2; a Charger that touches him ends its charge
     a.label("harm").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT)
-    if fg:                  # (owner 2026-12-08: the frost Gleeok's touch: bank 9's FGT)
+    if fg or mfrost:        # (owner 2026-12-08: the frost Gleeok's touch: bank 9's FGT; the frost Manhandla's FTOUCH)
         a.b(0xA2, FN_FGT).abs(0x20, RL.TO9).abs(0xAE, ESLOT)
     if FRF is not None:     # (owner 2026-12-07: a frost boss' body: frozen too)
         a.abs(0xAD, FRF).br(0xF0, "h_fn").abs(0xBD, 0x034F)
@@ -1107,7 +1119,10 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     else:
         a.label("fr1e").abs(0xAD, D1F).br(0xF0, "fr1f").abs(0x20, "d1fr")
     a.label("fr1f").abs(0xAD, MANF).br(0xF0, "fr1g")
-    a.abs(0x20, {"grey": "gmfr", "rose": "rmfr"}.get(var["manhandla"], "mfr"))
+    if mfrost:                          # (owner 2026-12-13: the frost Manhandla's frame, bank 9's FMFR)
+        a.b(0xA2, FN_FMFR).abs(0x20, RL.TO9)
+    else:
+        a.abs(0x20, {"grey": "gmfr", "rose": "rmfr"}.get(var["manhandla"], "mfr"))
     a.label("fr1g")
     if plum or adark:
         a.abs(0xAD, AQF).br(0xF0, "fr1h").abs(0x20, "afr" if plum else "dafr")
@@ -1518,10 +1533,17 @@ def fg9(org, rom, var) -> Asm:
     for k, v in enumerate(LINK_REST + (0xFF,)):
         a.b(0xA9, v).abs(0x9D, BUF + 5 + k)
     a.b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
-    if var["gleeok"] != "frost":
+    fg = var["gleeok"] == "frost"
+    fm = var["manhandla"] == "frost"    # (owner 2026-12-13: the frost Manhandla, FM above)
+    if not (fg or fm):
         return a
     lvl_code(a)
     _arm_code(a)
+    if fm:
+        _fman9(a, fg)
+    if not fg:
+        _frost9(a)
+        return a
     gtypes = (0x42, 0x43, 0x44, 0x45)       # (not type 0's, slot 5's - the necks' head: $7A4A is a routine's RTS too)
     gdmg = [_wram(rom, DMG + t) for t in gtypes]
     px = list(rom[R.off(4, NECK_X):R.off(4, NECK_X) + 8])
@@ -1561,24 +1583,11 @@ def fg9(org, rom, var) -> Asm:
     # FGS (FN_FGS: a neck's head's shot, the head in slot 5): a flame FG_AHEAD px in front of it (FG_MAX up at most)
     a.label("fgs").b(0xA5, 0x75, 0x85, 0x00, 0xA5, 0x89, 0x18, 0x69, FG_AHEAD, 0xC9, 0xC0).br(0x90, "fg_y").b(0xA9, 0xC0)
     a.label("fg_y").b(0x85, 0x01, 0xA9, 0x00, 0x85, 0x02)
-    # FSP: an ice flame at $00 / $01 (FG_MAX up at most; FSQ: any count) in a free slot 7-11, not $02
-    a.b(0xA9, 0x00, 0x85, 0x03, 0xA0, 0x0B)
-    a.label("fp_c").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fp_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fp_n")
-    a.b(0xE6, 0x03)
-    a.label("fp_n").b(0x88, 0xC0, 0x07).br(0xB0, "fp_c").b(0xA5, 0x03, 0xC9, FG_MAX).br(0xB0, "fp_r")
-    a.label("fsq").b(0xA0, 0x07)
-    a.label("fp_f").b(0xC4, 0x02).br(0xF0, "fp_x").abs(0xB9, 0x034F).br(0xF0, "fp_go")
-    a.label("fp_x").b(0xC8, 0xC0, 0x0C).br(0x90, "fp_f")
-    a.label("fp_r").b(0x60)
-    a.label("fp_go").b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, FROST_FUSE).abs(0x99, 0x0028)
-    a.b(0xA5, 0x00).abs(0x99, 0x0070).b(0xA5, 0x01).abs(0x99, 0x0084)
-    a.b(0xA9, 0x00).abs(0x99, 0x0492).abs(0x99, 0x0405).abs(0x99, 0x04B2).abs(0x99, 0x003D)
-    a.b(0xA9, 0xA9).abs(0x99, 0x04BF).b(0x60)                          # (BAT's attribute: no weapon's checks)
+    a.abs(0x4C, "fsp")
     # FGT (FN_FGT, bank 8's HARM: Link touched by ESLOT): the Gleeok (slot 1) or a head on its neck (slots 2-6) in the
     # fight: frozen (not already)
     a.label("fgt").abs(0xAD, GLF).br(0xF0, "ft_r").abs(0xAE, ESLOT).b(0xE0, 0x07).br(0xB0, "ft_r")
-    a.abs(0x20, "fglee").br(0x90, "ft_r")
-    a.label("frz").abs(0xAD, STUN).br(0xD0, "ft_r").b(0xA9, FREEZE_T).abs(0x8D, STUN)
+    a.abs(0x20, "fglee").br(0x90, "ft_r").abs(0x4C, "frz")
     a.label("ft_r").b(0x60)
     # FGLEE: C set: slot 1 is a Gleeok ($42-$45)
     a.label("fglee").abs(0xAD, 0x0350).b(0xC9, 0x46).br(0xB0, "fl_n").b(0xC9, 0x42).b(0x60)
@@ -1594,18 +1603,7 @@ def fg9(org, rom, var) -> Asm:
     a.label("fg_on").abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xF0, "fg_m0").b(0xA9, 0xFF ^ FIRE_BIT ^ SWORD_BIT).br(0xD0, "fg_m1")
     a.label("fg_m0").b(0xA9, 0xFF ^ FIRE_BIT)
     a.label("fg_m1").abs(0x8D, 0x04B2 + 5)
-    a.b(0xA0, 0x0B)
-    a.label("fg_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fg_m").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fg_n")
-    a.abs(0xB9, 0x0028).b(0xC9, 0x02).br(0xB0, "fg_n")
-    a.b(0xA9, BOMB).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, 0x10).abs(0x99, 0x0028)
-    a.abs(0x8D, 0x0603).b(0xA9, 0xFF).abs(0x99, 0x04B2).abs(0x99, 0x0098)
-    a.abs(0xB9, 0x04BF).b(0x09, 0x20).abs(0x99, 0x04BF).br(0xD0, "fg_n")
-    a.label("fg_m").b(0xC9, BOMB).br(0xD0, "fg_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fg_n")
-    a.b(0xA5, 0x70, 0x38).abs(0xF9, 0x0070).br(0xB0, "fg_x").b(0x49, 0xFF, 0x69, 0x01)
-    a.label("fg_x").b(0xC9, 0x18).br(0xB0, "fg_n")
-    a.b(0xA5, 0x84, 0x38).abs(0xF9, 0x0084).br(0xB0, "fg_yy").b(0x49, 0xFF, 0x69, 0x01)
-    a.label("fg_yy").b(0xC9, 0x18).br(0xB0, "fg_n").abs(0x20, "frz")
-    a.label("fg_n").b(0x88, 0xC0, 0x07).br(0xB0, "fg_l")
+    a.abs(0x20, "ftick")
     # (the swing: the sword's (slot $0D, state 2) or the wand's ($12, $30 up), its center as FF_SW's; each head on
     # its neck, its center +4 / +8, within $0C x $10 (by Link's facing): frozen)
     a.abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xD0, "fk_q").abs(0xAD, STUN).br(0xD0, "fk_q")
@@ -1629,6 +1627,46 @@ def fg9(org, rom, var) -> Asm:
     a.label("hxh").b(*px[4:])
     a.label("hyl").b(*py[:4])
     a.label("hyh").b(*py[4:])
+    _frost9(a)
+    return a
+
+def _frost9(a) -> None:
+    """(owner 2026-12-13) The frost bosses' bank 9 helpers (fg9's: the frost Gleeok's, the frost Manhandla's): FRZ
+    (Link frozen, not already), FSP / FSQ (an ice flame), FTICK (the flames' fuses and blasts), FPAL, FR_BACK."""
+    from .enemies import BOMB
+    from . import ganon as G
+    a.label("frz").abs(0xAD, STUN).br(0xD0, "fz_r").b(0xA9, FREEZE_T).abs(0x8D, STUN)
+    a.label("fz_r").b(0x60)
+    a.label("fsp")
+    # FSP: an ice flame at $00 / $01 (FG_MAX up at most; FSQ: any count) in a free slot 7-11, not $02
+    a.b(0xA9, 0x00, 0x85, 0x03, 0xA0, 0x0B)
+    a.label("fp_c").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "fp_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "fp_n")
+    a.b(0xE6, 0x03)
+    a.label("fp_n").b(0x88, 0xC0, 0x07).br(0xB0, "fp_c").b(0xA5, 0x03, 0xC9, FG_MAX).br(0xB0, "fp_r")
+    a.label("fsq").b(0xA0, 0x07)
+    a.label("fp_f").b(0xC4, 0x02).br(0xF0, "fp_x").abs(0xB9, 0x034F).br(0xF0, "fp_go")
+    a.label("fp_x").b(0xC8, 0xC0, 0x0C).br(0x90, "fp_f")
+    a.label("fp_r").b(0x60)
+    a.label("fp_go").b(0xA9, BAT).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, FROST_FUSE).abs(0x99, 0x0028)
+    a.b(0xA5, 0x00).abs(0x99, 0x0070).b(0xA5, 0x01).abs(0x99, 0x0084)
+    a.b(0xA9, 0x00).abs(0x99, 0x0492).abs(0x99, 0x0405).abs(0x99, 0x04B2).abs(0x99, 0x003D)
+    a.b(0xA9, 0xA9).abs(0x99, 0x04BF).b(0x60)                          # (BAT's attribute: no weapon's checks)
+    # FTICK: the ice flames' fuses (slots 7-11: a flame's time out, a red bomb's blast) and blasts (Link within $18:
+    # frozen)
+    a.label("ftick")
+    a.b(0xA0, 0x0B)
+    a.label("ft_l").abs(0xB9, 0x034F).b(0xC9, BAT).br(0xD0, "ft_m").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "ft_n")
+    a.abs(0xB9, 0x0028).b(0xC9, 0x02).br(0xB0, "ft_n")
+    a.b(0xA9, BOMB).abs(0x99, 0x034F).b(0xA9, 0x02).abs(0x99, 0x00AC).b(0xA9, 0x10).abs(0x99, 0x0028)
+    a.abs(0x8D, 0x0603).b(0xA9, 0xFF).abs(0x99, 0x04B2).abs(0x99, 0x0098)
+    a.abs(0xB9, 0x04BF).b(0x09, 0x20).abs(0x99, 0x04BF).br(0xD0, "ft_n")
+    a.label("ft_m").b(0xC9, BOMB).br(0xD0, "ft_n").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "ft_n")
+    a.b(0xA5, 0x70, 0x38).abs(0xF9, 0x0070).br(0xB0, "ft_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("ft_x").b(0xC9, 0x18).br(0xB0, "ft_n")
+    a.b(0xA5, 0x84, 0x38).abs(0xF9, 0x0084).br(0xB0, "ft_yy").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("ft_yy").b(0xC9, 0x18).br(0xB0, "ft_n").abs(0x20, "frz")
+    a.label("ft_n").b(0x88, 0xC0, 0x07).br(0xB0, "ft_l")
+    a.b(0x60)
     # FPAL: palettes 3 (it, its flames) and 2 (the flying heads, the blasts) ice (once a frame; not with Ganon: his)
     a.label("fpal").abs(0xAD, G.GFLAG).br(0xD0, "fo_r").b(0xA5, 0x15).abs(0xCD, PALF).br(0xF0, "fo_r").abs(0x8D, PALF)
     a.b(0x8A, 0x48).abs(0xAE, BUF)
@@ -1643,7 +1681,63 @@ def fg9(org, rom, var) -> Asm:
     for k in range(3):
         a.abs(0xAD, PAL2 + k).abs(0x9D, BUF + 4 + k)
     a.b(0xA9, 0xFF).abs(0x9D, BUF + 7).b(0x8A, 0x18, 0x69, 0x06).abs(0x8D, BUF).b(0x60)
-    return a
+
+
+def _fman9(a, fg: bool) -> None:
+    """(owner 2026-12-13) The frost Manhandla's bank 9 code (FM above): FMFR (FN_FMFR, the armed play frame, MANF),
+    FTOUCH (FN_FGT, bank 8's HARM: Link touched by ESLOT)."""
+    from .enemies import BOMB, ROCKB
+    from .relics import BSTONE, FB_BIT
+    # FMFR: the first frame its colors, the damage table's ice (MPREV 1); each frame its parts' masks (the sword
+    # clinks - not with the Fire Bracelet - fire hurts), a swing at a part (not with the Fire Bracelet): frozen; a
+    # head gone (slots 1-4 its dying puff, FM_DEAD; the last one's when the body's is up): an ice flame there (MBITE
+    # its bit); the flames' fuses; none of it left (parts, puffs, flames, blasts): off, the game's damage and colors
+    a.label("fmfr").abs(0xAD, MPREV).br(0xD0, "fm_go").abs(0xEE, MPREV)
+    a.b(0xA9, FROST_TOUCH).abs(0x8D, DMG + BAT).b(0xA9, FROST_BLAST).abs(0x8D, DMG + BOMB).abs(0x20, "fpal")
+    a.label("fm_go").b(0xA9, 0x00, 0x85, 0x0E, 0x85, 0x0F, 0xA9, SWORD_BIT, 0x85, 0x0D)
+    a.abs(0xAD, BSTONE).b(0x29, FB_BIT).br(0xF0, "fm_nb").b(0xA9, 0x00, 0x85, 0x0D).br(0xF0, "fm_w0")
+    a.label("fm_nb").abs(0xAD, STUN).br(0xD0, "fm_w0")
+    a.b(0xA2, 0x0D, 0xA5, 0xB9, 0xC9, 0x02).br(0xF0, "fm_w1").b(0xA2, 0x12, 0xA5, 0xBE, 0xC9, 0x30).br(0x90, "fm_w0")
+    a.label("fm_w1").b(0x86, 0x0F)
+    a.label("fm_w0").b(0xA0, 0x0B)
+    a.label("fm_l").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "fm_d").b(0xE6, 0x0E)
+    a.abs(0xB9, 0x04B2).b(0x29, 0xFF ^ FIRE_BIT ^ SWORD_BIT, 0x05, 0x0D).abs(0x99, 0x04B2)
+    a.b(0xA6, 0x0F).br(0xF0, "fm_k").abs(0x20, "fmsw")
+    a.label("fm_k").b(0xC0, 0x05).br(0xB0, "fm_n").abs(0xB9, 0x0405).br(0xF0, "fm_n")      # (a head dying, the body's
+    a.abs(0xAD, 0x034F + 5).b(0xC9, FM_DEAD).br(0xF0, "fm_h").br(0xD0, "fm_n")             #  puff up: the last one)
+    a.label("fm_d").b(0xC9, BAT).br(0xF0, "fm_c").b(0xC9, BOMB).br(0xF0, "fm_c").b(0xC9, FM_DEAD).br(0xD0, "fm_n")
+    a.b(0xE6, 0x0E, 0xC0, 0x05).br(0xB0, "fm_n")
+    a.label("fm_h").abs(0xB9, "fmbit").abs(0x2D, MBITE).br(0xD0, "fm_n").abs(0xB9, "fmbit").abs(0x0D, MBITE).abs(0x8D, MBITE)
+    a.abs(0xB9, 0x0070).b(0x85, 0x00).abs(0xB9, 0x0084).b(0x85, 0x01, 0xA9, 0x00, 0x85, 0x02, 0x98, 0x48)
+    a.abs(0x20, "fsq").b(0x68, 0xA8).br(0x10, "fm_n")
+    a.label("fm_c").b(0xE6, 0x0E)
+    a.label("fm_n").b(0x88).br(0xD0, "fm_l")
+    a.abs(0x20, "ftick").b(0xA5, 0x0E).br(0xD0, "fm_r")
+    a.abs(0x8D, MANF).b(0xA9, BAT_DMG).abs(0x8D, DMG + BAT).abs(0xAD, DMG + ROCKB).abs(0x8D, DMG + BOMB)
+    a.abs(0x4C, "fr_back")
+    a.label("fm_r").b(0x60)
+    a.label("fmbit").b(0x00, 0x01, 0x02, 0x04, 0x08)
+    # FMSW (Y a part, X the swing's slot: the sword's $0D or the wand's $12): the game's hit test as FF_SW's (the
+    # weapon's center +6/+8 by Link's facing, the part's +8 / +4 wide, within $0C x $10): frozen
+    a.label("fmsw").b(0xA9, 0x06, 0x85, 0x02, 0xA9, 0x08, 0x85, 0x03, 0xA9, 0x0C, 0x85, 0x06, 0xA9, 0x10, 0x85, 0x07)
+    a.b(0xA5, 0x98, 0x29, 0x0C).br(0xD0, "mw_v")
+    a.b(0xA9, 0x08, 0x85, 0x02, 0xA9, 0x06, 0x85, 0x03, 0xA9, 0x10, 0x85, 0x06, 0xA9, 0x0C, 0x85, 0x07)
+    a.label("mw_v").b(0xA9, 0x08, 0x85, 0x04).abs(0xB9, 0x04BF).b(0x29, 0x40).br(0xF0, "mw_n").b(0x46, 0x04)
+    a.label("mw_n").b(0xB5, 0x70, 0x18, 0x65, 0x02, 0x85, 0x02).abs(0xB9, 0x0070).b(0x18, 0x65, 0x04, 0x38, 0xE5, 0x02)
+    a.br(0xB0, "mw_x").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("mw_x").b(0xC5, 0x06).br(0xB0, "mw_r")
+    a.b(0xB5, 0x84, 0x18, 0x65, 0x03, 0x85, 0x03).abs(0xB9, 0x0084).b(0x18, 0x69, 0x08, 0x38, 0xE5, 0x03)
+    a.br(0xB0, "mw_y").b(0x49, 0xFF, 0x69, 0x01)
+    a.label("mw_y").b(0xC5, 0x07).br(0xB0, "mw_r").abs(0x4C, "frz")
+    a.label("mw_r").b(0x60)
+    # FTOUCH: its parts or its heads' fireballs (FM_SHOT) in its fight: frozen; then the frost Gleeok's FGT if any
+    a.label("ftouch").abs(0xAD, MANF).br(0xF0, "fx_g").abs(0xAE, ESLOT).abs(0xBD, 0x034F).b(0xC9, MANH).br(0xF0, "fx_f")
+    a.b(0xC9, FM_SHOT).br(0xD0, "fx_g")
+    a.label("fx_f").abs(0x20, "frz")
+    if fg:
+        a.label("fx_g").abs(0x4C, "fgt")
+    else:
+        a.label("fx_g").b(0x60)
 
 
 def _fydr9(org):
@@ -2820,6 +2914,7 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     fb = {**DEFAULT_FORMS, **(var or {})}["gleeok"] == "firebat"
     mgrey = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "grey"
     mrose = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose"
+    mfrost = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "frost"
     from . import ganon as G
     drose = {**DEFAULT_FORMS, **(var or {})}["digdogger1"] == "rose"
     prose = bool(patra_of(var, "rose"))
@@ -3059,6 +3154,11 @@ def blobs(L: dict, L4=None, var=None) -> dict:
 
     def man(org):
         a = Asm(org)
+        if mfrost:                      # (owner 2026-12-13) the frost Manhandla: its fireballs the game's (FTOUCH's
+            #  freeze); MPAL 3 (MANF)
+            a.label("mshot").b(0xA9, 0x56).abs(0x4C, 0x82AF)
+            a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0x0D, MANF).b(0x60)
+            return a
         if mrose:                       # (owner 2026-12-10) the rose Manhandla: no shot (lag: its fairies its attack, as
             #  the grey's and plum's); MPAL 3 (MANF)
             a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").b(0x60)
@@ -3257,8 +3357,10 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
                lambda org: G.tiles9(org, rom, src, True, helper, groups, standin))
     if True:        # (owner 2026-12-08: the frost family's bank 9 - ICE, THAW, the frost Gleeok; 2026-12-09: every seed's,
                     #  the blue Peahats')
+        fm = fv["manhandla"] == "frost"     # (owner 2026-12-13: the frost Manhandla's FMFR, FTOUCH)
         RL.extend9(rom, {FN_ICE: "ice", FN_THAW: "thaw", **({FN_GHP: "fghp", FN_FGFR: "fgfr", FN_FGS: "fgs",
-                                                             FN_FGT: "fgt"} if fg else {})},
+                                                             FN_FGT: "fgt"} if fg else {}),
+                         **({FN_FMFR: "fmfr", FN_FGT: "ftouch"} if fm else {})},
                    lambda org: fg9(org, rom, var))
     out = {}
     makers = blobs(L, out, var)
@@ -3345,7 +3447,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         rom[R.off(1, at):R.off(1, at) + 14] = t
         rom[R.off(1, WBEAM_AT + 0x3870) + 1:R.off(1, WBEAM_AT + 0x3870) + 4] = bytes([0x20, w & 0xFF, w >> 8])   # (its TYA kept)
     for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"),
-                          *(() if mg or {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "rose"
+                          *(() if {**DEFAULT_FORMS, **(var or {})}["manhandla"] != "plum"
                             else ((MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),)),   # ($A27C's RTS stays: a branch's)
                           (MPAL_AT, MPAL_BYTES, J(0x20, "mpal") + b"\xEA" + MPAL_BYTES[4:]),
                           (OPAL_AT, OPAL_BYTES, J(0x20, "opal")),

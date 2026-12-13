@@ -143,12 +143,14 @@ FN_BEND = 0x13
 FN_ICE, FROST_T = 0x59, 0x18     # (FROST_T: the stun counts down once in 10 frames - 4 seconds)
 ICE_AT, ICE_BYTES = 0xF379, bytes.fromhex("bd9403d000")
 ICE_TILE, WATER_TILE = 0x68, 0xF4
-FN_COUNT = 0x5C                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+FN_COUNT = 0x5D                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
                                           #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50,
                                           #  2026-12-11: gambit.statscreen's RPIC $51, gambit.enemies2's rose
                                           #  Dodongo $52-$53, gambit.enemies' Pols $54, the gold
-                                          #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59, gambit.omb $5A-$5B)
+                                          #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59, gambit.omb $5A-$5B,
+                                          #  2026-12-13: the frost Manhandla's FMFR $5C)
+FROST_MAN = [False]                       # (owner 2026-12-13: the seed's Manhandla the frost one - FIRE: fire double)
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
@@ -971,6 +973,10 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
         a.abs(0xB9, 0x034F).b(0xC9, 0x3C).br(0xD0, "fi_m").b(0xA9, STONE_BIT["stone of manhandla"]).abs(0x2D, BSTONE)
         a.br(0xF0, "fi_m").b(0x06, 0x07, 0xA9, 0x00, 0x85, 0x09)
         a.label("fi_m")
+    if FROST_MAN[0]:                    # (owner 2026-12-13) a frost Manhandla's part (MANF on: its fight) takes double
+        from .enemies2 import MANF
+        a.abs(0xB9, 0x034F).b(0xC9, 0x3C).br(0xD0, "fi_f").abs(0xAD, MANF).br(0xF0, "fi_f").b(0x06, 0x07)
+        a.label("fi_f")
     if hf is not None:                  # (owner 2026-12-03) with Holy Fire the undead take twice and don't resist it;
         a.abs(0xB9, 0x034F).b(0xA2, len(UNDEAD) - 1)          #  without it, a resisting monster resists
         a.label("fi_l").abs(0xDD, "undead").br(0xF0, "fi_h").b(0xCA).br(0x10, "fi_l").br(0x30, "fi_ok")

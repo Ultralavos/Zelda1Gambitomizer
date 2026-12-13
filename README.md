@@ -406,6 +406,16 @@ head's shot ($A217), a head gone ($A279) and its palette ($A2F6), bank 8 BSPAWN 
 $017E, MBITE $017F (MIMM shares the plum Digdogger's D1SAVE). Lag: none measured (the game's own fight lags 2-23
 frames over 2,000 with its fireballs, 31,677 cycles at most; the plum one 29,367 at most).
 
+Frost Manhandla (owner 2026-12-13, New Enemies, its fourth form): from Lv10 (Boss Levels moves it), ice colors, each
+head 10 health. The sword clinks off it, and a sword or wand swing that touches it freezes Link, as touching it does;
+its fireballs hurt as ever and freeze him too. Fire (the candles' flames, the Fire Bracelet's) deals double; the
+wand's beam, arrows and bombs as the game's. A head gone leaves the frost family's ice flame where it was (200
+frames, then a blast: 1 heart, frozen within $18). The Fire Bracelet owned: the sword hurts it, swings don't freeze.
+gambit.enemies2: bank 9's FMFR (FN $5C: its colors, its parts' masks each frame, the swing's freeze, the heads'
+flames - a head's dying puff, $5D; the last head's when the body's puff is up - the flames' fuses) and FTOUCH (FN_FGT,
+HARM's: its parts, its fireballs $56); the double in gambit.relics' FIRE (FROST_MAN). MPREV its colors done, MBITE
+the heads whose flame is out.
+
 Plum Digdogger (owner 2026-12-05, New Enemies): the single Digdogger (the one that splits in one) from Lv10 (Boss
 Levels moves it), in the purple Gohma's colors. The recorder shrinks it as ever; then the room goes dark (the
 level's own dark-room colors) and 6 plum Keese burst out - real Keese, one hit kills them once they've had 75 frames to spread (no weapon touches them before); a bite is 2 hearts and

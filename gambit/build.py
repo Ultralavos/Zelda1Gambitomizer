@@ -285,7 +285,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     l9 = [lv for lv in (DG.LAST.levels if DG.LAST else ()) if lv.level_num == 9]   # (owner 2026-12-07: Ganon's guard
     GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)
     from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)
-    fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok")]
+    fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok", "manhandla")]
+    RL.FROST_MAN[0] = bool(enemies) and E2f.variants(seed)["manhandla"] == "frost"   # (owner 2026-12-13: FIRE's double)
     from . import stats as ST           # (owner 2026-12-10: the stats card's take, bank 9 - before the gate's install)
     # (owner 2026-12-10) the credits' rooms: Levels 1-9's (as Gambit built them, else the game's), Shrines A-D's cells
     lvw = DG.LAST if DG.LAST is not None else DG.parse(bytes(out))
