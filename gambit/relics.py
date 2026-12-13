@@ -143,14 +143,23 @@ FN_BEND = 0x13
 FN_ICE, FROST_T = 0x59, 0x18     # (FROST_T: the stun counts down once in 10 frames - 4 seconds)
 ICE_AT, ICE_BYTES = 0xF379, bytes.fromhex("bd9403d000")
 ICE_TILE, WATER_TILE = 0x68, 0xF4
-FN_COUNT = 0x5D                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+FN_COUNT = 0x5E                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
                                           #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50,
                                           #  2026-12-11: gambit.statscreen's RPIC $51, gambit.enemies2's rose
                                           #  Dodongo $52-$53, gambit.enemies' Pols $54, the gold
                                           #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59, gambit.omb $5A-$5B,
-                                          #  2026-12-13: the frost Manhandla's FMFR $5C)
+                                          #  2026-12-13: the frost Manhandla's FMFR $5C, WDBL $5D)
 FROST_MAN = [False]                       # (owner 2026-12-13: the seed's Manhandla the frost one - FIRE: fire double)
+# (owner 2026-12-13) WDBL (FN_WDBL, bank 8): every weapon's hit (WRAM $7C16: LDA $04B2,X - its JSR to the trampoline
+# gambit.enemies2.reserve_wbeam keeps in bank 1's WRAM copy, any bank in: the gate, A the monster) doubles $07, the
+# damage: the bone grey Manhandla's parts (MANF) by the wand's shot (GREY_MAN); with the Frozen Wand Tip owned, the
+# seed's firebat bosses (FIREBATS: gambit.enemies2.firebat_targets - types, the flag on in their fight) by its shot
+# ($09 the wand's $10) and the wand's stab (slot $12, $09 1). The plum Dodongo instead: stunned, the shot kills it as
+# the bats' flames do (BOOM: its bomb drop; PLUM_DOD)
+FN_WDBL = 0x5D
+GREY_MAN, FIREBATS, PLUM_DOD = [False], [], [False]
+WDBL_HIT, WDBL_HIT_BYTES = 0x7C16, bytes.fromhex("bdb204")
 BEAM_END, BEAM_END_BYTES = 0xF416, bytes.fromhex("f6aca9fe959860")   # (fixed) the sword's beam blocked: INC its state
 FB_TOUCH, FB_TOUCH_BYTES = 0xF8D9, bytes.fromhex("adf004d03f")      # (fixed) Link's flame: LDA $04F0 / BNE (no touch)
 MAKE_FIRE, CANDLE_USED = 0x714F, 0x0513                              # WRAM: the candle's flame; its once a screen
@@ -612,7 +621,7 @@ EFFECTS = {
     "heart retainer": "Link starts again with every heart full after a continue",
     "power potion powder": "a potion Link drinks gives every weapon +2 damage until he leaves the room",
     "defense potion powder": "a potion Link drinks doubles his defense (half the damage) until he leaves the room",
-    "frozen wand tip": "the wand's shot deals 1 damage and freezes what it can hurt (not bosses); in levels the water, lava or blood it flies over freezes into ice Link can walk on until he leaves the room",
+    "frozen wand tip": "the wand's shot deals 1 damage and freezes what it can hurt (not bosses); the purple bosses take double from its shot and the wand's stab, a stunned purple Dodongo dies to its shot; in levels the water, lava or blood it flies over freezes into ice Link can walk on until he leaves the room",
     "fire bracelet": "Link's own flames never burn him; the sword hurts the frost bosses and swinging at them doesn't freeze him; sword and wand beams end in a flame",
 }
 
@@ -685,6 +694,8 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a = Asm(org)
     a.label("dispatch").abs(0xBD, "fhi").b(0x48).abs(0xBD, "flo").b(0x48, 0x60)
     fns = {FN_RDECK: "rdeck", FN_RSHR: "rshr", FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw", FN_HEAL: "heal"}
+    if wdbl_on(seed_relics):
+        fns[FN_WDBL] = "wdbl"
     names = [fns.get(i, "none") for i in range(FN_COUNT)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -995,11 +1006,44 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     # check): with Boomstick a bomb (slot $10 or $11, if one is free) at the shot, blowing next frame, and every
     # monster's invincibility cleared (the blast lands right after the shot's hit). The book makes no fire (owner
     # 2026-12-03): the caller's return becomes the shot's end ($F411).
+    if wdbl_on(seed_relics):            # (owner 2026-12-13) WDBL: A (the gate's, $0104 + S) the monster; Y the caller's
+        from .enemies2 import MANH, MANF, WAND_BIT     #  $00 again
+        a.label("wdbl").b(0xBA).abs(0xBC, 0x0104)
+        if GREY_MAN[0]:
+            a.b(0xA5, 0x09, 0xC9, WAND_BIT).br(0xD0, "wd_f").abs(0xB9, 0x034F).b(0xC9, MANH).br(0xD0, "wd_f")
+            a.abs(0xAD, MANF).br(0xF0, "wd_f").b(0x06, 0x07).b(0x60)
+        a.label("wd_f")
+        if "frozen wand tip" in seed_relics and FIREBATS:
+            a.b(0xA5, 0x09, 0xC9, 0x10).br(0xF0, "wd_w").b(0xA5, 0x00, 0xC9, 0x12).br(0xD0, "wd_r")
+            a.b(0xA5, 0x09, 0xC9, 0x01).br(0xD0, "wd_r")
+            a.label("wd_w")
+            _owned(a, seed_relics, "frozen wand tip", "wd_r")
+            a.abs(0xB9, 0x034F)
+            for i, (types, _) in enumerate(FIREBATS):
+                for t in types:
+                    a.b(0xC9, t).br(0xF0, f"wd_k{i}")
+            a.br(0xD0, "wd_r")
+            for i, (_, flag) in enumerate(FIREBATS):
+                a.label(f"wd_k{i}").abs(0xAD, flag).br(0xF0, "wd_r").b(0x06, 0x07).b(0x60)
+        a.label("wd_r").b(0x60)
+    if "frozen wand tip" in seed_relics and PLUM_DOD[0]:
+        # BO_DOD (owner 2026-12-13; X BOOM's stack, the shot's monster at $0109,X): a stunned plum Dodongo (state 2)
+        # killed as the bats' flames kill it (gambit.enemies2's PDFR: its bomb drop); Y lost
+        from .enemies2 import DODONGOS, DODF
+        a.label("bo_dod").abs(0xBC, 0x0109).abs(0xB9, 0x034F).b(0xC9, DODONGOS[0]).br(0xF0, "bo_dd")
+        a.b(0xC9, DODONGOS[1]).br(0xD0, "bo_nd")
+        a.label("bo_dd").abs(0xAD, DODF).br(0xF0, "bo_nd").abs(0xB9, 0x00AC).b(0xC9, 0x02).br(0xD0, "bo_nd")
+        a.b(0xA9, 0x20).abs(0x8D, 0x0602).b(0xA9, 0x10).abs(0x99, 0x0405).b(0xA9, 0x02).abs(0x8D, 0x0601)
+        a.b(0xA9, 0x80).abs(0x8D, 0x0603).b(0xA9, 0x00).abs(0x99, 0x00AC).abs(0x99, 0x042C)
+        a.b(0xA9, 0x0A, 0x85, 0x50, 0x85, 0x51)
+        a.label("bo_nd").b(0x60)
     bk = seed_relics.index("boomstick") if "boomstick" in seed_relics else None
     a.label("boom").abs(0x8C, SAVY)
     if "frozen wand tip" in seed_relics:    # (owner 2026-12-12: a monster hit, FROST_T frozen; X back to FN_BOOM)
         _owned(a, seed_relics, "frozen wand tip", "bo_nf")
         a.b(0xBA).abs(0xBD, 0x0108).b(0xC9, 0x7C).br(0xD0, "bo_nf").abs(0xBD, 0x0107).b(0xC9, 0xD8).br(0xD0, "bo_nf")
+        if PLUM_DOD[0]:                 # (owner 2026-12-13: a stunned plum Dodongo, BO_DOD; X the stack still)
+            a.abs(0x20, "bo_dod")
         a.abs(0xBC, 0x0109).abs(0xB9, 0x04B2).b(0x29, 0x10).br(0xD0, "bo_nf").abs(0xB9, 0x0485).br(0xF0, "bo_nf")
         a.abs(0xB9, 0x034F).b(0xA2, len(DOOM_TYPES) - 1)
         a.label("bo_ft").abs(0xDD, "bo_tab").br(0xF0, "bo_fz").b(0xCA).br(0x10, "bo_ft").br(0x30, "bo_nf")
@@ -1361,6 +1405,11 @@ def _own(seed_relics, name) -> tuple:
     """A relic's save byte, its 2 bits' mask, and their value when Link owns it."""
     byte, bit = PLACES[seed_relics.index(name)]
     return byte, 3 << bit, OWNED << bit
+
+
+def wdbl_on(seed_relics) -> bool:
+    """(owner 2026-12-13) WDBL's seeds: the bone grey Manhandla, or the Frozen Wand Tip with a firebat boss."""
+    return GREY_MAN[0] or ("frozen wand tip" in seed_relics and bool(FIREBATS))
 
 
 def _owned(a: Asm, seed_relics, name, fail: str) -> None:
@@ -1897,6 +1946,17 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
     R.expect(rom, R.off(1, FIRE_HOOK), FIRE_BYTES, "a bomb's or a flame's hit")
     f = j.labels["fire"]
     rom[R.off(1, FIRE_HOOK):R.off(1, FIRE_HOOK) + 3] = bytes([0x20, f & 0xFF, f >> 8])
+    if wdbl_on(seed_relics):            # (owner 2026-12-13) every weapon's hit: WDBL through the WRAM trampoline (TXA /
+        from .enemies2 import WBEAM_TRAMP, WRAM_DELTA, WDBL_N      #  PHA / the gate / PLA / TAX / LDY $00 / LDA $04B2,X)
+        at = WBEAM_TRAMP.get("at")
+        assert at is not None, "gambit.enemies2.reserve_wbeam first"
+        t = bytes([0x8A, 0x48, 0xA2, FN_WDBL, 0x20, GATE & 0xFF, GATE >> 8, 0x68, 0xAA, 0xA4, 0x00, 0xBD, 0xB2, 0x04, 0x60])
+        assert len(t) == WDBL_N
+        R.expect(rom, R.off(1, at), b"\xFF" * WDBL_N, "the WDBL trampoline's room")
+        rom[R.off(1, at):R.off(1, at) + WDBL_N] = t
+        w = at - WRAM_DELTA
+        R.expect(rom, R.off(1, WDBL_HIT + 0x3870), WDBL_HIT_BYTES, "a weapon's hit: LDA $04B2,X")
+        rom[R.off(1, WDBL_HIT + 0x3870):R.off(1, WDBL_HIT + 0x3870) + 3] = bytes([0x20, w & 0xFF, w >> 8])
     bb = R.off(4, BUBBLE_HIT)
     R.expect(rom, bb, BUBBLE_BYTES, "a bubble's touch")
     R.expect(rom, bb + 4, bytes([0xBD, 0x4F, 0x03]), "a bubble's touch")

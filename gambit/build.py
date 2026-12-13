@@ -104,7 +104,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     out = R.expand(src)                 # (256 KB: banks 8-14 new; gambit.rom)
     space.reset(out)
     from . import enemies2 as E2w       # (owner 2026-12-10: the bone grey Manhandla's wand hook: its trampoline in bank 1's
-    E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None)   #  first bytes, which the game copies into WRAM -
+    E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None, relics)   #  first bytes, which the game copies into WRAM -
     rare_gold = bool(enemies) and ow in ("gambit", "chaos", "1q", "2q") and E2w.rare(seed, shrines)   # (owner 2026-12-11: the rare
                                         #  gold Aquamentus in a shrine's room of its own; three more caves on the overworld: gambit.rare)
     from . import rare as RA
@@ -287,6 +287,9 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)
     fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok", "manhandla")]
     RL.FROST_MAN[0] = bool(enemies) and E2f.variants(seed)["manhandla"] == "frost"   # (owner 2026-12-13: FIRE's double)
+    RL.GREY_MAN[0] = bool(enemies) and E2f.variants(seed)["manhandla"] == "grey"     # (owner 2026-12-13: WDBL - the
+    RL.FIREBATS[:] = E2f.firebat_targets(E2f.variants(seed)) if enemies else []      #  grey's wand beam, the Frozen
+    RL.PLUM_DOD[0] = bool(enemies) and E2f.variants(seed)["dodongo"] == "plum"       #  Wand Tip on the firebats)
     from . import stats as ST           # (owner 2026-12-10: the stats card's take, bank 9 - before the gate's install)
     # (owner 2026-12-10) the credits' rooms: Levels 1-9's (as Gambit built them, else the game's), Shrines A-D's cells
     lvw = DG.LAST if DG.LAST is not None else DG.parse(bytes(out))

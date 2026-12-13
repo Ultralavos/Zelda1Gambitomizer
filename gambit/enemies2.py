@@ -396,7 +396,7 @@ MANF, MPREV, MBITE = 0x017D, 0x017E, 0x017F
 # (owner 2026-12-07) the bone grey Manhandla (the seed's other Manhandla) from Lv11 (MAN_AT): Bombamentus' colors, each
 # head 6 health; its heads shoot nothing; each volley (STATUE_TIMES, its own timer MPREV) a red bomb for each head
 # still on, GM_GAP frames apart: the first on Link's square, the rest on random ones; bombs don't hurt it (its parts'
-# masks, each frame), the wand's beam twice (WBEAM, every bank's common stub: WRAM $7CCA's beam damage). MBITE the
+# masks, each frame), the wand's beam twice (owner 2026-12-13: gambit.relics' WDBL, every weapon's hit). MBITE the
 # volley's bombs left, MIMM their gap (the plum's RAM: one Manhandla form a seed). GMFR: the armed play frame.
 GM_GAP, GM_FIRST, BOMB_BIT, WAND_BIT, WBEAM_AT, WBEAM_BYTES = 16, 60, 0x08, 0x10, 0x7CCA, bytes.fromhex("9820867d")
 # (owner 2026-12-10, a freeze: Level 9's guard) WRAM $6C90-$7EFF is the game's copy of bank 1 $A500-$B76F, so the
@@ -406,15 +406,40 @@ WRAM_COPY, WRAM_DELTA = (0xA500, 0xB770), 0x3870
 WBEAM_TRAMP = {}
 
 
-def reserve_wbeam(rom: bytearray, var=None) -> None:
-    """Before anything else takes bank 1's room (right after space.reset): the trampoline's 14 bytes (bone grey only;
-    var None: New Enemies off, none). gambit.overworld.second_quest_option's new ROM: keep_wbeam."""
+WDBL_N = 15                             # (owner 2026-12-13) WDBL's trampoline: its bytes
+
+
+def firebat_targets(var) -> list:
+    """(owner 2026-12-13) The seed's firebat (plum / purple) bosses but the Dodongo, as (types, the flag that's on in
+    its fight): gambit.relics' WDBL doubles the Frozen Wand Tip's shot and the wand's stab on them."""
+    v = {**DEFAULT_FORMS, **(var or {})}
+    out = []
+    if v["aquamentus"] == "plum":
+        out.append(((AQUA,), AQF))
+    if v["manhandla"] == "plum":
+        out.append(((MANH,), MANF))
+    if v["digdogger1"] == "plum":
+        out.append(((0x38, DIG1, 0x18), D1F))
+    if v["gleeok"] == "firebat":
+        out.append(((0x42, 0x43, 0x44, 0x45, 0x46), FBF))
+    g = v["gohma"].split("/")
+    purple = tuple(t for t, f in zip(GOHMAS, g) if f == "purple")
+    if purple:
+        out.append((purple, GOHF))
+    return out
+
+
+def reserve_wbeam(rom: bytearray, var=None, relics: bool = False) -> None:
+    """Before anything else takes bank 1's room (right after space.reset): the WDBL trampoline's WDBL_N bytes (owner
+    2026-12-13: every weapon's hit, WRAM $7C16: gambit.relics' WDBL - the bone grey Manhandla's wand beam twice, the
+    Frozen Wand Tip on the firebat bosses; the bone grey's or, with relics on, a firebat boss's seeds; var None: New
+    Enemies off, none). gambit.overworld.second_quest_option's new ROM: keep_wbeam."""
     WBEAM_TRAMP.pop("at", None)
-    if var is None or {**DEFAULT_FORMS, **var}["manhandla"] != "grey":
+    if var is None or not ({**DEFAULT_FORMS, **var}["manhandla"] == "grey" or (relics and firebat_targets(var))):
         return
     from . import space
-    at = space.alloc(rom, "bank1", b"\xFF" * 14)
-    assert at + 14 <= WRAM_COPY[1], "the wand trampoline isn't in the WRAM copy"
+    at = space.alloc(rom, "bank1", b"\xFF" * WDBL_N)
+    assert at + WDBL_N <= WRAM_COPY[1], "the wand trampoline isn't in the WRAM copy"
     WBEAM_TRAMP["at"] = at                 # (the build's: its ROM may be a new object by apply)
 
 
@@ -422,7 +447,7 @@ def keep_wbeam(rom: bytearray) -> None:
     """A new ROM object (space.reset): the trampoline's room taken again, first, if this build has one."""
     if "at" in WBEAM_TRAMP:
         from . import space
-        assert space.alloc(rom, "bank1", b"\xFF" * 14) == WBEAM_TRAMP["at"]
+        assert space.alloc(rom, "bank1", b"\xFF" * WDBL_N) == WBEAM_TRAMP["at"]
 MIMM = D1SAVE                           # (never in the plum Digdogger's room) the newest Keese's immune frames left
 MSHOT_AT, MSHOT_BYTES = 0xA217, bytes.fromhex("a95620af82")    # bank 4: a head's fireball
 MDIE_AT, MDIE_BYTES = 0xA279, bytes.fromhex("ee830360")        # bank 4: a head gone (INC its speed-up / RTS)
@@ -3170,11 +3195,7 @@ def blobs(L: dict, L4=None, var=None) -> dict:
             a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").b(0x60)
             a.label("ms_o").b(0xA9, 0x56).abs(0x4C, 0x82AF)
             a.label("mpal").b(0x29, 0x80, 0x09, 0x01).abs(0x0D, MANF).b(0x60)
-            # (A the damage, the TYA kept; Y its copy again after)
-            a.label("wbeam").b(0xA4, 0x09, 0xC0, WAND_BIT).br(0xD0, "wb_n").abs(0xBC, 0x034F).b(0xC0, MANH)
-            a.br(0xD0, "wb_n").abs(0xAC, MANF).br(0xF0, "wb_n").b(0x0A)
-            a.label("wb_n").b(0xA8).abs(0x4C, 0x7D86)
-            return a
+            return a                    # (owner 2026-12-13: the wand's beam twice now gambit.relics' WDBL, bank 8)
         # MSHOT (a head's fireball): plum, a bat (bank 8); MDIE (a head gone): plum, its Keese (bank 8); MPAL (its
         # draw's palette): 1, plum 3 (MANF)
         a.label("mshot").abs(0xAD, MANF).br(0xF0, "ms_o").abs(0x4C, L4g())
@@ -3435,17 +3456,8 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     rom[R.off(4, GSPD_AT):R.off(4, GSPD_AT) + 6] = J(0x20, "gspd") + b"\xEA\xEA\xEA"
     R.expect(rom, R.off(4, GPAL_AT), GPAL_BYTES, "the Gohma's palette")
     rom[R.off(4, GPAL_AT):R.off(4, GPAL_AT) + 3] = J(0x4C, "gpal")
-    mg = {**DEFAULT_FORMS, **(var or {})}["manhandla"] == "grey"
-    if mg:                              # (the bone grey Manhandla's: the wand's beam twice)
-        R.expect(rom, R.off(1, WBEAM_AT + 0x3870), WBEAM_BYTES, "the beam's damage")
-        at = WBEAM_TRAMP.get("at")
-        assert at is not None, "reserve_wbeam first"
-        w = at - WRAM_DELTA                     # (its WRAM address)
-        wb = out["wbeam"]
-        t = bytes([0xBC, 0x4F, 0x03, 0xC0, MANH, 0xF0, 0x04, 0xA8, 0x4C, 0x86, 0x7D, 0x4C, wb & 0xFF, wb >> 8])
-        assert len(t) == 14                     # (LDY $034F,X / CPY #MANH / BEQ / TAY / JMP $7D86 / JMP WBEAM)
-        rom[R.off(1, at):R.off(1, at) + 14] = t
-        rom[R.off(1, WBEAM_AT + 0x3870) + 1:R.off(1, WBEAM_AT + 0x3870) + 4] = bytes([0x20, w & 0xFF, w >> 8])   # (its TYA kept)
+    # (the bone grey Manhandla's wand beam twice: owner 2026-12-13, gambit.relics' WDBL - every weapon's hit, WRAM
+    #  $7C16, through the trampoline reserve_wbeam keeps)
     for at_, old, new in ((MSHOT_AT, MSHOT_BYTES, J(0x20, "mshot") + b"\xEA\xEA"),
                           *(() if {**DEFAULT_FORMS, **(var or {})}["manhandla"] != "plum"
                             else ((MDIE_AT, MDIE_BYTES, J(0x4C, "mdie") + MDIE_BYTES[3:]),)),   # ($A27C's RTS stays: a branch's)
