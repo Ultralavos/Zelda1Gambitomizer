@@ -12,7 +12,7 @@ namespace GambitTracker
         readonly FlowLayoutPanel bar = new FlowLayoutPanel();
         readonly Timer tick = new Timer { Interval = 500 }, saver = new Timer { Interval = 400 };
         readonly ComboBox mode = new ComboBox();
-        readonly CheckBox gz = new CheckBox(), shr = new CheckBox(), rel = new CheckBox(), allRel = new CheckBox(), onTop = new CheckBox();
+        readonly CheckBox gz = new CheckBox(), shr = new CheckBox(), rel = new CheckBox(), allRel = new CheckBox(), onTop = new CheckBox(), tallBox = new CheckBox();
         KeyHook hook;
         public readonly KeyConfig Keys_ = KeyConfig.Load();
         State S;
@@ -27,7 +27,7 @@ namespace GambitTracker
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = Bg; ForeColor = Ink; Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(1400, 404 + 40 + 64);
+            ClientSize = new Size(1400, 404 + 36 + 64);
             MinimumSize = new Size(700, 320);
             KeyPreview = true;
 
@@ -40,6 +40,7 @@ namespace GambitTracker
             Opt(shr, "Shrines", "The seed has shrines", v => { S.OptShrines = v; if (!v && Data.IsShrine(S.Cur)) S.Cur = "1"; });
             Opt(rel, "Relics", "The seed has relics", v => S.OptRelics = v);
             Opt(allRel, "All relics", "Show every relic, not just those offered yet", v => S.ShowAllRelics = v);
+            Opt(tallBox, "Tall", "The tall layout: the items and the dungeon map on top, the overworld under them", v => { S.TallLayout = v; View.Tall = v; FitWindow(); });
             Opt(onTop, "On top", "Keep the tracker above other windows (the emulator)", v => { TopMost = v; Properties.OnTop = v; });
             bar.Controls.Add(Btn("Hotkeys", () => { using (var f = new KeysForm(Keys_)) f.ShowDialog(this); }));
             bar.Controls.Add(Btn("New run", NewRun));
@@ -89,11 +90,22 @@ namespace GambitTracker
             int mi = 0;
             for (int i = 0; i < Data.OwModes.GetLength(0); i++) if (Data.OwModes[i, 0] == S.Owm) mi = i;
             mode.SelectedIndex = mi;
+            tallBox.Checked = S.TallLayout; View.Tall = S.TallLayout;
             gz.Checked = S.OptGambitomized; shr.Checked = S.OptShrines; rel.Checked = S.OptRelics; allRel.Checked = S.ShowAllRelics;
             notes.Text = S.Notes ?? "";
             View.S = S;
             loading = false;
             View.Invalidate();
+        }
+
+        /// <summary>The window sized to the layout (its width kept to the screen's working area).</summary>
+        public void FitWindow()
+        {
+            float k = DeviceDpi / 96f;
+            var area = Screen.FromControl(this).WorkingArea;
+            int w = (int)(View.W * k), h = (int)((View.H + 36 + 64) * k);
+            float fit = Math.Min(1f, Math.Min((area.Width - 40) / (float)w, (area.Height - 60) / (float)h));
+            ClientSize = new Size((int)(w * fit), (int)(h * fit));
         }
 
         void Changed()

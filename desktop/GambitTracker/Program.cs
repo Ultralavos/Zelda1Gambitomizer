@@ -24,7 +24,8 @@ namespace GambitTracker
         static int Shot(string[] args)
         {
             var s = Array.IndexOf(args, "demo") >= 0 ? Demo() : new State();
-            int w = 1400, h = 508;
+            s.TallLayout = Array.IndexOf(args, "tall") >= 0;
+            int w = s.TallLayout ? 724 : 1400, h = s.TallLayout ? 926 : 504;
             foreach (var a in args)
             {
                 var p = a.Split('x');

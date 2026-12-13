@@ -24,7 +24,24 @@ namespace GambitTracker
     /// </summary>
     class TrackerView : Control
     {
-        public const float W = 1400, H = 404;
+        // (owner 2026-12-13) two layouts: Wide (everything side by side) and Tall (the items and the dungeon map side by
+        // side on top, the overworld and the relics under them)
+        public const float WideW = 1400, WideH = 404, TallW = 724, TallH = 826;
+        public float W = WideW, H = WideH;
+        bool tall;
+        public bool Tall
+        {
+            get { return tall; }
+            set
+            {
+                tall = value;
+                W = tall ? TallW : WideW; H = tall ? TallH : WideH;
+                MX = tall ? 10 : 336; MY = tall ? 430 : 24;
+                RLX = MX + 36; RLY = MY + MH + 26;
+                DX = tall ? 372 : 1054;
+                Invalidate();
+            }
+        }
         public State S;
         public event Action Changed;
         public Target Hover;
@@ -33,9 +50,10 @@ namespace GambitTracker
         // ---- layout (the canvas's units)
         const float LX = 10, ITEM_Y = 24, ICW = 52, ICH = 44;
         const float CNT_Y = 162, TRI_Y = 212, SHR_Y = 256, OM_Y = 306, TIME_Y = 356;
-        const float MX = 336, MY = 24, MW = 704, MH = 242, CW = MW / 16, CH = MH / 8;
-        const float RLX = 372, RLY = 292, RLS = 32, RLROW = 34;
-        const float DX = 1054, TAB_Y = 6, TITLE_Y = 32, GY = 58, RC = 36, GAP = 6, STRIDE = RC + GAP;
+        const float MW = 704, MH = 242, CW = MW / 16, CH = MH / 8;
+        float MX = 336, MY = 24, RLX = 372, RLY = 292, DX = 1054;
+        const float RLS = 32, RLROW = 34;
+        const float TAB_Y = 6, TITLE_Y = 32, GY = 58, RC = 36, GAP = 6, STRIDE = RC + GAP;
 
         static readonly Color Bg = Color.FromArgb(18, 20, 26), Panel = Color.FromArgb(30, 33, 42), Ink = Color.FromArgb(226, 228, 235),
             Dim = Color.FromArgb(120, 126, 140), Gold = Color.FromArgb(240, 192, 64), Green = Color.FromArgb(80, 200, 110);
@@ -63,11 +81,11 @@ namespace GambitTracker
         static RectangleF TriRect(int n) { return new RectangleF(LX + (n - 1) * 39, TRI_Y, 36, 38); }
         static RectangleF ShrRect(int i) { return new RectangleF(LX + i * 39, SHR_Y, 36, 30); }
         static RectangleF OMRect(int n) { return new RectangleF(LX + (n - 1) * 35, OM_Y, 32, 42); }
-        static RectangleF OwRect(int s) { return new RectangleF(MX + (s & 15) * CW, MY + (s >> 4) * CH, CW, CH); }
-        static RectangleF TabRect(int i) { return new RectangleF(DX + i * 25.6f, TAB_Y, 24, 22); }
-        static RectangleF RoomRect(int i) { return new RectangleF(DX + 2 + (i & 7) * STRIDE, GY + (i >> 3) * STRIDE, RC, RC); }
-        static RectangleF DoorRectH(int i) { var r = RoomRect(i); return new RectangleF(r.Right, r.Y + 9, GAP, RC - 18); }
-        static RectangleF DoorRectV(int i) { var r = RoomRect(i); return new RectangleF(r.X + 9, r.Bottom, RC - 18, GAP); }
+        RectangleF OwRect(int s) { return new RectangleF(MX + (s & 15) * CW, MY + (s >> 4) * CH, CW, CH); }
+        RectangleF TabRect(int i) { return new RectangleF(DX + i * 25.6f, TAB_Y, 24, 22); }
+        RectangleF RoomRect(int i) { return new RectangleF(DX + 2 + (i & 7) * STRIDE, GY + (i >> 3) * STRIDE, RC, RC); }
+        RectangleF DoorRectH(int i) { var r = RoomRect(i); return new RectangleF(r.Right, r.Y + 9, GAP, RC - 18); }
+        RectangleF DoorRectV(int i) { var r = RoomRect(i); return new RectangleF(r.X + 9, r.Bottom, RC - 18, GAP); }
         RectangleF RelicRect(int tier, int slot) { return new RectangleF(RLX + slot * RLS, RLY + tier * RLROW, RLS - 3, RLROW - 4); }
 
         IEnumerable<string> Tabs() { return Data.Dungeons.Where(k => S.OptShrines || !Data.IsShrine(k)); }
@@ -211,7 +229,7 @@ namespace GambitTracker
             Text(g, FormatTime(S.Elapsed), fBig, Ink, new RectangleF(LX, TIME_Y, 140, 30), StringAlignment.Near);
             Btn(g, new RectangleF(LX + 150, TIME_Y, 76, 28), S.TimerStart != 0 ? "Pause" : "Start", Hit.TimerGo);
             Btn(g, new RectangleF(LX + 232, TIME_Y, 76, 28), "Reset", Hit.TimerReset);
-            Text(g, Status, fSmall, Dim, new RectangleF(LX, H - 18, 320, 16), StringAlignment.Near);
+            Text(g, Status, fSmall, Dim, new RectangleF(LX, TIME_Y + 32, 320, 16), StringAlignment.Near);
         }
 
         public static string FormatTime(TimeSpan t) { return string.Format("{0}:{1:00}:{2:00}", (int)t.TotalHours, t.Minutes, t.Seconds); }
@@ -241,7 +259,7 @@ namespace GambitTracker
 
         void PaintMap(Graphics g)
         {
-            Head(g, "OVERWORLD  ·  " + EntrancesLeft() + " entrances left", MX, 6);
+            Head(g, "OVERWORLD  ·  " + EntrancesLeft() + " entrances left", MX, MY - 18);
             var pic = Images.Get("overworld_" + S.Owm) ?? Images.Get("overworld_gambit");
             if (pic != null)
             {

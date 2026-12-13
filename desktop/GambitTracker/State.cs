@@ -43,6 +43,7 @@ namespace GambitTracker
         public long TimerMs;               // the time run up while paused
         public long TimerStart;            // DateTime.UtcNow ticks it was started (0: stopped)
         public bool OptGambitomized = true, OptShrines = true, OptRelics = true, ShowAllRelics;
+        public bool TallLayout;            // (owner 2026-12-13: the tall layout)
 
         public int Item(string id) { int v; return Items.TryGetValue(id, out v) ? v : 0; }
         public bool Has(string id, int n = 1) { return Item(id) >= n; }
@@ -122,7 +123,7 @@ namespace GambitTracker
             return new State
             {
                 Owm = Owm, OptGambitomized = OptGambitomized, OptShrines = OptShrines, OptRelics = OptRelics,
-                ShowAllRelics = ShowAllRelics,
+                ShowAllRelics = ShowAllRelics, TallLayout = TallLayout,
             };
         }
     }
