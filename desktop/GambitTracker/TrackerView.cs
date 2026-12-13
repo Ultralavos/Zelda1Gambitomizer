@@ -783,6 +783,9 @@ namespace GambitTracker
             if (id.Length == 2 && (id[0] == 'L' || id[0] == 'S'))
                 foreach (var kv in S.Ow.Where(kv => kv.Value == id).ToList()) S.Ow.Remove(kv.Key);
             S.Ow[key] = id;
+            // (owner 2026-12-13) a level or shrine marked: its map opened
+            if (id.Length == 2 && id[0] == 'L' && char.IsDigit(id[1])) S.Cur = id.Substring(1);
+            if (id.Length == 2 && id[0] == 'S' && "ABCD".IndexOf(id[1]) >= 0 && S.OptShrines) S.Cur = id.Substring(1);
             Change();
         }
 
