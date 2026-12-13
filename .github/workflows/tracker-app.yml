@@ -41,6 +41,7 @@ jobs:
           fi
       - name: Pictures of it running
         shell: pwsh
+        timeout-minutes: 5
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
           $exe = "out\GambitTracker.exe"
@@ -51,6 +52,7 @@ jobs:
           & $exe --pick shots\tracker-picker.png | Out-Null
           & $exe --shot shots\tracker-chaos.png demo chaos | Out-Null
           Get-ChildItem shots
+          if (Test-Path shot-error.txt) { Get-Content shot-error.txt | Select-Object -First 8 | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
       - name: Publish
         shell: bash
         env:
