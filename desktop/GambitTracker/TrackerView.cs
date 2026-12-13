@@ -817,6 +817,15 @@ namespace GambitTracker
             new Picker(Data.ScreenName(s) + ": which Any Road?", ch, btn, 4).ShowAt(this, at);
         }
 
+        /// <summary>(owner 2026-12-13) Gambitomized, a shop closes once Link buys: its mark off the map, the screen X'd
+        /// (what he bought still kept, so it isn't offered again).</summary>
+        void Closed(string key)
+        {
+            if (!S.OptGambitomized) return;
+            S.Ow.Remove(key);
+            S.OwX[key] = true;
+        }
+
         void BuyMenu(int s, Point at)
         {
             string key = s.ToString(), cur; S.Buy.TryGetValue(key, out cur);
@@ -827,7 +836,7 @@ namespace GambitTracker
                 string img = Data.FindItems[i, 0], name = Data.FindItems[i, 1];
                 if (img == "rupee") continue;
                 if (taken.Contains(img) && cur != img) continue;
-                ch.Add(Choice.Pic(img, name, () => { S.Buy[key] = img; Give(img, at); Change(); }, cur == img));
+                ch.Add(Choice.Pic(img, name, () => { S.Buy[key] = img; Closed(key); Give(img, at); Change(); }, cur == img));
             }
             var btn = new List<KeyValuePair<string, Action>>
             {
@@ -849,7 +858,7 @@ namespace GambitTracker
                 ch.Add(Choice.Pic(pic, Data.RelicNames[i] + "  ·  " + Data.RelicEffects[i], () =>
                 {
                     string old; if (S.Buy.TryGetValue(key, out old) && old.StartsWith("rel_")) S.Relics[int.Parse(old.Substring(4)).ToString()] = 1;
-                    S.Buy[key] = pic; S.Relics[ri.ToString()] = 2; Change();
+                    S.Buy[key] = pic; S.Relics[ri.ToString()] = 2; Closed(key); Change();
                 }, cur == pic));
             }
             var btn = new List<KeyValuePair<string, Action>>
