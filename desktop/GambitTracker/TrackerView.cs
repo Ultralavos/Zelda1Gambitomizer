@@ -925,6 +925,7 @@ namespace GambitTracker
             {
                 if (mk.Kind == "shr" && !S.OptShrines) continue;
                 if (mk.Kind == "road" && mk.Id != "road") continue;                   // (the numbered roads: the road's box)
+                if (mk.Id == "rupee" && cur != "rupee") continue;                     // (owner 2026-12-13: not offered)
                 if (!S.OptRelics && (mk.Id == "relic" || mk.Id == "book")) continue;
                 // (owner 2026-12-13) Gambitomized seeds have no potion shops, sword caves or take anys: not offered
                 if (S.OptGambitomized && (mk.Id == "potion" || mk.Id == "wsw" || mk.Id == "msw" || mk.Id == "take") && cur != mk.Id) continue;
