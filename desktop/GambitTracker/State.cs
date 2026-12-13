@@ -38,7 +38,11 @@ namespace GambitTracker
     public class State
     {
         public Dictionary<string, int> Items = new Dictionary<string, int>();
-        public int Hearts = 3, BombUps;
+        public int Hearts = 3;
+        // (owner 2026-12-13) the bombs Link can carry: 8 to 32, each bomb upgrade the seed's amount (+2 to +6: asked at
+        // the first, then added by itself)
+        public int BombMax = 8, BombStep;
+        public int BombUps;                // (older saves' count: read once into BombMax)
         public List<int> Tri = new List<int>();
         public List<string> Shrines = new List<string>();
         public Dictionary<string, OldMan> OldMen = new Dictionary<string, OldMan>();
@@ -95,7 +99,7 @@ namespace GambitTracker
         /// <summary>An item taken (from an old man, a shop): the inventory up to it, never down.</summary>
         public void Give(string img)
         {
-            if (img == "bombs") { BombUps = Math.Min(3, BombUps + 1); return; }
+            if (img == "bombs") { if (BombStep > 0) BombMax = Math.Min(32, BombMax + BombStep); return; }
             foreach (var it in Data.Items)
             {
                 int k = Array.IndexOf(it.Steps, img);
@@ -125,7 +129,12 @@ namespace GambitTracker
         {
             try
             {
-                if (File.Exists(RunFile)) return Json().Deserialize<State>(File.ReadAllText(RunFile)) ?? new State();
+                if (File.Exists(RunFile))
+                {
+                    var s = Json().Deserialize<State>(File.ReadAllText(RunFile)) ?? new State();
+                    if (s.BombUps > 0 && s.BombMax == 8) { s.BombMax = Math.Min(32, 8 + 4 * s.BombUps); s.BombUps = 0; }
+                    return s;
+                }
             }
             catch (Exception) { /* a damaged file: a new run (the old one kept beside it) */
                 try { File.Copy(RunFile, RunFile + ".bad", true); } catch (Exception) { }
@@ -152,7 +161,7 @@ namespace GambitTracker
             return new State
             {
                 Owm = Owm, OptGambitomized = OptGambitomized, OptShrines = OptShrines, OptRelics = OptRelics,
-                ShowAllRelics = ShowAllRelics, TallLayout = TallLayout,
+                ShowAllRelics = ShowAllRelics, TallLayout = TallLayout, BombStep = BombStep,
             };
         }
     }

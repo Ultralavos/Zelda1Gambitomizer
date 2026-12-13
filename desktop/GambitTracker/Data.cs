@@ -193,7 +193,7 @@ namespace GambitTracker
                 case "wand": ok = s.Has("wand"); break;
                 case "candle": ok = s.Has("candle"); break;
                 case "bow": ok = s.Has("bow"); break;
-                case "bombup": ok = s.BombUps >= 1; break;
+                case "bombup": ok = s.BombMax > 8; break;
                 default: ok = true; break;
             }
             int rod = System.Array.IndexOf(RelicNames, "Divining Rod"), stick = System.Array.IndexOf(RelicNames, "Boomstick");

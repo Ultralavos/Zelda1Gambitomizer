@@ -73,7 +73,7 @@ namespace GambitTracker
             var s = new State();
             s.Items["sword"] = 2; s.Items["bomb"] = 1; s.Items["boom"] = 1; s.Items["bow"] = 1; s.Items["arrow"] = 1; s.Items["candle"] = 1;
             s.Items["raft"] = 1; s.Items["ring"] = 1;
-            s.Hearts = 7; s.BombUps = 1;
+            s.Hearts = 7; s.BombStep = 6; s.BombMax = 14;
             s.Tri.AddRange(new[] { 1, 2, 4 }); s.Shrines.Add("A");
             s.OM(1).Found = true; s.OM(1).Item = "bow"; s.OM(2).Found = true; s.OM(4).Item = "ring1"; s.OM(4).Found = true;
             s.Relics["1"] = 2; s.Relics["4"] = 1; s.Relics["13"] = 1;

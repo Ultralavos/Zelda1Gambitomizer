@@ -219,7 +219,7 @@ namespace GambitTracker
             Text(g, "Hearts " + S.Hearts, fSmall, Ink, new RectangleF(LX + 22, CNT_Y, 74, 26), StringAlignment.Near);
             Pm(g, LX + 98, "−", Hit.HeartsMinus); Pm(g, LX + 128, "+", Hit.HeartsPlus);
             Images.Draw(g, Images.Get("bombs"), new RectangleF(LX + 160, CNT_Y + 4, 18, 18));
-            Text(g, "Bomb ups " + S.BombUps, fSmall, Ink, new RectangleF(LX + 182, CNT_Y, 74, 26), StringAlignment.Near);
+            Text(g, "Bombs " + S.BombMax + (S.BombStep > 0 ? " (+" + S.BombStep + ")" : ""), fSmall, S.BombMax >= 32 ? Gold : Ink, new RectangleF(LX + 182, CNT_Y, 74, 26), StringAlignment.Near);
             Pm(g, LX + 254, "−", Hit.BombMinus); Pm(g, LX + 284, "+", Hit.BombPlus);
             // triforce
             Head(g, "TRIFORCE", LX, TRI_Y - 16);
@@ -557,8 +557,8 @@ namespace GambitTracker
                     }
                 case Hit.HeartsMinus: S.Hearts = Math.Max(3, S.Hearts - 1); Change(); break;
                 case Hit.HeartsPlus: S.Hearts = Math.Min(16, S.Hearts + 1); Change(); break;
-                case Hit.BombMinus: S.BombUps = Math.Max(0, S.BombUps - 1); Change(); break;
-                case Hit.BombPlus: S.BombUps = Math.Min(3, S.BombUps + 1); Change(); break;
+                case Hit.BombMinus: S.BombMax = Math.Max(8, S.BombMax - Math.Max(1, S.BombStep)); Change(); break;
+                case Hit.BombPlus: if (right) AskBombStep(at, false); else Give("bombs", at); break;
                 case Hit.Tri: if (S.Tri.Contains(t.Index)) S.Tri.Remove(t.Index); else S.Tri.Add(t.Index); Change(); break;
                 case Hit.Shrine: { string c = "ABCD"[t.Index].ToString(); if (S.Shrines.Contains(c)) S.Shrines.Remove(c); else S.Shrines.Add(c); Change(); break; }
                 case Hit.OldMan: OldManMenu(t.Index, at); break;
@@ -645,7 +645,7 @@ namespace GambitTracker
             {
                 string img = Data.OldManItems[i, 0], name = Data.OldManItems[i, 1];
                 if (taken.Contains(img) && om.Item != img) continue;          // (owner 2026-12-13: picked elsewhere)
-                ch.Add(Choice.Pic(img, name, () => { om.Item = img; om.Found = true; S.Give(img); Change(); }, om.Item == img));
+                ch.Add(Choice.Pic(img, name, () => { om.Item = img; om.Found = true; Give(img, at); Change(); }, om.Item == img));
             }
             var btn = new List<KeyValuePair<string, Action>>
             {
@@ -653,6 +653,31 @@ namespace GambitTracker
                 new KeyValuePair<string, Action>("Clear", () => { S.OldMen.Remove(n.ToString()); Change(); }),
             };
             new Picker("Level " + n + " old man: what did you take?", ch, btn, 7).ShowAt(this, at);
+        }
+
+        /// <summary>An item taken: into the inventory. The first bomb upgrade asks the seed's amount (+2 to +6); after
+        /// that each adds it by itself (owner 2026-12-13).</summary>
+        void Give(string img, Point at)
+        {
+            if (img == "bombs" && S.BombStep == 0) { AskBombStep(at, true); return; }
+            S.Give(img);
+            Change();
+        }
+
+        void AskBombStep(Point at, bool add)
+        {
+            var ch = new List<Choice>();
+            for (int n = 2; n <= 6; n++)
+            {
+                int v = n;
+                ch.Add(Choice.Label("+" + n, Color.FromArgb(70, 90, 150), "Each bomb upgrade: +" + n + " bombs", () =>
+                {
+                    S.BombStep = v;
+                    if (add) S.BombMax = Math.Min(32, S.BombMax + v);
+                    Change();
+                }, S.BombStep == n));
+            }
+            new Picker(add ? "Bomb upgrade: how many more bombs?" : "This seed's bomb upgrade amount", ch, null, 5).ShowAt(this, at);
         }
 
         // ------------------------------------------------------------ the level's boxes
@@ -670,7 +695,7 @@ namespace GambitTracker
             Action<string> set = v =>
             {
                 if (k == "pot") sd.Pot = v; else if (k == "box") sd.Box = v; else if (k == "prize") sd.Prize = v; else sd.St[k[2] - '0'] = v;
-                if (v != null) S.Give(v);
+                if (v != null) Give(v, at);
                 if (k == "prize") { string c = S.Cur; if (v != null && !S.Shrines.Contains(c)) S.Shrines.Add(c); if (v == null) S.Shrines.Remove(c); }
                 Change();
             };
