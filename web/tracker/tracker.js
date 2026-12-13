@@ -1094,7 +1094,7 @@ const RITEMS = [["map", "map.png", "Map"], ["compass", "compass.png", "Compass"]
   ["bomb", "bombs.png", "Bomb"], ["tri", "triforce.png", "Triforce"], ["potion", "potion1.png", "Potion"], ["rupee5", "rupee.png", "5 rupees"], ["I", null, "I"]];
 const RENEMIES = [["dig", "en_digdogger.png", "Digdogger"], ["gohma", "en_gohma.png", "Blue Gohma"], ["gleeok", "en_gleeok.png", "Gleeok"],
   ["wiz", "en_wizzrobe.png", "Blue Wizzrobes"], ["nut", "en_darknut.png", "Blue Darknuts"], ["dod", "en_dodongo.png", "Dodongos"],
-  ["patra", "en_patra.png", "Patra"]];   // (owner 2026-12-05: Patra; the blue Wizzrobe's is the Wizzrobes')
+  ["patra", "en_patra_main.png", "Patra"]];   // (owner 2026-12-05: Patra; the blue Wizzrobe's is the Wizzrobes'; 2026-12-13: its main sprite)
 // a room's kind (right-click with the Room brush): a plain room, three moats, the old man, item stairs, numbers 1-8
 const RKINDS = [["blank", "Blank room"], ["vmoat", "Vertical moat"], ["hmoat", "Horizontal moat"], ["hmoat2", "Double horizontal moat"],
   ["chevy", "Chevy moat"], ["circle", "Circle moat"], ["tmoat", "T moat"], ["lava", "Lava moat (2Q 6)"], ["hchute", "Horizontal chute"], ["vchute", "Vertical chute"],
