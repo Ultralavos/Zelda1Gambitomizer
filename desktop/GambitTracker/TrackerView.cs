@@ -199,7 +199,7 @@ namespace GambitTracker
         {
             var rows = new[] { new List<int>(), new List<int>(), new List<int>() };
             for (int i = 0; i < Data.RelicNames.Length; i++)
-                if (S.ShowAllRelics || S.Relic(i) > 0 || Data.RelicOffered(S, i)) rows[Data.RelicTiers[i]].Add(i);
+                if (S.ShowAllRelics || S.Relic(i) > 0 || Data.RelicOffered(S, i)) rows[i < Data.RelicTiers.Length ? Math.Min(2, Data.RelicTiers[i]) : 0].Add(i);
             return rows;
         }
 
@@ -489,7 +489,7 @@ namespace GambitTracker
             if (Hover.Kind == Hit.Relic)
             {
                 int i = Hover.Index;
-                string t = Data.RelicNames[i] + "  ·  about " + Data.RelicPrices[i] + " rupees  ·  " + Data.RelicEffects[i]
+                string t = Data.RelicNames[i] + (i < Data.RelicPrices.Length ? "  ·  about " + Data.RelicPrices[i] + " rupees" : "") + (i < Data.RelicEffects.Length ? "  ·  " + Data.RelicEffects[i] : "")
                            + (Data.RelicOffered(S, i) ? "" : "  ·  not offered yet");
                 Text(g, t, fSmall, Ink, new RectangleF(MX, RLY + 3 * RLROW + 2, MW, 16), StringAlignment.Near);
             }
@@ -855,7 +855,7 @@ namespace GambitTracker
                 int ri = i; string pic = "rel_" + i.ToString("00");
                 if (S.Relic(i) == 2 && cur != pic) continue;                      // (bought already)
                 if (!S.ShowAllRelics && !Data.RelicOffered(S, i) && S.Relic(i) == 0) continue;
-                ch.Add(Choice.Pic(pic, Data.RelicNames[i] + "  ·  " + Data.RelicEffects[i], () =>
+                ch.Add(Choice.Pic(pic, Data.RelicNames[i] + (i < Data.RelicEffects.Length ? "  ·  " + Data.RelicEffects[i] : ""), () =>
                 {
                     string old; if (S.Buy.TryGetValue(key, out old) && old.StartsWith("rel_")) S.Relics[int.Parse(old.Substring(4)).ToString()] = 1;
                     S.Buy[key] = pic; S.Relics[ri.ToString()] = 2; Closed(key); Change();
