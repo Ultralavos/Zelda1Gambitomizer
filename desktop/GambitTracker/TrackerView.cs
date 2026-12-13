@@ -219,7 +219,7 @@ namespace GambitTracker
             Text(g, "Hearts " + S.Hearts, fSmall, Ink, new RectangleF(LX + 22, CNT_Y, 58, 26), StringAlignment.Near);
             Pm(g, LX + 80, "−", Hit.HeartsMinus); Pm(g, LX + 106, "+", Hit.HeartsPlus);
             Images.Draw(g, Images.Get("bombs"), new RectangleF(LX + 140, CNT_Y + 4, 18, 18));
-            Text(g, "Bombs " + S.BombMax + (S.BombStep > 0 ? "  +" + S.BombStep + " each" : ""), fSmall, S.BombMax >= 32 ? Gold : Ink, new RectangleF(LX + 160, CNT_Y, 94, 26), StringAlignment.Near);
+            Text(g, "Bombs " + S.BombMax + (S.BombStep > 0 ? " (+" + S.BombStep + ")" : ""), fSmall, S.BombMax >= 32 ? Gold : Ink, new RectangleF(LX + 160, CNT_Y, 94, 26), StringAlignment.Near);
             Pm(g, LX + 254, "−", Hit.BombMinus); Pm(g, LX + 284, "+", Hit.BombPlus);
             // triforce
             Head(g, "TRIFORCE", LX, TRI_Y - 16);
