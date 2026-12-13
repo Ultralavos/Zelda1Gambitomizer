@@ -128,8 +128,8 @@ namespace GambitTracker
         public Target HitTest(PointF p)
         {
             for (int i = 0; i < Data.Items.Length; i++) if (ItemRect(i).Contains(p)) return new Target(Hit.Item, i);
-            if (new RectangleF(LX + 98, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.HeartsMinus, 0);
-            if (new RectangleF(LX + 128, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.HeartsPlus, 0);
+            if (new RectangleF(LX + 80, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.HeartsMinus, 0);
+            if (new RectangleF(LX + 106, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.HeartsPlus, 0);
             if (new RectangleF(LX + 254, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.BombMinus, 0);
             if (new RectangleF(LX + 284, CNT_Y, 24, 26).Contains(p)) return new Target(Hit.BombPlus, 0);
             for (int n = 1; n <= 8; n++) if (TriRect(n).Contains(p)) return new Target(Hit.Tri, n);
@@ -216,10 +216,10 @@ namespace GambitTracker
             }
             // counters
             Images.Draw(g, Images.Get("heart"), new RectangleF(LX, CNT_Y + 4, 18, 18));
-            Text(g, "Hearts " + S.Hearts, fSmall, Ink, new RectangleF(LX + 22, CNT_Y, 74, 26), StringAlignment.Near);
-            Pm(g, LX + 98, "−", Hit.HeartsMinus); Pm(g, LX + 128, "+", Hit.HeartsPlus);
-            Images.Draw(g, Images.Get("bombs"), new RectangleF(LX + 160, CNT_Y + 4, 18, 18));
-            Text(g, "Bombs " + S.BombMax + (S.BombStep > 0 ? " (+" + S.BombStep + ")" : ""), fSmall, S.BombMax >= 32 ? Gold : Ink, new RectangleF(LX + 182, CNT_Y, 74, 26), StringAlignment.Near);
+            Text(g, "Hearts " + S.Hearts, fSmall, Ink, new RectangleF(LX + 22, CNT_Y, 58, 26), StringAlignment.Near);
+            Pm(g, LX + 80, "−", Hit.HeartsMinus); Pm(g, LX + 106, "+", Hit.HeartsPlus);
+            Images.Draw(g, Images.Get("bombs"), new RectangleF(LX + 140, CNT_Y + 4, 18, 18));
+            Text(g, "Bombs " + S.BombMax + (S.BombStep > 0 ? "  +" + S.BombStep + " each" : ""), fSmall, S.BombMax >= 32 ? Gold : Ink, new RectangleF(LX + 160, CNT_Y, 94, 26), StringAlignment.Near);
             Pm(g, LX + 254, "−", Hit.BombMinus); Pm(g, LX + 284, "+", Hit.BombPlus);
             // triforce
             Head(g, "TRIFORCE", LX, TRI_Y - 16);
