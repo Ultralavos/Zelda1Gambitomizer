@@ -326,7 +326,8 @@ GSPD_AT, GSPD_BYTES = 0xA331, bytes.fromhex("bd1f04186980")
 GPAL_AT, GPAL_BYTES = 0xA419, bytes.fromhex("bd4f0338e9324c8879")
 # (owner 2026-12-05) the plum Digdogger: the single one ($39 at its init; $38 after, $0507 1) from Lv10 (DIG1_AT;
 # Boss Levels moves it), the purple Gohma's colors. The recorder: its shrink as ever; then, as its one mini comes
-# out, the room goes dark (the level's fade, LevelInfo +$7C, its last step) and 6 Keese burst from it - real ones
+# out, the room goes dark (the level's fade, LevelInfo +$7C, its last step) and 6 Keese appear at random squares of
+# the room (owner 2026-12-12; not right by Link; were: burst from it) - real ones
 # (Link's weapons kill them; plum: palette 3), their bite 2 hearts and a purple flame there (the bite's Keese
 # becomes the Gohma bats' flame). The mini meanwhile waits (D1SLOT: a BAT in state 3, nothing a frame). The last
 # Keese dead, the lights come back and the mini appears with 12 health; until it dies, every D1_SHOT frames one
@@ -863,11 +864,11 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("d1_b").abs(0xB9, 0x034F).b(0xC9, DIG).br(0xF0, "d1_r").b(0x88).br(0xD0, "d1_b")
     a.label("d1_off").b(0xA9, 0x00).abs(0x8D, D1F)
     a.label("d1_r").b(0x60)
-    # (its mini just out: it waits as a still BAT; D1_KEESE Keese from its spot, counted in the room's; the dark)
+    # (its mini just out: it waits as a still BAT; D1_KEESE Keese at random squares (KSPAWNR), counted in the room's; the dark)
     a.label("d1_sp").b(0x98, 0xAA).abs(0x8E, D1SLOT).b(0xB5, 0xAC).abs(0x8D, D1SAVE)
     a.b(0xB5, 0x70, 0x85, 0x02, 0xB5, 0x84, 0x85, 0x03)
     a.b(0xA9, BAT).abs(0x20, 0xFEB3).b(0xA9, 0x00).abs(0x9D, 0x0405).b(0xA9, 0x03, 0x95, 0xAC)
-    a.abs(0xAD, KILLS).abs(0x8D, D1KILL).b(0xA9, D1_KEESE).abs(0x20, "kspawn")
+    a.abs(0xAD, KILLS).abs(0x8D, D1KILL).b(0xA9, D1_KEESE).abs(0x20, "kspawnr")
     a.label("d1_kx").b(0xA9, 0x00).abs(0x8D, D1CNT).b(0xA5, 0xEB).abs(0x8D, D1ROOM).b(0xA9, 0x02).abs(0x8D, D1F).b(0xA9, D1_DARK).abs(0x4C, "dpal")
     # (the dark: Link gone from the room, the lights back, off; Keese left: the dark again every 32 frames)
     a.label("d1_2").b(0xC9, 0x02).br(0xF0, "d1_2y").abs(0x4C, "d1_3")
@@ -947,16 +948,30 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("pdirs").b(*PAT_DIRS)
     # KSPAWN: A Keese (the game's own, as its init makes them; leveled, plum: palette 3) at $02 / $03, each its own way
     # out (D1CNT counts down; X lost)
-    a.label("kspawn").abs(0x8D, D1CNT)
+    # KSPAWNR (owner 2026-12-12, the plum Digdogger's dark): each at a random square of the room instead ($0F 1;
+    # $0A the walk, from the frame's random bytes; not within a square and a half of Link)
+    a.label("kspawn").b(0xA0, 0x00).br(0xF0, "ks_0")
+    a.label("kspawnr").b(0x48, 0xA5, 0x18, 0x45, 0x15, 0x85, 0x0A, 0x68, 0xA0, 0x01)
+    a.label("ks_0").b(0x84, 0x0F).abs(0x8D, D1CNT)
     a.label("ks_l").abs(0x20, 0xFEBB).br(0xF0, "ks_r").b(0x98, 0xAA, 0xA9, KEESE).abs(0x20, 0xFEB3)
     a.b(0xA9, 0x00).abs(0x9D, 0x0405).abs(0x9D, 0x0485).abs(0x9D, 0x0412).abs(0x9D, 0x042C).abs(0x9D, 0x0437)
     a.abs(0x9D, 0x0444).abs(0x9D, 0x04F0).abs(0xAD, ATTR + KEESE).b(0x09, 0x20).abs(0x9D, 0x04BF)   # (young: immune)
     a.abs(0xAD, D1CNT).b(0x18, 0x65, 0x18, 0x29, 0x07, 0xA8).abs(0xB9, "kdirs").b(0x95, 0x98)       # (each its own way)
     a.b(0xA9, 0x1F).abs(0x9D, 0x041F).b(0xA9, 0xC0).abs(0x8D, 0x04D1).b(0x8A, 0x95, 0x28)
-    a.b(0xA5, 0x02, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84).abs(0x20, "kee")
+    a.b(0xA5, 0x0F).br(0xD0, "ks_rr").b(0xA5, 0x02, 0x95, 0x70, 0xA5, 0x03, 0x95, 0x84)
+    a.label("ks_kk").abs(0x20, "kee")
     _pals(a, "ks_p", kf, kn, 0x03)
     a.abs(0xEE, MPREV).abs(0xCE, D1CNT).br(0xD0, "ks_l")           # (MPREV: gambit's Manhandla's count of them)
     a.label("ks_r").b(0x60)
+    a.label("ks_rr").b(0xA5, 0x0A, 0x0A, 0x0A, 0x18, 0x65, 0x0A, 0x69, 0x1B, 0x85, 0x0A)   # (x: $20 + 16 x 0-11)
+    a.b(0x4A, 0x4A, 0x4A, 0x4A, 0xC9, 0x0C).br(0x90, "ks_c").b(0xE9, 0x0C)
+    a.label("ks_c").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x20, 0x95, 0x70)
+    a.b(0xA5, 0x0A, 0x29, 0x07, 0xC9, 0x07).br(0x90, "ks_y").b(0xA9, 0x03)          # (y: $5D + 16 x 0-6)
+    a.label("ks_y").b(0x0A, 0x0A, 0x0A, 0x0A, 0x18, 0x69, 0x5D, 0x95, 0x84)
+    for c, lab in ((0x70, "ks_dx"), (0x84, "ks_dy")):
+        a.b(0xB5, c, 0x38, 0xE5, c).br(0xB0, lab).b(0x49, 0xFF, 0x18, 0x69, 0x01)
+        a.label(lab).b(0xC9, 0x18).br(0xB0, "ks_kk")
+    a.abs(0x4C, "ks_rr")
     # DPAL: A = the fade's step (0 full, 8-11 into the dark: a dark room's look) to palettes 2, 3 (X kept)
     # LITE (owner 2026-12-07): the lights back as the room's own - a dark room back to the dark rooms' step, else
     # full; Ganon's room full (the triforce held up lit it for good)
