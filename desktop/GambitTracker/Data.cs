@@ -141,7 +141,7 @@ namespace GambitTracker
         {
             { "dig", "en_digdogger", "Digdogger" }, { "gohma", "en_gohma", "Blue Gohma" }, { "gleeok", "en_gleeok", "Gleeok" },
             { "wiz", "en_wizzrobe", "Blue Wizzrobes" }, { "nut", "en_darknut", "Blue Darknuts" }, { "dod", "en_dodongo", "Dodongos" },
-            { "patra", "en_patra", "Patra" },
+            { "patra", "en_patra_main", "Patra" },
         };
 
         // doors: 1 green, 2 yellow, 3 dark blue, 4 red, 5 purple; 9 a wall (a thin red line)

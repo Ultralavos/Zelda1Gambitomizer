@@ -597,7 +597,17 @@ namespace GambitTracker
                 case "circle":
                     using (var p = new Pen(water.Color, w * 0.13f)) { var q = R(20, 20, 60, 60); g.DrawRectangle(p, q.X, q.Y, q.Width, q.Height); }
                     break;
-                case "chevy": g.FillRectangle(water, R(0, 0, 100, 26)); g.FillRectangle(water, R(0, 74, 100, 26)); g.FillRectangle(water, R(0, 26, 14, 48)); g.FillRectangle(water, R(86, 26, 14, 48)); break;
+                case "chevy":           // (owner 2026-12-13: as the room - all water but its chevy of land and a spot by each door)
+                    using (var path = new GraphicsPath(FillMode.Alternate))
+                    {
+                        path.AddRectangle(R(0, 0, 100, 100));
+                        path.AddPolygon(new[] { Pt(r, 14, 38), Pt(r, 32, 38), Pt(r, 32, 26), Pt(r, 68, 26), Pt(r, 68, 38), Pt(r, 86, 38),
+                                                Pt(r, 86, 62), Pt(r, 68, 62), Pt(r, 68, 74), Pt(r, 32, 74), Pt(r, 32, 62), Pt(r, 14, 62) });
+                        path.AddRectangle(R(40, 0, 20, 12)); path.AddRectangle(R(40, 88, 20, 12));
+                        path.AddRectangle(R(0, 40, 10, 20)); path.AddRectangle(R(90, 40, 10, 20));
+                        g.FillPath(water, path);
+                    }
+                    break;
                 case "tmoat": g.FillRectangle(water, R(8, 14, 84, 29)); g.FillRectangle(water, R(8, 43, 17, 57)); g.FillRectangle(water, R(75, 43, 17, 57)); break;
                 case "lava":
                     using (var lava = new SolidBrush(Color.FromArgb(220, 80, 30))) { g.FillRectangle(lava, R(8, 0, 17, 100)); g.FillRectangle(lava, R(17, 14, 75, 29)); g.FillRectangle(lava, R(75, 43, 17, 57)); }
