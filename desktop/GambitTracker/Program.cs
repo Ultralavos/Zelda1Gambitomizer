@@ -87,7 +87,7 @@ namespace GambitTracker
             d.Cells["59"].M = "E"; d.Cells["43"].K = "hmoat"; d.Cells["34"].M = "O"; d.Cells["26"].K = "n1"; d.Cells["18"].It = "tri";
             d.Cells["19"].K = "stair"; d.Cells["50"].It = "key"; d.Cells["27"].En = "dod"; d.Cells["42"].R = 1;
             d.Doors["v51"] = 1; d.Doors["h50"] = 2; d.Doors["v43"] = 3; d.Doors["h42"] = 9; d.Doors["v35"] = 4;
-            var sd = s.SideOf("1"); sd.Pot = "key"; sd.Box = "boom1"; sd.St[0] = "candle1";
+            var sd = s.SideOf("1"); sd.Box = "boom1"; sd.St[0] = null;
             s.SideOf("A").Prize = "ladder"; sd.Blk[0] = "ladder"; s.SideOf("3").Blk[0] = "bow";
             s.AccHeld.Add("raft"); s.AccHad["raft"] = true;
             s.Notes = "Shop C6: bow 80. Hint: the raft is in level 4.";
