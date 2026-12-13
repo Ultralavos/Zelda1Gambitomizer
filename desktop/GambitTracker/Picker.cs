@@ -94,6 +94,8 @@ namespace GambitTracker
                     using (var edge = new Pen(i == hover ? Color.White : c.Selected ? Color.FromArgb(80, 200, 110) : Color.FromArgb(60, 64, 78), i == hover ? 1.8f : 1f))
                     { g.FillRectangle(fill, r); g.DrawRectangle(edge, r.X, r.Y, r.Width, r.Height); }
                     if (c.Img != null) Images.Draw(g, Images.Get(c.Img), RectangleF.Inflate(r, -5, -5));
+                    if (c.Img == "bombs")                 // (the bomb upgrade: a big plus, apart from the bomb pack)
+                        using (var pb = new SolidBrush(Color.FromArgb(240, 192, 64))) g.DrawString("+", fTitle, pb, r.Right - 13, r.Y);
                     else if (c.Tag != null)
                     {
                         var tr = RectangleF.Inflate(r, -3, -8);
