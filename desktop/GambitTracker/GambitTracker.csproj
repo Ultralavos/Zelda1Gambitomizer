@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Gambitomizer tracker as a Windows program (owner 2026-12-13): .NET Framework 4.8, which Windows 10 and 11
+       already have, so the one .exe runs with nothing to install. Its pictures are the web tracker's, built in. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>GambitTracker</AssemblyName>
+    <RootNamespace>GambitTracker</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>0.9.0</Version>
+    <Product>Gambitomizer Tracker</Product>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\web\tracker\img\*.png" LogicalName="img.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\web\tracker\img\flip\*.png" LogicalName="img.flip_%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
