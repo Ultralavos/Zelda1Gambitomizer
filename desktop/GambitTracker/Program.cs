@@ -16,6 +16,18 @@ namespace GambitTracker
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length >= 1 && args[0].StartsWith("--"))
+            {
+                // (the build's pictures: an error ends it with a message, never a box waiting for a click)
+                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+                try { return args[0] == "--shot" ? Shot(args) : args[0] == "--pick" ? Pick(args[1]) : 2; }
+                catch (Exception e) { Console.Error.WriteLine(e); System.IO.File.WriteAllText("shot-error.txt", e.ToString()); return 1; }
+            }
+            // a slip in the tracker: noted (error.log beside the run), the tracker carries on
+            Application.ThreadException += (o, e) =>
+            {
+                try { System.IO.Directory.CreateDirectory(State.Folder); System.IO.File.AppendAllText(System.IO.Path.Combine(State.Folder, "error.log"), DateTime.Now + " " + e.Exception + "\r\n"); } catch (Exception) { }
+            };
             if (args.Length >= 2 && args[0] == "--shot") return Shot(args);
             if (args.Length >= 2 && args[0] == "--pick") return Pick(args[1]);
             Application.Run(new MainForm(State.Load()));

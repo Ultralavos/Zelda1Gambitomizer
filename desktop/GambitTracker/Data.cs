@@ -228,7 +228,7 @@ namespace GambitTracker
         // what each relic needs before it's offered (gambit.relics); the Divining Rod and the Boomstick never both
         public static bool RelicOffered(State s, int i)
         {
-            string need = RelicNeeds[i];
+            string need = i < RelicNeeds.Length ? RelicNeeds[i] : null;     // (a branch's list may be shorter)
             bool ok;
             switch (need)
             {
