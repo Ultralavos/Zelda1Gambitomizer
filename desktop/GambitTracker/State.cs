@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Web.Script.Serialization;
+
+namespace GambitTracker
+{
+    public class OldMan { public bool Found; public string Item; }
+
+    public class Room
+    {
+        public int R;          // 0 none, 1 a room, 2 cleared
+        public string M;       // "E" the entrance, "O" the old man
+        public string K;       // its kind (a moat, stairs, a number...)
+        public string It;      // its item
+        public string En;      // its enemy
+        [ScriptIgnore] public bool Empty { get { return R == 0 && M == null && K == null && It == null && En == null; } }
+    }
+
+    public class Dungeon
+    {
+        public string Name = "";
+        public bool Done;
+        public Dictionary<string, Room> Cells = new Dictionary<string, Room>();
+        public Dictionary<string, int> Doors = new Dictionary<string, int>();
+    }
+
+    /// <summary>A run: everything marked, kept in %APPDATA%\GambitTracker\run.json as it changes.</summary>
+    public class State
+    {
+        public Dictionary<string, int> Items = new Dictionary<string, int>();
+        public int Hearts = 3, BombUps;
+        public List<int> Tri = new List<int>();
+        public List<string> Shrines = new List<string>();
+        public Dictionary<string, OldMan> OldMen = new Dictionary<string, OldMan>();
+        public Dictionary<string, int> Relics = new Dictionary<string, int>();
+        public string Owm = "gambit";
+        public Dictionary<string, string> Ow = new Dictionary<string, string>();
+        public Dictionary<string, bool> OwX = new Dictionary<string, bool>();
+        public Dictionary<string, Dungeon> Dun = new Dictionary<string, Dungeon>();
+        public string Cur = "1";
+        public string Notes = "";
+        public long TimerMs;               // the time run up while paused
+        public long TimerStart;            // DateTime.UtcNow ticks it was started (0: stopped)
+        public bool OptGambitomized = true, OptShrines = true, OptRelics = true, ShowAllRelics;
+
+        public int Item(string id) { int v; return Items.TryGetValue(id, out v) ? v : 0; }
+        public bool Has(string id, int n = 1) { return Item(id) >= n; }
+        public int Relic(int i) { int v; return Relics.TryGetValue(i.ToString(), out v) ? v : 0; }
+        public string OwMark(int s) { string v; return Ow.TryGetValue(s.ToString(), out v) ? v : null; }
+        public bool OwDone(int s) { bool v; return OwX.TryGetValue(s.ToString(), out v) && v; }
+        public OldMan OM(int n)
+        {
+            OldMan o;
+            if (!OldMen.TryGetValue(n.ToString(), out o)) { o = new OldMan(); OldMen[n.ToString()] = o; }
+            return o;
+        }
+        public Dungeon D(string k)
+        {
+            Dungeon d;
+            if (!Dun.TryGetValue(k, out d)) { d = new Dungeon(); Dun[k] = d; }
+            return d;
+        }
+
+        /// <summary>An item taken (from an old man, a shop): the inventory up to it, never down.</summary>
+        public void Give(string img)
+        {
+            if (img == "bombs") { BombUps = Math.Min(3, BombUps + 1); return; }
+            foreach (var it in Data.Items)
+            {
+                int k = Array.IndexOf(it.Steps, img);
+                if (k >= 0) { Items[it.Id] = Math.Max(Item(it.Id), k + 1); return; }
+            }
+        }
+
+        [ScriptIgnore] public TimeSpan Elapsed
+        {
+            get
+            {
+                long ms = TimerMs;
+                if (TimerStart != 0) ms += (long)(DateTime.UtcNow - new DateTime(TimerStart, DateTimeKind.Utc)).TotalMilliseconds;
+                return TimeSpan.FromMilliseconds(ms);
+            }
+        }
+
+        // ------------------------------------------------------------ saving
+        public static string Folder
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GambitTracker"); }
+        }
+        static string RunFile { get { return Path.Combine(Folder, "run.json"); } }
+        static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 }; }
+
+        public static State Load()
+        {
+            try
+            {
+                if (File.Exists(RunFile)) return Json().Deserialize<State>(File.ReadAllText(RunFile)) ?? new State();
+            }
+            catch (Exception) { /* a damaged file: a new run (the old one kept beside it) */
+                try { File.Copy(RunFile, RunFile + ".bad", true); } catch (Exception) { }
+            }
+            return new State();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                string tmp = RunFile + ".tmp";
+                File.WriteAllText(tmp, Json().Serialize(this));
+                if (File.Exists(RunFile)) File.Delete(RunFile);
+                File.Move(tmp, RunFile);
+            }
+            catch (Exception) { /* can't save just now: the next change tries again */ }
+        }
+
+        /// <summary>A new run: the seed's options and the overworld kept, everything marked cleared.</summary>
+        public State Fresh()
+        {
+            return new State
+            {
+                Owm = Owm, OptGambitomized = OptGambitomized, OptShrines = OptShrines, OptRelics = OptRelics,
+                ShowAllRelics = ShowAllRelics,
+            };
+        }
+    }
+}

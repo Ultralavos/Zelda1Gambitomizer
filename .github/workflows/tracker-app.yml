@@ -1,0 +1,55 @@
+name: Build the Windows tracker
+
+# (owner 2026-12-13) The tracker as a Windows program (desktop/GambitTracker): built on each push that changes it,
+# with pictures of it running, and published as a GitHub release - "tracker-app" from alpha (the site's download),
+# "tracker-app-BRANCH" from any other branch (to try before it goes live).
+
+on:
+  push:
+    paths:
+      - "desktop/**"
+      - "web/tracker/**"
+      - "scripts/gen_tracker_app_data.py"
+      - ".github/workflows/tracker-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tracker-app-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The app's data matches the web tracker's
+        run: python scripts/gen_tracker_app_data.py --check
+      - name: Build
+        run: dotnet build desktop/GambitTracker/GambitTracker.csproj -c Release -o out
+      - name: Pictures of it running
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $exe = "out\GambitTracker.exe"
+          & $exe --shot shots\tracker-empty.png | Out-Null
+          & $exe --shot shots\tracker-demo.png demo | Out-Null
+          & $exe --shot shots\tracker-small.png demo 1000x420 | Out-Null
+          Get-ChildItem shots
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_NAME}" = "alpha" ]; then TAG=tracker-app; PRE=""; TITLE="Gambitomizer Tracker for Windows";
+          else TAG="tracker-app-${GITHUB_REF_NAME}"; PRE="--prerelease"; TITLE="Gambitomizer Tracker for Windows (${GITHUB_REF_NAME}, testing)"; fi
+          cp out/GambitTracker.exe GambitTracker.exe
+          gh release delete "$TAG" -y --cleanup-tag || true
+          gh release create "$TAG" $PRE --target "$GITHUB_SHA" --title "$TITLE" \
+            --notes "Built from ${GITHUB_SHA::7} (${GITHUB_REF_NAME}). Download GambitTracker.exe and run it: nothing to install. Windows may ask before running a downloaded program: More info, then Run anyway." \
+            GambitTracker.exe shots/*.png
