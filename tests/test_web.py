@@ -75,3 +75,9 @@ assert _price == [c[1] for c in RL.CATALOG.values()], "tracker.js PRICE out of s
 for i in range(len(RL.CATALOG)):
     assert os.path.exists(os.path.join(ROOT, "web", "tracker", "img", f"rel_{i:02d}.png")), f"rel_{i:02d}.png missing"
 print("tracker relics ok")
+
+# (owner 2026-12-13) the Windows tracker app's data (desktop/GambitTracker/Data.g.cs) made from the web tracker's
+import subprocess, sys
+_r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "gen_tracker_app_data.py"), "--check"], capture_output=True, text=True)
+assert _r.returncode == 0, _r.stderr or _r.stdout
+print("tracker app data ok")
