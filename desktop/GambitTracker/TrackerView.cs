@@ -452,8 +452,8 @@ namespace GambitTracker
             if (m == null) return;
             if (m.Kind == "tri")
             {
-                int n; string c = m.Id.Substring(3);
-                if (S.CaveN.TryGetValue(c, out n)) m = new Mark(m.Id, n + "▲", m.Kind, m.Name);
+                int n; string ck = m.Id.Substring(3);
+                if (S.CaveN.TryGetValue(ck, out n)) m = new Mark(m.Id, n + "▲", m.Kind, m.Name);
             }
             var c = Data.KindColor(m.Kind);
             if (done) c = Color.FromArgb(110, c.R / 2, c.G / 2, c.B / 2);
@@ -463,7 +463,7 @@ namespace GambitTracker
             // (owner 2026-12-13) what was bought / found here: its picture in the tag's corner
             string got = null;
             if (s >= 0) S.Buy.TryGetValue(s.ToString(), out got);
-            if (m.Kind == "tri") { string c = m.Id.Substring(3); if (S.CaveItem.ContainsKey(c)) got = S.CaveItem[c]; }
+            if (m.Kind == "tri") { string ck = m.Id.Substring(3); if (S.CaveItem.ContainsKey(ck)) got = S.CaveItem[ck]; }
             if (m.Id == "coast" && S.Coast != null) got = S.Coast;
             if (got != null) Images.Draw(g, Images.Get(got), new RectangleF(r.Right - 13, r.Bottom - 12, 14, 14));
         }
