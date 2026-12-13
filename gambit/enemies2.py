@@ -35,7 +35,7 @@ Zols and Gels (LoL's): from level 8 (9 containers' worth; owner 2026-12-04): Zol
 Orange Vires (owner 2026-12-08): Vires in a level from Link's Lv11 (VIRE_AT): 5 health, drawn orange (the red
   enemies' palette, 2); hit but not killed, one splits (as the game's: two, where it stood) into the seed's pick from
   its level's enemy group (VIRE_PICKS, the first the group has; none: the game's red Keese) instead of the Keese:
-  set on the nearest square; no XP for them (MK 2: gambit.leveling's kill), counted as the Keese are (the game's
+  set on the nearest square (owner 2026-12-12: not while stunned - VH4, bank 4 $9DC9); no XP for them (MK 2: gambit.leveling's kill), counted as the Keese are (the game's
   split: the room's count one more). Hooks: the split's new Keese (bank 4 $9D75: VS4, then bank 9's VSPL); the
   init (bank 9's VINIT, from E2INIT)."""
 from . import scaling as SC
@@ -46,6 +46,7 @@ FN_INIT, FN_HARM, FN_GOR, FN_FRAME = 0x14, 0x15, 0x17, 0x16
 FN_VINIT, FN_VSPL = 0x41, 0x42          # (owner 2026-12-08: the orange Vire, bank 9)
 VIRE, VIRE_AT, VIRE_HP = 0x12, 10, 0x50   # (Link's Lv11; 5 health)
 VIREF = 0x0175                          # 1: the room's Vires are orange (set by each one's init)
+VHIT_AT, VHIT_BYTES = 0x9DC9, bytes.fromhex("bdf004f002")   # bank 4: a Vire hit (LDA $04F0,X / BEQ: to split)
 VSPLIT_AT, VSPLIT_BYTES = 0x9D75, bytes.fromhex("a91c85002095b1")   # bank 4: the split's Keese (LDA #$1C / STA $00 /
                                                                     #  JSR the spawn)
 # (owner 2026-12-08) the orange Vire's split: the first of these its level's enemy group has (the Darkernut, the
@@ -2305,6 +2306,20 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     vs = vs4(vat)
     rom[R.off(4, vat):R.off(4, vat) + len(vs.bytes())] = vs.bytes()
     rom[R.off(4, VSPLIT_AT):R.off(4, VSPLIT_AT) + 7] = bytes([0x20, vat & 0xFF, vat >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
+    # (owner 2026-12-12) an orange Vire hit while stunned ($3D: the boomerang's) takes the hit but doesn't split:
+    # VH4 returns Z set (no split) for no hit, or an orange one stunned; the game's BEQ after it
+    R.expect(rom, R.off(4, VHIT_AT), VHIT_BYTES, "a Vire's hit")
+    def vh4(org):
+        v = Asm(org)
+        v.label("vh4").abs(0xBD, 0x04F0).br(0xF0, "vh_r").abs(0xAD, VIREF).br(0xF0, "vh_y")
+        v.b(0xB5, 0x3D).br(0xF0, "vh_y").b(0xA9, 0x00)
+        v.label("vh_r").b(0x60)
+        v.label("vh_y").b(0xA9, 0x01, 0x60)
+        return v
+    hat = space.best_fit(rom, REGIONS4, {"vh4": bytes(len(vh4(0x8000).bytes()))}, spare=("bank4",))["vh4"]
+    vh = vh4(hat)
+    rom[R.off(4, hat):R.off(4, hat) + len(vh.bytes())] = vh.bytes()
+    rom[R.off(4, VHIT_AT):R.off(4, VHIT_AT) + 3] = bytes([0x20, hat & 0xFF, hat >> 8])
     if "aqmv" in out:       # (owner 2026-12-09: the frost Aquamentus' rush)
         R.expect(rom, R.off(4, AQ_MOVE_AT), AQ_MOVE_BYTES, "UpdateAquamentus' move")
         rom[R.off(4, AQ_MOVE_AT):R.off(4, AQ_MOVE_AT) + 3] = J(0x20, "aqmv")
