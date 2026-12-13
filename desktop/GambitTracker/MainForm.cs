@@ -27,7 +27,7 @@ namespace GambitTracker
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = Bg; ForeColor = Ink; Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(1400, 404 + 36 + 64);
+            ClientSize = new Size(1400, (int)TrackerView.WideH + 36 + 64);
             MinimumSize = new Size(700, 320);
             KeyPreview = true;
 

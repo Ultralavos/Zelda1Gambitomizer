@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace GambitTracker
 {
-    enum Hit { None, Item, HeartsMinus, HeartsPlus, BombMinus, BombPlus, Tri, Shrine, OldMan, TimerGo, TimerReset, Ow, Relic, Tab, Title, Done, Room, DoorH, DoorV }
+    enum Hit { None, Side, Item, HeartsMinus, HeartsPlus, BombMinus, BombPlus, Tri, Shrine, OldMan, TimerGo, TimerReset, Ow, Relic, Tab, Title, Done, Room, DoorH, DoorV }
 
     struct Target
     {
@@ -26,7 +26,7 @@ namespace GambitTracker
     {
         // (owner 2026-12-13) two layouts: Wide (everything side by side) and Tall (the items and the dungeon map side by
         // side on top, the overworld and the relics under them)
-        public const float WideW = 1400, WideH = 404, TallW = 724, TallH = 826;
+        public const float WideW = 1400, WideH = 458, TallW = 724, TallH = 870;
         public float W = WideW, H = WideH;
         bool tall;
         public bool Tall
@@ -36,7 +36,7 @@ namespace GambitTracker
             {
                 tall = value;
                 W = tall ? TallW : WideW; H = tall ? TallH : WideH;
-                MX = tall ? 10 : 336; MY = tall ? 430 : 24;
+                MX = tall ? 10 : 336; MY = tall ? 474 : 24;
                 RLX = MX + 36; RLY = MY + MH + 26;
                 DX = tall ? 372 : 1054;
                 Invalidate();
@@ -49,7 +49,9 @@ namespace GambitTracker
 
         // ---- layout (the canvas's units)
         const float LX = 10, ITEM_Y = 24, ICW = 52, ICH = 44;
-        const float CNT_Y = 162, TRI_Y = 212, SHR_Y = 256, OM_Y = 306, TIME_Y = 356;
+        const float CNT_Y = 162, TRI_Y = 212, OM_Y = 272, SHR_Y = 334, TIME_Y = 378;   // (owner 2026-12-13: the old men
+                                                                                  //  under the triforce, the shrines below)
+        float SideY { get { return GY + 8 * STRIDE + 6; } }                        // the level's boxes under its map
         const float MW = 704, MH = 242, CW = MW / 16, CH = MH / 8;
         float MX = 336, MY = 24, RLX = 372, RLY = 292, DX = 1054;
         const float RLS = 32, RLROW = 34;
@@ -87,6 +89,30 @@ namespace GambitTracker
         RectangleF DoorRectH(int i) { var r = RoomRect(i); return new RectangleF(r.Right, r.Y + 9, GAP, RC - 18); }
         RectangleF DoorRectV(int i) { var r = RoomRect(i); return new RectangleF(r.X + 9, r.Bottom, RC - 18, GAP); }
         RectangleF RelicRect(int tier, int slot) { return new RectangleF(RLX + slot * RLS, RLY + tier * RLROW, RLS - 3, RLROW - 4); }
+
+        /// <summary>The current level's / shrine's boxes: tri, om, pot (heart room), box (boomerang room), st0, st1,
+        /// ganon, zelda; a shrine's prize.</summary>
+        List<string> SideSlots()
+        {
+            var l = new List<string>(); string k = S.Cur;
+            if (Data.IsShrine(k)) { l.Add("prize"); return l; }
+            int lv = int.Parse(k);
+            if (lv <= 8)
+            {
+                l.Add("tri");
+                if (S.OptGambitomized) l.Add("om");
+                l.Add("pot");
+                if (lv <= 2) l.Add("box");
+                for (int i = 0; i < Data.StairsOf[lv - 1]; i++) l.Add("st" + i);
+            }
+            else
+            {
+                if (S.OptGambitomized) l.Add("om");
+                l.Add("st0"); l.Add("st1"); l.Add("ganon"); l.Add("zelda");
+            }
+            return l;
+        }
+        RectangleF SideRect(int j) { return new RectangleF(DX + 2 + j * 42, SideY, 38, 38); }
 
         IEnumerable<string> Tabs() { return Data.Dungeons.Where(k => S.OptShrines || !Data.IsShrine(k)); }
 
@@ -126,6 +152,8 @@ namespace GambitTracker
             foreach (var k in Tabs()) { if (TabRect(ti).Contains(p)) return new Target(Hit.Tab, ti, k); ti++; }
             if (new RectangleF(DX, TITLE_Y, 250, 20).Contains(p)) return new Target(Hit.Title, 0);
             if (new RectangleF(DX + 262, TITLE_Y, 72, 20).Contains(p)) return new Target(Hit.Done, 0);
+            var slots = SideSlots();
+            for (int j = 0; j < slots.Count; j++) if (SideRect(j).Contains(p)) return new Target(Hit.Side, j, slots[j]);
             for (int i = 0; i < 64; i++)
             {
                 if (RoomRect(i).Contains(p)) return new Target(Hit.Room, i);
@@ -348,6 +376,51 @@ namespace GambitTracker
                 if ((i & 7) < 7) PaintDoor(g, dd, "h" + i, DoorRectH(i), true, IsHover(Hit.DoorH, i));
                 if (i < 56) PaintDoor(g, dd, "v" + i, DoorRectV(i), false, IsHover(Hit.DoorV, i));
             }
+            PaintSide(g);
+        }
+
+        void PaintSide(Graphics g)
+        {
+            var slots = SideSlots(); var sd = S.SideOf(S.Cur);
+            for (int j = 0; j < slots.Count; j++)
+            {
+                var r = SideRect(j); string k = slots[j]; bool hov = IsHover(Hit.Side, j);
+                string pic = null; bool on = false; string label = null;
+                switch (k)
+                {
+                    case "tri": on = S.Tri.Contains(int.Parse(S.Cur)); pic = "triforce"; label = S.Cur; break;
+                    case "om": { var om = S.OM(int.Parse(S.Cur)); on = om.Item != null || om.Found; pic = om.Item ?? "oldman"; break; }
+                    case "pot": on = sd.Pot != null; pic = sd.Pot ?? "heart"; label = on ? null : "♥"; break;
+                    case "box": on = sd.Box != null; pic = sd.Box; label = on ? null : "FLR"; break;
+                    case "st0": case "st1": { string v = sd.St[k[2] - '0']; on = v != null; pic = v; label = on ? null : "STR"; break; }
+                    case "prize": on = sd.Prize != null; pic = sd.Prize; label = on ? null : "PRIZE"; break;
+                    case "ganon": on = sd.Ganon; pic = "en_ganon"; break;
+                    case "zelda": on = sd.Zelda; pic = "en_zelda"; break;
+                }
+                Box(g, r, on ? Color.FromArgb(40, 66, 48) : Panel, on ? Green : Color.FromArgb(70, 74, 90), hov);
+                if (pic != null && (on || k == "tri" || k == "om" || k == "ganon" || k == "zelda"))
+                    Images.Draw(g, on ? Images.Get(pic) : Images.Grey(pic), RectangleF.Inflate(r, -7, -7));
+                if (label != null && !(k == "tri" && false))
+                    Text(g, label, k == "tri" ? fTag : fTag, on ? Gold : Dim, k == "tri" ? new RectangleF(r.Right - 12, r.Bottom - 13, 11, 12) : r);
+            }
+            if (Hover.Kind == Hit.Side)
+                Text(g, SideName(Hover.Key), fSmall, Ink, new RectangleF(DX + 2, SideY + 40, 330, 14), StringAlignment.Near);
+        }
+
+        string SideName(string k)
+        {
+            switch (k)
+            {
+                case "tri": return "Triforce piece " + S.Cur;
+                case "om": return "Level " + S.Cur + " old man: what did you take?";
+                case "pot": return "Heart room: its item";
+                case "box": return S.Cur == "1" ? "Boomerang room: its item" : "Magical boomerang room: its item";
+                case "st0": case "st1": return "Item stairs: the item";
+                case "prize": return "Shrine " + S.Cur + " prize";
+                case "ganon": return "Ganon beaten";
+                case "zelda": return "Zelda saved";
+            }
+            return k;
         }
 
         void PaintRoom(Graphics g, Dungeon d, int i)
@@ -489,6 +562,7 @@ namespace GambitTracker
                 case Hit.Tri: if (S.Tri.Contains(t.Index)) S.Tri.Remove(t.Index); else S.Tri.Add(t.Index); Change(); break;
                 case Hit.Shrine: { string c = "ABCD"[t.Index].ToString(); if (S.Shrines.Contains(c)) S.Shrines.Remove(c); else S.Shrines.Add(c); Change(); break; }
                 case Hit.OldMan: OldManMenu(t.Index, at); break;
+                case Hit.Side: SideClick(t.Key, right, at); break;
                 case Hit.TimerGo:
                     if (S.TimerStart != 0) { S.TimerMs = (long)S.Elapsed.TotalMilliseconds; S.TimerStart = 0; }
                     else S.TimerStart = DateTime.UtcNow.Ticks;
@@ -576,14 +650,58 @@ namespace GambitTracker
         {
             var om = S.OM(n);
             var m = NewMenu("Level " + n + " old man: what did you take?");
+            var taken = S.Taken();
             for (int i = 0; i < Data.OldManItems.GetLength(0); i++)
             {
                 string img = Data.OldManItems[i, 0], name = Data.OldManItems[i, 1];
+                if (taken.Contains(img) && om.Item != img) continue;          // (owner 2026-12-13: picked elsewhere)
                 m.Items.Add(Item(name, Images.Menu(img), () => { om.Item = img; om.Found = true; S.Give(img); Change(); }, om.Item == img));
             }
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(Item("Found, nothing taken", null, () => { om.Found = true; om.Item = null; Change(); }, om.Found && om.Item == null));
             m.Items.Add(Item("Clear", null, () => { S.OldMen.Remove(n.ToString()); Change(); }));
+            m.Show(this, at);
+        }
+
+        // ------------------------------------------------------------ the level's boxes
+        void SideClick(string k, bool right, Point at)
+        {
+            var sd = S.SideOf(S.Cur);
+            switch (k)
+            {
+                case "tri": { int n = int.Parse(S.Cur); if (S.Tri.Contains(n)) S.Tri.Remove(n); else S.Tri.Add(n); Change(); return; }
+                case "om": OldManMenu(int.Parse(S.Cur), at); return;
+                case "ganon": sd.Ganon = !sd.Ganon; Change(); return;
+                case "zelda": sd.Zelda = !sd.Zelda; Change(); return;
+            }
+            string cur = k == "pot" ? sd.Pot : k == "box" ? sd.Box : k == "prize" ? sd.Prize : sd.St[k[2] - '0'];
+            Action<string> set = v =>
+            {
+                if (k == "pot") sd.Pot = v; else if (k == "box") sd.Box = v; else if (k == "prize") sd.Prize = v; else sd.St[k[2] - '0'] = v;
+                if (v != null) S.Give(v);
+                if (k == "prize") { string c = S.Cur; if (v != null && !S.Shrines.Contains(c)) S.Shrines.Add(c); if (v == null) S.Shrines.Remove(c); }
+                Change();
+            };
+            if (right && cur != null) { set(null); return; }
+            FindMenu(SideName(k), cur, set, at);
+        }
+
+        /// <summary>What a room or prize held: the item deck's items, those already picked elsewhere left out.</summary>
+        void FindMenu(string title, string cur, Action<string> set, Point at)
+        {
+            var m = NewMenu(title);
+            var taken = S.Taken();
+            var more = new ToolStripMenuItem("Keys, bombs, rupees...");
+            for (int i = 0; i < Data.FindItems.GetLength(0); i++)
+            {
+                string img = Data.FindItems[i, 0], name = Data.FindItems[i, 1];
+                if (taken.Contains(img) && cur != img) continue;
+                var it = Item(name, Images.Menu(img), () => set(img), cur == img);
+                if (Data.Lasting(img) || img.StartsWith("potion")) m.Items.Add(it); else more.DropDownItems.Add(it);
+            }
+            m.Items.Add(more);
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(Item("Clear", null, () => set(null)));
             m.Show(this, at);
         }
 

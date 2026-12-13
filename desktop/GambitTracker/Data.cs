@@ -155,6 +155,28 @@ namespace GambitTracker
 
         public static readonly string[,] OwModes = { { "gambit", "Gambit" }, { "1q", "1Q" }, { "2q", "2Q" }, { "chaos", "Chaos" } };
 
+        /// <summary>An item a room or prize can hold (the item deck's: every item step, the filler too).</summary>
+        public static readonly string[,] FindItems = MakeFinds();
+        static string[,] MakeFinds()
+        {
+            var l = new List<string[]>();
+            foreach (var it in Items) if (it.Id != "bomb") for (int i = 0; i < it.Steps.Length; i++) l.Add(new[] { it.Steps[i], it.Names[i] });
+            l.Add(new[] { "bomb", "Bomb pack" }); l.Add(new[] { "key", "Key" }); l.Add(new[] { "rupee", "Rupees" });
+            l.Add(new[] { "heart", "Heart container" }); l.Add(new[] { "bombs", "Bomb upgrade" });
+            var a = new string[l.Count, 2];
+            for (int i = 0; i < l.Count; i++) { a[i, 0] = l[i][0]; a[i, 1] = l[i][1]; }
+            return a;
+        }
+        /// <summary>A lasting item (one of a kind: once picked, not offered again): every item step but the potions.</summary>
+        public static bool Lasting(string img)
+        {
+            if (img == "potion1" || img == "potion2") return false;
+            foreach (var it in Items) if (System.Array.IndexOf(it.Steps, img) >= 0) return true;
+            return false;
+        }
+        // item stairs per level (the most either quest has: 1Q's and 2Q's cellars)
+        public static readonly int[] StairsOf = { 1, 0, 1, 1, 2, 1, 2, 2 };
+
         public static string ScreenName(int s) { return "ABCDEFGH"[s >> 4].ToString() + ((s & 15) + 1); }
         public static string RoomName(int i) { return "ABCDEFGH"[i >> 3].ToString() + ((i & 7) + 1); }
 

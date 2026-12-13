@@ -17,6 +17,15 @@ namespace GambitTracker
         [ScriptIgnore] public bool Empty { get { return R == 0 && M == null && K == null && It == null && En == null; } }
     }
 
+    /// <summary>A level's / shrine's boxes beside its map (owner 2026-12-13): its item rooms' finds, a shrine's prize,
+    /// Level 9's Ganon and Zelda.</summary>
+    public class Side
+    {
+        public string Pot, Box, Prize;     // the heart room's item, the boomerang room's (levels 1-2), a shrine's prize
+        public List<string> St = new List<string> { null, null };   // the item stairs'
+        public bool Ganon, Zelda;
+    }
+
     public class Dungeon
     {
         public string Name = "";
@@ -38,6 +47,7 @@ namespace GambitTracker
         public Dictionary<string, string> Ow = new Dictionary<string, string>();
         public Dictionary<string, bool> OwX = new Dictionary<string, bool>();
         public Dictionary<string, Dungeon> Dun = new Dictionary<string, Dungeon>();
+        public Dictionary<string, Side> Sides = new Dictionary<string, Side>();
         public string Cur = "1";
         public string Notes = "";
         public long TimerMs;               // the time run up while paused
@@ -56,6 +66,25 @@ namespace GambitTracker
             if (!OldMen.TryGetValue(n.ToString(), out o)) { o = new OldMan(); OldMen[n.ToString()] = o; }
             return o;
         }
+        public Side SideOf(string k)
+        {
+            Side d;
+            if (!Sides.TryGetValue(k, out d)) { d = new Side(); Sides[k] = d; }
+            while (d.St.Count < 2) d.St.Add(null);
+            return d;
+        }
+
+        /// <summary>(owner 2026-12-13) the lasting items already picked somewhere (an old man, an item room, a prize):
+        /// not offered again in the other pickers. Potions, keys, bombs and such can come more than once.</summary>
+        public HashSet<string> Taken()
+        {
+            var t = new HashSet<string>();
+            Action<string> add = img => { if (img != null && Data.Lasting(img)) t.Add(img); };
+            foreach (var o in OldMen.Values) add(o.Item);
+            foreach (var sd in Sides.Values) { add(sd.Pot); add(sd.Box); add(sd.Prize); foreach (var x in sd.St) add(x); }
+            return t;
+        }
+
         public Dungeon D(string k)
         {
             Dungeon d;
