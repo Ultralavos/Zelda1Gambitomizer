@@ -798,6 +798,22 @@ namespace GambitTracker
             ToggleX(s); Change();
         }
 
+        /// <summary>(owner 2026-12-13) which Any Road a screen is: 1 to 4, each on one screen only.</summary>
+        void RoadMenu(int s, Point at)
+        {
+            string cur = S.OwMark(s);
+            var ch = new List<Choice>();
+            for (int n = 1; n <= 4; n++)
+            {
+                string id = "road" + n;
+                if (S.Ow.Any(kv => kv.Value == id && kv.Key != s.ToString())) continue;   // (used on another screen)
+                ch.Add(Choice.Label("R" + n, Data.KindColor("road"), "Any Road " + n, () => SetMark(s, id), cur == id));
+            }
+            var btn = new List<KeyValuePair<string, Action>>();
+            if (cur != null && cur.StartsWith("road")) btn.Add(new KeyValuePair<string, Action>("Clear", () => { S.Ow.Remove(s.ToString()); Change(); }));
+            new Picker(Data.ScreenName(s) + ": which Any Road?", ch, btn, 4).ShowAt(this, at);
+        }
+
         void BuyMenu(int s, Point at)
         {
             string key = s.ToString(), cur; S.Buy.TryGetValue(key, out cur);
@@ -905,10 +921,17 @@ namespace GambitTracker
             foreach (var mk in Data.Marks)
             {
                 if (mk.Kind == "shr" && !S.OptShrines) continue;
+                if (mk.Kind == "road" && mk.Id != "road") continue;                   // (the numbered roads: the road's box)
                 if (!S.OptRelics && (mk.Id == "relic" || mk.Id == "book")) continue;
                 // (owner 2026-12-13) Gambitomized seeds have no potion shops, sword caves or take anys: not offered
                 if (S.OptGambitomized && (mk.Id == "potion" || mk.Id == "wsw" || mk.Id == "msw" || mk.Id == "take") && cur != mk.Id) continue;
                 string id = mk.Id;
+                if (id == "road")
+                {
+                    bool isRoad = cur != null && cur.StartsWith("road");
+                    ch.Add(Choice.Label(isRoad ? Data.MarkOf(cur).Label : mk.Label, Data.KindColor(mk.Kind), "Any Road (which one: 1-4)", () => RoadMenu(s, at), isRoad));
+                    continue;
+                }
                 ch.Add(Choice.Label(mk.Label, Data.KindColor(mk.Kind), mk.Name, () => SetMark(s, id), cur == id));
             }
             var btn = new List<KeyValuePair<string, Action>>

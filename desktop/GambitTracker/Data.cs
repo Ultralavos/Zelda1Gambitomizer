@@ -73,6 +73,8 @@ namespace GambitTracker
             m.Add(new Mark("armos", "ARM", "arm", "Armos item"));
             m.Add(new Mark("door", "DOOR", "door", "Door repair"));
             m.Add(new Mark("road", "ROAD", "road", "Any Road"));
+            // (owner 2026-12-13) the four Any Roads, each numbered once (picked from the road's own box)
+            for (int n = 1; n <= 4; n++) m.Add(new Mark("road" + n, "R" + n, "road", "Any Road " + n));
             m.Add(new Mark("wood", "SWORD", "fixed", "Wood sword cave"));
             m.Add(new Mark("coast", "COAST", "coast", "Coast item"));
             m.Add(new Mark("wsw", "WSW", "fixed", "White sword cave"));
