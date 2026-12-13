@@ -42,6 +42,7 @@ jobs:
           & $exe --shot shots\tracker-small.png demo 1000x420 | Out-Null
           & $exe --shot shots\tracker-tall.png demo tall | Out-Null
           & $exe --pick shots\tracker-picker.png | Out-Null
+          & $exe --shot shots\tracker-chaos.png demo chaos | Out-Null
           Get-ChildItem shots
       - name: Publish
         shell: bash

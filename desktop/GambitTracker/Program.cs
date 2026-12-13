@@ -26,6 +26,7 @@ namespace GambitTracker
         {
             var s = Array.IndexOf(args, "demo") >= 0 ? Demo() : new State();
             s.TallLayout = Array.IndexOf(args, "tall") >= 0;
+            if (Array.IndexOf(args, "chaos") >= 0) { s.Owm = "chaos"; s.Ow.Clear(); s.OwX.Clear(); s.Flip["55"] = s.Flip["56"] = s.Flip["71"] = true; s.Ow["60"] = "L3"; }
             int w = s.TallLayout ? 724 : 1400, h = s.TallLayout ? 970 : 560;
             foreach (var a in args)
             {

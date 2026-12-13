@@ -50,6 +50,7 @@ namespace GambitTracker
         public string Owm = "gambit";
         public Dictionary<string, string> Ow = new Dictionary<string, string>();
         public Dictionary<string, bool> OwX = new Dictionary<string, bool>();
+        public Dictionary<string, bool> Flip = new Dictionary<string, bool>();   // (Chaos: a screen showing its 2Q version)
         public Dictionary<string, Dungeon> Dun = new Dictionary<string, Dungeon>();
         public Dictionary<string, Side> Sides = new Dictionary<string, Side>();
         public string Cur = "1";

@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\web\tracker\img\*.png" LogicalName="img.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\web\tracker\img\flip\*.png" LogicalName="img.flip_%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

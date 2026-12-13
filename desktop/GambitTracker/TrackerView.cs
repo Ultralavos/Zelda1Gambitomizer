@@ -140,7 +140,7 @@ namespace GambitTracker
             if (new RectangleF(MX, MY, MW, MH).Contains(p))
             {
                 int s = (int)((p.Y - MY) / CH) * 16 + (int)((p.X - MX) / CW);
-                if (s >= 0 && s < 128) return new Target(Hit.Ow, s);
+                if (s >= 0 && s < 128 && Used(s)) return new Target(Hit.Ow, s);
             }
             if (S.OptRelics)
             {
@@ -276,6 +276,13 @@ namespace GambitTracker
         }
 
         public OwInfo Ow { get { OwInfo o; return Data.Overworlds.TryGetValue(S.Owm, out o) ? o : null; } }
+        /// <summary>(owner 2026-12-13) a screen this overworld uses: an entrance, an Armos screen, the coast, the wood
+        /// sword's; the others dark, not clickable (Chaos: every screen).</summary>
+        public bool Used(int s)
+        {
+            var o = Ow;
+            return o == null || S.Owm == "chaos" || o.Ents.Contains(s) || o.Armos.Contains(s) || s == 119 || s == Data.Coast || S.OwMark(s) != null;
+        }
         public bool IsEntrance(int s) { var o = Ow; return o == null || o.Ents.Contains(s) || s == 119; }
         public int EntrancesLeft()
         {
@@ -299,6 +306,19 @@ namespace GambitTracker
             using (var edge = new Pen(Color.FromArgb(150, 255, 255, 255), 1f))
             using (var xpen = new Pen(Color.FromArgb(220, 230, 60, 60), 2.2f))
             {
+                using (var dark = new SolidBrush(Color.FromArgb(170, 8, 9, 12)))
+                    for (int s = 0; s < 128; s++)
+                    {
+                        var r = OwRect(s); string fl;
+                        if (!Used(s)) g.FillRectangle(dark, r);
+                        else if (S.Owm == "chaos" && Data.Flips.TryGetValue(s, out fl))
+                        {
+                            bool two; S.Flip.TryGetValue(s.ToString(), out two);
+                            var fp = Images.Get("flip_" + fl + (two ? "_2q" : "_1q"));
+                            if (fp != null) { var im = g.InterpolationMode; g.InterpolationMode = InterpolationMode.HighQualityBilinear; g.DrawImage(fp, r); g.InterpolationMode = im; }
+                            using (var fpen = new Pen(Color.FromArgb(160, 120, 200, 255), 1f) { DashStyle = DashStyle.Dot }) g.DrawRectangle(fpen, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+                        }
+                    }
                 for (int s = 0; s < 128; s++)
                 {
                     var r = OwRect(s); string m = S.OwMark(s); bool ent = IsEntrance(s);
@@ -524,7 +544,19 @@ namespace GambitTracker
             Focus();
             var t = HitTest(ToCanvas(e.Location));
             bool right = e.Button == MouseButtons.Right;
-            if (e.Button == MouseButtons.Middle) return;
+            if (e.Button == MouseButtons.Middle)
+            {
+                // (owner 2026-12-13) Chaos: the middle button flips a two-version screen's picture (its set together)
+                if (t.Kind == Hit.Ow && S.Owm == "chaos" && Data.Flips.ContainsKey(t.Index))
+                {
+                    bool on; S.Flip.TryGetValue(t.Index.ToString(), out on); on = !on;
+                    int[] set = Data.FlipSets.FirstOrDefault(x => x.Contains(t.Index)) ?? new[] { t.Index };
+                    foreach (var x in set) S.Flip[x.ToString()] = on;
+                    Status = Data.ScreenName(t.Index) + ": its " + (on ? "2Q" : "1Q") + " version";
+                    Change();
+                }
+                return;
+            }
             Click_(t, right, e.Location);
         }
 

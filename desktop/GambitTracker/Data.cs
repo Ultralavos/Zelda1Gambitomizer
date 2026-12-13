@@ -177,6 +177,16 @@ namespace GambitTracker
         // item stairs per level (the most either quest has: 1Q's and 2Q's cellars)
         public static readonly int[] StairsOf = { 1, 0, 1, 1, 2, 1, 2, 2 };
 
+        // (Chaos) the screens with two versions (middle-click flips the picture: img/flip/NAME_1q / _2q), and those that
+        // flip together: the Raft Isle (D8, D9, E8) and the East Island (C16, C15, D15)
+        public static readonly Dictionary<int, string> Flips = new Dictionary<int, string>
+        {
+            { 11, "A12" }, { 116, "H5" }, { 60, "D13" }, { 34, "C3" }, { 41, "C10" }, { 4, "A5" },
+            { 55, "D8" }, { 56, "D9" }, { 71, "E8" }, { 47, "C16" }, { 46, "C15" }, { 62, "D15" },
+        };
+        public static readonly int[][] FlipSets = { new[] { 55, 56, 71 }, new[] { 47, 46, 62 } };
+        public const int Coast = 95;
+
         public static string ScreenName(int s) { return "ABCDEFGH"[s >> 4].ToString() + ((s & 15) + 1); }
         public static string RoomName(int i) { return "ABCDEFGH"[i >> 3].ToString() + ((i & 7) + 1); }
 
