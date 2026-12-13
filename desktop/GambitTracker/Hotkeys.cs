@@ -60,10 +60,10 @@ namespace GambitTracker
     /// <summary>The hotkeys (as the web tracker's: per group, each action a key), kept in keys.json.</summary>
     class KeyConfig
     {
-        public static readonly string[] Groups = { "ow", "dun" };
+        public static readonly string[] Groups = { "ow", "dun", "blk" };
         public static readonly Dictionary<string, string> GroupNames = new Dictionary<string, string>
         {
-            { "ow", "Overworld (mouse on an entrance)" }, { "dun", "Dungeon map (mouse on a room)" },
+            { "ow", "Overworld (mouse on an entrance)" }, { "dun", "Dungeon map (mouse on a room)" }, { "blk", "BLOCKED boxes (mouse on one)" },
         };
         // group -> (action, name, default key)
         public static readonly Dictionary<string, List<string[]>> Acts = MakeActs();
@@ -81,7 +81,12 @@ namespace GambitTracker
             dun.Add(new[] { "vmoat", "Vertical moat", "V" }); dun.Add(new[] { "circle", "Circle moat", "O" });
             dun.Add(new[] { "q", "? (maybe stairs)", "P" }); dun.Add(new[] { "chevy", "Chevy moat", "C" });
             dun.Add(new[] { "tmoat", "T moat", "T" });
-            return new Dictionary<string, List<string[]>> { { "ow", ow }, { "dun", dun } };
+            var blk = new List<string[]>
+            {
+                new[] { "ladder", "Ladder", "L" }, new[] { "recorder", "Recorder", "R" }, new[] { "bow", "Bow (arrows)", "A" },
+                new[] { "bait", "Bait (meat)", "M" }, new[] { "bomb", "Bomb", "B" }, new[] { "key", "Key", "K" }, new[] { "sword1", "Combat", "C" },
+            };
+            return new Dictionary<string, List<string[]>> { { "ow", ow }, { "dun", dun }, { "blk", blk } };
         }
 
         public Dictionary<string, Dictionary<string, string>> Mine = new Dictionary<string, Dictionary<string, string>>();

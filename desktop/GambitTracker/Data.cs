@@ -187,6 +187,37 @@ namespace GambitTracker
         public static readonly int[][] FlipSets = { new[] { 55, 56, 71 }, new[] { 47, 46, 62 } };
         public const int Coast = 95;
 
+        // (owner 2026-12-13) what opens which entrances (the bar under the overworld): id, picture (null: OPEN), name
+        public static readonly string[,] Access =
+        {
+            { "open", null, "Open caves, gravestones and the Armos' stairs" }, { "bomb", "bombs", "Bomb walls" },
+            { "candle1", "candle1", "Bushes the blue candle burns" }, { "candle2", "candle2", "Bushes to burn (red candle: all of them)" },
+            { "bracelet", "bracelet", "Rocks to push (power bracelet)" }, { "recorder", "recorder", "The recorder's secrets" },
+            { "raft", "raft", "Docks (raft)" }, { "ladder", "ladder", "Across the water (ladder; and a bomb)" },
+        };
+        public static bool CanOpen(State s, string id)
+        {
+            switch (id)
+            {
+                case "open": return true;
+                case "bomb": return s.Has("bomb");
+                case "candle1": return s.Has("candle");
+                case "candle2": return s.Has("candle", 2);
+                case "bracelet": return s.Has("bracelet");
+                case "recorder": return s.Has("recorder");
+                case "raft": return s.Has("raft");
+                case "ladder": return s.Has("ladder") && s.Has("bomb");
+            }
+            return false;
+        }
+
+        // (owner 2026-12-13) BLOCKED: what stopped Link in a level (three boxes beside its map)
+        public static readonly string[,] Blockers =
+        {
+            { "ladder", "Ladder" }, { "recorder", "Recorder" }, { "bow", "Bow" }, { "key", "Key" }, { "bomb", "Bomb" },
+            { "sword1", "Combat" }, { "bait", "Bait" },
+        };
+
         public static string ScreenName(int s) { return "ABCDEFGH"[s >> 4].ToString() + ((s & 15) + 1); }
         public static string RoomName(int i) { return "ABCDEFGH"[i >> 3].ToString() + ((i & 7) + 1); }
 

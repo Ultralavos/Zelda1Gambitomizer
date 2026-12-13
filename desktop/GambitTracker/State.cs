@@ -24,6 +24,7 @@ namespace GambitTracker
         public string Pot, Box, Prize;     // the heart room's item, the boomerang room's (levels 1-2), a shrine's prize
         public List<string> St = new List<string> { null, null };   // the item stairs'
         public bool Ganon, Zelda;
+        public List<string> Blk = new List<string> { null, null, null };   // (owner 2026-12-13) BLOCKED: what stopped Link
     }
 
     public class Dungeon
@@ -50,7 +51,11 @@ namespace GambitTracker
         public string Owm = "gambit";
         public Dictionary<string, string> Ow = new Dictionary<string, string>();
         public Dictionary<string, bool> OwX = new Dictionary<string, bool>();
-        public Dictionary<string, bool> Flip = new Dictionary<string, bool>();   // (Chaos: a screen showing its 2Q version)
+        public Dictionary<string, bool> Flip = new Dictionary<string, bool>();
+        // (owner 2026-12-13) the entrance gates lit under the overworld ("avail": everything Link can open now), and
+        // what Link could open when last looked (an item got lights its gate by itself)
+        public List<string> AccHeld = new List<string>();
+        public Dictionary<string, bool> AccHad = new Dictionary<string, bool>();   // (Chaos: a screen showing its 2Q version)
         public Dictionary<string, Dungeon> Dun = new Dictionary<string, Dungeon>();
         public Dictionary<string, Side> Sides = new Dictionary<string, Side>();
         public string Cur = "1";
@@ -76,6 +81,7 @@ namespace GambitTracker
             Side d;
             if (!Sides.TryGetValue(k, out d)) { d = new Side(); Sides[k] = d; }
             while (d.St.Count < 2) d.St.Add(null);
+            while (d.Blk.Count < 3) d.Blk.Add(null);
             return d;
         }
 

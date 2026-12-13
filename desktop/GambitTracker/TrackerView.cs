@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace GambitTracker
 {
-    enum Hit { None, Side, Item, HeartsMinus, HeartsPlus, BombMinus, BombPlus, Tri, Shrine, OldMan, TimerGo, TimerReset, Ow, Relic, Tab, Title, Done, Room, DoorH, DoorV }
+    enum Hit { None, Side, Blk, Acc, Avail, Item, HeartsMinus, HeartsPlus, BombMinus, BombPlus, Tri, Shrine, OldMan, TimerGo, TimerReset, Ow, Relic, Tab, Title, Done, Room, DoorH, DoorV }
 
     struct Target
     {
@@ -26,7 +26,7 @@ namespace GambitTracker
     {
         // (owner 2026-12-13) two layouts: Wide (everything side by side) and Tall (the items and the dungeon map side by
         // side on top, the overworld and the relics under them)
-        public const float WideW = 1400, WideH = 458, TallW = 724, TallH = 870;
+        public const float WideW = 1400, WideH = 458, TallW = 724, TallH = 900;
         public float W = WideW, H = WideH;
         bool tall;
         public bool Tall
@@ -37,7 +37,7 @@ namespace GambitTracker
                 tall = value;
                 W = tall ? TallW : WideW; H = tall ? TallH : WideH;
                 MX = tall ? 10 : 336; MY = tall ? 474 : 24;
-                RLX = MX + 36; RLY = MY + MH + 26;
+                RLX = MX + 36; RLY = MY + MH + 56;
                 DX = tall ? 372 : 1054;
                 Invalidate();
             }
@@ -53,7 +53,7 @@ namespace GambitTracker
                                                                                   //  under the triforce, the shrines below)
         float SideY { get { return GY + 8 * STRIDE + 6; } }                        // the level's boxes under its map
         const float MW = 704, MH = 242, CW = MW / 16, CH = MH / 8;
-        float MX = 336, MY = 24, RLX = 372, RLY = 292, DX = 1054;
+        float MX = 336, MY = 24, RLX = 372, RLY = 322, DX = 1054;
         const float RLS = 32, RLROW = 34;
         const float TAB_Y = 6, TITLE_Y = 32, GY = 58, RC = 36, GAP = 6, STRIDE = RC + GAP;
 
@@ -70,7 +70,82 @@ namespace GambitTracker
             BackColor = Bg;
         }
 
-        void Change() { if (Changed != null) Changed(); Invalidate(); }
+        void Change() { AutoAccess(); if (Changed != null) Changed(); Invalidate(); }
+
+        // ------------------------------------------------------------ the entrance gates (the bar under the overworld)
+        float AccY { get { return MY + MH + 4; } }
+        RectangleF AvailRect { get { return new RectangleF(MX, AccY, 150, 24); } }
+        RectangleF AccRect(int j) { return new RectangleF(MX + 160 + j * 46, AccY, 42, 24); }
+        int[] AccScreens(string id)
+        {
+            var o = Ow; int[] v;
+            return o != null && S.Owm != "chaos" && o.Access.TryGetValue(id, out v) ? v : new int[0];
+        }
+        bool Unchecked(int s) { return S.OwMark(s) == null && !S.OwDone(s); }
+        bool Openable(int s)
+        {
+            if (S.Owm == "chaos") return true;
+            for (int j = 0; j < Data.Access.GetLength(0); j++)
+            {
+                string id = Data.Access[j, 0];
+                if (Data.CanOpen(S, id) && AccScreens(id).Contains(s)) return true;
+            }
+            return false;
+        }
+        IEnumerable<int> Ents() { for (int s = 0; s < 128; s++) if (IsEntrance(s)) yield return s; }
+        /// <summary>The screens lit now: the gates held on and the one pointed at.</summary>
+        HashSet<int> LitScreens(out bool any)
+        {
+            var ids = new HashSet<string>(S.AccHeld);
+            if (Hover.Kind == Hit.Acc) ids.Add(Data.Access[Hover.Index, 0]);
+            if (Hover.Kind == Hit.Avail) ids.Add("avail");
+            any = ids.Count > 0;
+            var lit = new HashSet<int>();
+            foreach (var id in ids)
+                if (id == "avail") { foreach (var s in Ents()) if (Unchecked(s) && Openable(s)) lit.Add(s); }
+                else foreach (var s in AccScreens(id)) lit.Add(s);
+            return lit;
+        }
+        /// <summary>An item that opens a gate, once Link has it, lights that gate's screens (taken off: dark again).</summary>
+        void AutoAccess()
+        {
+            if (S == null) return;
+            for (int j = 1; j < Data.Access.GetLength(0); j++)
+            {
+                string id = Data.Access[j, 0]; bool ok = Data.CanOpen(S, id), had;
+                if (S.AccHad.TryGetValue(id, out had))
+                {
+                    if (ok && !had && !S.AccHeld.Contains(id)) S.AccHeld.Add(id);
+                    if (!ok && had) S.AccHeld.Remove(id);
+                }
+                S.AccHad[id] = ok;
+            }
+        }
+        void ToggleAcc(string id) { if (S.AccHeld.Contains(id)) S.AccHeld.Remove(id); else S.AccHeld.Add(id); Change(); }
+
+        void PaintAccess(Graphics g)
+        {
+            if (S.Owm == "chaos") return;
+            int left = Ents().Count(Unchecked), avail = Ents().Count(s => Unchecked(s) && Openable(s));
+            bool on = S.AccHeld.Contains("avail");
+            Box(g, AvailRect, on ? Color.FromArgb(70, 62, 30) : Panel, on ? Gold : Color.FromArgb(70, 74, 90), Hover.Kind == Hit.Avail);
+            Text(g, left + " left  ·  " + avail + " available", fSmall, Ink, AvailRect);
+            for (int j = 0; j < Data.Access.GetLength(0); j++)
+            {
+                string id = Data.Access[j, 0], pic = Data.Access[j, 1]; var r = AccRect(j);
+                bool held = S.AccHeld.Contains(id), can = Data.CanOpen(S, id);
+                int n = AccScreens(id).Count(Unchecked);
+                Box(g, r, held ? Color.FromArgb(70, 62, 30) : Panel, held ? Gold : can ? Green : Color.FromArgb(70, 74, 90), IsHover(Hit.Acc, j));
+                if (pic != null) Images.Draw(g, can ? Images.Get(pic) : Images.Grey(pic), new RectangleF(r.X + 3, r.Y + 3, 18, 18));
+                else Text(g, "OPEN", fTag, Ink, new RectangleF(r.X, r.Y, 26, r.Height));
+                Text(g, n.ToString(), fTag, n == 0 ? Dim : Ink, new RectangleF(r.X + 22, r.Y, 18, r.Height));
+            }
+            if (Hover.Kind == Hit.Acc || Hover.Kind == Hit.Avail)
+            {
+                string t = Hover.Kind == Hit.Avail ? "Everything Link can open now (click: keep lit)" : Data.Access[Hover.Index, 2] + " (click: keep lit)";
+                Text(g, t, fSmall, Ink, new RectangleF(MX + 160 + 8 * 46, AccY, MW - 160 - 8 * 46, 24), StringAlignment.Near);
+            }
+        }
 
         // ------------------------------------------------------------ scale
         float K { get { return Math.Max(0.1f, Math.Min(Width / W, Height / H)); } }
@@ -113,6 +188,7 @@ namespace GambitTracker
             return l;
         }
         RectangleF SideRect(int j) { return new RectangleF(DX + 2 + j * 42, SideY, 38, 38); }
+        RectangleF BlkRect(int j) { return new RectangleF(DX + 226 + j * 36, SideY + 4, 32, 32); }
 
         IEnumerable<string> Tabs() { return Data.Dungeons.Where(k => S.OptShrines || !Data.IsShrine(k)); }
 
@@ -142,6 +218,11 @@ namespace GambitTracker
                 int s = (int)((p.Y - MY) / CH) * 16 + (int)((p.X - MX) / CW);
                 if (s >= 0 && s < 128 && Used(s)) return new Target(Hit.Ow, s);
             }
+            if (S.Owm != "chaos")
+            {
+                if (AvailRect.Contains(p)) return new Target(Hit.Avail, 0);
+                for (int j = 0; j < Data.Access.GetLength(0); j++) if (AccRect(j).Contains(p)) return new Target(Hit.Acc, j);
+            }
             if (S.OptRelics)
             {
                 var rows = RelicRows();
@@ -154,6 +235,7 @@ namespace GambitTracker
             if (new RectangleF(DX + 262, TITLE_Y, 72, 20).Contains(p)) return new Target(Hit.Done, 0);
             var slots = SideSlots();
             for (int j = 0; j < slots.Count; j++) if (SideRect(j).Contains(p)) return new Target(Hit.Side, j, slots[j]);
+            for (int j = 0; j < 3; j++) if (BlkRect(j).Contains(p)) return new Target(Hit.Blk, j);
             for (int i = 0; i < 64; i++)
             {
                 if (RoomRect(i).Contains(p)) return new Target(Hit.Room, i);
@@ -176,6 +258,7 @@ namespace GambitTracker
             if (S == null) return;
             PaintLeft(g);
             PaintMap(g);
+            PaintAccess(g);
             PaintRelics(g);
             PaintDungeon(g);
         }
@@ -332,6 +415,17 @@ namespace GambitTracker
                         g.DrawLine(xpen, cx - 7, cy - 7, cx + 7, cy + 7); g.DrawLine(xpen, cx - 7, cy + 7, cx + 7, cy - 7);
                     }
                 }
+                bool anyLit; var lit = LitScreens(out anyLit);
+                if (anyLit)
+                    using (var dimmer = new SolidBrush(Color.FromArgb(120, 0, 0, 0)))
+                    using (var glow = new Pen(Gold, 2.2f))
+                        for (int s = 0; s < 128; s++)
+                        {
+                            if (!Used(s)) continue;
+                            var r = OwRect(s);
+                            if (lit.Contains(s)) g.DrawRectangle(glow, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
+                            else g.FillRectangle(dimmer, r);
+                        }
                 if (Hover.Kind == Hit.Ow)
                     using (var hp = new Pen(Color.White, 1.8f)) { var r = OwRect(Hover.Index); g.DrawRectangle(hp, r.X, r.Y, r.Width, r.Height); }
             }
@@ -384,6 +478,8 @@ namespace GambitTracker
                 Box(g, r, cur ? Color.FromArgb(70, 80, 120) : done ? Color.FromArgb(36, 64, 44) : Panel,
                     Data.IsShrine(k) ? Data.KindColor("shr") : Color.FromArgb(70, 74, 90), IsHover(Hit.Tab, ti));
                 Text(g, k, fHead, cur ? Color.White : done ? Green : Ink, r);
+                Side bs; string blk = S.Sides.TryGetValue(k, out bs) ? bs.Blk.FirstOrDefault(x => x != null) : null;
+                if (blk != null) Images.Draw(g, Images.Get(blk), new RectangleF(r.Right - 9, r.Y - 2, 10, 10));   // (blocked here)
                 ti++;
             }
             var dd = S.D(S.Cur);
@@ -410,9 +506,9 @@ namespace GambitTracker
                 {
                     case "tri": on = S.Tri.Contains(int.Parse(S.Cur)); pic = "triforce"; label = S.Cur; break;
                     case "om": { var om = S.OM(int.Parse(S.Cur)); on = om.Item != null || om.Found; pic = om.Item ?? "oldman"; break; }
-                    case "pot": on = sd.Pot != null; pic = sd.Pot ?? "heart"; label = on ? null : "♥"; break;
-                    case "box": on = sd.Box != null; pic = sd.Box; label = on ? null : "FLR"; break;
-                    case "st0": case "st1": { string v = sd.St[k[2] - '0']; on = v != null; pic = v; label = on ? null : "STR"; break; }
+                    case "pot": on = sd.Pot != null; pic = sd.Pot; break;
+                    case "box": on = sd.Box != null; pic = sd.Box; break;
+                    case "st0": case "st1": { string v = sd.St[k[2] - '0']; on = v != null; pic = v; break; }
                     case "prize": on = sd.Prize != null; pic = sd.Prize; label = on ? null : "PRIZE"; break;
                     case "ganon": on = sd.Ganon; pic = "en_ganon"; break;
                     case "zelda": on = sd.Zelda; pic = "en_zelda"; break;
@@ -420,11 +516,23 @@ namespace GambitTracker
                 Box(g, r, on ? Color.FromArgb(40, 66, 48) : Panel, on ? Green : Color.FromArgb(70, 74, 90), hov);
                 if (pic != null && (on || k == "tri" || k == "om" || k == "ganon" || k == "zelda"))
                     Images.Draw(g, on ? Images.Get(pic) : Images.Grey(pic), RectangleF.Inflate(r, -7, -7));
+                if (!on && k == "pot") Images.Draw(g, Images.Silhouette("heart"), RectangleF.Inflate(r, -8, -8));   // (an empty heart room)
+                if (!on && (k == "st0" || k == "st1")) PaintKind(g, "stair", RectangleF.Inflate(r, -4, -4));          // (item stairs)
                 if (label != null && !(k == "tri" && false))
                     Text(g, label, k == "tri" ? fTag : fTag, on ? Gold : Dim, k == "tri" ? new RectangleF(r.Right - 12, r.Bottom - 13, 11, 12) : r);
             }
+            // BLOCKED: three boxes, each what stopped Link here
+            for (int j = 0; j < 3; j++)
+            {
+                var r = BlkRect(j); string v = sd.Blk[j];
+                Box(g, r, v != null ? Color.FromArgb(80, 34, 34) : Panel, v != null ? Color.FromArgb(220, 70, 70) : Color.FromArgb(110, 60, 60), IsHover(Hit.Blk, j));
+                if (v != null) Images.Draw(g, Images.Get(v), RectangleF.Inflate(r, -6, -6));
+                else Text(g, "BLK", fTag, Color.FromArgb(150, 90, 90), r);
+            }
             if (Hover.Kind == Hit.Side)
                 Text(g, SideName(Hover.Key), fSmall, Ink, new RectangleF(DX + 2, SideY + 40, 330, 14), StringAlignment.Near);
+            if (Hover.Kind == Hit.Blk)
+                Text(g, "Blocked by" + (sd.Blk[Hover.Index] != null ? ": " + BlockerName(sd.Blk[Hover.Index]) : " (click: what?)"), fSmall, Ink, new RectangleF(DX + 2, SideY + 40, 330, 14), StringAlignment.Near);
         }
 
         string SideName(string k)
@@ -595,6 +703,11 @@ namespace GambitTracker
                 case Hit.Shrine: { string c = "ABCD"[t.Index].ToString(); if (S.Shrines.Contains(c)) S.Shrines.Remove(c); else S.Shrines.Add(c); Change(); break; }
                 case Hit.OldMan: OldManMenu(t.Index, at); break;
                 case Hit.Side: SideClick(t.Key, right, at); break;
+                case Hit.Blk:
+                    if (right) { S.SideOf(S.Cur).Blk[t.Index] = null; Change(); } else BlockMenu(t.Index, at);
+                    break;
+                case Hit.Acc: ToggleAcc(Data.Access[t.Index, 0]); break;
+                case Hit.Avail: ToggleAcc("avail"); break;
                 case Hit.TimerGo:
                     if (S.TimerStart != 0) { S.TimerMs = (long)S.Elapsed.TotalMilliseconds; S.TimerStart = 0; }
                     else S.TimerStart = DateTime.UtcNow.Ticks;
@@ -733,6 +846,25 @@ namespace GambitTracker
             };
             if (right && cur != null) { set(null); return; }
             FindMenu(SideName(k), cur, set, at);
+        }
+
+        static string BlockerName(string img)
+        {
+            for (int i = 0; i < Data.Blockers.GetLength(0); i++) if (Data.Blockers[i, 0] == img) return Data.Blockers[i, 1];
+            return img;
+        }
+
+        void BlockMenu(int j, Point at)
+        {
+            var sd = S.SideOf(S.Cur);
+            var ch = new List<Choice>();
+            for (int i = 0; i < Data.Blockers.GetLength(0); i++)
+            {
+                string img = Data.Blockers[i, 0], name = Data.Blockers[i, 1];
+                ch.Add(Choice.Pic(img, name, () => { sd.Blk[j] = sd.Blk[j] == img ? null : img; Change(); }, sd.Blk[j] == img));
+            }
+            var btn = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Clear", () => { sd.Blk[j] = null; Change(); }) };
+            new Picker((Data.IsShrine(S.Cur) ? "Shrine " : "Level ") + S.Cur + ": blocked by", ch, btn, 7).ShowAt(this, at);
         }
 
         /// <summary>What a room or prize held: the item deck's items, those already picked elsewhere left out.</summary>
@@ -884,6 +1016,14 @@ namespace GambitTracker
                 else SetMark(Hover.Index, act);
                 Status = Data.ScreenName(Hover.Index) + ": " + (act == "X" ? "X" : (Data.MarkOf(act) != null ? Data.MarkOf(act).Name : act));
                 Invalidate();
+                return true;
+            }
+            if (Hover.Kind == Hit.Blk)
+            {
+                var act = cfg.ActionFor("blk", key);
+                if (act == null) return false;
+                var sd = S.SideOf(S.Cur); sd.Blk[Hover.Index] = sd.Blk[Hover.Index] == act ? null : act;
+                Status = "Blocked by " + BlockerName(act); Change();
                 return true;
             }
             if (Hover.Kind == Hit.Room)

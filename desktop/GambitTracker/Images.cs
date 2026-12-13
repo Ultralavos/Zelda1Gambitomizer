@@ -45,6 +45,29 @@ namespace GambitTracker
             return g;
         }
 
+        /// <summary>A picture as a dark silhouette (an empty heart room's box, as the web tracker's).</summary>
+        public static Bitmap Silhouette(string name)
+        {
+            Bitmap g;
+            if (grey.TryGetValue("sil:" + name, out g)) return g;
+            var src = Get(name);
+            if (src == null) return null;
+            g = new Bitmap(src.Width, src.Height, PixelFormat.Format32bppArgb);
+            using (var gr = Graphics.FromImage(g))
+            {
+                var cm = new ColorMatrix(new[]
+                {
+                    new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 }, new float[] { 0, 0, 0, 0, 0 },
+                    new float[] { 0, 0, 0, .9f, 0 }, new float[] { .22f, .23f, .28f, 0, 1 },
+                });
+                var ia = new ImageAttributes();
+                ia.SetColorMatrix(cm);
+                gr.DrawImage(src, new Rectangle(0, 0, src.Width, src.Height), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+            }
+            grey["sil:" + name] = g;
+            return g;
+        }
+
         /// <summary>Pixel art drawn sharp (no smoothing) into r, its proportions kept.</summary>
         public static void Draw(Graphics g, Bitmap b, RectangleF r)
         {
