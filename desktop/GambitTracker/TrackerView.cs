@@ -137,7 +137,7 @@ namespace GambitTracker
                 int n = AccScreens(id).Count(Unchecked);
                 Box(g, r, held ? Color.FromArgb(70, 62, 30) : Panel, held ? Gold : can ? Green : Color.FromArgb(70, 74, 90), IsHover(Hit.Acc, j));
                 if (pic != null) Images.Draw(g, can ? Images.Get(pic) : Images.Grey(pic), new RectangleF(r.X + 3, r.Y + 3, 18, 18));
-                else Text(g, "OPEN", fTag, Ink, new RectangleF(r.X, r.Y, 26, r.Height));
+                else using (var ft = new Font("Segoe UI", 6.5f, FontStyle.Bold)) Text(g, "OPEN", ft, Ink, new RectangleF(r.X + 1, r.Y, 24, r.Height));
                 Text(g, n.ToString(), fTag, n == 0 ? Dim : Ink, new RectangleF(r.X + 22, r.Y, 18, r.Height));
             }
             if (Hover.Kind == Hit.Acc || Hover.Kind == Hit.Avail)
