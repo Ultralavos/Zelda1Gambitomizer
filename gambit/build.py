@@ -26,7 +26,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
           enemies: bool = False, relics="on", gambitomize="on", majors="off", candles="on", mix="off",
           ehp="normal", elv="normal", bhp="normal", blv="normal", elmode="normal", ganonzelda="no", hard="off",
           bossmix="off", owshuffle="all", triforces="8", trimin=0, trimax=8, spoiler="off",
-          race="off", _flagset=None) -> bytes:
+          race="off", shopdecks="off", _flagset=None) -> bytes:
     """Every option but the overworld and the markers (theirs: the seed's own draw) may be "random": drawn here from
     the seed, apart from every other draw (a seed's game is the same whichever options are random or not)."""
     import random
@@ -82,10 +82,12 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         ow = opt.choice(OVERWORLDS[:4])  #  they play)
     from . import markers as M0
     markers = M0.pick(markers, opt.random())
+    shopdecks = onoff(shopdecks) and gambitomize   # (owner 2026-12-12: Item Shop Decks, gambit.offers; drawn last: the
+                                                   #  other random options' draws as before)
     flagset = "|".join(str(v) for v in (ow, markers, dungeonset, dungeons, leveling, start, woodsword, shrines, items,
                                         enemies, relics, gambitomize, majors, candles, mix, ehp, elv, bhp, blv, elmode,
                                         ganonzelda, HD.HARD["on"], HD.HARD["core"], bossgroups, owshuffle, need,
-                                        spoiler == "on", deal, race == "on"))
+                                        "maps" if spoiler == "maps" else spoiler == "on", deal, race == "on") + (("shopdecks",) if shopdecks else ()))
     seed = f"{seed}|{flagset if _flagset is None else _flagset}"
     SEED[:] = [seed]   # (_flagset: tests that compare two options' games)
     bdeal = None
@@ -102,7 +104,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     out = R.expand(src)                 # (256 KB: banks 8-14 new; gambit.rom)
     space.reset(out)
     from . import enemies2 as E2w       # (owner 2026-12-10: the bone grey Manhandla's wand hook: its trampoline in bank 1's
-    E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None)   #  first bytes, which the game copies into WRAM -
+    E2w.reserve_wbeam(out, E2w.variants(seed) if enemies else None, relics)   #  first bytes, which the game copies into WRAM -
+    rare_gold = bool(enemies) and ow in ("gambit", "chaos", "1q", "2q") and E2w.rare(seed, shrines)   # (owner 2026-12-11: the rare
+                                        #  gold Aquamentus in a shrine's room of its own; three more caves on the overworld: gambit.rare)
+    from . import rare as RA
+    rare_at, rare_lv = RA.where(seed)   # (owner 2026-12-11: its shrine, the level its shutter opens at)
                                         #  before anything else takes them; again after the second quest's new ROM)
     from . import columns as CL0
     CL0.OLD.pop(id(out), None)          # (a ROM before at the same id: its heaps' moves aren't this one's)
@@ -110,10 +116,11 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     rng = random.Random(f"gambitomizer {seed}")
     mode = markers                      # (drawn with the options, above)
     if ow == "gambit":
-        overworld.gambit_base(out, None, candles=candles)
+        overworld.gambit_base(out, None, RA.gambit_plan(bytes(src), random.Random(f"gambitomizer {seed} rare caves"))
+                              if rare_gold else None, candles=candles)
     elif ow == "chaos":
         overworld.gambit_base(out, None, overworld.chaos_plan(bytes(src), rng, owshuffle if deal else "all",
-                              random.Random(f"gambitomizer {seed} overworld shuffle")), candles)
+                              random.Random(f"gambitomizer {seed} overworld shuffle"), RA.EXTRA if rare_gold else 0), candles)
     elif ow == "2q":
         overworld.check(out)
         out = overworld.second_quest_option(out)
@@ -122,6 +129,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         assert ow == "1q", ow
         overworld.check(out)
         overworld.brown_and_candles(out, candles)
+    if rare_gold and ow in ("1q", "2q"):  # (owner 2026-12-11: the other quest's screens, three, for the old men)
+        RA.quest_screens(out, bytes(src), 2 if ow == "2q" else 1, random.Random(f"gambitomizer {seed} rare caves"))
     if gambitomize and ow == "2q":      # (owner 2026-12-03) the second quest's three extra candle shops: secrets
         for n, d in overworld.Q2_CANDLE_SECRETS.items():
             s = overworld.screen(n)
@@ -137,6 +146,8 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
             overworld.place_levels(out, 2 if ow == "2q" else 1, owshuffle,
                                    random.Random(f"gambitomizer {seed} overworld shuffle"))
     quest = 2 if ow == "2q" else 1
+    if rare_gold:                       # (their markers always: each on a screen with a marker's way in)
+        RA.settle(out, quest if ow in ("1q", "2q") else 0, random.Random(f"gambitomizer {seed} rare settle"))
     if woodsword:                       # (the wood sword cave to a random entrance open from the start)
         overworld.shuffle_wood_sword(out, quest, random.Random(f"gambitomizer {seed} wood sword"),
                                      keep_levels=deal and owshuffle != "all")   # (the levels stay where they're put)
@@ -149,22 +160,31 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         SR.place(out, quest, random.Random(f"gambitomizer {seed} shrines"))
         sr = random.Random(f"gambitomizer {seed} shrine secret")
         hint = SC.place_hint(out, quest, sr)
-        spot = SC.choose(out, bytes(src), ow, quest, sr) if sr.random() < SC.CHANCE else None
+        spot = SC.choose(out, bytes(src), ow, quest, sr) if sr.random() < SC.CHANCE and not rare_gold else None
+        #   (2026-12-11: never with the rare seed's old men - bank 1 has no room for both caves' code)
         if spot:
             spot = SC.build(out, spot)  # (None: no layout left for it)
         if spot:
             spot["sale"] = sr.choice(SC.SALES)
         secret = dict(spot=spot, hint=hint)
     from . import relics as RL
-    relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (two potion shops)
+    overworld.TRIMMED.clear()
+    if relics:                          # (owner 2026-12-11: shops A and C 3 each - a medium secret, a third relic shop)
+        overworld.trim_shops(out, quest, random.Random(f"gambitomizer {seed} trim shops"))
+    if shopdecks:                       # (owner 2026-12-12: the shops 3, 2, 2, 1 - a door repair and secrets)
+        overworld.deck_shops(out, quest, random.Random(f"gambitomizer {seed} deck shops"))
+    relic_shops = RL.place(out, quest, random.Random(f"gambitomizer {seed} relic shops")) if relics else []   # (three potion shops, the book's)
     overworld.fix_any_roads(out, quest)  # (wherever the deal put them)
     overworld.fix_recorder(out, quest)  # (the whirlwind to the levels where the deal put them)
     extra = []
     if secret and secret["spot"]:
         sp = secret["spot"]
         extra = [(sp["screen"], sp["col"], sp["row"], sp["icon"], sp["base"], SC.ON, SC.ON_BIT)]
+    rare_screens = RA.finish(out) if rare_gold else None   # (owner 2026-12-11: the rare seed's three old men)
     from . import columns as CL
     CL.trim(out)                        # (the overworld's columns all in: their heaps packed, room for the markers)
+    if rare_gold:                       # (owner 2026-12-11: the old men's markers, whatever the mode)
+        extra += RA.marks(out, rare_screens, quest if ow in ("1q", "2q") else 0)
     M.apply(out, overworld.marks(out, quest if ow in ("1q", "2q") else 0), mode, extra)   # (the markers, after)
     assert start in overworld.STARTS, start
     overworld.set_start(out, *overworld.pick_start(out, start, quest, random.Random(f"gambitomizer {seed} start")))
@@ -174,15 +194,18 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     lsets = LS.deal(seed) if mix else None
     if shrines:                         # (planned before the dungeons: Shuffle Dungeon Items deals over them too)
         plan, grid = SR.plan(DG.parse(bytes(src)), dungeonset, random.Random(f"gambitomizer {seed} shrine rooms"),
-                             LS.sets_of(lsets) if lsets else None)
+                             LS.sets_of(lsets) if lsets else None, gold=rare_at if rare_gold else None)
         if bdeal:                       # (the guardians from their boss groups' blocks)
-            BG.redraw_shrines(plan, bdeal, seed)
+            BG.redraw_shrines(plan, bdeal, seed, rare_at if rare_gold else None)
     if bdeal:                           # (each level's block: every block in 3 of the levels and shrines at least)
         btiers = BG.tiers(seed, [sh["boss_set"] for sh in plan or ()])
     it = (plan, random.Random(f"gambitomizer {seed} items")) if items else None
     DG.return_fix(out)                  # (owner 2026-12-07: out of a level, Link back where he came in, always)
+    from . import omb as OB             # (owner 2026-12-12: the old man boss, 1 seed in 100: Random Shapes, Ganon and
+    omb = OB.chosen(seed, dungeonset, ganonzelda, enemies)   #  Zelda not shuffled or linked; New Enemies on)
+    OB.LAST.clear()
     moved, men = DG.shuffle(bytes(src), out, dungeons, random.Random(f"gambitomizer dungeons {seed}"), dungeonset, it,
-                            ganonzelda)
+                            ganonzelda, omb)
     if bdeal:                           # (the boss rooms from their blocks; before the majors' walk)
         BG.redraw_levels(DG.LAST, bdeal, btiers, seed, gambitomize)
         DG.write(out, DG.LAST, dungeonset)
@@ -191,7 +214,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         DG.write(out, DG.LAST, dungeonset)
     eng = offers.apply(out, seed, shrines,   # (Gambitomize: the shops, prices, secret amounts; old men's items;
                        "hearts" if leveling == "on" else "taken", secret, gambitomize,   #  the wood sword cave's
-                       relics)                                                          #  shop; Relics: the relic odds)
+                       relics, rare_gold, shopdecks)                                               #  shop; Relics: the relic odds)
     if gambitomize:                     # (off: the levels' old men as vanilla)
         oldman.apply(out, moved, eng["labels"], men, oldman.takers(seed))
     oldman.tunic_fix(out)               # (owner 2026-12-09: a ring from a person shows on Link at once)
@@ -222,18 +245,19 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         from . import enemies as EN, enemies2 as E2
         en = EN.apply(out, kill=leveling != "on",                       # (plum or frost: no Bombamentus)
                       plum=E2.variants(seed)["aquamentus"] != "grey", gleeok=E2.variants(seed)["gleeok"],
-                      aqua_at=E2.ROSE_AT if E2.variants(seed)["aquamentus"] == "rose" else None)
+                      aqua_at={"rose": E2.ROSE_AT, "dark": E2.DAQ_AT}.get(E2.variants(seed)["aquamentus"]))
         from . import ganon as GN       # (owner 2026-12-04: the hard fight's second helper, the seed's)
         en["goh_xp"] = {t: E2.GFORM_XP[f] for t, f in E2.gohma_forms(E2.variants(seed)).items()}
-        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), E2.variants(seed), bossgroups,   # (the seed's boss
+        e2 = E2.apply(out, en, bytes(src), mix, GN.second(seed), {**E2.variants(seed), "gold": (rare_at + 1, plan[rare_at]["rare"]) if rare_gold else None}, bossgroups,
                       GN.pick_standin(out, bytes(src), seed), E2.vire_table(DG.LAST, mixrep["groups"] if mix else None))  #  forms; with Boss Groups the Ganon helper's tiles are the common block's;
                                         #  the hard fight's stand-in for the Lanmolas, the seed's)
         en = {**en, **{"e2_" + k: v for k, v in e2.items()}, "wdeath": e2["death"]}   # (leveling's kill: DEATH first)
     elif mix:                           # (the blue Moblin's colors in a level)
         from . import enemies as EN
         EN.moblins_only(out)
+    from . import leveling as LV
+    LV.RARE_ROOM[0] = rare_gold         # (owner 2026-12-11: the rare room's shutter, gambit.rare's RROOM)
     if leveling == "on":
-        from . import leveling as LV
         LV.apply(out, en, prize=shrines)
     else:                               # (the room hook: the shrine prize forgotten; LAVOS's test items)
         from . import leveling as LV
@@ -248,11 +272,31 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
     m9 = (men or {lv: oldman.room_num(n) for lv, n in oldman.ROOMS.items()}).get(9)
     HN.apply(out, seed, dict(deck=gambitomize, hearts=(0 if leveling == "on" else deck.HEART_CARDS) + extra_hc, relics=relics,
                              shrines=shrines, enemies=enemies, quest=quest),
-             DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None)
+             DG.LAST, (moved or {}).get(9, {}).get(m9, m9) if gambitomize and m9 is not None else None,
+             (RA.words(rare_at, rare_lv) if rare_gold else []) + ([OB.WORDS] if OB.LAST else []))
+    if OB.LAST:                         # (owner 2026-12-12: the old man boss's frame; his words past the rare ones)
+        OB.install(out, HN.RARE_Q[0] + (len(RA.words(rare_at, rare_lv)) if rare_gold else 0), bytes(src))
+    if rare_gold:                       # (owner 2026-12-11: the three old men's words past the hints')
+        RL0 = __import__("gambit.relics", fromlist=["extend9"])
+        RL0.extend9(out, {RA.FN_RCAVE: "rcave"}, lambda org: RA.bank9(org, rare_screens, HN.RARE_Q[0]))
+        RL0.extend9(out, {RA.FN_RROOM: "rroom"},
+                    lambda org: RA.room9(org, rare_at, plan[rare_at]["rare_from"], rare_lv))
+        RA.stub(out, eng["labels"]["rcj"])   # (bank 1: q0a free now; before the relics' words, which fit what's left)
     l9 = [lv for lv in (DG.LAST.levels if DG.LAST else ()) if lv.level_num == 9]   # (owner 2026-12-07: Ganon's guard
     GN.GUARD.update(rooms=list(l9[0].room_nums) if l9 else None, dset=dungeonset)   #  from Level 9's own rooms)
     from . import enemies2 as E2f       # (owner 2026-12-08: a frost boss in the seed - the Fire Bracelet may be dealt)
-    fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok")]
+    fz = bool(enemies) and "frost" in [E2f.variants(seed)[b] for b in ("aquamentus", "digdogger", "gleeok", "manhandla")]
+    RL.FROST_MAN[0] = bool(enemies) and E2f.variants(seed)["manhandla"] == "frost"   # (owner 2026-12-13: FIRE's double)
+    RL.GREY_MAN[0] = bool(enemies) and E2f.variants(seed)["manhandla"] == "grey"     # (owner 2026-12-13: WDBL - the
+    RL.FIREBATS[:] = E2f.firebat_targets(E2f.variants(seed)) if enemies else []      #  grey's wand beam, the Frozen
+    RL.PLUM_DOD[0] = bool(enemies) and E2f.variants(seed)["dodongo"] == "plum"       #  Wand Tip on the firebats)
+    from . import stats as ST           # (owner 2026-12-10: the stats card's take, bank 9 - before the gate's install)
+    # (owner 2026-12-10) the credits' rooms: Levels 1-9's (as Gambit built them, else the game's), Shrines A-D's cells
+    lvw = DG.LAST if DG.LAST is not None else DG.parse(bytes(out))
+    lrooms = {lv.level_num: sorted(lv.room_nums) for lv in lvw.levels}
+    ST.prepare(out, relics, shrines, secret["spot"]["screen"] if secret and secret["spot"] else None, woodsword,
+               bool(enemies), ([lrooms.get(k, []) for k in range(1, 10)],
+                               [sorted(sh["cells"]) for sh in plan] if shrines and plan else None))
     RL.install(out, random.Random(f"relics {seed}"), relic_shops, relics, BU.amount(seed),   # (the gate into banks
                SR.PRIZE if shrines else None, gambitomize, fz)                             #  8-14; the seed's relics)
     if gambitomize:                     # (after the relics' words: bank 1's last rooms)
@@ -264,17 +308,27 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         BG.set_tiers(out, btiers)
     from . import title as TI           # (owner 2026-12-07: the title's words, the file code)
     CODE[:] = TI.code(seed, dict(ow=ow, markers=markers, dungeons=dungeons, leveling=leveling, deal=deal,
-                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, spoiler=spoiler == "on", race=race == "on", dungeonset=dungeonset, shrines=shrines, items=items,
+                                 woodsword=woodsword, start=start, owshuffle=owshuffle, triforces=need, spoiler=spoiler != "off", race=race == "on", dungeonset=dungeonset, shrines=shrines, items=items,
                                  enemies=enemies, relics=relics, gambitomize=gambitomize, majors=majors,
                                  candles=candles, mix=mix, ehp=ehp, elv=elv, bhp=bhp, blv=blv, elmode=elmode,
                                  ganonzelda=ganonzelda, hard=hard, bossmix=bossmix))
     TI.apply(out, shown, CODE)        # (the title shows the seed as given)
+    from . import slots as SL
+    SL.apply(out)                       # (owner 2026-12-10: two save files; the third's room is the stats cards')
+    ST.apply(out)                       # (owner 2026-12-10: the stats card: its clock)
+    from . import statscreen as SS      # (owner 2026-12-10: the card's pages after the credits)
+    vf = E2f.variants(seed) if enemies else None
+    forms = None
+    if vf:
+        forms = {b: vf[b] for b in ("aquamentus", "dodongo", "manhandla", "gleeok", "digdogger", "gohma")}
+        forms["patra"] = vf["patra"] if vf["patra"] == vf["patra2"] else f"{vf['patra']}/{vf['patra2']}"
+    SS.apply(out, list(RL.SEED) if relics else [], forms, eng["tri"] if gambitomize else None, shown, shrines)
     from . import player as P
     P.fast_text(out)                    # (always)
     P.apply(out, player)                # (the player's options: not the seed's game)
     from . import spoiler as SP         # (owner 2026-12-08: the spoiler log, from the finished game)
-    special = {sc: "Relic shop" for sc in relic_shops[:2]}
-    special.update({sc: "Book old man" for sc in relic_shops[2:3]})
+    special = {sc: "Relic shop" for sc in relic_shops[:RL.NSHOPS]}
+    special.update({sc: "Book old man" for sc in relic_shops[RL.NSHOPS:RL.NSHOPS + 1]})
     if secret:
         special[secret["hint"]] = "Smuggler's hint"
     overworld.push_again(out, quest)    # (owner 2026-12-12: C4's and H10's rock moves every visit)
@@ -282,7 +336,7 @@ def build(src: bytes, ow: str = "gambit", markers: str = "none", seed=None, dung
         "overworld": ow, "overworld shuffle": owshuffle, "level 9 triforces": need, "start": start,
         "wood sword cave shuffled": woodsword, "gambitomize": gambitomize, "difficulty": hard, "relics": relics,
         "shrines": shrines, "leveling": leveling, "dungeon quest": dungeonset, "dungeon rooms": dungeons,
-        "_seed": seed, "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
+        "item shop decks": shopdecks, "_seed": seed, "_maps": spoiler == "maps", "_hearts": (0 if leveling == "on" else deck.HEART_CARDS) + extra_hc}, special)]
     if secret and secret["spot"]:
         SPOILER[0] += f"\nSMUGGLER'S CAVE (opens with all 4 shrine prizes)\n  {overworld.name(secret['spot']['screen'])}\n"
     if race == "on":                    # (owner 2026-12-08: Race ROM, last: the levels' and overworld's data scrambled)
@@ -352,7 +406,7 @@ def main(argv):
     src = open(args[0], "rb").read()
     sc = {}
     for k in ("ehp", "elv", "bhp", "blv", "elmode", "ganonzelda", "hard", "bossmix", "owshuffle", "triforces", "trimin",
-              "trimax", "spoiler", "race"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
+              "trimax", "spoiler", "race", "shopdecks"):  # --ehp normal|2|4|random, --elv normal|1|2|random (and the bosses'), --elmode normal|progression|random
         if "--" + k in argv:
             sc[k] = argv[argv.index("--" + k) + 1]
             args.remove(sc[k])

@@ -31,7 +31,7 @@ from gambit import ram as RAM
 assert all(any(a <= at < a + n and who == "relics" for (a, n), (who, _) in RAM.MAP.items()) for at, _ in RL.PLACES)
 # (owner 2026-12-04; 2026-12-05: seven; 2026-12-06: the boss stones, 12 / 8 / 8) five dealt a tier; the Ring of
 # Bargaining never with Gambitomize off
-assert [sum(c[0] == t for c in RL.CATALOG.values()) for t in (1, 2, 3)] == [12, 16, 13]
+assert [sum(c[0] == t for c in RL.CATALOG.values()) for t in (1, 2, 3)] == [12, 17, 13]
 assert all(n in RL.CATALOG and n in RL.PICTURES for n in RL.BOMB_RELICS) and RL.PREREQ["bombup"] == (0x7C, 9)
 assert set(RL.BOSS_STONES) <= set(RL.BOOK_RELICS) and set(RL.STONE_HOOKS) | set(RL.STONE_BIT) | {"stone of ghoma"} == set(RL.BOSS_STONES) | set(RL.ENEMY_STONES)
 assert all("ring of bargaining" not in RL.pick(random.Random(k), ("ring of bargaining",)) for k in range(30))
@@ -63,15 +63,18 @@ for var in ("GAMBIT_PRG0", "GAMBIT_PRG1"):
             # TakeItem's copy: JSR to the relic check (fixed bank), which goes on to the old check or the old bytes
             tk = out[RL.TAKE_SRC + 1] | out[RL.TAKE_SRC + 2] << 8
             from gambit import hard as HD   # (Hard Mode or the Ring of Bargaining: every item through TAKEALL)
+            from gambit import stats as STS     # (gambit.stats' stub first: LDX #FN / JSR GATE / JMP the relics')
+            if out[fx(tk):fx(tk) + 2] == bytes([0xA2, STS.FN_TAKE]):
+                tk = out[fx(tk) + 6] | out[fx(tk) + 7] << 8
             assert out[RL.TAKE_SRC] == 0x20 and out[fx(tk):fx(tk) + 2] in (bytes([0xC9, RL.RELIC]),
                                                                            bytes([0xA2, HD.FN_TAKEALL]))
             # a bomb's door check goes through bank 5's check (Bombsmith); 
             b = out[fx(RL.BOMB_HOOK) + 1] | out[fx(RL.BOMB_HOOK) + 2] << 8
             assert out[fx(RL.BOMB_HOOK)] == 0x20 and out[R.off(5, b):R.off(5, b) + 3] == bytes([0x8E, RL.TMPX & 0xFF, 0x01])
-            assert out[R.off(4, RL.STATUE_HOOK)] == 0x20                # (Statue Jammer)
+            assert (out[R.off(4, RL.STATUE_HOOK)] == 0x20) == ("statue jammer" in RL.SEED)   # (Statue Jammer: its seeds)
             assert out[R.off(1, RL.FIRE_HOOK)] == 0x20 and out[R.off(1, RL.FIRE_HOOK) + 3:R.off(1, RL.FIRE_HOOK) + 8] \
                 == RL.FIRE_BYTES[3:]                                    # (the red candle, Holy Fire)
-            assert out[R.off(4, RL.BUBBLE_HIT)] == 0x20                 # (Skull Ring)
+            assert (out[R.off(4, RL.BUBBLE_HIT)] == 0x20) == ("skull ring" in RL.SEED)      # (Skull Ring: its seeds)
             assert out[R.off(1, RL.QUOTE_LDY)] in (0x20, 0xAC)          # (the book old man's quotes, when he is there)
             # (Divining Rod; 0.211: its stubs in bank 5 and the same in bank 2, the whirlwind's)
             assert out[fx(RL.ROD_PAL_HOOK)] == 0x4C and out[fx(RL.ROD_SHOT_HOOK)] == 0x20

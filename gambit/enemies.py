@@ -31,9 +31,9 @@ Darkernut Lynels (owner 2026-12-09): every red Lynel ($02) from Link's Lv9 (LYN_
   sent; a push screen: red); with 3 monsters or fewer in the room its sword goes four ways at once (SHOT: three more
   from SPAWN, its way set to each other one and back).
 Orange Gibdos (owner 2026-12-03, LoL's): from level 7 (8 containers' worth): 9 health, the red enemies' palette (2:
-  the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20) and, lined up with Link (the
-  walkers' own turn to face him: FACE), a charge at $68 (owner: faster than the Rope's $60) until it turns. Hook: the
-  Gibdo's update (bank 4 $9B36, 12 cycles a Gibdo a frame below the level).
+  the levels' red, orange and white), XP + 3; a quicker walk ($28, the Gibdo's $20); no charge (owner 2026-12-12:
+  only the grey ones charge, below). Hook: the Gibdo's update (bank 4 $9B36, 12 cycles a Gibdo a frame below the
+  level).
 Grey Gibdos (owner 2026-12-03): whenever Link has the red ring (any level) every Gibdo is grey (the Darkernut's
   colors, palette 3: no clash with one), with the orange ones' health, walk and charge. Charging into Link with the
   red ring on it explodes: its touch is the blast's 4 (the red ring's quarter: 1 heart), one of Link's own bombs
@@ -128,12 +128,19 @@ PCOL_AT, PCOL_BYTES, LINK_COL, MON_COL = 0x9051, bytes.fromhex("4ca77a"), 0x7AA7
 # (owner 2026-12-09) blue Boulders: every Boulder ($20) from Link's Lv12 (BOULD_AT): blue (its frames on sprite
 # palette 1), its touch freezes Link (gambit.enemies2's HARM); its damage the game's
 BOULDER, BOULD_AT = 0x20, 11
+# (owner 2026-12-11, stats) Darkernut Pols Voices: every Pols Voice ($16) from Link's Lv12 (POLS_AT): 8 health, the
+# Darkernut's colors (its frames on sprite palette 3, the colors sent), XP 15 (gambit.leveling); arrows don't kill it
+# (the arrow's own case for it, bank 1's copy in WRAM - POLS_ARROW, its type byte - made $FF while one's up: an arrow
+# only sparks, its mask the game's), a bomb's blast takes 4 (bank 9's PVFR: the game's DealDamage); on each turn it
+# throws a sword (the Stalfos', type $57) with 4 monsters or fewer in the room (POLS_MAX). Its last facing per slot:
+# gambit.enemies2's ZMARK (a Gel's; per slot, its own). The frame runs while POLS_ARROW isn't $16 (back once none).
+POLS, POLS_AT, POLS_HP, POLS_XP, POLS_MAX, POLS_ARROW = 0x16, 11, 0x80, 15, 4, 0x7D95
+POLS_BOMB, POLS_REACH, DEAL_DAMAGE, FN_PVFR = 0x40, 0x18, 0x7C54, 0x54
 SHOT_AT, SHOT_BYTES = 0x8832, bytes.fromhex("2079b1")       # bank 4: the walkers' shot (JSR the spawn; once a shot)
 SPAWN = 0xB179
 RDRAW_AT, RDRAW_BYTES = 0x832A, bytes.fromhex("a003e6008810fba900")   # bank 4: a rock's draw, x + 4 (a loop)
 # (owner 2026-12-03, LoL's) Orange Gibdos from level 7 (8 containers' worth): 9 health, the red enemies' palette
-# (2: the levels' red, orange, white), a quicker walk, and lined up with Link (the walkers' own turn to face him) a
-# charge, faster than the Rope's, until it turns.
+# (2: the levels' red, orange, white), a quicker walk (owner 2026-12-12: no charge - the grey ones' alone).
 GIBDO, GIBF = 0x30, 0x01BA
 GIB_AT, GIB_HP, GIB_XP = 7, 0x90, 3     # (XP on the Gibdo's)
 GIB_WALK, GIB_CHARGE = 0x20, 0x60       # (owner 2026-12-07: a step down from $28, $68 - the Gibdo's own walk, the Rope's charge)
@@ -242,7 +249,8 @@ def moblin_code(a) -> None:
     a.label("mb_r").b(0x60)
 
 
-def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark", rose: bool = False) -> None:
+def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "dark", rose: bool = False,
+               dark: bool = False, gold: bool = False) -> None:
     """INIT8 (bank 8, from INIT through gambit.relics' gate; E2.ESLOT the object, [00] its type): the kinds above
     as each is made; the rest go on to gambit.enemies2's (E2INIT). LVL, SPC and MB are bank 8's too."""
     from . import enemies2 as E2
@@ -277,6 +285,10 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     bn = _wram(rom, FRAMES + BOULDER + 2) - bfirst
     assert 1 <= bn <= 4, bn
     bpal = _wram(rom, PALT + bfirst) & 0x03
+    pfirst = _wram(rom, FRAMES + POLS + 1)
+    pn = _wram(rom, FRAMES + POLS + 2) - pfirst
+    assert 1 <= pn <= 4, pn
+    ppal = _wram(rom, PALT + pfirst) & 0x03
     # INIT (InitObject's health store; X the object, [00] its type)
     a.label("init8").abs(0xAE, E2.ESLOT).b(0xA5, 0x00, 0xC9, RED).br(0xF0, "i_go").b(0xC9, AQUA).br(0xD0, "i_n")
     a.label("i_go").abs(0x4C, "go")
@@ -285,7 +297,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.label("i_hd").abs(0x4C, "hd")
     a.label("i_1").b(0xC9, OCT_SLOW).br(0xF0, "i_oc").b(0xC9, OCT_FAST).br(0xD0, "i_2")
     a.label("i_oc").abs(0x4C, "oc")
-    a.label("i_2").b(0xC9, WIZ).br(0xF0, "wz").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
+    a.label("i_2").b(0xC9, WIZ).br(0xD0, "i_2g").abs(0x4C, "wz")
+    a.label("i_2g").b(0xC9, GIBDO).br(0xD0, "i_3").abs(0x4C, "gb")
     a.label("i_3").b(0xC9, LIKE).br(0xD0, "i_4").abs(0x4C, "lk")
     a.label("i_4").b(0xC9, MOBLIN).br(0xD0, "i_5").abs(0x4C, "mb")
     if gleeok == "dark":                # (owner 2026-12-07: the seed's other one, the firebat Gleeok, its own)
@@ -299,7 +312,8 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
         a.label("i_5")
     a.label("i_6").b(0xC9, LYNEL).br(0xD0, "i_7").abs(0x4C, "ly")
     a.label("i_7").b(0xC9, PEAHAT).br(0xD0, "i_8").abs(0x4C, "ph")
-    a.label("i_8").b(0xC9, BOULDER).br(0xD0, "i_9").abs(0x4C, "bo")
+    a.label("i_8").b(0xC9, BOULDER).br(0xD0, "i_8p").abs(0x4C, "bo")
+    a.label("i_8p").b(0xC9, POLS).br(0xD0, "i_9").abs(0x4C, "pv")
     a.label("i_9").abs(0x4C, "e2init")
     # (a red Wizzrobe: WIZF, its health, its frames' palettes by the level)
     a.label("wz").abs(0x20, "lvl").b(0xC9, SC.lv("wizzrobe", WIZ_AT)).br(0x90, "wz_n")
@@ -362,6 +376,18 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.b(0x68, 0xAA, 0x60)
     a.label("bo_n").abs(0xBD, PALT + bfirst).b(0x29, 0xFC, 0x09, bpal).abs(0x9D, PALT + bfirst).b(0xCA).br(0x10, "bo_n")
     a.b(0x68, 0xAA, 0x60)
+    # (owner 2026-12-11: a Pols Voice - the Darkernut one from POLS_AT: its health, the arrow's case off, its last
+    #  facing none, its frames' palettes, colors; the frame armed. Else the arrow's case and its palettes the game's)
+    a.label("pv").b(0x8A, 0x48, 0xA9, 0x00).abs(0x9D, 0x0140).abs(0x20, "lvl").b(0xC9, SC.lv("pols", POLS_AT))
+    a.br(0x90, "pv_n").b(0xA9, SC.hp(POLS, POLS_HP)).abs(0x9D, 0x0485).b(0xA9, 0xFF).abs(0x8D, POLS_ARROW)
+    a.abs(0x20, "arm").b(0xA2, pn - 1)
+    a.abs(0x20, "spc").br(0xB0, "pv_q")                                           # (a push screen: its own)
+    a.label("pv_p").abs(0xBD, PALT + pfirst).b(0x09, 0x03).abs(0x9D, PALT + pfirst).b(0xCA).br(0x10, "pv_p")
+    _colors(a, BROWN_COLORS, "pv")
+    a.b(0x68, 0xAA, 0x60)
+    a.label("pv_n").b(0xA9, POLS).abs(0x8D, POLS_ARROW).b(0xA2, pn - 1)
+    a.label("pv_q").abs(0xBD, PALT + pfirst).b(0x29, 0xFC, 0x09, ppal).abs(0x9D, PALT + pfirst).b(0xCA).br(0x10, "pv_q")
+    a.b(0x68, 0xAA, 0x60)
     # (owner 2026-12-09: a Peahat - blue from PEA_AT: its touch, its two frames' palette 1; else the game's)
     a.label("ph").b(0x8A, 0x48).abs(0x20, "lvl").b(0xC9, SC.lv("peahat", PEA_AT)).br(0x90, "ph_n")
     a.b(0xA9, PEA_DMG).abs(0x8D, DMG + PEAHAT).b(0xA2, 0x01)         # ($00 not touched: the type, the init's)
@@ -388,14 +414,22 @@ def init8_code(a, rom, plum: bool = False, frost: bool = False, gleeok: str = "d
     a.b(0xA9, red_dmg).abs(0x8D, DMG + RED).b(0xA2, n - 1)
     a.label("pr").abs(0xBD, PALT + first).b(0x29, 0xFC, 0x09, red_pal).abs(0x9D, PALT + first).b(0xCA).br(0x10, "pr")
     a.abs(0x4C, "out")
+    nm = "aq"
+    if gold:                            # (owner 2026-12-11: the rare gold one, its shrine's rare room's only - gold:
+        from .shrines import SHRINE     #  (SHRINE's value, the room): gambit.enemies2's AQG)
+        a.label("aq").abs(0xAD, SHRINE).b(0xC9, gold[0]).br(0xD0, "aq0").b(0xA5, 0xEB, 0xC9, gold[1]).br(0xD0, "aq0")
+        a.abs(0x4C, "aqg")
+        nm = "aq0"
     if plum:                            # (owner 2026-12-05: the seed's plum form, gambit.enemies2's AQP)
-        a.label("aq").abs(0x4C, "aqp")
+        a.label(nm).abs(0x4C, "aqp")
     elif frost:                         # (owner 2026-12-06: the frost form, gambit.enemies2's AQFR)
-        a.label("aq").abs(0x4C, "aqfr")
+        a.label(nm).abs(0x4C, "aqfr")
     elif rose:                          # (owner 2026-12-09: the rose form, gambit.enemies2's AQRO)
-        a.label("aq").abs(0x4C, "aqro")
+        a.label(nm).abs(0x4C, "aqro")
+    elif dark:                          # (owner 2026-12-11: the dark form, gambit.enemies2's DAQ)
+        a.label(nm).abs(0x4C, "aqd")
     else:
-        a.label("aq")
+        a.label(nm)
     a.abs(0x20, "blvl").b(0xC9, SC.lv("aquamentus", AQUA_AT)).br(0x90, "aq_n")
     a.b(0xA9, SC.hp(0x3D, AQUA_HP)).abs(0x9D, 0x0485)
     _colors(a, AQUA_COLORS, "aq")
@@ -475,8 +509,8 @@ def init_code(org, rom, plum: bool = False, gleeok: str = "dark") -> Asm:
     a.b(0xA5, 0x0E, 0xC9, MAX_PAUSING).br(0xB0, "f_n").b(0xA9, 0x30).abs(0x9D, 0x0451)
     a.label("f_n").b(0x68, 0xA8)
     a.label("f_r").b(0xB5, 0x18, 0x60)
-    # (an orange Gibdo charges: the speed + 1 marks the charge's first frame for GIB)
-    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_m").abs(0xAD, GIBF).br(0xF0, "f_r")
+    # (a grey Gibdo charges: the speed + 1 marks the charge's first frame for GIB; owner 2026-12-12: an orange one never)
+    a.label("f_g").b(0xC9, GIBDO).br(0xD0, "f_m").abs(0xAD, GIBF).b(0xC9, GIB_GREY).br(0xD0, "f_r")
     a.b(0xA9, GIB_CHARGE + 1).abs(0x9D, 0x03BC).br(0xD0, "f_r")
     # (a leveled red Moblin charges: its direction in E2.MDIR, gambit.enemies2's MOB)
     from . import enemies2 as E2
@@ -766,3 +800,46 @@ def apply(rom: bytearray, kill: bool = True, plum: bool = False, gleeok: str = "
     assert rom[d] == 0x80, hex(rom[d])
     rom[d] = BOMB_DMG
     return L
+
+
+def pvfr9(org):
+    """(owner 2026-12-11, stats) PVFR (bank 9, the armed play frame while POLS_ARROW isn't $16): the Darkernut Pols
+    Voices - a bomb's blast within POLS_REACH takes POLS_BOMB (the game's DealDamage; its invincible time after);
+    each turn a thrown sword (type $57, the game's Shoot: 4 shots at most) with POLS_MAX monsters or fewer in the room.
+    None up: POLS_ARROW back ($16, the game's), and the frame off. ($0B Pols Voices, $0C monsters.)"""
+    a = Asm(org)
+    n = [0]
+
+    def adiff(m):                       # A = |A - m| (m zero page)
+        n[0] += 1
+        a.b(0x38, 0xE5, m).br(0xB0, f"pd{n[0]}").b(0x49, 0xFF, 0x69, 0x01).label(f"pd{n[0]}")
+
+    a.label("pvfr").b(0xA9, 0x00, 0x85, 0x0B, 0x85, 0x0C, 0xA0, 0x0B)
+    a.label("pc_l").abs(0xB9, 0x034F).br(0xF0, "pc_n").b(0xC9, MONSTERS).br(0xB0, "pc_n").b(0xE6, 0x0C, 0xC9, POLS)
+    a.br(0xD0, "pc_n").b(0xE6, 0x0B)
+    a.label("pc_n").b(0x88).br(0xD0, "pc_l")
+    a.b(0xA5, 0x0B).br(0xD0, "pv_on").b(0xA9, POLS).abs(0x8D, POLS_ARROW).b(0x60)
+    a.label("pv_on").b(0xA2, 0x0B).br(0xD0, "pv_l")
+    a.label("pv_s").abs(0x4C, "pv_x")
+    a.label("pv_l").abs(0xBD, 0x034F).b(0xC9, POLS).br(0xD0, "pv_s").abs(0xBD, 0x0405).br(0xD0, "pv_s")
+    # (a blast: Link's bombs, slots $10-$11, their blast's states $13-$1F; not while it's flashing)
+    a.abs(0xBD, 0x04F0).br(0xD0, "pv_t").b(0xA0, 0x11)
+    a.label("pb_l").abs(0xB9, 0x00AC).b(0xC9, 0x13).br(0x90, "pb_n").b(0xC9, 0x20).br(0xB0, "pb_n")
+    a.abs(0xB9, 0x0070).b(0x85, 0x00, 0xB5, 0x70)
+    adiff(0x00)
+    a.b(0xC9, POLS_REACH).br(0xB0, "pb_n").abs(0xB9, 0x0084).b(0x85, 0x00, 0xB5, 0x84)
+    adiff(0x00)
+    a.b(0xC9, POLS_REACH).br(0xB0, "pb_n")
+    a.b(0x8A, 0x48, 0xA9, POLS_BOMB, 0x85, 0x07, 0xA9, 0x08, 0x85, 0x09).abs(0x20, DEAL_DAMAGE).b(0x68, 0xAA)
+    a.b(0xA9, 0x10).abs(0x9D, 0x04F0).br(0xD0, "pv_s")
+    a.label("pb_n").b(0x88, 0xC0, 0x10).br(0xB0, "pb_l")
+    # (a turn: its facing not its last; none yet: only noted)
+    a.label("pv_t").b(0xB5, 0x98).abs(0xDD, 0x0140).br(0xF0, "pv_x").abs(0xBC, 0x0140).abs(0x9D, 0x0140)
+    a.b(0xC0, 0x00).br(0xF0, "pv_x").b(0xA5, 0x0C, 0xC9, POLS_MAX + 1).br(0xB0, "pv_x")
+    a.abs(0xAD, 0x034C).b(0xC9, 0x04).br(0xB0, "pv_x").b(0x86, 0x0D).abs(0x20, 0xFEBB).b(0xA6, 0x0D).br(0xF0, "pv_x")
+    a.abs(0xEE, 0x034C).b(0xA6, 0x59, 0xA9, SWORD_SHOT).abs(0x20, 0xFEB3).b(0xA6, 0x0D, 0xA4, 0x59)
+    a.b(0xA9, 0x10).abs(0x99, 0x00AC).b(0xA9, 0x00).abs(0x99, 0x0028)
+    a.b(0xB5, 0x98).abs(0x99, 0x0098).b(0xB5, 0x70).abs(0x99, 0x0070).b(0xB5, 0x84).abs(0x99, 0x0084)
+    a.label("pv_x").b(0xCA).br(0xF0, "pv_r").abs(0x4C, "pv_l")
+    a.label("pv_r").b(0x60)
+    return a

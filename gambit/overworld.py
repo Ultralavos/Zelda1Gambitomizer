@@ -240,7 +240,7 @@ WATERFALL_SCREEN = "B11"
 CHAOS_SCREENS = 75
 
 
-def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
+def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None, extra: int = 0) -> dict:
     """(Owner 2026-12-02) Chaos: 75 screens. A12 a coin flip (the first quest's open door, or the second's fairy
     fountain: no entrance); the four Any roads, the waterfall and every screen open in any overworld (an Armos's
     stairs too); then the other screens with an entrance in any overworld, shuffled, drawn to 75. D13 a coin flip
@@ -364,7 +364,7 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     assert nrec <= RECORDER_MAX
     drawn = set(fixed)
     for n in pool:
-        if len(drawn) == CHAOS_SCREENS:
+        if len(drawn) == CHAOS_SCREENS + extra:     # (owner 2026-12-11: the rare seed's 3 more, gambit.rare)
             break
         if is_rec(n):
             if nrec == RECORDER_MAX:
@@ -383,6 +383,8 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     gp = gambit_plan(van)
     contents = sorted(gp["dest"].values())
     contents.remove(0x10)                           # the wood sword: H8's
+    from .rare import RARE_DEST
+    contents += [RARE_DEST] * extra
     others = sorted(drawn - {"H8"}, key=screen)
     rng.shuffle(contents)
     dest = dict(zip(others, contents))
@@ -398,7 +400,7 @@ def chaos_plan(van: bytes, rng, shuffle: str = "all", srng=None) -> dict:
     for k, t in sorted(targets.items()):           # each level onto its screen (the screens' contents swapped)
         x = next(n for n, d in dest.items() if d == k)
         dest[x], dest[t] = dest[t], dest[x]
-    assert len(drawn) == CHAOS_SCREENS and len(dest) == CHAOS_SCREENS
+    assert len(drawn) == CHAOS_SCREENS + extra and len(dest) == CHAOS_SCREENS + extra
     return {"first_quest": first, "designed": designed, "reworked": reworked, "drawn": drawn, "dest": dest,
             "no_zora": [n for n in NO_ZORA if n in designed], "recorder": rec, "variants": variants}
 
@@ -973,6 +975,52 @@ def recorder(rom: bytearray, screens) -> None:
 # (owner 2026-12-02) with leveling on (its heart containers), the overworld's four take-any caves become a medium
 # secret, two small secrets and a money making game (in an order the seed shuffles)
 TAKE_ANY_SWAP = (0x21, 0x23, 0x23, 0x16)
+
+
+SHOP_A, SHOP_C, POTION, SECRET_MED = 0x1D, 0x1F, 0x1A, 0x21
+
+
+TRIMMED = {}                            # (the last build's trim_shops: {screen: (old kind, new kind)})
+
+
+def trim_shops(rom: bytearray, quest: int, rng) -> tuple:
+    """(owner 2026-12-11, Relics on) Shops A and C down to 3 each: one shop A cave becomes a medium secret, one shop
+    C cave a potion shop (gambit.relics.place makes it the third relic shop). Their screens."""
+    out = []
+    TRIMMED.clear()
+    for kind, to in ((SHOP_A, SECRET_MED), (SHOP_C, POTION)):
+        caves = sorted(s for s in range(128) if rom[B + s] >> 2 == kind and ways_in(rom, s, quest, True))
+        if len(caves) <= 3:
+            out.append(None)
+            continue
+        s = rng.choice(caves)
+        rom[B + s] = (rom[B + s] & 0x03) | (to << 2)
+        TRIMMED[s] = (kind, to)
+        out.append(s)
+    return tuple(out)
+
+
+# (owner 2026-12-12) Item Shop Decks: the shops down to A 3, B 2, C 2, D 1; the caves taken off: one door repair,
+# the rest small and medium secrets (at least one of each when there are three or more)
+SHOP_B, SHOP_D, DOOR_REPAIR, SECRET_SMALL = 0x1E, 0x20, 0x17, 0x23
+DECK_SHOPS = {SHOP_A: 3, SHOP_B: 2, SHOP_C: 2, SHOP_D: 1}
+
+
+def deck_shops(rom: bytearray, quest: int, rng) -> list:
+    """(owner 2026-12-12, Item Shop Decks) Each shop kind down to DECK_SHOPS (after Relics' trim_shops); the caves
+    taken off become one door repair, then small / medium secrets. Their screens."""
+    gone = []
+    for kind, keep in DECK_SHOPS.items():
+        caves = sorted(s for s in range(128) if rom[B + s] >> 2 == kind and ways_in(rom, s, quest, True))
+        rng.shuffle(caves)
+        gone += [(s, kind) for s in caves[keep:]]
+    rng.shuffle(gone)
+    to = [DOOR_REPAIR] + ([SECRET_SMALL, SECRET_MED] if len(gone) > 2 else [])
+    to += [rng.choice((SECRET_SMALL, SECRET_MED)) for _ in range(len(gone) - len(to))]
+    for (s, kind), d in zip(gone, to):
+        rom[B + s] = (rom[B + s] & 0x03) | (d << 2)
+        TRIMMED[s] = (kind, d)
+    return [s for s, _ in gone]
 
 
 def swap_take_anys(rom: bytearray, quest: int, rng) -> dict:
