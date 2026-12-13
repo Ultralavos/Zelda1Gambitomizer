@@ -35,7 +35,7 @@ Zols and Gels (LoL's): from level 8 (9 containers' worth; owner 2026-12-04): Zol
 Orange Vires (owner 2026-12-08): Vires in a level from Link's Lv11 (VIRE_AT): 5 health, drawn orange (the red
   enemies' palette, 2); hit but not killed, one splits (as the game's: two, where it stood) into the seed's pick from
   its level's enemy group (VIRE_PICKS, the first the group has; none: the game's red Keese) instead of the Keese:
-  set on the nearest square; no XP for them (MK 2: gambit.leveling's kill), counted as the Keese are (the game's
+  set on the nearest square (owner 2026-12-12: not while stunned - VH4, bank 4 $9DC4); no XP for them (MK 2: gambit.leveling's kill), counted as the Keese are (the game's
   split: the room's count one more). Hooks: the split's new Keese (bank 4 $9D75: VS4, then bank 9's VSPL); the
   init (bank 9's VINIT, from E2INIT)."""
 from . import scaling as SC
@@ -46,6 +46,7 @@ FN_INIT, FN_HARM, FN_GOR, FN_FRAME = 0x14, 0x15, 0x17, 0x16
 FN_VINIT, FN_VSPL = 0x41, 0x42          # (owner 2026-12-08: the orange Vire, bank 9)
 VIRE, VIRE_AT, VIRE_HP = 0x12, 10, 0x50   # (Link's Lv11; 5 health)
 VIREF = 0x0175                          # 1: the room's Vires are orange (set by each one's init)
+VHIT_AT, VHIT_BYTES = 0x9DC4, bytes.fromhex("bd0504d007")   # bank 4: a Vire's split check (LDA $0405,X / BNE: none)
 VSPLIT_AT, VSPLIT_BYTES = 0x9D75, bytes.fromhex("a91c85002095b1")   # bank 4: the split's Keese (LDA #$1C / STA $00 /
                                                                     #  JSR the spawn)
 # (owner 2026-12-08) the orange Vire's split: the first of these its level's enemy group has (the Darkernut, the
@@ -2240,14 +2241,14 @@ def vire9(org: int, rom, vtab: bytes) -> Asm:
     a.label("vi_n").b(0xA9, 0x00).abs(0x8D, VIREF)
     _pals(a, "vi_v", vf, vn, vpal)
     a.b(0x60)
-    a.label("vspl").b(0xA4, 0x10).abs(0xB9, "vtab").br(0xF0, "vs_n")
+    a.label("vspl").abs(0xAD, VIREF).br(0xF0, "vs_n").b(0xA4, 0x10).abs(0xB9, "vtab").br(0xF0, "vs_n")
     a.b(0xA6, 0x59).abs(0x20, 0xFEB3)                                             # (SET_TYPE: X the slot)
     a.b(0xA6, 0x59).abs(0xAC, ESLOT)
     a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x08, 0x29, 0xF0, 0x95, 0x70)                # (the nearest square)
     a.abs(0xB9, 0x0084).b(0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84)
     a.abs(0xB9, 0x0098).b(0x95, 0x98)
-    a.b(0xA9, 0x02).abs(0x9D, G.MK).b(0xA9, 0x01).abs(0x8D, RES).b(0x60)
-    a.label("vs_n").b(0xA9, 0x00).abs(0x8D, RES).b(0x60)
+    a.b(0xA9, 0x02).abs(0x9D, G.MK).b(0xA9, 0x01).abs(0x8D, RES).abs(0xAE, ESLOT).b(0x60)   # (X back: VS4's)
+    a.label("vs_n").b(0xA9, 0x00).abs(0x8D, RES).abs(0xAE, ESLOT).b(0x60)
     a.label("vtab").b(*vtab)
     return a
 
@@ -2295,16 +2296,24 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     R.expect(rom, R.off(4, MOB_HOOK - 8), bytes.fromhex("a9a09d1f04209480") + MOB_BYTES, "UpdateMoblin")
     R.expect(rom, R.off(4, MOB_SHOOT), bytes.fromhex("bd5104d006"), "the shooter walk past its type checks")
     R.expect(rom, R.off(4, VSPLIT_AT), VSPLIT_BYTES, "the Vire's split's Keese")   # (owner 2026-12-08: VS4)
+    # (owner 2026-12-12) VS4 (the game's LDA #$1C / STA $00 kept, its JSR $B195 now JSR VS4; the orange check in
+    # VSPL) and VH4 (an orange Vire hit while stunned - $3D, the boomerang's - takes the hit but doesn't split: its
+    # stun ORed into the game's dying check, A $0405,X; not 0, no split - the game's BNE after it), one block: 28 bytes
+    R.expect(rom, R.off(4, VHIT_AT), VHIT_BYTES, "a Vire's split check")
     def vs4(org):
         v = Asm(org)
-        v.label("vs4").abs(0xAD, VIREF).br(0xF0, "vs_k").abs(0x8E, ESLOT).b(0xA2, FN_VSPL).abs(0x20, RL.GATE)
-        v.abs(0xAE, ESLOT).abs(0xAD, RES).br(0xF0, "vs_k").b(0x60)
-        v.label("vs_k").b(0xA9, 0x1C, 0x85, 0x00).abs(0x4C, 0xB195)
+        v.label("vs4").abs(0x8E, ESLOT).b(0xA2, FN_VSPL).abs(0x20, RL.GATE)   # (X: VSPL leaves it ESLOT)
+        v.abs(0xAD, RES).br(0xF0, "vs_k").b(0x60)
+        v.label("vs_k").abs(0x4C, 0xB195)
+        v.label("vh4").abs(0xAD, VIREF).br(0xF0, "vh_n").b(0xB5, 0x3D)
+        v.label("vh_n").abs(0x1D, 0x0405).b(0x60)
         return v
     vat = space.best_fit(rom, REGIONS4, {"vs4": bytes(len(vs4(0x8000).bytes()))}, spare=("bank4",))["vs4"]
     vs = vs4(vat)
     rom[R.off(4, vat):R.off(4, vat) + len(vs.bytes())] = vs.bytes()
-    rom[R.off(4, VSPLIT_AT):R.off(4, VSPLIT_AT) + 7] = bytes([0x20, vat & 0xFF, vat >> 8, 0xEA, 0xEA, 0xEA, 0xEA])
+    rom[R.off(4, VSPLIT_AT + 4):R.off(4, VSPLIT_AT) + 7] = bytes([0x20, vat & 0xFF, vat >> 8])
+    hat = vs.labels["vh4"]
+    rom[R.off(4, VHIT_AT):R.off(4, VHIT_AT) + 3] = bytes([0x20, hat & 0xFF, hat >> 8])
     if "aqmv" in out:       # (owner 2026-12-09: the frost Aquamentus' rush)
         R.expect(rom, R.off(4, AQ_MOVE_AT), AQ_MOVE_BYTES, "UpdateAquamentus' move")
         rom[R.off(4, AQ_MOVE_AT):R.off(4, AQ_MOVE_AT) + 3] = J(0x20, "aqmv")
