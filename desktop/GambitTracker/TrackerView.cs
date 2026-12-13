@@ -618,49 +618,41 @@ namespace GambitTracker
 
         void OwMenu(int s, Point at)
         {
-            var m = NewMenu(Data.ScreenName(s) + (IsEntrance(s) ? "" : " (not an entrance)"));
             string cur = S.OwMark(s);
-            var lv = new ToolStripMenuItem("Level");
-            for (int n = 1; n <= 9; n++) { string id = "L" + n; lv.DropDownItems.Add(Item("Level " + n, null, () => SetMark(s, id), cur == id)); }
-            m.Items.Add(lv);
-            if (S.OptShrines)
-            {
-                var sh = new ToolStripMenuItem("Shrine");
-                foreach (var c in "ABCD") { string id = "S" + c; sh.DropDownItems.Add(Item("Shrine " + c, null, () => SetMark(s, id), cur == id)); }
-                m.Items.Add(sh);
-            }
-            var tri = new ToolStripMenuItem("Triforce cave");
-            for (int n = 3; n <= 8; n++) { string id = "tri" + n; tri.DropDownItems.Add(Item(n + " triforce pieces", null, () => SetMark(s, id), cur == id)); }
-            m.Items.Add(tri);
+            var ch = new List<Choice>();
             foreach (var mk in Data.Marks)
             {
-                if (mk.Kind == "lvl" || mk.Kind == "shr" || mk.Kind == "tri") continue;
+                if (mk.Kind == "shr" && !S.OptShrines) continue;
                 if (!S.OptRelics && (mk.Id == "relic" || mk.Id == "book")) continue;
                 string id = mk.Id;
-                m.Items.Add(Item(mk.Name, null, () => SetMark(s, id), cur == id));
+                ch.Add(Choice.Label(mk.Label, Data.KindColor(mk.Kind), mk.Name, () => SetMark(s, id), cur == id));
             }
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Item(S.OwDone(s) ? "Not done (take the X off)" : "X it out (done / don't need it)", null, () => { ToggleX(s); Change(); }));
-            if (cur != null) m.Items.Add(Item("Clear the mark", null, () => { S.Ow.Remove(s.ToString()); Change(); }));
-            m.Show(this, at);
+            var btn = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>(S.OwDone(s) ? "Take the X off" : "X it out", () => { ToggleX(s); Change(); }),
+            };
+            if (cur != null) btn.Add(new KeyValuePair<string, Action>("Clear", () => { S.Ow.Remove(s.ToString()); Change(); }));
+            new Picker(Data.ScreenName(s) + (IsEntrance(s) ? "" : " (not an entrance)"), ch, btn, 9).ShowAt(this, at);
         }
 
         // ------------------------------------------------------------ old men
         void OldManMenu(int n, Point at)
         {
             var om = S.OM(n);
-            var m = NewMenu("Level " + n + " old man: what did you take?");
             var taken = S.Taken();
+            var ch = new List<Choice>();
             for (int i = 0; i < Data.OldManItems.GetLength(0); i++)
             {
                 string img = Data.OldManItems[i, 0], name = Data.OldManItems[i, 1];
                 if (taken.Contains(img) && om.Item != img) continue;          // (owner 2026-12-13: picked elsewhere)
-                m.Items.Add(Item(name, Images.Menu(img), () => { om.Item = img; om.Found = true; S.Give(img); Change(); }, om.Item == img));
+                ch.Add(Choice.Pic(img, name, () => { om.Item = img; om.Found = true; S.Give(img); Change(); }, om.Item == img));
             }
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Item("Found, nothing taken", null, () => { om.Found = true; om.Item = null; Change(); }, om.Found && om.Item == null));
-            m.Items.Add(Item("Clear", null, () => { S.OldMen.Remove(n.ToString()); Change(); }));
-            m.Show(this, at);
+            var btn = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Found, nothing taken", () => { om.Found = true; om.Item = null; Change(); }),
+                new KeyValuePair<string, Action>("Clear", () => { S.OldMen.Remove(n.ToString()); Change(); }),
+            };
+            new Picker("Level " + n + " old man: what did you take?", ch, btn, 7).ShowAt(this, at);
         }
 
         // ------------------------------------------------------------ the level's boxes
@@ -689,20 +681,16 @@ namespace GambitTracker
         /// <summary>What a room or prize held: the item deck's items, those already picked elsewhere left out.</summary>
         void FindMenu(string title, string cur, Action<string> set, Point at)
         {
-            var m = NewMenu(title);
             var taken = S.Taken();
-            var more = new ToolStripMenuItem("Keys, bombs, rupees...");
+            var ch = new List<Choice>();
             for (int i = 0; i < Data.FindItems.GetLength(0); i++)
             {
                 string img = Data.FindItems[i, 0], name = Data.FindItems[i, 1];
                 if (taken.Contains(img) && cur != img) continue;
-                var it = Item(name, Images.Menu(img), () => set(img), cur == img);
-                if (Data.Lasting(img) || img.StartsWith("potion")) m.Items.Add(it); else more.DropDownItems.Add(it);
+                ch.Add(Choice.Pic(img, name, () => set(img), cur == img));
             }
-            m.Items.Add(more);
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Item("Clear", null, () => set(null)));
-            m.Show(this, at);
+            var btn = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Clear", () => set(null)) };
+            new Picker(title, ch, btn, 8).ShowAt(this, at);
         }
 
         // ------------------------------------------------------------ dungeons
@@ -760,53 +748,70 @@ namespace GambitTracker
             Change();
         }
 
+        static readonly Dictionary<string, string> KindTag = new Dictionary<string, string>
+        {
+            { "blank", "□" }, { "E", "↑" }, { "stair", "I" }, { "q", "?" }, { "vmoat", "│" }, { "hmoat", "─" }, { "hmoat2", "═" },
+            { "chevy", "CHV" }, { "circle", "○" }, { "tmoat", "T" }, { "lava", "LAV" }, { "hchute", "⇔" }, { "vchute", "⇕" }, { "x", "✕" },
+        };
         void KindMenu(int i, Point at)
         {
             var d = S.D(S.Cur); Room c; d.Cells.TryGetValue(i.ToString(), out c);
-            var m = NewMenu(Data.RoomName(i) + ": room");
+            var ch = new List<Choice>();
             for (int j = 0; j < Data.RoomKinds.GetLength(0); j++)
             {
                 string id = Data.RoomKinds[j, 0], name = Data.RoomKinds[j, 1];
                 if (id == "O" && Data.IsShrine(S.Cur)) continue;
                 bool cur = c != null && (id == "E" || id == "O" ? c.M == id : id == "blank" ? c.R > 0 && c.K == null : c.K == id);
-                Image img = id == "O" ? Images.Menu("oldman") : id == "ganon" || id == "zelda" ? Images.Menu("en_" + id) : null;
-                m.Items.Add(Item(name, img, () => SetKind(i, id), cur));
+                Action a = () => SetKind(i, id);
+                if (id == "O") ch.Add(Choice.Pic("oldman", name, a, cur));
+                else if (id == "ganon" || id == "zelda") ch.Add(Choice.Pic("en_" + id, name, a, cur));
+                else if (id.Length == 2 && id[0] == 'n') ch.Add(Choice.Label(id.Substring(1), Color.FromArgb(70, 76, 96), name, a, cur));
+                else
+                {
+                    string tag; if (!KindTag.TryGetValue(id, out tag)) tag = id;
+                    Color col = id.Contains("moat") || id == "chevy" || id == "circle" ? Color.FromArgb(60, 110, 210) : id == "lava" ? Color.FromArgb(220, 80, 30)
+                        : id == "x" ? Color.FromArgb(150, 50, 50) : id == "E" || id == "stair" ? Color.FromArgb(200, 160, 40) : Color.FromArgb(70, 76, 96);
+                    ch.Add(Choice.Label(tag, col, name, a, cur));
+                }
             }
-            if (c != null && c.M == "O" && !Data.IsShrine(S.Cur) && S.Cur != "9")
+            var btn = new List<KeyValuePair<string, Action>>();
+            if (c != null && c.M == "O" && !Data.IsShrine(S.Cur))
             {
                 int n = int.Parse(S.Cur);
-                m.Items.Add(new ToolStripSeparator());
-                m.Items.Add(Item("Level " + n + " old man: what did you take?", Images.Menu("oldman"), () => OldManMenu(n, at)));
+                btn.Add(new KeyValuePair<string, Action>("Old man: what did you take?", () => OldManMenu(n, at)));
             }
-            m.Show(this, at);
+            new Picker(Data.RoomName(i) + ": room", ch, btn, 7).ShowAt(this, at);
         }
 
         void RoomItemMenu(int i, bool enemies, Point at)
         {
             var d = S.D(S.Cur); string key = i.ToString(); Room c0; d.Cells.TryGetValue(key, out c0);
             var list = enemies ? Data.RoomEnemies : Data.RoomItems;
-            var m = NewMenu(Data.RoomName(i) + ": " + (enemies ? "enemy" : "item"));
+            var ch = new List<Choice>();
             for (int j = 0; j < list.GetLength(0); j++)
             {
                 string id = list[j, 0], pic = list[j, 1], name = list[j, 2];
                 bool cur = c0 != null && (enemies ? c0.En : c0.It) == id;
-                m.Items.Add(Item(name, pic != null ? Images.Menu(pic) : null, () =>
+                Action a = () =>
                 {
                     Room c; if (!d.Cells.TryGetValue(key, out c)) { c = new Room(); d.Cells[key] = c; }
                     if (c.R == 0) c.R = 1;
                     if (enemies) c.En = c.En == id ? null : id; else c.It = c.It == id ? null : id;
                     if (c.Empty) d.Cells.Remove(key);
                     Change();
-                }, cur));
+                };
+                ch.Add(pic != null ? Choice.Pic(pic, name, a, cur) : Choice.Label("I", Color.FromArgb(200, 160, 40), name, a, cur));
             }
-            m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(Item(enemies ? "No enemy" : "No item", null, () =>
+            var btn = new List<KeyValuePair<string, Action>>
             {
-                Room c; if (d.Cells.TryGetValue(key, out c)) { if (enemies) c.En = null; else c.It = null; if (c.Empty) d.Cells.Remove(key); }
-                Change();
-            }));
-            m.Items.Add(Item(enemies ? "Items..." : "Enemies...", null, () => RoomItemMenu(i, !enemies, at)));
-            m.Show(this, at);
+                new KeyValuePair<string, Action>(enemies ? "No enemy" : "No item", () =>
+                {
+                    Room c; if (d.Cells.TryGetValue(key, out c)) { if (enemies) c.En = null; else c.It = null; if (c.Empty) d.Cells.Remove(key); }
+                    Change();
+                }),
+                new KeyValuePair<string, Action>(enemies ? "Items" : "Enemies", () => RoomItemMenu(i, !enemies, at)),
+            };
+            new Picker(Data.RoomName(i) + ": " + (enemies ? "enemy" : "item"), ch, btn, 8).ShowAt(this, at);
         }
 
         // ------------------------------------------------------------ hotkeys

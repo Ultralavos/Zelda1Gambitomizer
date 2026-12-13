@@ -17,6 +17,7 @@ namespace GambitTracker
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             if (args.Length >= 2 && args[0] == "--shot") return Shot(args);
+            if (args.Length >= 2 && args[0] == "--pick") return Pick(args[1]);
             Application.Run(new MainForm(State.Load()));
             return 0;
         }
@@ -45,6 +46,24 @@ namespace GambitTracker
                 }
                 f.Hide();
             }
+            return 0;
+        }
+
+        /// <summary>A picture of the item picker (the build's checks): a heart room's, the bow already picked elsewhere.</summary>
+        static int Pick(string path)
+        {
+            var s = Demo();
+            var taken = s.Taken();
+            var ch = new System.Collections.Generic.List<Choice>();
+            for (int i = 0; i < Data.FindItems.GetLength(0); i++)
+            {
+                string img = Data.FindItems[i, 0];
+                if (taken.Contains(img)) continue;
+                ch.Add(Choice.Pic(img, Data.FindItems[i, 1], () => { }, img == "key"));
+            }
+            var btn = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, Action>>
+                { new System.Collections.Generic.KeyValuePair<string, Action>("Clear", () => { }) };
+            new Picker("Heart room: its item", ch, btn, 8).Snapshot(path);
             return 0;
         }
 
