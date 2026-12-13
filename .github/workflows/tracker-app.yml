@@ -6,6 +6,7 @@ name: Build the Windows tracker
 
 on:
   push:
+    branches: [alpha, tracker-app]
     paths:
       - "desktop/**"
       - "web/tracker/**"
@@ -55,10 +56,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${GITHUB_REF_NAME}" = "alpha" ]; then TAG=tracker-app; PRE=""; TITLE="Gambitomizer Tracker for Windows";
+          if [ "${GITHUB_REF_NAME}" = "alpha" ]; then TAG=tracker-app; PRE="--prerelease"; TITLE="Gambitomizer Tracker for Windows (BETA)";
           else TAG="tracker-app-${GITHUB_REF_NAME}"; PRE="--prerelease"; TITLE="Gambitomizer Tracker for Windows (${GITHUB_REF_NAME}, testing)"; fi
           cp out/GambitTracker.exe GambitTracker.exe
           gh release delete "$TAG" -y --cleanup-tag || true
           gh release create "$TAG" $PRE --target "$GITHUB_SHA" --title "$TITLE" \
-            --notes "Built from ${GITHUB_SHA::7} (${GITHUB_REF_NAME}). Download GambitTracker.exe and run it: nothing to install. Windows may ask before running a downloaded program: More info, then Run anyway." \
+            --notes "BETA: still in development - expect rough edges, and tell us what breaks. Built from ${GITHUB_SHA::7} (${GITHUB_REF_NAME}). Download GambitTracker.exe and run it: nothing to install. Windows may ask before running a downloaded program: More info, then Run anyway." \
             GambitTracker.exe shots/*.png

@@ -23,7 +23,7 @@ namespace GambitTracker
         public MainForm(State s, bool hooks = true)
         {
             S = s;
-            Text = "Gambitomizer Tracker";
+            Text = "Gambitomizer Tracker (BETA - still in development)";      // (owner 2026-12-13: a beta)
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = Bg; ForeColor = Ink; Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
