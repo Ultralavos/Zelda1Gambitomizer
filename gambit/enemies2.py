@@ -102,6 +102,7 @@ ZOL, GEL, GEL2 = 0x13, 0x14, 0x15
 ZOL_AT, ZOL_HP, GEL_HP = 8, 0x40, 0x20     # (owner 2026-12-04: one level later, Lv9)
 GEL_TIME, ZOL_REGEN = 240, 15
 SPLIT_AT, SPLIT_BYTES = 0x8520, bytes.fromhex("a90099ac00")    # bank 4: the split's new Gel: state 0
+SPLIT_TAIL = bytes.fromhex("bd940399940360")                    # (then LDA $0394,X / STA $0394,Y / RTS)
 ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
 # (owner 2026-12-04, LoL's blue Dodongo) from level 9 (10 containers' worth; Boss Levels moves it): bone grey (owner
 # 2026-12-05: the red bombs' family; palette 3, GREY's colors; was blue, palette 1),
@@ -3014,10 +3015,9 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     def zol(org):
         a = Asm(org)
         # SPLIT (the split's new Gel, Y): its state as the game's; its count 0; leveled: 2 health
-        # (owner 2026-12-13: none free - the game's Y 0 - only its own state write: ZMARK's slot 0 is another's)
         # (owner 2026-12-13: its weapon mask 0 - the game's spawn leaves the slot's last one's: a Wizzrobe's beam's $FF,
         # a Gel immune to everything, and the Zol it became)
-        a.label("split").b(0xA9, 0x00).abs(0x99, 0x00AC).b(0xC0, 0x00).br(0xF0, "s_r").abs(0x99, ZMARK).abs(0x99, 0x04B2)
+        a.label("split").abs(0x99, 0x00AC).abs(0x99, ZMARK).abs(0x99, 0x04B2)   # (A 0: the hook's; its $0394 there)
         a.abs(0xAD, ZOLF).br(0xF0, "s_r")
         a.b(0xA9, SC.hp(GEL, GEL_HP)).abs(0x99, 0x0485)
         a.label("s_r").b(0x60)
@@ -3443,7 +3443,9 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
     rom[R.off(4, KFLY_AT):R.off(4, KFLY_AT) + 3] = J(0x20, "kfly")
     R.expect(rom, R.off(4, SPLIT_AT), SPLIT_BYTES, "the split's new Gel")
-    rom[R.off(4, SPLIT_AT):R.off(4, SPLIT_AT) + 5] = J(0x20, "split") + b"\xEA\xEA"
+    # (owner 2026-12-13: the game's tail - $0394 copied, RTS - moved up into the hook, the room for the mask's write)
+    R.expect(rom, R.off(4, SPLIT_AT + 5), SPLIT_TAIL, "the split's tail")
+    rom[R.off(4, SPLIT_AT):R.off(4, SPLIT_AT) + 12] = SPLIT_TAIL[:6] + bytes([0xA9, 0x00]) + J(0x4C, "split") + b"\xEA"
     for t, lab, old in ((GORIYA, "gor", GOR_UPDATE), (GEL, "gel", GEL_UPDATE), (ZOL, "zol", ZOL_UPDATE),
                         (RED_MOBLIN, "mob", MOB_HOOK - 8)):
         o = R.off(7, UPDATE_TABLE) + 2 * t
