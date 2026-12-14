@@ -143,13 +143,13 @@ FN_BEND = 0x13
 FN_ICE, FROST_T = 0x59, 0x18     # (FROST_T: the stun counts down once in 10 frames - 4 seconds)
 ICE_AT, ICE_BYTES = 0xF379, bytes.fromhex("bd9403d000")
 ICE_TILE, WATER_TILE = 0x68, 0xF4
-FN_COUNT = 0x5E                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
+FN_COUNT = 0x5F                           # (owner 2026-12-08: the gate's tables 72 long - $40-$47 past the first 64;
                                           #  2026-12-10: 79, gambit.stats' $48-$49, gambit.enemies2's $4A-$4D,
                                           #  gambit.leveling's $4E, gambit.statscreen's $4F, gambit.stats' BD $50,
                                           #  2026-12-11: gambit.statscreen's RPIC $51, gambit.enemies2's rose
                                           #  Dodongo $52-$53, gambit.enemies' Pols $54, the gold
                                           #  Aquamentus $55-$56, gambit.rare $57-$58, 2026-12-12: ICE $59, gambit.omb $5A-$5B,
-                                          #  2026-12-13: the frost Manhandla's FMFR $5C, WDBL $5D)
+                                          #  2026-12-13: the frost Manhandla's FMFR $5C, WDBL $5D, RGONE $5E)
 FROST_MAN = [False]                       # (owner 2026-12-13: the seed's Manhandla the frost one - FIRE: fire double)
 # (owner 2026-12-13) WDBL (FN_WDBL, bank 8): every weapon's hit (WRAM $7C16: LDA $04B2,X - its JSR to the trampoline
 # gambit.enemies2.reserve_wbeam keeps in bank 1's WRAM copy, any bank in: the gate, A the monster) doubles $07, the
@@ -339,6 +339,7 @@ BOX_ROW0 = 14                           # the item screen's RELICS box: nametabl
 BANKS = [b for b in range(R.BANKS - 1) if b != 7]
 FN_TOV, FN_PIC1, FN_SHOP, FN_TAKE, FN_RSHOP = 1, 2, 3, 4, 5
 RESET_RET, RESET_RET2 = 0xE475, 0xE451                      # (the reset's JSR $E625 at $E473: its return address - 1)
+FN_RGONE = 0x5E                         # (owner 2026-12-13) an old man's relic out of the line once Link chooses
 FN_RDECK, FN_RSHR = 0x19, 0x1A          # (owner 2026-12-04) a relic for a deck spot / Level 9's stair; a shrine's prize
 # (owner 2026-12-04) Relics beyond the shops (Relics on): the deck's relic card the first of tier 1's line Link may
 # have (gone from the line as it is dealt: the spot keeps it); the levels' old men the first of tier 2's, a shrine's
@@ -696,6 +697,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     fns = {FN_RDECK: "rdeck", FN_RSHR: "rshr", FN_TOV: "tov", FN_PIC1: "pic1", FN_SHOP: "shop", FN_TAKE: "take", FN_RSHOP: "rshop", FN_BOMB: "bomb", FN_JAM: "jam", FN_XRAY: "xray", FN_XRAY2: "xray2", FN_XRAY4: "xray4", FN_FIRE: "fire", FN_BOOM: "boom", **{RELIC + k: "draw" for k in range(SLOTS)}, BU.CODE: "bdraw", FN_HEAL: "heal"}
     if wdbl_on(seed_relics):
         fns[FN_WDBL] = "wdbl"
+    fns[FN_RGONE] = "rgone"
     names = [fns.get(i, "none") for i in range(FN_COUNT)]
     a.label("flo").out += [("lo", f + "_1") for f in names]
     a.label("fhi").out += [("hi", f + "_1") for f in names]
@@ -818,6 +820,11 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     # RDECK (gate; argument: the tier, + $80 to take it out of the line): the relic for the floor slot, or $FF
     a.label("rdeck").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0x29, 0x80).abs(0x8D, F1).abs(0xBD, 0x0105)
     a.b(0x29, 0x03, 0xA0, FLOOR_SLOT).abs(0x20, "rget").b(0xBA).abs(0x9D, 0x0105).b(0x68, 0xA8, 0x60)
+    # RGONE (gate; owner 2026-12-13: a person gone, his take done - gambit.oldman's TUNIC): the relic an old man
+    # showed (OFFER's RELIC_SLOT) out of the line if Link didn't take it (still in it), the slot cleared (Y kept)
+    a.label("rgone").b(0x98, 0x48).abs(0xAC, OFFER + RELIC_SLOT).b(0xC0, NREL).br(0xB0, "rx_c")
+    a.abs(0x20, "state").br(0xD0, "rx_c").b(0xA9, GONE).abs(0x20, "setst")
+    a.label("rx_c").b(0xA9, 0xFF).abs(0x8D, OFFER + RELIC_SLOT).b(0x68, 0xA8, 0x60)
     # RSHR (gate, a shrine's prize room loading): the relic it keeps (its memory's low nibble: 1 + its place in tier
     # 3, always a tier 3 relic - owner 2026-12-13, 18 relics: 1 + the relic overran the nibble) as its prize:
     # RELIC + RELIC_SLOT back, else 0
