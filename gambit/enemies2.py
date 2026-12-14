@@ -102,6 +102,7 @@ ZOL, GEL, GEL2 = 0x13, 0x14, 0x15
 ZOL_AT, ZOL_HP, GEL_HP = 8, 0x40, 0x20     # (owner 2026-12-04: one level later, Lv9)
 GEL_TIME, ZOL_REGEN = 240, 15
 SPLIT_AT, SPLIT_BYTES = 0x8520, bytes.fromhex("a90099ac00")    # bank 4: the split's new Gel: state 0
+SPAWN_MASK_AT, SPAWN_MASK_BYTES = 0xB1A1, bytes.fromhex("a91099ac00")   # bank 4: the spawn's new object: state $10
 ZOL_UPDATE, GEL_UPDATE = 0x84CB, 0x8568
 # (owner 2026-12-04, LoL's blue Dodongo) from level 9 (10 containers' worth; Boss Levels moves it): bone grey (owner
 # 2026-12-05: the red bombs' family; palette 3, GREY's colors; was blue, palette 1),
@@ -1172,8 +1173,7 @@ def bank8(org: int, rom, src: bytes, lanmola: bool, helper: int = 0x3D, var=None
     a.label("fr1k")
     if prose:                           # (owner 2026-12-10: the Pink Devil Patra's frame, bank 9's PRFR)
         a.abs(0xAD, PATF).b(0xC9, 0x03).br(0xD0, "fr1n")
-        if len(pr) == 1:
-            a.abs(0xAD, 0x0350).b(0xC9, pr[0]).br(0xD0, "fr1n")
+        # (owner 2026-12-13: always - its own Patra's room or not, PRFR's gone path: Link out mid-dark, the lights back)
         a.b(0xA2, FN_PRFR).abs(0x20, RL.TO9)
         a.label("fr1n")
     if grose:                           # (owner 2026-12-10: the Pink Devil Gohma's frame, bank 9's PGFR)
@@ -2259,12 +2259,19 @@ def _rdfr9(org):
     return a
 
 
-def _prfr9(org, rom):
+def _prfr9(org, rom, pr=PATRA):
     """(owner 2026-12-10) PRFR (bank 9, FN_PRFR through TO9): the Pink Devil Patra's play frame (PR above)."""
     from . import scaling as SC2
     ptile = _wram(rom, TILES + PAT_FRAME)
     a = Asm(org)
-    a.label("prfr").abs(0xAD, 0x0350).b(0xC9, PATRA[0]).br(0xF0, "pr_on").b(0xC9, PATRA[1]).br(0xF0, "pr_on")
+    # (owner 2026-12-13: only its own Patra's room on - another Patra's, or none, the gone path: left mid-dark, the
+    # lights back, its tile the game's, before the next room's Patra)
+    a.label("prfr").abs(0xAD, 0x0350)
+    for t in pr:
+        a.b(0xC9, t).br(0xF0, "pr_on")
+    for t in PATRA:                     # (another form's Patra's room: its own fight's PATF, nothing)
+        if t not in pr:
+            a.b(0xC9, t).br(0xF0, "pr_r")
     # (gone: after the dark the lights back, its tile the game's, the fairies gone; off)
     a.abs(0xAD, PTIME).b(0xC9, 0x02).br(0x90, "pr_of").b(0xA9, ptile).abs(0x8D, TILES + PAT_FRAME).abs(0x20, "lite")
     a.b(0xA0, 0x0B)
@@ -3008,7 +3015,9 @@ def blobs(L: dict, L4=None, var=None) -> dict:
     def zol(org):
         a = Asm(org)
         # SPLIT (the split's new Gel, Y): its state as the game's; its count 0; leveled: 2 health
-        a.label("split").b(0xA9, 0x00).abs(0x99, 0x00AC).abs(0x99, ZMARK).abs(0xAD, ZOLF).br(0xF0, "s_r")
+        # (owner 2026-12-13: none free - the game's Y 0 - only its own state write: ZMARK's slot 0 is another's)
+        a.label("split").b(0xA9, 0x00).abs(0x99, 0x00AC).b(0xC0, 0x00).br(0xF0, "s_r").abs(0x99, ZMARK)
+        a.abs(0xAD, ZOLF).br(0xF0, "s_r")
         a.b(0xA9, SC.hp(GEL, GEL_HP)).abs(0x99, 0x0485)
         a.label("s_r").b(0x60)
         # GEL (UpdateObject's entry for $14, the split ones, X): leveled, its count every other frame; at GEL_TIME a
@@ -3332,7 +3341,13 @@ def vire9(org: int, rom, vtab: bytes) -> Asm:
     a.b(0x60)
     a.label("vspl").abs(0xAD, VIREF).br(0xF0, "vs_n").b(0xA4, 0x10).abs(0xB9, "vtab").br(0xF0, "vs_n")
     a.b(0xA6, 0x59).abs(0x20, 0xFEB3)                                             # (SET_TYPE: X the slot)
-    a.b(0xA6, 0x59).abs(0xAC, ESLOT)
+    # (owner 2026-12-13) its kind's weapon mask (the inits' own: the Darknuts' and Wizzrobes' $F6, the Pols' $FE; else 0)
+    a.b(0xA6, 0x59).abs(0xBD, 0x034F).b(0xA0, 0xF6)
+    for t in (0x0B, 0x0C, 0x23):
+        a.b(0xC9, t).br(0xF0, "vs_m")
+    a.b(0xA0, 0xFE, 0xC9, 0x16).br(0xF0, "vs_m").b(0xA0, 0x00)
+    a.label("vs_m").b(0x98).abs(0x9D, 0x04B2)
+    a.abs(0xAC, ESLOT)
     a.abs(0xB9, 0x0070).b(0x18, 0x69, 0x08, 0x29, 0xF0, 0x95, 0x70)                # (the nearest square)
     a.abs(0xB9, 0x0084).b(0x38, 0xE9, 0x05, 0x29, 0xF0, 0x18, 0x69, 0x0D, 0x95, 0x84)
     a.abs(0xB9, 0x0098).b(0x95, 0x98)
@@ -3368,7 +3383,7 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
     if fv["dodongo"] == "rose":         # (owner 2026-12-11: the rose Dodongo's update, its frame)
         RL.extend9(rom, {FN_DDOD: "ddod", FN_DDFR: "ddfr"}, lambda org: _ddod9(org))
     if patra_of(var, "rose"):           # (owner 2026-12-10: the Pink Devil Patra's frame)
-        RL.extend9(rom, {FN_PRFR: "prfr"}, lambda org: _prfr9(org, rom))
+        RL.extend9(rom, {FN_PRFR: "prfr"}, lambda org: _prfr9(org, rom, tuple(patra_of(var, "rose"))))
     if "rose" in gohma_forms(var).values():   # (owner 2026-12-10: the Pink Devil Gohma's frame, its legs)
         rt = {f: t for t, f in gohma_forms(var).items()}["rose"]
         RL.extend9(rom, {FN_PGFR: "pgfr", FN_PGLEG: "pgleg"}, lambda org: _pgfr9(org, rt))
@@ -3425,6 +3440,14 @@ def apply(rom: bytearray, L: dict, src: bytes, mix: bool = False, helper: int = 
         rom[R.off(4, AQ_MOVE_AT):R.off(4, AQ_MOVE_AT) + 3] = J(0x20, "aqmv")
     R.expect(rom, R.off(4, KFLY_AT), KFLY_BYTES, "the Keese's flight")
     rom[R.off(4, KFLY_AT):R.off(4, KFLY_AT) + 3] = J(0x20, "kfly")
+    # (owner 2026-12-13) SPAWN_MASK: every object the game's spawn makes (bank 4 $B1A1, its LDA #$10 / STA $AC,Y: a
+    # split's Gels, a Vire's Keese, shots) starts with no weapon mask ($04B2 0, as a room's start leaves it): the slot's
+    # last one's stayed (a Wizzrobe's beam's $FF: Gels and the Zols they became immune to everything)
+    R.expect(rom, R.off(4, SPAWN_MASK_AT), SPAWN_MASK_BYTES, "the spawn's state")
+    sm = bytes([0xA9, 0x00, 0x99, 0xB2, 0x04]) + SPAWN_MASK_BYTES + b"\x60"
+    smat = space.alloc(rom, "bank4", sm)
+    rom[R.off(4, smat):R.off(4, smat) + len(sm)] = sm
+    rom[R.off(4, SPAWN_MASK_AT):R.off(4, SPAWN_MASK_AT) + 5] = bytes([0x20, smat & 0xFF, smat >> 8, 0xEA, 0xEA])
     R.expect(rom, R.off(4, SPLIT_AT), SPLIT_BYTES, "the split's new Gel")
     rom[R.off(4, SPLIT_AT):R.off(4, SPLIT_AT) + 5] = J(0x20, "split") + b"\xEA\xEA"
     for t, lab, old in ((GORIYA, "gor", GOR_UPDATE), (GEL, "gel", GEL_UPDATE), (ZOL, "zol", ZOL_UPDATE),
