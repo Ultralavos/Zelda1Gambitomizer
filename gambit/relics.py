@@ -818,11 +818,12 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     # RDECK (gate; argument: the tier, + $80 to take it out of the line): the relic for the floor slot, or $FF
     a.label("rdeck").b(0x98, 0x48, 0xBA).abs(0xBD, 0x0105).b(0x29, 0x80).abs(0x8D, F1).abs(0xBD, 0x0105)
     a.b(0x29, 0x03, 0xA0, FLOOR_SLOT).abs(0x20, "rget").b(0xBA).abs(0x9D, 0x0105).b(0x68, 0xA8, 0x60)
-    # RSHR (gate, a shrine's prize room loading): the relic it keeps (its memory's low nibble: 1 + the relic) as
-    # its prize: RELIC + RELIC_SLOT back, else 0
+    # RSHR (gate, a shrine's prize room loading): the relic it keeps (its memory's low nibble: 1 + its place in tier
+    # 3, always a tier 3 relic - owner 2026-12-13, 18 relics: 1 + the relic overran the nibble) as its prize:
+    # RELIC + RELIC_SLOT back, else 0
     a.label("rshr").b(0x98, 0x48, 0xA5, 0x00, 0x48, 0xA5, 0x01, 0x48).abs(0xAD, 0x6BAF).b(0x85, 0x00)
     a.abs(0xAD, 0x6BB0).b(0x85, 0x01).abs(0xAC, 0x6BAE).b(0xB1, 0x00, 0x29, 0x0F).br(0xF0, "rs_0")
-    a.b(0x38, 0xE9, 0x01).abs(0x8D, OFFER + RELIC_SLOT).b(0xA9, RELIC + RELIC_SLOT)
+    a.b(0x18, 0x69, 2 * PER_TIER - 1).abs(0x8D, OFFER + RELIC_SLOT).b(0xA9, RELIC + RELIC_SLOT)
     a.label("rs_0").b(0xBA).abs(0x9D, 0x0107).b(0x68, 0x85, 0x01, 0x68, 0x85, 0x00, 0x68, 0xA8, 0x60)
     # SWORD (each TurnOffVideo: after bank 1's WRAM copy, which a level's load makes again; a relic taken): the WRAM
     # tables the owned relics change: the swords' damage, +1 ($10) each with Sword Mastery
