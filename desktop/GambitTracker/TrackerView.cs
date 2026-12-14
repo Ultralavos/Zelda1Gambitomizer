@@ -26,7 +26,7 @@ namespace GambitTracker
     {
         // (owner 2026-12-13) two layouts: Wide (everything side by side) and Tall (the items and the dungeon map side by
         // side on top, the overworld and the relics under them)
-        public const float WideW = 1400, WideH = 458, TallW = 724, TallH = 900;
+        public const float WideW = 1400, WideH = 474, TallW = 724, TallH = 916;
         public float W = WideW, H = WideH;
         bool tall;
         public bool Tall
@@ -36,7 +36,7 @@ namespace GambitTracker
             {
                 tall = value;
                 W = tall ? TallW : WideW; H = tall ? TallH : WideH;
-                MX = tall ? 10 : 336; MY = tall ? 474 : 24;
+                MX = tall ? 10 : 336; MY = tall ? 490 : 24;
                 RLX = MX + 36; RLY = MY + MH + 56;
                 DX = tall ? 372 : 1054;
                 Invalidate();
@@ -55,13 +55,14 @@ namespace GambitTracker
         const float MW = 704, MH = 242, CW = MW / 16, CH = MH / 8;
         float MX = 336, MY = 24, RLX = 372, RLY = 322, DX = 1054;
         const float RLS = 32, RLROW = 34;
-        const float TAB_Y = 6, TITLE_Y = 32, GY = 58, RC = 36, GAP = 6, STRIDE = RC + GAP;
+        const float TAB_Y = 6, TITLE_Y = 32, LAB_Y = 55, GY = 74, RC = 36, GAP = 6, STRIDE = RC + GAP;   // (LAB_Y: LEVEL-X)
 
         static readonly Color Bg = Color.FromArgb(18, 20, 26), Panel = Color.FromArgb(30, 33, 42), Ink = Color.FromArgb(226, 228, 235),
             Dim = Color.FromArgb(120, 126, 140), Gold = Color.FromArgb(240, 192, 64), Green = Color.FromArgb(80, 200, 110);
         readonly Font fHead = new Font("Segoe UI", 9f, FontStyle.Bold), fSmall = new Font("Segoe UI", 8f),
             fTag = new Font("Segoe UI", 7.5f, FontStyle.Bold), fBig = new Font("Consolas", 18f, FontStyle.Bold),
-            fNum = new Font("Segoe UI", 10f, FontStyle.Bold);
+            fNum = new Font("Segoe UI", 10f, FontStyle.Bold),
+            fLetter = new Font("Consolas", 12f, FontStyle.Bold);
 
         public TrackerView()
         {
@@ -510,8 +511,14 @@ namespace GambitTracker
                 ti++;
             }
             var dd = S.D(S.Cur);
-            string lab = (Data.IsShrine(S.Cur) ? "SHRINE-" : "LEVEL-") + S.Cur + (dd.Name != "" ? "  ·  " + dd.Name : "  ·  (click: name, clear)");
+            string lab = dd.Name != "" ? dd.Name : "(click: name, clear)";
             Text(g, lab, fHead, Hover.Kind == Hit.Title ? Color.White : Ink, new RectangleF(DX, TITLE_Y, 250, 20), StringAlignment.Near);
+            // (owner 2026-12-13, as the web tracker) LEVEL-X / SHRINE-X, one letter over each column, as the game's map
+            // screen has it: the map lines up with the game's
+            string word = ((Data.IsShrine(S.Cur) ? "SHRINE-" : "LEVEL-") + S.Cur).PadRight(8).Substring(0, 8);
+            for (int c = 0; c < 8; c++)
+                if (word[c] != ' ')
+                    Text(g, word[c].ToString(), fLetter, Color.FromArgb(240, 240, 240), new RectangleF(DX + 2 + c * STRIDE, LAB_Y, RC, 18));
             Btn(g, new RectangleF(DX + 262, TITLE_Y, 72, 20), dd.Done ? "✓ Done" : "Done", Hit.Done);
             for (int i = 0; i < 64; i++) PaintRoom(g, dd, i);
             for (int i = 0; i < 64; i++)
