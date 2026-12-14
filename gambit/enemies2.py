@@ -364,7 +364,7 @@ FN_RDFR = 0x4A
 # its first frame, 1 the eyes, 2 the dark's waves, 3 the ring, 4 the end); D1SAVE the waves due, D1ROOM their timer,
 # D1CNT the eyes counted gone, D1SLOT 1 (the ring's center), D1KILL the ring's turn (no Digdogger in its room: D1F 0).
 # Bank 9's PRFR (FN_PRFR), the armed play frame.
-PR_ORB, PR_AT, PR_EYE_HP, PR_ORB_HP, PR_HP, PR_GAP1, PR_GAP2, PR_N, PR_R = 9, 13, 0x60, 0xC0, 0xA0, 120, 90, 6, 36
+PR_ORB, PR_AT, PR_EYE_HP, PR_ORB_HP, PR_HP, PR_GAP1, PR_GAP2, PR_N, PR_R = 9, 13, 0x60, 0x80, 0xA0, 120, 90, 6, 36
 FN_PRFR = 0x4B
 TILES = 0x7613                          # WRAM: each sprite frame's tile (ObjAnimFrameHeap; PALT its attributes)
 # (owner 2026-12-10) the Pink Devil Gohma (rose; either Gohma, from JGOH_AT): rose, a single fairy (BAT state PG_FAIRY,
