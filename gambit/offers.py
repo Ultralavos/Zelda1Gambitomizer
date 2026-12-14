@@ -587,10 +587,12 @@ def bank8(org, tri, pr=None):
     if HD.HARD["on"]:
         a.b(0xBA).abs(0x20, "hshop").b(0xBA).abs(0xBD, 0x0104).b(0xC9, 0xFF).br(0xD0, "ok_go").b(0x60)
         a.label("ok_go")
-    a.b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rl).br(0xD0, "k_nr").b(0x98, 0x48, 0xA9, 0x01)
+    # (owner 2026-12-13: an old man's only looks - F1 0 - the relic stays in the line till Link chooses: gambit.relics'
+    #  RGONE as he goes; a shrine's takes it out, kept in its room)
+    a.b(0xBA).abs(0xBD, 0x0104).b(0xC9, i_rl).br(0xD0, "k_nr").b(0x98, 0x48, 0xA9, 0x00)
     a.abs(0x8D, RL.F1).abs(0xAD, SHRINE).br(0xD0, "k_rs").abs(0xAD, BU.FLAGS).b(0x29, RL.OLD_MAN_RELIC)
     a.br(0xD0, "k_rn").b(0xA9, 0x01).br(0xD0, "k_rg")
-    a.label("k_rs").b(0xA9, 0x02)
+    a.label("k_rs").abs(0xEE, RL.F1).b(0xA9, 0x02)
     a.label("k_rg").b(0xA0, RL.RELIC_SLOT).abs(0x20, RL.LABELS["rget"]).b(0xC9, 0xFF).br(0xF0, "k_rn")
     # (a shrine's, kept: 1 + its place in tier 3 - owner 2026-12-13: 18 relics, 1 + the relic itself overran the
     #  nibble for relics 15-17 and set the room's "item taken" bit, the prize gone)
