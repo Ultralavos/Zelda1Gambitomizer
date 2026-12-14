@@ -48,6 +48,9 @@ const FLIP_SETS = [[55, 56, 71], [47, 46, 62]];   // (C3: its own, or the lake) 
 const ENTRANCES_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].ents);
 // the Armos screens (seven: one hides the item; Chaos: anywhere)
 const ARMOS_ = () => (isChaos() ? ALLSCREENS : OWDATA[owm()].armos);
+// (owner 2026-12-13) every screen with Armos statues (the ROM's layouts): never greyed out
+const ARMOS_STATUES = { "1q": [11, 20, 28, 34, 36, 37, 51, 52, 60, 61, 78, 116], "gambit": [11, 20, 28, 34, 36, 37, 51, 52, 60, 61, 78, 116],
+  "2q": [20, 28, 34, 36, 37, 51, 52, 61, 78] };
 // (Gambit) the item deck's spots (the cellars, heart rooms, the boomerang rooms, coast and Armos): any item, or the
 // deck's filler: a bomb pack, a key, 5 rupees, a heart container
 const ARMOS_OPTS = [...ITEMS.flatMap(([id, steps, names]) => id === "bomb" ? [] : steps.map((st, i) => [st, names[i]])),
@@ -357,7 +360,7 @@ function renderMap() {
   map.querySelectorAll(".cell, .dim").forEach((c) => c.remove());
   // screens with nothing to find: greyed out
   setFixed();
-  const has = new Set([...ents(), ...ARMOS_(), ...Object.keys(FIXED).map(Number)]);   // (owner 2026-12-06: every
+  const has = new Set([...ents(), ...ARMOS_(), ...(ARMOS_STATUES[owm()] || []), ...Object.keys(FIXED).map(Number)]);   // (owner 2026-12-06: every
                                                     // Armos screen, an entrance or not: C5 too)
   for (let s = 0; s < 128; s++) {
     if (has.has(s)) continue;
