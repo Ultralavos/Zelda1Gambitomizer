@@ -138,7 +138,7 @@ FN_BEND = 0x13
 # owned, in a level, the wand's shot ($AC bit 7): the square under its middle, water ($F4: the lava and blood are
 # the level's colors), becomes ice - PlayAreaTiles' four $68 (sand: walkable, below the room's first solid $78; no
 # water layout has sand) and the same through the tile buffer, its attribute quadrant palette 0 (white, grey, blue;
-# the byte's other squares palette 2 unless ice too - a level's play area is all palette 2). The room's next layout
+# the byte's other squares palette 2 unless ice too, or 3 if water - its blue). The room's next layout
 # brings the water back. X back to the shot's $0E.
 FN_ICE, FROST_T = 0x59, 0x18     # (FROST_T: the stun counts down once in 10 frames - 4 seconds)
 ICE_AT, ICE_BYTES = 0xF379, bytes.fromhex("bd9403d000")
@@ -1486,9 +1486,11 @@ def bank9(seed_relics) -> Asm:
         a.b(0xC6, 0x02, 0xE6, 0x03).abs(0x20, "ic_q").b(0xC6, 0x03).abs(0x20, "ic_q")      # TR, TL
         a.b(0xA5, 0x04).abs(0x9D, 0x030F).b(0xA9, 0xFF).abs(0x9D, 0x0310)
         a.b(0x8A, 0x18, 0x69, 0x0E).abs(0x8D, 0x0301).abs(0x4C, "ic_x")
-        # ic_q: the square ($02 row, $03 column) into $04's next 2 bits: 0 ice, 2 else
+        # ic_q: the square ($02 row, $03 column) into $04's next 2 bits: 0 ice, 3 water (2026-12-14, bug: water
+        # beside the ice turned dark - its blue is palette 3), 2 else
         a.label("ic_q").abs(0x20, "ic_sq").b(0x06, 0x04, 0x06, 0x04, 0xA0, 0x00, 0xB1, 0x00, 0xC9, ICE_TILE)
-        a.br(0xF0, "ic_qr").b(0xA5, 0x04, 0x09, 0x02, 0x85, 0x04)
+        a.br(0xF0, "ic_qr").b(0xC9, WATER_TILE).br(0xD0, "ic_q2").b(0xA5, 0x04, 0x09, 0x01, 0x85, 0x04)
+        a.label("ic_q2").b(0xA5, 0x04, 0x09, 0x02, 0x85, 0x04)
         a.label("ic_qr").b(0x60)
         # ic_sq: ($00) = PlayAreaTiles + 44 * column + 2 * row (Y lost)
         a.label("ic_sq").b(0xA9, play & 0xFF, 0x85, 0x00, 0xA9, play >> 8, 0x85, 0x01)
