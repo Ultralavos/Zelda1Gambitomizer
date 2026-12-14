@@ -26,6 +26,13 @@ namespace GambitTracker
     /// <summary>The tracker's fixed lists, as the web tracker's (web/tracker/tracker.js).</summary>
     static partial class Data
     {
+        /// <summary>(owner 2026-12-13) every screen with Armos statues, by overworld (the ROM's layouts): never dark.</summary>
+        public static readonly Dictionary<string, int[]> ArmosStatues = new Dictionary<string, int[]>
+        {
+            { "1q", new[] { 11, 20, 28, 34, 36, 37, 51, 52, 60, 61, 78, 116 } },
+            { "gambit", new[] { 11, 20, 28, 34, 36, 37, 51, 52, 60, 61, 78, 116 } },
+            { "2q", new[] { 20, 28, 34, 36, 37, 51, 52, 61, 78 } },
+        };
         public static readonly ItemDef[] Items =
         {
             new ItemDef("sword", new[] { "sword1", "sword2", "sword3" }, new[] { "Wood sword", "White sword", "Magical sword" }),
