@@ -822,7 +822,7 @@ def routines(org: int, seed_relics, prices=None, shops=(), book_level=8, red2: b
     a.b(0x29, 0x03, 0xA0, FLOOR_SLOT).abs(0x20, "rget").b(0xBA).abs(0x9D, 0x0105).b(0x68, 0xA8, 0x60)
     # RGONE (gate; owner 2026-12-13: a person gone, his take done - gambit.oldman's TUNIC): the relic an old man
     # showed (OFFER's RELIC_SLOT) out of the line if Link didn't take it (still in it), the slot cleared (Y kept)
-    a.label("rgone").b(0x98, 0x48).abs(0xAC, OFFER + RELIC_SLOT).b(0xC0, NREL).br(0xB0, "rx_c")
+    a.label("rgone").b(0x98, 0x48).abs(0xAC, OFFER + RELIC_SLOT).b(0xC0, NREL).br(0xB0, "rx_c")    # ($FF: none shown)
     a.abs(0x20, "state").br(0xD0, "rx_c").b(0xA9, GONE).abs(0x20, "setst")
     a.label("rx_c").b(0xA9, 0xFF).abs(0x8D, OFFER + RELIC_SLOT).b(0x68, 0xA8, 0x60)
     # RSHR (gate, a shrine's prize room loading): the relic it keeps (its memory's low nibble: 1 + its place in tier
