@@ -381,7 +381,9 @@ namespace GambitTracker
         public bool Used(int s)
         {
             var o = Ow;
-            return o == null || S.Owm == "chaos" || o.Ents.Contains(s) || o.Armos.Contains(s) || s == 119 || s == Data.Coast || S.OwMark(s) != null;
+            int[] st;
+            return o == null || S.Owm == "chaos" || o.Ents.Contains(s) || o.Armos.Contains(s) || s == 119 || s == Data.Coast || S.OwMark(s) != null
+                || (Data.ArmosStatues.TryGetValue(S.Owm, out st) && st.Contains(s));
         }
         public bool IsEntrance(int s) { var o = Ow; return o == null || o.Ents.Contains(s) || s == 119; }
         public int EntrancesLeft()
@@ -433,15 +435,15 @@ namespace GambitTracker
                     }
                 }
                 bool anyLit; var lit = LitScreens(out anyLit);
+                // (owner 2026-12-13) the gates lit: their screens outlined; nothing else darkened (only the screens this
+                // overworld can't have are dark)
                 if (anyLit)
-                    using (var dimmer = new SolidBrush(Color.FromArgb(120, 0, 0, 0)))
                     using (var glow = new Pen(Gold, 2.2f))
                         for (int s = 0; s < 128; s++)
                         {
-                            if (!Used(s)) continue;
+                            if (!Used(s) || !lit.Contains(s)) continue;
                             var r = OwRect(s);
-                            if (lit.Contains(s)) g.DrawRectangle(glow, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
-                            else g.FillRectangle(dimmer, r);
+                            g.DrawRectangle(glow, r.X + 1, r.Y + 1, r.Width - 2, r.Height - 2);
                         }
                 if (Hover.Kind == Hit.Ow)
                     using (var hp = new Pen(Color.White, 1.8f)) { var r = OwRect(Hover.Index); g.DrawRectangle(hp, r.X, r.Y, r.Width, r.Height); }
