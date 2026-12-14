@@ -66,10 +66,8 @@ def tunic(org: int, relics: bool = False) -> Asm:
     a = Asm(org)
     a.label("tunic").abs(0x8D, 0x0350)
     if relics:              # (owner 2026-12-13) a relic he showed, not taken: out of the line now (gambit.relics' RGONE)
-        from .relics import FN_RGONE, GATE, OFFER, RELIC_SLOT
-        a.b(0x8A, 0x48, 0x98, 0x48).abs(0xAE, OFFER + RELIC_SLOT).b(0xE8).br(0xF0, "tu_r")      # (X, Y kept)
-        a.b(0xA2, FN_RGONE).abs(0x20, GATE)
-        a.label("tu_r").b(0x68, 0xA8, 0x68, 0xAA).b(0xA5, 0x14).br(0xD0, "tu_x").abs(0xAD, 0x0301).br(0xD0, "tu_x")
+        from .relics import FN_RGONE, GATE
+        a.b(0x8A, 0x48, 0xA2, FN_RGONE).abs(0x20, GATE).b(0x68, 0xAA)    # (X kept; Y: the gate and RGONE keep it).b(0xA5, 0x14).br(0xD0, "tu_x").abs(0xAD, 0x0301).br(0xD0, "tu_x")
     for k, v in enumerate((0x3F, 0x11, 0x03)):
         a.b(0xA9, v).abs(0x8D, 0x0302 + k)
     for k in range(3):
