@@ -69,6 +69,87 @@ def _lenient():
                 c._missing_ = m
 
 
+def _runs(free: list, count: int):
+    """The first run of `count` consecutive tiles in the free list (its index), or None."""
+    for i in range(len(free) - count + 1):
+        if free[i + count - 1] - free[i] == count - 1:
+            return i
+    return None
+
+
+def _pack_contiguous(SEG, group: int, members: list):
+    """(Z1RPG's SirLinkalot 2026-12-30: a red Darknut drawn split down the middle) ZORA's PS-SPR-03 packing, each
+    monster's tiles one run: a monster's frame names its left half's tile and the game draws the right half two tiles
+    on, so a monster packed around the Wallmaster's fixed tiles (or across the overworld bank's gap) drew the wrong
+    tiles for some frames. Returns {enemy: tiles}, or None if the group can't be packed so."""
+    E = SEG.E
+    free = list(SEG.OVERWORLD_BANK_TILES if group == SEG.OVERWORLD else SEG.ENEMY_BANK_TILES)
+    slots = {}
+    if E.WALLMASTER in members:
+        slots[E.WALLMASTER] = list(SEG.WALLMASTER_SLOTS)
+        free = [t for t in free if t not in (*SEG.WALLMASTER_SLOTS, *SEG.WALLMASTER_BORROWED)]
+    if E.RED_LANMOLA in members:
+        slots[E.RED_LANMOLA] = list(SEG.LANMOLA_SLOTS)
+        free = [t for t in free if t not in SEG.LANMOLA_SLOTS]
+    if group in SEG.SEED_GROUPS and members:
+        seed = members[0]                       # (the deal puts the seed enemy first in groups 1 and 2)
+        size = SEG.ENEMY_OBJECTS[seed].tiles
+        slots[seed] = list(range(SEG.SEED_END_TILE - size, SEG.SEED_END_TILE))
+        free = [t for t in free if t not in slots[seed]]
+    for enemy in members:
+        if enemy in slots:
+            continue
+        count = SEG.ENEMY_OBJECTS[enemy].tiles
+        i = _runs(free, count)
+        if i is None:
+            return None
+        slots[enemy], free = free[i:i + count], free[:i] + free[i + count:]
+    return slots
+
+
+@contextlib.contextmanager
+def _contiguous(SEG):
+    """ZORA's deal allows a monster into a group only if every monster there still packs into one run of tiles
+    (_pack_contiguous), and its packing places them so."""
+    allows, pack = SEG._group_allows, SEG.pack_enemies
+
+    def group_allows(members, total, group, enemy):
+        return allows(members, total, group, enemy) and _pack_contiguous(SEG, group, [*members, enemy]) is not None
+
+    def pack_enemies(gw, deal, staged):
+        sources = {enemy: gw.sprites.read_tiles(*so.source, so.tiles) for enemy, so in SEG.ENEMY_OBJECTS.items()}
+        tier0_first = gw.sprites.read_tiles(SEG.PatternBlock.UWSP127, 0, len(SEG.WALLMASTER_BORROWED))
+        placed = {}
+        for group in deal.groups:
+            members = list(deal.groups[group])
+            if group in SEG.SEED_GROUPS and deal.seed in members:
+                members.remove(deal.seed)
+                members.insert(0, deal.seed)
+            slots = _pack_contiguous(SEG, group, members)
+            assert slots is not None, ("Enemy Mix: a group not packable in runs", group, members)
+            if SEG.E.WALLMASTER in members:
+                for tile, data in zip(SEG.WALLMASTER_BORROWED, tier0_first, strict=True):
+                    staged.tiles.append((*SEG._tile_destination(group, tile), data))
+            for enemy, tiles in slots.items():
+                for tile, data in zip(tiles, sources[enemy], strict=True):
+                    staged.tiles.append((*SEG._tile_destination(group, tile), data))
+            placed[group] = slots
+        for enemy, so in SEG.ENEMY_OBJECTS.items():
+            offset, count = so.frames
+            home = deal.group_of(enemy)
+            if count and home is not None:
+                frames = gw.enemies.frame_bytes(offset, count)
+                staged.frames.update(zip(range(offset, offset + count),
+                                         SEG._renumber(frames, placed[home][enemy]), strict=True))
+        SEG._copy_partner_frames(gw, staged)
+        return placed
+    SEG._group_allows, SEG.pack_enemies = group_allows, pack_enemies
+    try:
+        yield
+    finally:
+        SEG._group_allows, SEG.pack_enemies = allows, pack
+
+
 @contextlib.contextmanager
 def _constants(mods: dict):
     """ZORA's module constants (the barred screens) for the call."""
@@ -159,7 +240,7 @@ def apply(out: bytearray, src: bytes, seed, special, shrine_slot=None, owned=Non
                                                   for r in lv.block.rooms)), None)
     tier = tiers.get(goriya.enemy_sprite_set, 0) if goriya else 0
     staged = Staged()
-    with _lenient(), _constants(consts):
+    with _lenient(), _constants(consts), _contiguous(SEG):
         moved = OWM.shuffle_overworld_monsters(gw, gw.overworld, rng)
         blocks = list(gw.blocks) + [b for b in (getattr(gw, "blocks_2q", None) or [])    # (owner 2026-12-10: a
                                     if any(lv.block is b for lv in gw.levels)]  #  2Q set's levels' blocks redrawn too)
