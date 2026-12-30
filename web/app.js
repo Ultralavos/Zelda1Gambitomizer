@@ -40,6 +40,42 @@ async function sha1(bytes) {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// (owner 2026-12-30) a rejected ROM: which 16-byte spots differ from the closest clean ROM, outside the allowed bytes.
+// romdiff.json (tools/make_romdiff.py) holds a 16-bit hash of each piece of each clean ROM, never the game itself.
+async function romDiff(bytes) {
+  let t;
+  try { t = await (await fetch("romdiff.json", { cache: "no-cache" })).json(); } catch (e) { return "Couldn't load the spot list."; }
+  const m = bytes.slice(16);
+  for (const [o, n] of GFX_BYTES) m.fill(0, o, o + n);
+  const C = t.chunk, mine = [];
+  for (let i = 0; i < m.length; i += C) {
+    let h = 0x811C9DC5;
+    for (let j = i; j < i + C; j++) h = Math.imul(h ^ m[j], 0x01000193) >>> 0;
+    mine.push(h & 0xFFFF);
+  }
+  let best = null;
+  for (const v of ["PRG0", "PRG1"]) {
+    const raw = atob(t[v]), diff = [];
+    for (let k = 0; k < mine.length; k++)
+      if ((raw.charCodeAt(2 * k) | raw.charCodeAt(2 * k + 1) << 8) !== mine[k]) diff.push(k);
+    if (!best || diff.length < best.diff.length) best = { v, diff };
+  }
+  const runs = [];   // neighbouring pieces as one spot
+  for (const k of best.diff) {
+    const r = runs[runs.length - 1];
+    if (r && r[1] === k - 1) r[1] = k; else runs.push([k, k]);
+  }
+  const hex = (n, w) => n.toString(16).toUpperCase().padStart(w, "0");
+  const spot = ([a, b]) => {
+    const lo = a * C, hi = b * C + C - 1, bank = lo >> 14, cpu = (bank === 7 ? 0xC000 : 0x8000) + (lo & 0x3FFF);
+    return `bank ${bank} $${hex(cpu, 4)}-$${hex(cpu + hi - lo, 4)} (file $${hex(lo + 16, 5)}-$${hex(hi + 16, 5)})`;
+  };
+  const shown = runs.slice(0, 12).map(spot).join("; ");
+  if (!runs.length) return `Closest to ${best.v}, but the changed spot couldn't be pinned down.`;
+  return `Closest to ${best.v}. Changed outside what's allowed (somewhere in each of these ${C}-byte stretches): ` +
+    `${shown}${runs.length > 12 ? `; and ${runs.length - 12} more` : ""}.`;
+}
+
 $("rom").addEventListener("change", async (ev) => {
   rom = null; refresh();
   const f = ev.target.files[0];
@@ -62,8 +98,11 @@ $("rom").addEventListener("change", async (ev) => {
       "colors are fine, but only the sprites, the background and title tiles, the dungeon door faces, Link's colors " +
       "and Zelda's thank-you may be changed (not the dungeons' layouts, blocks' tile numbers, palettes or code).";
     $("rominfo").className = "bad";
+    status(bytes.length === 131088 ? await romDiff(bytes) :
+      `The file is ${f.size} bytes; the game is 131,088 (or 131,072 without its header).`, true);
     return;
   }
+  status("");
   rom = bytes;
   ["tunic0", "tunic1", "tunic2"].forEach(swatch);
   $("rominfo").textContent = `${which}${custom ? " with custom graphics or colors" : ""}: OK`;
