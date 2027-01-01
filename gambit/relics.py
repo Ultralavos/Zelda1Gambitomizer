@@ -1829,8 +1829,8 @@ def install(rom: bytearray, rng=None, shops=(), enabled=True, bombs: int = 4, pr
         t.b(0xA2, HD.FN_TAKEALL).abs(0x20, GATE).abs(0xAE, RES).br(0xD0, "out")
     else:
         t.b(0xC9, RELIC).br(0xB0, "rel")
-    if old == bytes([0x20, 0x42, 0xFF, 0xEA]):
-        t.abs(0x4C, 0xFF42)
+    if old == bytes([0x20, 0x43, 0xFF, 0xEA]):         # (gambit.shrines' check at $FF43: owner 2026-12-31)
+        t.abs(0x4C, 0xFF43)
     else:
         assert old == TAKE_BYTES, old.hex()
         t.b(0xAA).abs(0xBD, 0x72A4).b(0x60)
