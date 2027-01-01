@@ -628,16 +628,19 @@ def apply(rom: bytearray, shrines, block, dset: str, eng: dict, spot=None) -> di
     assert space.alloc(rom, "bank1", p.bytes()) == p.org
     # the fixed bank's free runs (both ROMs): the prize's trampoline, and TakeItem's (WRAM $7391: TAX /
     # LDA ItemIdToSlot,X) check: the prize taken -> out as the triforce (JSR $EBA3 / mode $12), Link holding it
+    # (owner 2026-12-31 bug: leaving the lake's screen after the recorder drained it froze the game) not $FF42: that
+    # $FF is the drain routine's JMP $FF0A's high byte - the free run starts at $FF43 (13 bytes, to $FF4F)
+    TAKE_AT = 0xFF43
     tramp = 0xFAE4
     tr = bytes([0xA9, 0x01, 0x20, 0xAC, 0xFF, 0x4C, p.org & 0xFF, p.org >> 8])
     take = bytes([0xCD, PRIZE & 0xFF, PRIZE >> 8, 0xD0, 0x03, 0x20, 0x94, 0xED, 0xAA, 0xBD, 0xA4, 0x72, 0x60])
     out2 = bytes([0x48, 0xA9, NO_PRIZE, 0x8D, PRIZE & 0xFF, PRIZE >> 8, 0x20, 0xA3, 0xEB, 0x4C, 0x2A, 0xEB])
     out3 = bytes([0xA9, 0x12, 0x85, 0x12, 0x68, 0x60])
-    for at, code in ((tramp, tr), (0xFF42, take), (0xED94, out2), (0xEB2A, out3)):
+    for at, code in ((tramp, tr), (TAKE_AT, take), (0xED94, out2), (0xEB2A, out3)):
         R.expect(rom, R.off(7, at), b"\xFF" * len(code), f"the fixed bank's free room (${at:04X})")
         rom[R.off(7, at):R.off(7, at) + len(code)] = code
     R.expect(rom, TAKE_SRC, TAKE_BYTES, "TakeItem's slot lookup (its ROM copy)")
-    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, 0x42, 0xFF, 0xEA])
+    rom[TAKE_SRC:TAKE_SRC + 4] = bytes([0x20, TAKE_AT & 0xFF, TAKE_AT >> 8, 0xEA])
     R.expect(rom, R.off(5, HELD), bytes.fromhex("a91b"), "the triforce's exit: the held item")
     rom[R.off(5, HELD):R.off(5, HELD) + 2] = bytes([0xA5, 0xAB])                # (the room's item: the prize too)
     letters(rom, shrines)
